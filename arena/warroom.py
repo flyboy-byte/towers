@@ -65,11 +65,13 @@ def plan(raw):
 
 class Room:
     def __init__(self):
-        self.tokens = {side: secrets.token_urlsafe(9) for side in SIDES}
+        # 128-bit tokens (22 URL-safe chars): stronger than 9 bytes, still short enough for phone links.
+        self.tokens = {side: secrets.token_urlsafe(16) for side in SIDES}
         self.plans = dict.fromkeys(SIDES)
         self.new_battle()
 
     def new_battle(self):
+        # Keep self.plans across rematches so players do not have to re-submit them.
         self.phase, self.reports, self.queue = "lobby", {}, {s: [] for s in SIDES}
         self.sent, self.last = dict.fromkeys(SIDES, 0), dict.fromkeys(SIDES, 0.0)
 
@@ -200,8 +202,13 @@ def build_app(room, hosts, join_host, port):
                     orders, room.queue = room.queue, {s: [] for s in SIDES}
                     return await reply(send, 200, {"orders": orders})
             elif path.startswith("/api/seat/"):
-                auth = headers.get(b"authorization", b"").decode("latin1").removeprefix("Bearer ")
-                side = next((s for s, t in room.tokens.items() if secrets.compare_digest(auth, t)), None)
+                try:
+                    scheme, token = headers.get(b"authorization", b"").decode("ascii").split(" ", 1)
+                except (ValueError, UnicodeError):
+                    return await reply(send, 401, {"error": "wrong or old join link"})
+                if scheme.lower() != "bearer" or not token:
+                    return await reply(send, 401, {"error": "wrong or old join link"})
+                side = next((s for s, t in room.tokens.items() if secrets.compare_digest(token, t)), None)
                 if side is None:
                     return await reply(send, 401, {"error": "wrong or old join link"})
                 if path == "/api/seat/observe":
