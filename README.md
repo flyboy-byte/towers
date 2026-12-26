@@ -20,7 +20,7 @@ game/play.sh          # this computer only
 game/play.sh --lan    # friends on your network can command a side
 ```
 
-Open http://127.0.0.1:8000, pick two generals, press **Fight**. Needs Node 20.19+ (or 22+) and Python 3.11+.
+The game opens in its own window (or visit http://127.0.0.1:8000). Pick two generals, press **Fight**. Needs Node 20.19+ (or 22+) and Python 3.11+.
 
 To let a friend or an AI command a side, open the line under that side on the start screen: friends get a link, AI agents get a `claude mcp add` command. [Write your own general](game/public/plans/README.md). The battle itself is watched on the host's screen.
 
