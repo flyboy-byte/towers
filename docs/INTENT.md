@@ -14,6 +14,7 @@ Stated by the owner. It outranks the proposals further down.
 - **FOSS, all Linux, no dependence on Steam games.** Things that are free to use are welcome too. Medieval pitched battles first.
 - A good product: fast to set up and use, detailed, and fun to use with an agent.
 - **Lots of strategy,** with soldiers driven by confidence, feelings and motivation. See [the proposal](FEELINGS.md).
+- **In longer battles, bigger lead agents should learn and adapt.** See [the proposal](LEARNING.md).
 
 Still open: where the key decisions happen, and physics chaos versus gritty war.
 
