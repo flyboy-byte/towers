@@ -1,5 +1,7 @@
 # Original game design direction
 
+> Backlog only. [Phase 0](../PLAN.md) selects the engine and supporting layers before gameplay work.
+
 A visually compelling fantasy-inspired tabletop-to-3D strategy sandbox, with original game rules, names, factions, maps and character designs. The working project name is Towers; no fictional-world lore, characters, existing game assets or reconstruction of a published game is required.
 
 The core loop could be draft -> arrange -> resolve -> regroup. Resource preservation matters across rounds; players may choose whether to spend or preserve a limited roster. Cards are abstract unit or rule descriptors in the drafting UI, not the simulation itself. Each descriptor should map to balanced game statistics and clear legal actions. Draft cost, objective score and persistent resources are candidates, not established rules.

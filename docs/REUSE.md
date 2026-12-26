@@ -15,6 +15,6 @@ Status: **not vendored**. All code and primitive viewer geometry in this scaffol
 | [Godot Blood Effect](https://godotengine.org/asset-library/asset/5506) | Optional cosmetic 3D effects | MIT listing; compatibility Godot-specific | Candidate |
 | [Jolt](https://github.com/jrouwe/JoltPhysics) | Existing physics if needed | MIT; Godot integrates it | Candidate |
 
-First integration spike: run the 0 A.D. engine on supported Linux, confirm Release 28 RL endpoint and headless/GUI stepping, inspect license notices, run local synthetic commands, verify no contestant can reach the raw RL port, measure spectator replay parity. The bridge README documents a shared omniscient snapshot, not a secure player protocol. Extract the minimal compatible adapter interface; do not simply add its raw endpoint as an MCP tool.
+If Pyrogenesis is selected, verify mod compatibility and filtered player observations before exposing the bridge. See [stack review](STACK.md) first.
 
 Prefer process-separated engine adapters. Separate processes do not automatically resolve license obligations; assess combined distribution before shipping. Original scaffold uses an MIT license as a provisional maintainer decision; third-party files retain their own terms. If the owner prefers copyleft, decide before accepting outside code. Keep upstream revisions, origin URLs, licenses, modifications and attribution in a manifest whenever adding files. Avoid copied proprietary game assets, book text, character designs, music or branding.

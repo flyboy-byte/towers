@@ -1,5 +1,7 @@
 # Contribution ideas
 
+> Backlog only. [Phase 0](../PLAN.md) selects the engine and supporting layers before gameplay work.
+
 Follow the [working plan](../PLAN.md) for the proposed sequence. This page lists optional work.
 
 This is a collection of experiments. The team has yet to choose an engine or milestone order. [Start with the vision](INTENT.md).

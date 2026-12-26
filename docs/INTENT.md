@@ -52,7 +52,7 @@ A squad is a unit of control. A future renderer might show 50 figures per squad 
 
 | Question | Candidates | Evidence worth collecting |
 | --- | --- | --- |
-| Which existing simulation fits? | Pyrogenesis first probe, Recoil for scale, Godot starter if both constrain design | Drive one small scene from a script. Record reset time, peak RAM, headless stepping, permitted observations, replay fidelity and licensing work. |
+| Which existing simulation fits? | [Compare complete stacks](STACK.md) | Check Linux independence, physical contact, reuse, control and scale before building. |
 | What should a player decide? | Draft and deploy once, synchronized turns, or event-triggered orders | Play the same encounter each way. Record waiting time and decisions that mattered. |
 | What persists? | Nothing, a limited roster, or a campaign resource pool | Paper-test whether conceding a round can ever be rational and whether early losses snowball. |
 | How do teams communicate? | Independent seats, bounded messages, or hierarchy | Compare outcomes, late orders and calls against the same seats without messages. |
@@ -70,4 +70,4 @@ Grid-v1 has only two objective layouts and a symmetric scripted matchup often en
 
 ## When to commit to an engine
 
-Bring back one small playable rules proposal, one reproducible 3D engine experiment and a measured private two-machine match. Record what each ruled out and what is still unknown. Use those results to revise the [working plan](../PLAN.md). The [work ideas](ROADMAP.md) can be picked up in parallel as interest allows.
+Use the [foundation review](STACK.md) and [working plan](../PLAN.md). The tabletop and campaign examples above are optional later strategy ideas.

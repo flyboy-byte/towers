@@ -14,7 +14,7 @@ Reference backend `arena/engine.py` implements a narrow Engine protocol. The eng
 
 ## Existing foundations to investigate
 
-Pyrogenesis (0 A.D.) is the primary 3D engine candidate: mature ancient-world art/animations, gameplay JavaScript, C++ engine, formations, pathfinding, and an RL HTTP interface in source. 0 A.D. Release 28 published February 18, 2026. The openenv-0ad-bridge proof of concept can drive this interface, but its omniscient snapshots must not become contestant observations. Inspect current engine version and adapter compatibility; use loopback-only engine bridge, authoritative stepping, ensure replay parity. A proper mod should create original asymmetric scenarios (mirrored for benchmarks), not recreate a protected game.
+Pyrogenesis, Recoil and Godot-based combinations are candidates under [foundation review](STACK.md). No production simulation or renderer has been selected.
 
 Recoil is the alternate for much larger unit counts. Its docs explicitly support headless simulation/replay analysis; Lua bridge needs development and benchmark validation. Do not implement both initially.
 

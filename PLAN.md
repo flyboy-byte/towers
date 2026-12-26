@@ -1,47 +1,54 @@
-# From prototype to first playable match
+# Towers · development plan
 
-**Proposed target — The Crossing.** Two friends should be able to start a private match, bring their own agents, watch the armies contest a crossing in 3D and replay the decision that changed the outcome. A new contributor should be able to reproduce the match without paying for inference.
+**Current phase — choose the foundation. No gameplay implementation yet.** Read [owner intent](docs/INTENT.md) and [the stack comparison](docs/STACK.md) first. This plan supersedes earlier sequencing in design notes. The grid, Godot replay viewer and Crossing sketch are existing experiments. None selects the production engine or game rules.
 
-This is a working sequence. The scenario is a cheap way to test the idea. The engine, faction designs, art direction and campaign rules are open. Use [the intent](docs/INTENT.md) to evaluate changes and [the idea list](docs/ROADMAP.md) for independent experiments.
+The goal is a long, watchable medieval pitched battle on Linux. Set a budget, let rival agents assemble and arrange armies, then watch individual soldiers move, collide, stumble and fight. A friend can eventually watch, coach, or command. A good match should invite a rematch before anyone asks for statistics.
 
-## 0 · Before expanding the game
+## 0 · Decide what to build on
 
-- [x] Document the vision, current prototype, contribution paths and security limits.
-- [x] Establish scripted opponents, private seat grants, mirrored one-versus-three arrangements and replay checks.
-- [ ] **Design** — play [The Crossing](docs/CROSSING.md) twice on paper, swap sides, record a choice each player would change. Revise if rushing the center always wins.
-- [ ] **Visuals** — sketch a wide shot and a squad close-up. See whether a new viewer can identify the objective and tell who is winning without reading a log.
-- [ ] **Host** — reproduce the four-worker test on a clean machine. Run one worker through a restricted private tunnel from a second machine. Record specs, peak memory, connection steps, late commands and reconnection behavior.
-- [ ] **Maintainers** — review the existing MIT license, third-party inventory, private vulnerability reporting channel and GitHub CI results before importing assets or inviting wider testing.
+- [ ] **0A · Define the comparison.** Record target Linux hardware, lowest acceptable frame rate, desired match duration, simultaneous figures and who hosts. Distinguish 400 visible figures from 400 fully simulated bodies. Record assumptions when hardware is unknown.
+- [ ] **0B · Inventory upstream projects.** Compare existing battle games, moddable RTS simulations and general engines with reusable combat systems. Identify who supplies each [layer](docs/STACK.md). Search for a complete usable game before committing to individual plugins.
+- [ ] **0C · Check the hard gates.** Trace build, assets and runtime separately. Verify Linux operation without a Steam login, client or owned game. Check source and redistribution rights for every mandatory component, including sample assets. Record required modifications and upstream maintenance.
+- [ ] **0D · Gather evidence.** After desk research, inspect or run unmodified upstream demos on the same machine. Use existing scenes and commands. Record missing demonstrations as unknowns. No Towers soldier, map, bridge or editor work in this phase.
+- [ ] **0E · Choose.** Write a [decision record](docs/DECISION.md) with pinned versions, layer owners, costs, runner-up, unresolved risks and reversal criteria. Agree on the engine and supporting stack before opening gameplay work. If the evidence is insufficient, name the single missing comparison and stay here.
 
-Proceed when the rules fit on one page, the private match can be repeated and someone wants to play again. Design, art and networking can start independently today.
+**Exit evidence:** a reviewed decision that explains why the chosen combination saves work and still delivers the desired physical interaction. A familiar editor or a large unit count alone cannot settle this.
 
-## 1 · Choose the 3D foundation
+## 1 · One soldier, after selection
 
-- [ ] Try Pyrogenesis first. Pin the build and demonstrate reset, filtered observations, a legal command, a rejected command, host-only stepping and replay on Linux.
-- [ ] Measure idle and peak RAM, step time, load time and visible frame rate at 50 and 200 figures. Record hardware and separate visible figures from simulated units. These are test sizes, not promised capacity.
-- [ ] If a requirement fails, test Recoil for scale or the Godot RTS starter for presentation flexibility on the same scene. Compare native rendering before adding another renderer.
-- [ ] Record the choice with [a decision note](docs/DECISION.md). Include licensing, upstream maintenance, integration cost, measurements and a reason to reconsider.
+- [ ] Use one legally reusable rig, existing animation clips and a plain test surface. Document the import and scale. No custom character pipeline.
+- [ ] Show idle, walk, turn and stop, then apply repeatable test impulses from the same starting pose. Demonstrate a light stagger, recovery, a heavy fall and rest. Reuse the upstream controller where possible.
+- [ ] Record close and wide views. Check planted feet, clipping, joint stability and whether impact changes motion while the soldier is alive. Separate cosmetic effects from gameplay consequences.
+- [ ] Measure the cost of animation, collision and active physics independently. Repeat resets and check for growing memory or unstable motion.
 
-Exit when a repeatable scene runs and the chosen backend can keep private game state away from players. If none qualifies, simplify the scene and document the constraint.
+**Exit:** a contributor can reproduce the same sequence on Linux. If acceptable movement requires replacing the upstream animation or physics stack, reopen 0E before multiplying units.
 
-## 2 · Build one watchable match
+## 2 · Two soldiers, then a group
 
-- [ ] Implement the playtested rules in one adapter. Keep the grid backend as a regression fixture.
-- [ ] Connect two scripted players and expose one simple human order panel using the same permissions.
-- [ ] Add readable squad silhouettes, objective ownership and an overhead camera. Make visual effects optional. Record asset origins and licenses.
-- [ ] Replay a match from both team perspectives and a post-match spectator view. Confirm the result stays the same with rendering disabled.
+- [ ] Demonstrate a readable one-on-one exchange with contact, reaction, interruption and a clear outcome. Compare animated contact with more physical reactions. Try optional licensed impact effects separately.
+- [ ] Move to 5 per side, then 20. Inspect crowd jams, separation, facing, path recovery and resting bodies. Ordinary movement and fighting must run without model calls.
+- [ ] Repeat with the camera pointed away. Camera position, visual quality and cosmetic gore must never decide a winner.
 
-Exit when a friend can run the match from the README, identify the turning point and request a rematch without developer help.
+**Exit:** the exchange remains readable in a crowd and the same recorded actions lead to equivalent game results across camera settings. Document any nondeterminism.
 
-## 3 · Try the matchup that motivated Towers
+## 3 · First battle worth watching
 
-- [ ] Run one local model against scripts. Measure latency, invalid orders and inference calls before adding more workers.
-- [ ] Try three local workers on separate machines against one subscription agent using each participant's supported client. Set a spending limit before starting and disable paid fallback.
-- [ ] Swap sides and replay matched scenarios. Report equal-call and equal-time games separately. Record model settings, failures and unknown usage.
-- [ ] Compare independent squads with one bounded teammate message per decision. Add delegation only if it improves play enough to justify the extra complexity.
+- [ ] Start on an open field with equal budgets, a small original roster and deployment zones. Let two scripted players draft and place squads. Start with one click and allow pause, free camera, speed control and rematch.
+- [ ] Try 50, 100 and 200 per side as measurement points. Record frame times, simulation speed, peak memory and sustained performance. Stop increasing scale when the target machine falls behind.
+- [ ] Load a second terrain through the same map contract. Check bounds, spawn regions, navigation, terrain collisions and blocked routes. Avoid hard-coded map coordinates.
+- [ ] Ask a fresh spectator which decision changed the fight. Save the replay and the answer. Revise readability before adding more systems.
 
-Exit with a shareable sanitized replay, an honest account of resource use and a short list of what made the match fun or frustrating.
+**Exit:** two different maps, one complete long-running match at a measured sustainable scale and a replay worth sharing.
 
-## Later, if the first match works
+## 4 · Hand command to agents and friends
 
-Persistent campaigns, deck building, automatic tournaments, dynamic commanders, larger crowds and elaborate cosmetic effects can follow playtests. Public internet hosting needs a separate security review. Keep new proposals in issues until someone can describe what they add to a match.
+- [ ] Connect the selected simulation through a private adapter. Prove filtered views, scoped orders, deadlines and replay capture with scripted MCP workers first.
+- [ ] Reproduce the inspiration with one deployment decision per side. Add optional mid-match orders, coaching and direct human control through the same permissions. Keep spectator access separate.
+- [ ] Try one local model, then a second computer through a private tunnel. Test reconnect, disconnection, late orders and guest removal. Use only assigned credentials. Keep inference on participant machines.
+- [ ] Compare one subscription commander with three local squad agents. Cap team usage, log failures and swap sides. Add bounded messages and delegation as separate experiments.
+
+**Exit:** two friends can set up, play or spectate, and repeat a match without sharing provider accounts. Measure setup time and report actual model usage where available.
+
+## 5 · Expand from evidence
+
+Choose the next feature from playtests. Candidates include persistent rosters, larger maps, commander changes, tournament scoring and richer effects. Keep [benchmark methodology](docs/BENCHMARKS.md) optional. Track work ideas in the [backlog](docs/ROADMAP.md).

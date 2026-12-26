@@ -1,6 +1,6 @@
 # Contributing to Towers
 
-Start with [Phase 0](PLAN.md). The [Crossing paper test](docs/CROSSING.md) takes two players and ten coins. For technical choices, copy the [decision template](docs/DECISION.md) into a new file under docs/decisions/. Include what you tried and what would change your recommendation.
+Start with the [foundation review](docs/STACK.md). Current contributions should document an upstream candidate, license, compatibility constraint or existing demo. Use the [decision template](docs/DECISION.md). Gameplay, asset integration and new prototypes wait for the stack decision in [Phase 0](PLAN.md). The ideas below are for later phases.
 
 ## What would make you want a rematch?
 

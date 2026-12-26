@@ -1,5 +1,7 @@
 # The Crossing · paper test 01
 
+> Backlog only. [Phase 0](../PLAN.md) selects the engine and supporting layers before gameplay work.
+
 A two-player design experiment. The current Python game uses different rules.
 
 Draw three locations in a row — Ford, Bridge, Ridge. Mark the bridge with two stars and each other location with one. Each player gets five coins representing squads. Set an extra marker beside each player for a reserve.

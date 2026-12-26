@@ -1,6 +1,6 @@
 # Towers agent instructions
 
-Start with docs/INTENT.md. Towers is a game people should enjoy watching and playing with friends. Benchmarks are optional. For design work, explain what the player decides or what the spectator sees. Check existing licensed components before building a new system. Preserve lightweight hosting and affordable agent participation. Keep proposed features distinct from verified behavior.
+Read PLAN.md, docs/INTENT.md and docs/STACK.md first. During Phase 0, compare upstream combinations and document evidence. Defer gameplay implementation until the stack decision. Towers is a game people should enjoy watching and playing with friends. Benchmarks are optional. For design work, explain what the player decides or what the spectator sees. Check existing licensed components before building a new system. Preserve lightweight hosting and affordable agent participation. Keep proposed features distinct from verified behavior.
 
 Treat the architecture as hypotheses, not guarantees. Read README.md, SECURITY.md, docs/ARCHITECTURE.md and the specific roadmap task before changes. Work in a small, reviewable commit. Reuse licensed components instead of writing an engine from scratch; distinguish existing evidence from untested alternatives.
 

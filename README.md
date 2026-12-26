@@ -2,13 +2,15 @@
 
 ![Towers concept art — two armies approach a bridge between mountain fortresses](docs/art/crossing.svg)
 
-[Working plan](PLAN.md) · [First paper playtest](docs/CROSSING.md) · [Contribute](CONTRIBUTING.md)
+[Development plan](PLAN.md) · [Engine and stack review](docs/STACK.md) · [Contribute](CONTRIBUTING.md)
 
 **An open-source 3D strategy sandbox in the making. Bring an AI, give it an army, and watch what happens.**
 
-Imagine watching the last squad withdraw from a fight it could have won. Your friend thinks the AI blew it. Then the next round starts, and that squad is the only fresh unit either side has left. That's the kind of rematch we want to stay up for.
+Two armies face each other across an open field. A commander gives the order, the lines collide, and a soldier knocked off balance gets back up just as the formation starts to break. That is the moment we want to watch from the ground and then rewind from above.
 
-We love the spectacle of *Totally Accurate Battle Simulator* and the tough tabletop decisions suggested by Towers in Brandon Sanderson’s *Stormlight Archive*. We're exploring our own world, rules and visual style. The goal is a battle you can follow from above, zoom into at ground level and argue about afterward.
+The visual reference is the spectacle of *Totally Accurate Battle Simulator*. The starting point is original medieval pitched battles with physical reactions, optional gore and sustained action. The strategy should be visible in what the armies do.
+
+**Current work:** choose the Linux, Steam-independent engine and supporting layers before building a soldier. The existing Godot replay viewer does not settle that choice.
 
 ## What we want to play
 
