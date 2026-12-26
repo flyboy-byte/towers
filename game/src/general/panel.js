@@ -37,6 +37,14 @@ export function attachGenerals(world, plans, { api = null, onEnd = null } = {}) 
     return map;
   });
   const news = [[], []];
+  // the few moments a newcomer needs to follow why it ended this way
+  const turns = [], noted = new Set();
+  const turn = (team, key, text) => {
+    if (noted.has(key)) return;
+    noted.add(key);
+    const t = Math.floor(world.elapsed());
+    turns.push([`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}  ${text}`, COLORS[team]]);
+  };
   // a captain's wing is where the company deployed, not where it has wandered since
   const wings = new Map(world.regs.map((r) => {
     const x = r.ax * (r.team === 0 ? 1 : -1);
@@ -59,6 +67,10 @@ export function attachGenerals(world, plans, { api = null, onEnd = null } = {}) 
   world.on((type, data) => {
     if (!WHY[type]) return;
     const reg = type === 'standardlost' ? data : data.reg;
+    const side = reg?.team ?? data.team;
+    const whose = ['French', 'Imperial'][side];
+    if (type === 'generaldeath') turn(side, 'general' + side, `The ${whose} general is killed`);
+    else if (type === 'officerdeath') turn(side, 'officer' + side, `A ${whose} wing commander falls`);
     if (reg) cause.set(reg, { why: WHY[type], at: world.time });
   });
 
@@ -69,6 +81,7 @@ export function attachGenerals(world, plans, { api = null, onEnd = null } = {}) 
     generals.forEach((g, team) => {
       if (!g) return;
       for (const rule of g.update()) {
+        g.last = rule.say;
         const row = rows[team].get(rule);
         row.textContent = `✓ ${rule.say}`;
         row.style.opacity = 1;
@@ -102,6 +115,10 @@ export function attachGenerals(world, plans, { api = null, onEnd = null } = {}) 
       if (m !== before && r.alive) {
         const c = cause.get(r);
         const why = c && world.time - c.at < 20 ? c.why : r.fleeFrac > 0.15 ? 'men are running' : 'they are losing the fight';
+        if (m === 'breaking' && r.initial >= 5) {
+          const order = generals[r.team] && generals[r.team].last;
+          turn(r.team, 'break' + r.team, `First ${['French', 'Imperial'][r.team]} company runs: ${r.name}, ${why}${order ? ` (last order: “${order}”)` : ''}`);
+        }
         if (m !== 'steady') caption(r.team, `${r.name} ${m === 'breaking' ? 'break' : 'waver'}: ${why}`);
         else if (before === 'breaking') caption(r.team, `${r.name} rally`);
         last.set(r, m);
@@ -117,6 +134,7 @@ export function attachGenerals(world, plans, { api = null, onEnd = null } = {}) 
       const title = `${generals[win]?.plan.general || names[win]} wins, ${Math.max(a, b)} men to ${Math.min(a, b)}`;
       const lines = generals.flatMap((g, t) => (g && g.plan.expects ? [[`${g.plan.general} expected: ${g.plan.expects} ${t === win ? '✓ won' : '✗ lost'}`, COLORS[t]]] : []));
       caption(win, `VERDICT: ${title}.`);
+      if (turns.length) lines.push(['What decided it', '#eee'], ...turns.slice(0, 6));
       if (api) api('phase', { phase: 'over' }).catch(() => {});
       if (onEnd) onEnd({ title, lines });
     }
