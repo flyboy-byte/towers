@@ -37,3 +37,14 @@ The simulator has no fog of war. Soldiers only limit how far they look, scaled b
 ## The reason that would make us abandon this
 
 The browser runs the simulation and draws from its live objects (`main.js`). A player watching that way holds the whole truth. Fair remote play needs the host to run the only simulation and send the screen an approved view. If the renderer can't draw from such a view without a rewrite, keep matches host-screen only or reopen the choice. That is the next thing to read, and it matters more than the order fixes.
+
+## Addendum: can the screen draw from an approved view?
+
+READ and INFERRED by a Sonnet agent at `e3ee9c5`; nothing run. **Medium work for a field battle, not a rewrite.**
+
+- The renderer, minimap, sound and camera read live sim objects (`render/bodies.js:556-665`, `ui/minimap.js:66`, `audio/sound.js:163-190`, `camera/camera.js:202-313`), and the panels show enemy morale and orders (`main.js:636-718`).
+- Route: keep `bodies.js` and fill never-stepped stand-in soldiers from host snapshots. Roughly 400-600 new lines and 100 changed. Effects such as blood must be sent as events.
+- Size by arithmetic: about 6 kB per snapshot at 500 soldiers, about 63 kB/s per player at 10 a second.
+- Use a different cosmetic seed on the client, or it can derive hidden enemy details.
+- Strongest doubt: animation depends on a lot of changing sim state, so sampled snapshots may smear attacks and deaths.
+- Cheaper fallback: players get a top-down map of what they may see, and 3D stays on the host screen or after the match.
