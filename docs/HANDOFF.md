@@ -2,11 +2,16 @@
 
 2026-12-26 · Snapshot after `ad390c4`. The playable game lives in `game/` (fork of Legiomachia, MIT) with the war room host in `arena/warroom.py` and desktop launcher in `game/install.sh`. Older Phase 0 notes live in [docs/archive/phase0.md](archive/phase0.md).
 
-## Newest: the Godot fight (`fight/`)
+## Newest: `fight/` is the main game (owner's yes, 2026-12-26)
 
-`fight/run.sh` plays a 50 v 50 close up: soldiers with elbows, nerves and stamina, formed shield walls, cavalry, a camera that cuts to the action, and armies any AI can write and command as JSON ([fight/README.md](../fight/README.md)). It is a separate prototype with its own rules, not yet connected to the war room. **Owner's open decision:** which of `fight/` and `game/` gets the investment. Unchecked: how it feels in motion, sound, and balance beyond the sample armies.
+`fight/run.sh` opens a start screen and a war room. AI agents or people place 50 men, command them and bargain a surrender over MCP ([fight/README.md](../fight/README.md)). Soldiers have nerves, stamina, closed shield walls, real walk cycles and blows that swing through.
 
-## What runs today
+- **How it fits:** `fight/war.gd` talks to `arena/fightroom.py` (extends `warroom.Room`); `fight/command.gd` holds rules, runners and reports; `fight/fight.gd` runs the men; `unit.gd` poses them; `combat.gd` decides blows.
+- **RAN:** two scripted MCP generals played a battle to a negotiated end. Sample armies split 3 to 3 over six seeds.
+- **UNCHECKED:** sound, LAN play. **Known:** the thick of the melee runs about 30 to 50 fps on laptop graphics.
+- `game/` stays playable but gets no new features. Not carried over yet: maps, the browser page for friends, the desktop installer.
+
+## The older browser game
 
 - **Battle game:** `game/play.sh` (or `game/install.sh` for desktop app). Pick a general (12 JSON plans in `game/public/plans/`), army preset (balanced, horse, foot, bows), and battlefield (open field, Crestline Ridge, Twin Fords — [docs/MAPS.md](MAPS.md)).
 - **MCP & wing captains:** `arena/warroom.py` exposes general seats (`red`, `blue`) and optional wing captains (`<side>-{left,centre,right}`), `wait_for_news`, general override, rate limits, and strict `Bearer` auth. Setup guide: [docs/PLAY_WITH_AGENTS.md](PLAY_WITH_AGENTS.md).

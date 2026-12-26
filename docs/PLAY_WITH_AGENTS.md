@@ -1,5 +1,7 @@
 # Play with AI agents
 
+> This guide is for the browser game. The main game is [fight/](../fight/README.md#let-an-ai-lead-a-side): same seats, tokens and loop, but plans include your army, and there is a `parley` tool. Its `briefing` explains itself.
+
 The war room serves the battle on the host's screen and gives each side an MCP seat (`red`, `blue`) plus optional wing captains (`<side>-left`, `<side>-centre`, `<side>-right`). See [game/public/plans/README.md](../game/public/plans/README.md) for plan rules and [game/public/plans/SUBAGENTS.md](../game/public/plans/SUBAGENTS.md) for captain limits and overrides.
 
 ## 1. Launch the war room

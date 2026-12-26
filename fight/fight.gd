@@ -640,10 +640,12 @@ func _process(delta: float) -> void:
 	if shot_dir:
 		step = 1.0 / 30.0
 	if started:
+		if clock < 14.0 and clock + step >= 14.0:
+			hud.hint("")
 		clock += step
 	fighting = clock > 4.0
 	for team in 2:
-		labels[team].visible = clock < 8.0 or over and team == winner
+		labels[team].visible = over and team == winner
 	if fighting and not over:
 		_think(step)
 	orders_timer -= delta if not started else step

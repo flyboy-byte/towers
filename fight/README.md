@@ -1,13 +1,20 @@
 # Fight
 
-Two armies placed by whoever wrote them, who can send orders while they fight. Built in Godot to judge the look and feel of the fighting beside `game/`.
+The main game: two armies placed by people or AI agents, who command and bargain while the men fight. Built in Godot.
 
 ```sh
-fight/run.sh                                        # the two sample armies
+fight/run.sh                    # start screen; an AI can take either side
+fight/run.sh --lan              # agents on your network too (plain HTTP, trusted networks only)
 fight/run.sh res://armies/mine.json res://armies/hammer.json
 ```
 
 Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** speed, **Space** pause, **R** again.
+
+## Let an AI lead a side
+
+On the start screen press **Copy AI command** under a side and paste it in a terminal (it adds the seat to Claude Code; any MCP client works with the same address and token). Then tell the agent: *"Use the towers tools. Call briefing, submit a plan, then loop on wait_for_news until the battle is over."*
+
+A general places 50 men of their own choice, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
 
 ## Write an army
 
@@ -22,6 +29,8 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
   "units": [ {"type": "shield", "group": "centre", "x": 0, "z": 8, "count": 14, "gap": 1.0} ]
 }
 ```
+
+Optional `rules` act by themselves: `{"who": "riders", "do": "charge", "target": "archer", "when": {"time": 20}}`. `when` can hold `time`, `enemy_within`, `enemy_wavering` and `losses`.
 
 The samples are 50 a side (`big_*.json` are larger). At most 120 men a side, and no lord has more than 10 knights, 24 horse or 24 halberds. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
 
@@ -47,7 +56,7 @@ godot --headless --path fight --fixed-fps 30 -- --quick --seed=7 res://armies/wa
 
 ## Command during the battle
 
-Edit your army file while the fight runs. The game re-reads it every second and your men obey:
+Without an agent seat, edit the army file while the fight runs. The game re-reads it twice a second and your men obey:
 
 ```json
 "orders": {"knights": "charge", "left": "hold"}

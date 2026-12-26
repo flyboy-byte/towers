@@ -18,7 +18,7 @@ Stated by the owner. It outranks the proposals further down.
 - **Multi-agent play.** See [the proposal](MULTI_AGENT.md).
 - **Believable minds.** No massive intelligence gaps between commanders or soldiers, and no unreasonably unmotivated or over-motivated soldiers.
 - **Soldiers act on their own whenever it is sensible,** all through the battle, not only when losing: shields up under arrows, brace for a charge, close gaps, help the wounded, take cover, fall back and regroup. The owner called this perfect. Orders give intent; the men handle the how (ideas from Defilade, see [FEELINGS.md](FEELINGS.md)).
-- Knowing when to quit is also a strategic choice: a losing general can withdraw, offer terms or surrender. The owner would love generals that are losing to negotiate with the other agent. Proposed (Claude), not built: short on-screen messages that change nothing by themselves, plus fixed offer/accept/refuse actions that do; the fighting continues while they talk; enemy words reach an agent labelled as enemy talk, never as instructions.
+- Knowing when to quit is also a strategic choice: a losing general can withdraw, offer terms or surrender. The owner would love generals that are losing to negotiate with the other agent. Built in `fight/` on 2026-12-26: short on-screen messages that change nothing by themselves, plus fixed offer/accept/refuse actions that do; the fighting continues while they talk; enemy words reach an agent labelled as enemy talk, never as instructions.
 - Judge by reasoning more than long test runs. No scripts written only to prove a point.
 
 Still open: where the key decisions happen, and physics chaos versus gritty war.

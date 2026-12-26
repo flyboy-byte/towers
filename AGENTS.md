@@ -2,7 +2,7 @@
 
 Start at [the roadmap](docs/ROADMAP.md#foundation-queue), [current handoff](docs/HANDOFF.md), and [contribution workflow](CONTRIBUTING.md#evidence-workflow). If given a task ID or file ownership list, stay inside it.
 
-The owner lifted the Phase 0 no-gameplay gate on **2026-12-26**. The playable game lives in `game/` (fork of Legiomachia `e3ee9c5`, MIT) with a desktop installer (`game/install.sh`) and LAN/MCP war room in `arena/warroom.py`. See [PLAY_WITH_AGENTS.md](docs/PLAY_WITH_AGENTS.md), [MAPS.md](docs/MAPS.md), and [GRID_ARENA.md](docs/GRID_ARENA.md). Earlier Phase 0 rules live in [docs/archive/phase0.md](docs/archive/phase0.md).
+The owner lifted the Phase 0 no-gameplay gate on **2026-12-26**. The main game is the Godot fight in `fight/` ([README](fight/README.md)), with its war room in `arena/fightroom.py`. The older browser game lives in `game/` (fork of Legiomachia `e3ee9c5`, MIT) with a desktop installer (`game/install.sh`) and LAN/MCP war room in `arena/warroom.py`. See [PLAY_WITH_AGENTS.md](docs/PLAY_WITH_AGENTS.md), [MAPS.md](docs/MAPS.md), and [GRID_ARENA.md](docs/GRID_ARENA.md). Earlier Phase 0 rules live in [docs/archive/phase0.md](docs/archive/phase0.md).
 
 ## Priorities
 

@@ -1,6 +1,6 @@
 # Towers roadmap
 
-[PLAN.md](../PLAN.md) sets the tracks and direction. The owner lifted the Phase 0 no-gameplay gate on **2026-12-26**. Earlier Phase 0 queues live in [docs/archive/phase0.md](archive/phase0.md).
+[PLAN.md](../PLAN.md) sets the direction: `fight/` is the main game now. The queue below is about the older browser game and is parked. The owner lifted the Phase 0 no-gameplay gate on **2026-12-26**. Earlier Phase 0 queues live in [docs/archive/phase0.md](archive/phase0.md).
 
 ## Shipped in playable (`game/` + `arena/warroom.py`)
 
