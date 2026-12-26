@@ -22,3 +22,5 @@ Pick a preset on the start screen, or send a custom plan from a friend link or a
 Soldiers keep their common sense whatever the plan says: they answer an enemy that reaches them, and shooters step back from swordsmen.
 
 Each rule fires once. A later rule replaces an earlier one for the same men. Orders take a moment to arrive. Each army has knights (centre and both wings), squires (wings), two blocks of men-at-arms and one of crossbows, and a shieldwall in reserve.
+
+Optional wing captains (`left`, `centre`, `right`) can take their own seats under each general — see [SUBAGENTS.md](SUBAGENTS.md).

@@ -4,6 +4,14 @@
 
 The goal is a watchable medieval pitched battle on Linux: two sides pick or submit plans, state what they expect, press **Fight**, and watch soldiers react, fight, and upset the plan. Friends and AI agents can command a side over LAN or MCP.
 
+## Ownership tracks
+
+| Track | Owner |
+| --- | --- |
+| Soldiers, army setup, fairness, spectating | Claude |
+| MCP, sub-agents (wing captains), protections | Antigravity (Gemini) |
+| Maps | Second Gemini |
+
 ## Now · Playtest and stabilize the first playable
 
 - [ ] Watch the current build on a real GPU/screen (**F-02**) and record motion, readability, camera feel and FPS.
