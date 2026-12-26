@@ -1,5 +1,6 @@
 # Foundation review · no engine selected
 
+**Current starting point:** [Source-level comparison](FOUNDATIONS.md) and [stock demo evaluation](EVALUATION.md). Legiomachia is the first complete simulator to evaluate. No engine is selected.
 **Decision question:** Which existing Linux stack gives Towers convincing individual physical interactions and sustained army-scale play with the least new code to maintain?
 
 ## What counts as a candidate
@@ -17,9 +18,9 @@ These are upstream leads from documentation, not local performance results. No c
 | Existing medieval RTS | [0 A.D. Linux builds](https://play0ad.com/download/), [Millennium A.D.](https://github.com/0ADMods/millenniumad), [external stepping example](https://github.com/0xrushi/openenv-0ad-bridge) | Can the exact mod and game versions run together and expose live physical reactions without replacing combat? The bridge describes omniscient state. |
 | Existing large-army RTS engine | [Recoil](https://recoilengine.org/) and [headless runner](https://recoilengine.org/docs/guides/getting-started/headless-and-dedicated/) | Is there a compatible, reusable humanoid melee project? Large unit support alone leaves the hardest animation work open. |
 | Modular 3D stack | [Godot for Linux](https://godotengine.org/download/linux/), [Jolt](https://docs.godotengine.org/en/stable/tutorials/physics/using_jolt_physics.html), [active ragdoll candidate](https://github.com/DanilKhmyrov/godot-active-ragdoll), [RTS starter](https://godotengine.org/asset-library/asset/5562) | Can the controller, imported rig and movement systems share one authority? An active ragdoll demo proves little about crowded melee. Confirm plugin versions, license files and performance. |
-| Complete battle simulator search | Search upstream games and mods for a closer physical melee implementation, including projects distributed through Steam with independently available builds | Does a clean Linux machine run the required game data without an account? Record excluded projects and exact reasons, including any missing license. |
+| [Legiomachia](FOUNDATIONS.md) and further simulator search | Search upstream games and mods for a closer physical melee implementation, including projects distributed through Steam with independently available builds | Does a clean Linux machine run the required game data without an account? Record excluded projects and exact reasons, including any missing license. |
 
-**Working hypothesis.** Godot plus Jolt is the strongest lead for individual motion. Pyrogenesis is the comparison for how much gameplay we can inherit. Recoil is the comparison for scale. A reusable battle simulator that passes all gates could outrank all three. The existing Godot viewer is disposable.
+**Working hypothesis.** Legiomachia leads on integrated reuse. Godot plus Jolt is the comparison for individual motion. Pyrogenesis is the comparison for how much gameplay we can inherit. Recoil is the comparison for scale. A reusable battle simulator that passes all gates could outrank all three. The existing Godot viewer is disposable.
 
 ## Layer ownership worksheet
 

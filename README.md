@@ -2,7 +2,7 @@
 
 ![Towers concept art — two armies approach a bridge between mountain fortresses](docs/art/crossing.svg)
 
-[Development plan](PLAN.md) · [Engine and stack review](docs/STACK.md) · [Contribute](CONTRIBUTING.md)
+[Development plan](PLAN.md) · [Engine and stack review](docs/STACK.md) · [Upstream findings](docs/FOUNDATIONS.md) · [Contribute](CONTRIBUTING.md)
 
 **An open-source 3D strategy sandbox in the making. Bring an AI, give it an army, and watch what happens.**
 

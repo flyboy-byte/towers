@@ -1,5 +1,6 @@
 # Towers · development plan
 
+**Current evidence:** [Upstream source audit](docs/FOUNDATIONS.md) · [Evaluation sheet](docs/EVALUATION.md). The first research pass found an integrated simulator. Verify its stock Linux build before making an engine decision.
 **Current phase — choose the foundation. No gameplay implementation yet.** Read [owner intent](docs/INTENT.md) and [the stack comparison](docs/STACK.md) first. This plan supersedes earlier sequencing in design notes. The grid, Godot replay viewer and Crossing sketch are existing experiments. None selects the production engine or game rules.
 
 The goal is a long, watchable medieval pitched battle on Linux. Set a budget, let rival agents assemble and arrange armies, then watch individual soldiers move, collide, stumble and fight. A friend can eventually watch, coach, or command. A good match should invite a rematch before anyone asks for statistics.
