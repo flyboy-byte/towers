@@ -67,8 +67,6 @@ func stain(at: Vector3, r: float) -> void:
 			var dist := radius * randf_range(0.62, 1.28)
 			var sat_at := Vector3(at.x + cos(ang) * dist, at.y, at.z + sin(ang) * dist)
 			_place_stain(sat_at, radius * randf_range(0.24, 0.44), true)
-	if radius >= 0.52:
-		sound("death", at)
 
 func burst(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: float) -> void:
 	var count := clampi(n, 1, 24)
@@ -76,10 +74,8 @@ func burst(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: floa
 	var is_spark := color.r > 0.75 and color.g > 0.65 and color.b < 0.7
 	var base_dir := dir.normalized() if dir.length_squared() > 0.0001 else Vector3.UP
 	if is_blood:
-		sound("hit", at)
 		_spawn_blood_spray(at, base_dir, count, color, v, size)
 	elif is_spark:
-		sound("clang", at)
 		_spawn_sparks(at, base_dir, count, color, v, size)
 	else:
 		_spawn_blood_spray(at, base_dir, count, color, v, size)
