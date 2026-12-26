@@ -10,6 +10,7 @@
     {"type": "halberd", "x": -10, "z": 10, "count": 3, "group": "left"},
     {"type": "halberd", "x": 10, "z": 10, "count": 3, "group": "right"},
     {"type": "sword", "x": -12, "z": 9, "count": 6, "group": "left"},
-    {"type": "sword", "x": 12, "z": 9, "count": 6, "group": "right"}
+    {"type": "sword", "x": 12, "z": 9, "count": 6, "group": "right"},
+    {"type": "horse", "group": "riders", "x": 22, "z": 11, "count": 8, "gap": 1.9}
   ]
 }

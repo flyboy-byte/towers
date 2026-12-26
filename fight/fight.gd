@@ -3,7 +3,7 @@ extends Node3D
 # they fight (edit the file); otherwise every man decides for himself.
 
 const MAX_MEN := 120        # per side, for frame rate
-const HALF := 24.0          # half width of the field
+const HALF := 30.0          # half width of the field
 
 var men: Array[Unit] = []
 var armies: Array = []
@@ -79,8 +79,9 @@ func _deploy(team: int, army: Dictionary) -> void:
 			u.build(team, e.type)
 			u.group = str(e.get("group", "main")).left(16)
 			var x := clampf(float(e.get("x", 0.0)) + (i - (many - 1) / 2.0) * gap, -HALF, HALF)
-			var z := clampf(float(e.get("z", 8.0)), 3.0, 20.0)
+			var z := clampf(float(e.get("z", 8.0)), 3.0, 28.0)
 			u.position = Vector3(x * -side + randf_range(-0.08, 0.08), 0, side * z + randf_range(-0.08, 0.08))
+			u.position.y = ground(u.position.x, u.position.z)
 			u.rotation.y = 0.0 if team == 0 else PI
 			men.append(u)
 	var name := str(army.get("commander", "Unnamed")).left(40)
@@ -93,7 +94,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.modulate = Unit.TEAM[team].lightened(0.55)
-	tag.position = Vector3(0, 4.2, side * 11.0)
+	tag.position = Vector3(0, ground(0, side * 11.0) + 4.6, side * 11.0)
 	add_child(tag)
 	labels.append(tag)
 
@@ -160,41 +161,116 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
 
-	_slab(Vector3(300, 0.1, 300), Vector3(0, -0.12, 0), Color(0.46, 0.54, 0.30))
-	_slab(Vector3(HALF * 2 + 6, 0.12, 46), Vector3(0, -0.06, 0), Color(0.62, 0.52, 0.34))
-	for i in 700:
-		var p := Vector3(randf_range(-HALF - 2, HALF + 2), 0.0, randf_range(-21, 21))
-		_slab(Vector3(randf_range(0.06, 0.2), 0.03, randf_range(0.06, 0.2)), p, Color(0.50, 0.42, 0.27)).rotation.y = randf() * TAU
-	# a palisade behind each end of the line, pines and boulders beyond
-	for x in range(-int(HALF) - 4, int(HALF) + 5):
-		for z in [-23.5, 23.5]:
-			if absi(x) % 9 > 2:
-				var post := Unit.part(self, Unit.cyl(0.0, 0.22, 0.5, 6), Vector3(x, 1.45, z), Color(0.45, 0.32, 0.18))
-				Unit.part(self, Unit.cyl(0.2, 0.22, 1.2, 6), Vector3(x, 0.6, z), Color(0.40, 0.28, 0.16))
-				post.rotation.y = x
-	for i in 130:
-		var side := -1.0 if i % 2 else 1.0
-		var p := Vector3(side * randf_range(HALF + 6, HALF + 40), 0, randf_range(-55, 55))
-		var h := randf_range(2.5, 5.5)
-		var green := Color(0.22, 0.36, 0.24).lightened(randf_range(-0.05, 0.12))
-		Unit.part(self, Unit.cyl(0.12, 0.16, 0.9, 5), p + Vector3(0, 0.45, 0), Color(0.3, 0.2, 0.12))
-		for tier in 3:
-			var r := h * (0.34 - tier * 0.07)
-			Unit.part(self, Unit.cyl(0.0, snappedf(r, 0.1), snappedf(h * 0.42, 0.1), 6), p + Vector3(0, 1.1 + tier * h * 0.22, 0), green)
-	for i in 40:
+	_land_and_fields()
+	for i in 1100:
+		var p := Vector3(randf_range(-110, 110), 0, randf_range(-110, 110))
+		# woods thicken away from the fighting ground
+		if absf(p.x) < HALF + 5 and absf(p.z) < 32 or absf(p.x - road_x(p.z)) < 3.0:
+			continue
+		if copse.get_noise_2d(p.x, p.z) < 0.08 and randf() < 0.93:
+			continue
+		_tree(Vector3(p.x, ground(p.x, p.z), p.z))
+	for i in 90:
+		var p := Vector3(randf_range(-HALF - 14, HALF + 14), 0, randf_range(-38, 38))
+		p.y = ground(p.x, p.z) + 0.05
 		var rock := SphereMesh.new()
 		rock.radial_segments = 6
 		rock.rings = 3
-		var p := Vector3((HALF + randf_range(3, 9)) * (-1.0 if i % 2 else 1.0), 0.1, randf_range(-30, 30))
-		var r := Unit.part(self, rock, p, Color(0.56, 0.55, 0.50))
-		r.scale = Vector3.ONE * randf_range(0.3, 1.3)
+		var r := Unit.part(self, rock, p, Color(0.50, 0.49, 0.45))
+		r.scale = Vector3.ONE * (randf_range(0.08, 0.3) if absf(p.x) < HALF else randf_range(0.3, 1.1))
 		r.rotation = Vector3(randf(), randf() * TAU, randf())
+	for i in 22:
+		var angle := i / 22.0 * TAU + randf() * 0.2
+		var h := randf_range(28, 60)
+		var at := Vector3(cos(angle), 0, sin(angle)) * randf_range(170, 210)
+		Unit.part(self, Unit.cyl(0.0, snappedf(h * randf_range(1.1, 1.8), 1.0), snappedf(h, 1.0), 6), at + Vector3(0, h * 0.4, 0), Color(0.36, 0.43, 0.48)).rotation.y = randf() * TAU
 	blood = StandardMaterial3D.new()
 	blood.albedo_color = Color(0.45, 0.03, 0.03)
 	blood.roughness = 0.35
 
-func _slab(size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
-	return Unit.part(self, Unit.box(snappedf(size.x, 0.02), snappedf(size.y, 0.02), snappedf(size.z, 0.02)), at, color)
+static var hills: FastNoiseLite
+static var copse: FastNoiseLite
+
+static func road_x(z: float) -> float:
+	return -7.0 + sin(z * 0.055) * 9.0
+
+# gentle under the armies, bigger further out
+static func ground(x: float, z: float) -> float:
+	var far := clampf((Vector2(x * 0.8, z).length() - 25.0) / 50.0, 0.0, 1.0)
+	return hills.get_noise_2d(x, z) * (2.2 + far * 9.0)
+
+func _land_and_fields() -> void:
+	hills = FastNoiseLite.new()
+	hills.seed = randi()
+	hills.frequency = 0.018
+	copse = FastNoiseLite.new()
+	copse.seed = randi()
+	copse.frequency = 0.035
+	var patch := FastNoiseLite.new()
+	patch.seed = randi()
+	patch.noise_type = FastNoiseLite.TYPE_CELLULAR
+	patch.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
+	patch.frequency = 0.035
+	var grain := FastNoiseLite.new()
+	grain.frequency = 0.25
+	var fields := [Color(0.20, 0.31, 0.10), Color(0.25, 0.37, 0.12), Color(0.33, 0.40, 0.14), Color(0.52, 0.45, 0.17), Color(0.30, 0.24, 0.13)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)          # flat facets
+	var cells := 150
+	var size := 2.0
+	for i in cells:
+		for j in cells:
+			var x0 := (i - cells / 2) * size
+			var z0 := (j - cells / 2) * size
+			var cx := x0 + size / 2
+			var cz := z0 + size / 2
+			var c: Color = fields[clampi(int((patch.get_noise_2d(cx, cz) + 1.0) * 2.5), 0, 4)]
+			c = c.lightened(grain.get_noise_2d(cx, cz) * 0.08)
+			var road := absf(cx - road_x(cz))
+			if road < 2.0:
+				c = Color(0.45, 0.33, 0.20).lightened(grain.get_noise_2d(cz, cx) * 0.1)
+			st.set_color(c)
+			for p in [[x0, z0], [x0 + size, z0], [x0, z0 + size], [x0 + size, z0], [x0 + size, z0 + size], [x0, z0 + size]]:
+				st.add_vertex(Vector3(p[0], ground(p[0], p[1]), p[1]))
+	st.generate_normals()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 1.0
+	var land := MeshInstance3D.new()
+	land.mesh = st.commit()
+	land.material_override = m
+	add_child(land)
+	var blade := PrismMesh.new()
+	blade.size = Vector3(0.18, 0.16, 0.01)
+	var grass := Unit.mat(Color(0.24, 0.34, 0.11))
+	blade.material = grass
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = blade
+	mm.instance_count = 7000
+	for i in mm.instance_count:
+		var p := Vector3(randf_range(-HALF - 10, HALF + 10), 0, randf_range(-36, 36))
+		p.y = ground(p.x, p.z) + 0.05 if absf(p.x - road_x(p.z)) > 2.4 else -20.0
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * randf_range(0.6, 1.5)), p))
+	var tufts := MultiMeshInstance3D.new()
+	tufts.multimesh = mm
+	add_child(tufts)
+
+func _tree(p: Vector3) -> void:
+	var h: float = snappedf(randf_range(2.5, 5.5), 0.5)
+	Unit.part(self, Unit.cyl(0.12, 0.18, 1.2, 5), p + Vector3(0, 0.5, 0), Color(0.28, 0.19, 0.11))
+	var green: Color = [Color(0.14, 0.27, 0.15), Color(0.19, 0.33, 0.14), Color(0.27, 0.38, 0.13), Color(0.45, 0.33, 0.10)].pick_random()
+	if randf() < 0.6:
+		for tier in 3:
+			Unit.part(self, Unit.cyl(0.0, snappedf(h * (0.34 - tier * 0.07), 0.1), snappedf(h * 0.42, 0.1), 6), p + Vector3(0, 1.1 + tier * h * 0.22, 0), green)
+	else:
+		var crown := SphereMesh.new()
+		crown.radial_segments = 6
+		crown.rings = 3
+		var c := Unit.part(self, crown, p + Vector3(0, 1.0 + h * 0.3, 0), green)
+		c.scale = Vector3(h * 0.6, h * 0.7, h * 0.6)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -276,7 +352,7 @@ func _decide(u: Unit) -> void:
 		return
 	if u.state == "waver" and u.timer > 0.0:
 		return
-	if u.order == "fall_back" and absf(u.position.z) < 18.0:
+	if u.order == "fall_back" and absf(u.position.z) < 26.0:
 		u.state = "back"
 		return
 	if u.kind == "archer":
@@ -299,6 +375,8 @@ func _decide(u: Unit) -> void:
 
 # a friend already fills the space ahead: stand ready behind him
 func _blocked(u: Unit, e: Unit) -> bool:
+	if u.mounted:
+		return false
 	if u.kind == "pike" and u.position.distance_to(e.position) <= u.k.reach + 0.4:
 		return false
 	var dir := (e.position - u.position).normalized()
@@ -328,10 +406,12 @@ func _act(u: Unit, delta: float) -> void:
 			if has:
 				u.face(e.position, delta, 5.0)
 				var d := u.position.distance_to(e.position)
-				var rush := (d < 7.0 or u.order == "charge") and u.stamina > 0.3 and u.kind not in ["shield", "pike"]
+				var rush := (d < (30.0 if u.mounted else 7.0) or u.order == "charge") and u.stamina > 0.3 and u.kind not in ["shield", "pike"]
 				var v: float = u.k.speed * fresh * (1.7 if rush else 1.0)
 				u.position += (e.position - u.position).normalized() * v * delta
 				u.moving = v / 1.5
+				if u.mounted and rush:
+					u.run_up += delta
 				if rush:
 					u.stamina = maxf(0.0, u.stamina - 0.03 * delta)
 		"duel", "laststand":
@@ -372,7 +452,7 @@ func _act(u: Unit, delta: float) -> void:
 			u.position += away * 2.8 * fresh * delta
 			u.moving = 1.8
 			u.stamina = maxf(0.0, u.stamina - 0.03 * delta)
-			if absf(u.position.z) > 21.5:
+			if absf(u.position.z) > 29.0:
 				u.visible = false
 				u.state = "gone"
 		"down":
@@ -400,7 +480,7 @@ func _attack(u: Unit) -> void:
 		add_child(a)
 		var from := u.position + Vector3(0, 1.6, 0)
 		var spread := u.position.distance_to(e.position) * 0.04
-		var to := e.position + Vector3(randf_range(-spread, spread), 1.0, randf_range(-spread, spread))
+		var to := e.position + Vector3(randf_range(-spread, spread), 1.6 if e.mounted else 1.0, randf_range(-spread, spread))
 		arrows.append([a, from, to, -0.45, maxf(0.35, from.distance_to(to) / 26.0), randf_range(u.k.dmg[0], u.k.dmg[1]), e])
 		return
 	u.state = "strike" if u.state != "laststand" else "laststand"
@@ -412,6 +492,18 @@ func _land(u: Unit) -> void:
 	if u.kind == "archer" or v == null or not v.alive() or u.position.distance_to(v.position) > u.k.reach + 0.7:
 		return
 	var front := v.basis.z.normalized().dot((u.position - v.position).normalized()) > 0.2
+	var charge := u.mounted and u.run_up > 1.0
+	u.run_up = 0.0
+	if charge:
+		if v.kind == "pike" and front:
+			_wound(u, 170.0, (u.position - v.position).normalized(), v)
+			return
+		_wound(v, randf_range(60, 90), (v.position - u.position).normalized(), u)
+		if v.alive() and not v.mounted:
+			v.state = "down"
+			v.fall_dir = 1.0
+			v.timer = 2.4
+		return
 	var ready := v.state in ["duel", "strike", "wait", "hold", "waver", "laststand", "march"] and front
 	if ready and randf() < v.k.block * (0.7 + 0.3 * v.stamina) * (0.6 if u.kind == "halberd" else 1.0):
 		v.flinch = 0.2
@@ -424,7 +516,7 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit) -> void:
 	v.hp -= damage
 	v.flinch = 0.0
 	_burst(v.position + Vector3(0, 1.1, 0), away, 8, Color(0.55, 0.02, 0.02), 3.5, 0.03)
-	var push := 0.1 if v.kind == "knight" else (0.45 if by and by.kind in ["halberd", "knight"] else 0.18)
+	var push := 0.1 if v.kind == "knight" or v.mounted else (0.45 if by and by.kind in ["halberd", "knight"] else 0.18)
 	v.position += away * push
 	if randf() < 0.3:
 		_stain(v.position + away * randf_range(0.3, 0.9), randf_range(0.2, 0.45))
@@ -438,12 +530,13 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit) -> void:
 			var w: Node3D = v.weapon
 			var at := v.position + Vector3(randf_range(-0.7, 0.7), 0.04, randf_range(-0.7, 0.7))
 			w.reparent(self)
+			at.y = ground(at.x, at.z) + 0.04
 			create_tween().tween_property(w, "position", at, 0.45)
 			create_tween().tween_property(w, "rotation", Vector3(0, randf() * TAU, 0), 0.45)
 		for o in men:
 			if o.alive() and o.position.distance_to(v.position) < 5.0:
 				o.morale += (-0.1 if v.kind != "knight" else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
-	elif by and by.kind in ["halberd", "knight"] and randf() < 0.18 and v.kind != "knight" and v.state != "laststand":
+	elif by and by.kind in ["halberd", "knight"] and randf() < 0.18 and v.kind != "knight" and not v.mounted and v.state != "laststand":
 		v.state = "down"
 		v.fall_dir = 1.0
 		v.strike = -1.0
@@ -455,7 +548,7 @@ func _stain(at: Vector3, r: float) -> void:
 	m.material_override = blood
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
-	m.position = Vector3(at.x, 0.012 + randf() * 0.006, at.z)
+	m.position = Vector3(at.x, ground(at.x, at.z) + 0.05 + randf() * 0.01, at.z)
 	m.rotation.y = randf() * TAU
 	m.scale = Vector3(r * 0.3, 1, r * 0.2)
 	create_tween().tween_property(m, "scale", Vector3(r, 1, r * randf_range(0.6, 1.0)), 2.0)
@@ -500,7 +593,7 @@ func _fly(delta: float) -> void:
 		node.position = next
 		if t >= 1.0:
 			var v: Unit = a[6]
-			if v.alive() and v.position.distance_to(Vector3(to.x, 0, to.z)) < 0.55:
+			if v.alive() and Vector2(v.position.x - to.x, v.position.z - to.z).length() < (1.0 if v.mounted else 0.55):
 				var front := v.basis.z.dot(from - v.position) > 0
 				if v.shield_node and front and randf() < v.k.block:
 					v.flinch = 0.2
@@ -509,7 +602,7 @@ func _fly(delta: float) -> void:
 				node.queue_free()
 			else:
 				node.rotation.x = -1.0  # stuck in the ground
-				node.position.y = 0.2
+				node.position.y = ground(node.position.x, node.position.z) + 0.2
 				get_tree().create_timer(8.0).timeout.connect(node.queue_free)
 			arrows.remove_at(i)
 
@@ -525,9 +618,10 @@ func _separate() -> void:
 			var dx := a.position.x - b.position.x
 			var dz := a.position.z - b.position.z
 			var d2 := dx * dx + dz * dz
-			if d2 < 0.72 and d2 > 0.0001:
+			var room := 1.7 if a.mounted or b.mounted else 0.85
+			if d2 < room * room and d2 > 0.0001:
 				var d := sqrt(d2)
-				var push := Vector3(dx, 0, dz) / d * (0.85 - d) * 0.5
+				var push := Vector3(dx, 0, dz) / d * (room - d) * 0.5
 				a.position += push
 				b.position -= push
 
@@ -602,6 +696,8 @@ func _process(delta: float) -> void:
 				_act(u, step)
 			u.pose(step)
 		_separate()
+		for u in men:
+			u.position.y = ground(u.position.x, u.position.z)
 		_fly(step)
 	_camera(minf(delta, 0.05) if not shot_dir else step)
 	var up := [0, 0]

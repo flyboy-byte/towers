@@ -23,7 +23,7 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
 }
 ```
 
-At most 120 men a side. `x` runs along the line (-24 to 24, negative is your left), `z` is how far back from the middle (3 to 20). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
+At most 120 men a side. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
 
 | type | what it is |
 |---|---|
@@ -32,6 +32,7 @@ At most 120 men a side. `x` runs along the line (-24 to 24, negative is your lef
 | pike | very long reach, poor when crowded |
 | archer | shoots 38 m, fragile |
 | halberd | heavy blows that floor men and beat shields |
+| horse | fast, a charge floors men; dies on a braced pike line |
 | knight | armoured, very hard to kill, his fall shakes everyone near |
 
 ## Command during the battle

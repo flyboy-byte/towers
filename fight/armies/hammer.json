@@ -8,6 +8,7 @@
     {"type": "halberd", "x": 0, "z": 10, "count": 9, "gap": 1.5, "group": "knights"},
     {"type": "sword", "x": -9, "z": 9, "count": 14, "gap": 1.2, "group": "left"},
     {"type": "sword", "x": 9, "z": 9, "count": 14, "gap": 1.2, "group": "right"},
-    {"type": "archer", "x": 0, "z": 13, "count": 8, "gap": 2.5, "group": "archers"}
+    {"type": "archer", "x": 0, "z": 13, "count": 8, "gap": 2.5, "group": "archers"},
+    {"type": "horse", "group": "riders", "x": -21, "z": 9, "count": 12, "gap": 1.9}
   ]
 }
