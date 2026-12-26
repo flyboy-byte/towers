@@ -1,6 +1,8 @@
 import { buildSiege } from './stages/siege.js';
 import { buildHarbor } from './stages/harbor.js';
 import { buildMarsh, buildIce, buildFarmland, buildWallpass, buildCoastal, buildVillage, buildForest, buildRiver } from './stages/environment.js';
+import { DATA_MAPS, DATA_MAP_BY_ID } from './stages/maps.js';
+import { buildDataStage, evalDataHeight } from './stages/data-stage.js';
 // Battle stages: analytic terrain + a raster of man-made floors (walls, bridges,
 // ladders, pontoons...). Everything walkable is a single height field, so walls
 // are plateaus, ladders are steep ramps and a bridge is a causeway over water.
@@ -36,6 +38,10 @@ export const STAGE_FAMILY = {
   wallpass: 'siege',
   farmland: 'field',
 };
+for (const m of DATA_MAPS) {
+  STAGE_NAMES[m.id] = m.name;
+  STAGE_FAMILY[m.id] = m.family || 'field';
+}
 
 const PADDY_MUD = 0.45, RICE_PLOTS = [0x77572f, 0x5d7d33, 0x6d8a3c]; // tilled and crop colours of buildFarmland / buildSiege
 
@@ -71,6 +77,11 @@ export class Stage {
     this.villageSquare = null;  // village: the capture point
     this.galleys = null;        // naval: Kingdom war galleys [{x, z, heading, berthX}]
     this.rubble = null;         // landslide: the rockfall block, cleared by engineers
+    this.dataMap = null;        // compiled spec for data-driven maps (stages/maps.js)
+    this.bounds = null;         // optional playable bounds {x0, z0, x1, z1}
+    this.objective = null;      // optional objective metadata {x, z, r, label}
+    this.deploy = null;         // optional deploy boxes {team0, team1}
+    this.mapMeta = null;        // optional metadata from data-driven map registry
     this.version = 0;
     this.listeners = [];
   }
@@ -174,6 +185,7 @@ export class Stage {
     return h;
   }
   terrainExact(x, z) {
+    if (this.dataMap) return evalDataHeight(this, x, z);
     if (this.harbor) return this.harborHeight(x, z);
     if (this.coastal) return this.coastalHeight(x, z);
     if (this.wallpass) return this.wallpassHeight(x, z);
@@ -523,6 +535,8 @@ const HILLS = [[-100, -12, 21, 46], [96, 30, 18, 44], [0, 0, 5, 85]];
 export function buildStage(id, scale) {
   setSeed(4242);
   const st = new Stage(id, scale);
+  const dataDef = DATA_MAP_BY_ID[id];
+  if (dataDef) { buildDataStage(st, dataDef); return st; }
   if (st.kind === 'river') buildRiver(st);
   else if (st.kind === 'harbor') buildHarbor(st);
   else if (id === 'wallpass') buildWallpass(st);
