@@ -340,7 +340,9 @@ func dress(team_id: int, what: String) -> void:
 	elif what == "knight":
 		arm_kind = "longsword" if randf() < 0.7 else "mace"
 	var wv := randi() % 3
-	weapon = piece(arm_r, Vector3(0, -0.6, 0), made("weapon%s%s%d" % [arm_kind, what == "horse", wv], _weapon.bind(arm_kind, what == "horse", wv)))
+	weapon = joint(arm_r, Vector3(0, -0.6, 0))         # an archer's right hand holds nothing
+	if what != "archer":
+		piece(weapon, Vector3.ZERO, made("weapon%s%s%d" % [arm_kind, what == "horse", wv], _weapon.bind(arm_kind, what == "horse", wv)))
 
 	var shape := ""
 	if what == "shield":
@@ -664,9 +666,6 @@ static func _weapon(s: Sculpt, r: RandomNumberGenerator, kind: String, riding: b
 			s.cut([Vector2(1.38, 0.02), Vector2(1.68, 0.02), Vector2(1.78, 0.23), Vector2(1.64, 0.18), Vector2(1.45, 0.19), Vector2(1.31, 0.25)], 0.018, IRON, STEEL)
 			s.cut([Vector2(1.47, -0.02), Vector2(1.6, -0.02), Vector2(1.49, -0.17), Vector2(1.5, -0.07)], 0.018, IRON, STEEL)
 			s.tube([[Vector3(0, 0, 1.68), 0.028, 0.02], [Vector3(0, 0, 2.02), 0.002, 0.002]], IRON, STEEL, 4)
-		"archer":
-			# the arrow hand: a short sword hangs ready
-			s.tube([[Vector3(0, 0, -0.04), 0.006, 0.006], [Vector3(0, 0, 0.42), 0.006, 0.006]], wood, HIDE, 4)
 
 # ---------------------------------------------------------------- shields (face +z)
 static func _shield(s: Sculpt, r: RandomNumberGenerator, team: int, shape: String, style: int) -> void:
