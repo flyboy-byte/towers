@@ -40,6 +40,7 @@ GROUP_WINGS = {
     "infantry": {"centre"},
     "crossbows": {"centre"},
     "reserve": {"centre"},
+    **{f"{k}_{w}": {w} for k in ("knights", "squires", "infantry") for w in WINGS},
 }
 
 UNITS = {
@@ -83,13 +84,13 @@ def text(value, name, limit=240):
     return cleaned
 
 
-def rule(raw):
+def rule(raw, who_names=WHO, targets=("archers", "horse")):
     if not isinstance(raw, dict) or set(raw) - {"who", "do", "target", "when", "say"}:
         raise ValueError("a rule has only who, do, target, when, say")
     who = raw.get("who", "all")
     who = who if isinstance(who, list) else [who]
-    if not who or len(who) > 8 or not all(isinstance(w, str) and w in WHO for w in who):
-        raise ValueError(f"who must be from {sorted(WHO)}")
+    if not who or len(who) > 8 or not all(isinstance(w, str) and w in who_names for w in who):
+        raise ValueError(f"who must be from {sorted(who_names)}")
     action = raw.get("do")
     if action not in DO:
         raise ValueError(f"do must be from {sorted(DO)}")
@@ -98,8 +99,8 @@ def rule(raw):
     if target is not None:
         if action != "charge":
             raise ValueError("target is only allowed with do='charge' (omit or pass null otherwise)")
-        if target not in ("archers", "horse"):
-            raise ValueError("target must be 'archers' or 'horse' (or omit/null)")
+        if not isinstance(target, str) or target not in targets:
+            raise ValueError(f"target must be from {sorted(targets)} (or omit/null)")
         out["target"] = target
     when = raw.get("when") or {}
     if not isinstance(when, dict) or set(when) - {"time", "enemy_within", "enemy_wavering", "losses"}:
@@ -279,6 +280,19 @@ class Room:
             return ORDER_MAX, ORDER_GAP, sorted(WHO)
         return CAPTAIN_ORDER_MAX, CAPTAIN_ORDER_GAP, [wing]
 
+    # the Godot fight (fightroom.py) has its own names, plans and wake-ups
+    def _rule(self, side, raw):
+        return rule(raw)
+
+    def _covered(self, side, who):
+        return _covered_wings(who)
+
+    def _signature(self, rep):
+        return _report_signature(rep)
+
+    def host_reply(self, orders):
+        return {"orders": orders}
+
     def set_phase(self, phase):
         if phase == "lobby":
             self.new_battle()
@@ -362,7 +376,7 @@ class Room:
         max_orders, gap, _ = self._limits(wing)
         if self.sent[seat] >= max_orders:
             raise ValueError("no orders left")
-        new = rule(raw)
+        new = self._rule(side, raw)
         if wing is not None and new["who"] != [wing]:
             raise ValueError(f"captain of {wing} may only order ['{wing}']")
         now = time.monotonic()
@@ -378,7 +392,7 @@ class Room:
             self.overridden[seat] = None
             self.queue[side].append(("captain", wing, new))
         else:
-            covered = _covered_wings(new["who"])
+            covered = self._covered(side, new["who"])
             dropped = []
             kept = []
             for entry in self.queue[side]:
@@ -408,13 +422,13 @@ class Room:
             rep = self.reports.get(side)
             if rep is None:
                 continue
-            sig = _report_signature(rep)
+            sig = self._signature(rep)
             if sig != self._last_sig[side]:
                 self._last_sig[side] = sig
                 changed_seats.append(side)
             for wing in WINGS:
                 cap_seat = f"{side}-{wing}"
-                cap_sig = _report_signature(_filter_report(rep, wing))
+                cap_sig = self._signature(_filter_report(rep, wing))
                 if cap_sig != self._last_sig[cap_seat]:
                     self._last_sig[cap_seat] = cap_sig
                     changed_seats.append(cap_seat)
@@ -471,7 +485,9 @@ def build_mcp(room, hosts):
         """Read your seat, role, units, ground, sub-agent rules, and limits. Start here."""
         return room.briefing(principal.get())
 
-    @mcp.tool()
+    fight = hasattr(room, "parley")
+
+    @mcp.tool(description="General only, before the fight. Keys: general, says, expects, army, rules. briefing explains them and has an example." if fight else None)
     async def submit_plan(plan: dict) -> dict:
         """General only, in lobby before Fight. Required keys: general (1-60 chars), says (1-240), expects (1-240), rules (1-20 objects with who, do, optional target='archers'|'horse' for charge, optional when={time, enemy_within, enemy_wavering, losses}, optional say)."""
         return room.submit_plan(principal.get(), plan)
@@ -486,10 +502,16 @@ def build_mcp(room, hosts):
         """Sleep until phase changes, news arrives, or visibility/mood shifts. Pass since_seq from the last observe/wait_for_news call to avoid missing events. timeout_seconds is clamped to 0.1-30.0; woke=false means timeout with current state."""
         return await room.wait_for_news(principal.get(), timeout_seconds, since_seq)
 
-    @mcp.tool()
+    @mcp.tool(description="During battle: send one order by runner. who: all, left, centre, right, a soldier type, or a group you named (string or list; captains: own wing only). do: hold, advance, charge, fall_back. target: an enemy soldier type, only with charge. say: short battle cry the audience sees." if fight else None)
     async def order(who: list[str] | str, do: str, say: str, target: str | None = None) -> dict:
         """During battle: queue one order (sent on the next host report, ~1 s). who: string or list from all, knights, squires, horse, infantry, crossbows, reserve, left, right, centre (captains: own wing only). do: hold, advance, charge, fall_back. target: 'archers' or 'horse' (only with do='charge'; omit or null otherwise). say: short battle cry shown on the host screen."""
         return room.order(principal.get(), {"who": who, "do": do, "say": say, "target": target})
+
+    if fight:
+        @mcp.tool()
+        async def parley(kind: str, message: str) -> dict:
+            """General only, during battle: speak to the enemy general; the audience sees it. kind: talk, ask_quarter, demand_surrender, offer_truce, accept, refuse, yield. message: 1-160 characters."""
+            return room.parley(principal.get(), kind, message)
 
     return mcp
 
@@ -577,7 +599,7 @@ def build_app(room, hosts, join_host, port):
                 if path == "/api/host/phase":
                     return await reply(send, 200, {"phase": room.set_phase(data.get("phase"))})
                 if path == "/api/host/report":
-                    return await reply(send, 200, {"orders": room.ingest_report(data)})
+                    return await reply(send, 200, room.host_reply(room.ingest_report(data)))
             elif path.startswith("/api/seat/"):
                 try:
                     scheme, token = headers.get(b"authorization", b"").decode("ascii").split(" ", 1)
@@ -622,15 +644,22 @@ def main():
     parser = argparse.ArgumentParser(prog="towers-warroom")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--lan", action="store_true", help="let friends on your network join (plain HTTP)")
+    parser.add_argument("--fight", action="store_true", help="serve the Godot fight (started by fight/run.sh)")
     args = parser.parse_args()
-    if not (GAME / "dist/index.html").is_file():
+    if not args.fight and not (GAME / "dist/index.html").is_file():
         raise SystemExit("Build the game first: game/play.sh")
     join_host = lan_address() if args.lan else "127.0.0.1"
     hosts = {"127.0.0.1", "localhost", join_host}
-    print(f"Host screen: http://127.0.0.1:{args.port}   (join links are on that screen)")
+    room = Room()
+    if args.fight:
+        from .fightroom import FightRoom
+        room = FightRoom()
+        print(f"War room for the fight on port {args.port}")
+    else:
+        print(f"Host screen: http://127.0.0.1:{args.port}   (join links are on that screen)")
     if args.lan:
         print("LAN joining is on. Traffic is not encrypted: trusted networks only.")
-    uvicorn.run(build_app(Room(), hosts, join_host, args.port), host="0.0.0.0" if args.lan else "127.0.0.1",
+    uvicorn.run(build_app(room, hosts, join_host, args.port), host="0.0.0.0" if args.lan else "127.0.0.1",
                 port=args.port, access_log=False, log_level="warning")
 
 
