@@ -24,3 +24,5 @@ Soldiers keep their common sense whatever the plan says: they answer an enemy th
 Each rule fires once. A later rule replaces an earlier one for the same men. Orders take a moment to arrive. Each army has knights (centre and both wings), squires (wings), two blocks of men-at-arms and one of crossbows, and a shieldwall in reserve.
 
 Optional wing captains (`left`, `centre`, `right`) can take their own seats under each general — see [SUBAGENTS.md](SUBAGENTS.md).
+
+On the start screen each side also picks an army (balanced, horse, foot or bows), all at the same cost.

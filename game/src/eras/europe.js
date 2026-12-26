@@ -14,6 +14,7 @@ import { W_SWORD, W_SPEAR, W_BOW, W_AXE, W_PIKE, W_XBOW, W_LANCE, W_HANDGUN, W_L
 import { K_INF, K_CAV, K_ENG, P_ARROW, P_BULLET, P_ROCK, registerNameSet } from '../sim/defs.js';
 import { L } from '../i18n.js';
 import { fieldArmy, castleSiege } from './deploy.js';
+import { armyRoster } from '../general/armies.js';
 import { eraLook, jit } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
@@ -137,7 +138,7 @@ const ROSTER_EU2 = [
   ['eu_shieldwall', 14, 6, 0, -80, L('盾の壁', 'Shieldwall'), { wing: WING.Res, role: 'reserve', q: 0.6 }],
 ];
 function deployEU2(b, st, team) {
-  if (st.kind === 'field') { fieldArmy(b, team, ROSTER_EU2); return true; }
+  if (st.kind === 'field') { fieldArmy(b, team, armyRoster(team, ROSTER_EU2)); return true; }
   if (st.kind === 'siege') return castleSiege(b, st, team, {
     reskin: 'castle-eu', keep: 'keep', keepH: 15,
     wall: [['eu_xbow_e', 18, -60, L('城壁弩兵 西', 'Wall crossbowmen west')], ['eu_xbow_e', 18, 60, L('城壁弩兵 東', 'Wall crossbowmen east')], ['eu_heavyinf', 16, 0, L('城壁守備隊', 'Wall garrison')]],

@@ -2,6 +2,7 @@
 // (arena/warroom.py). Without the server, the start screen still offers presets.
 import { attachGenerals } from './panel.js';
 import { el, COLORS } from './dom.js';
+import { ARMIES, armyParam } from './armies.js';
 
 const PRESETS = [['hammer', 'Baron Roderic — knights first'], ['anvil', 'Lady Ysolde — hold, then close the wings'], ['none', 'Built-in commander']];
 const BUTTON = 'all:unset;cursor:pointer;background:#8a6a26;color:#fff;font-weight:700;border-radius:8px;padding:10px 18px;text-align:center';
@@ -10,6 +11,12 @@ async function api(path, body) {
   const res = await fetch('api/host/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   if (!res.ok) throw new Error('war room ' + res.status);
   return res.json();
+}
+
+function reload(key, value) {
+  const params = new URLSearchParams(location.search);
+  params.set(key, value);
+  location.search = params;
 }
 
 async function preset(name) {
@@ -30,9 +37,15 @@ export async function showLobby(world, start) {
     el(col, 'div', side === 'red' ? 'French (red)' : 'Imperial Army (blue)', `font-weight:700;color:${COLORS[i]}`);
     const select = el(col, 'select', '', 'width:100%;margin:8px 0;padding:8px;border-radius:8px;background:#2a2621;color:#eee');
     for (const [value, label] of PRESETS) el(select, 'option', label).value = value;
-    select.value = i ? 'anvil' : 'hammer';
+    select.value = sessionStorage.getItem('towers-' + side) || (i ? 'anvil' : 'hammer');
     const status = el(col, 'div', '', 'min-height:3em;font-size:13px');
     let preview = null;
+    el(col, 'div', 'Army (all cost the same)', 'font-size:12px;opacity:.7;margin-top:6px');
+    const army = el(col, 'select', '', 'width:100%;margin:4px 0;padding:8px;border-radius:8px;background:#2a2621;color:#eee');
+    for (const [value, a] of Object.entries(ARMIES)) el(army, 'option', a.label).value = value;
+    army.value = new URLSearchParams(location.search).get(armyParam(i)) || 'balanced';
+    // the battlefield is built when the page loads, so a new army means a reload
+    army.onchange = () => reload(armyParam(i), army.value);
     const describe = async () => {
       const custom = room && room.plans[side];
       const p = custom || await preset(select.value);
@@ -41,7 +54,7 @@ export async function showLobby(world, start) {
       select.hidden = !!custom;
       status.textContent = custom ? `Player plan received: ${p.general}. “${p.says}”` : p ? `“${p.says}”` : 'No plan: the simulator commands.';
     };
-    select.onchange = describe;
+    select.onchange = () => { sessionStorage.setItem('towers-' + side, select.value); describe(); };
     describe();
     if (room) {
       const join = el(col, 'details', '', 'margin-top:8px;font-size:12px');
