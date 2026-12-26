@@ -736,6 +736,7 @@ func _build_foliage() -> void:
 	var foliage_mat := _make_vcol_mat(0.92, 0.10)
 	var grass_mat := _make_vcol_mat(0.90, 0.08)
 	grass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var tuft_mat := _make_grass_material()
 
 	# Build shared compound low-poly meshes once
 	var pine_trunk := _build_trunk_mesh(0.16, 0.26, 2.2)
@@ -883,22 +884,133 @@ func _build_foliage() -> void:
 		reed_col.append(reed_pal.pick_random())
 	_make_multimesh(_build_grass_clump_mesh(0.28, 0.95), reed_xf, reed_col, grass_mat, false)
 
-	# Full 3-blade grass tufts across the fighting ground & surrounding pastures
+	# Multi-blade arched grass tufts in noise-driven organic drifts (thin & worn in combat center)
+	var drift_noise := FastNoiseLite.new()
+	drift_noise.seed = randi()
+	drift_noise.frequency = 0.068
+	drift_noise.fractal_octaves = 2
+
+	var clump_noise := FastNoiseLite.new()
+	clump_noise.seed = randi()
+	clump_noise.frequency = 0.23
+	clump_noise.fractal_octaves = 2
+
 	var grass_xf: Array[Transform3D] = []
 	var grass_col: Array[Color] = []
-	var grass_pal := [Color(0.18, 0.30, 0.09), Color(0.24, 0.36, 0.11), Color(0.32, 0.40, 0.13), Color(0.43, 0.39, 0.15)]
-	for _i in 1800:
+	var grass_meadow_pal := [
+		Color(0.22, 0.34, 0.11), # deep moss-olive
+		Color(0.27, 0.38, 0.12), # clover meadow
+		Color(0.32, 0.41, 0.14), # warm pasture
+		Color(0.41, 0.42, 0.16), # olive-straw
+	]
+	var grass_dry_pal := [
+		Color(0.37, 0.40, 0.15), # fescue
+		Color(0.46, 0.42, 0.18), # dry straw
+		Color(0.50, 0.43, 0.19), # warm golden edge
+		Color(0.30, 0.36, 0.13), # muted olive
+	]
+	var grass_bank_pal := [
+		Color(0.19, 0.33, 0.12), # lush bank green
+		Color(0.23, 0.36, 0.13), # moist sage
+		Color(0.29, 0.39, 0.14), # sunlit bank
+	]
+	var max_tufts := 2300
+
+	var add_tuft := func(px: float, pz: float, sc: float, h_mult: float, pal: Array) -> void:
+		if grass_xf.size() >= max_tufts:
+			return
+		if absf(px - road_x(pz)) < 2.75:
+			return
+		if pz > 29.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 0.65:
+			return
+		var pos2 := Vector2(px, pz)
+		if pos2.distance_to(FARM_POS) < 6.0 or pos2.distance_to(BARN_POS) < 4.2 or pos2.distance_to(RUIN_POS) < 4.0:
+			return
+		var py := ground(px, pz)
+		var b := Basis.from_euler(Vector3(randf_range(-0.05, 0.05), randf() * TAU, randf_range(-0.05, 0.05))).scaled(Vector3(sc, sc * h_mult, sc))
+		grass_xf.append(Transform3D(b, Vector3(px, py - 0.015, pz)))
+		var base_col: Color = pal.pick_random()
+		var jitter := randf_range(-0.035, 0.035)
+		grass_col.append(base_col.lightened(jitter) if jitter > 0.0 else base_col.darkened(-jitter))
+
+	# 1) Dense drifts hugging dry-stone walls, split-rail fences, and hedgerows
+	for line in [
+		[Vector2(-33.5, -31.5), Vector2(-33.5, 31.0), 110, Vector2(1.0, 0.0)],
+		[Vector2(-33.5, 31.8), Vector2(32.0, 31.8), 105, Vector2(0.0, 1.0)],
+		[Vector2(33.5, -31.5), Vector2(33.5, 27.5), 95, Vector2(1.0, 0.0)],
+		[Vector2(-33.5, -32.2), Vector2(33.5, -32.2), 95, Vector2(0.0, 1.0)],
+	]:
+		var a: Vector2 = line[0]
+		var b: Vector2 = line[1]
+		var count: int = line[2]
+		var perp: Vector2 = line[3]
+		for i in count:
+			var t := (float(i) + randf_range(-0.35, 0.35)) / count
+			var p := a.lerp(b, clampf(t, 0.0, 1.0))
+			if clump_noise.get_noise_2d(p.x, p.y) < -0.32:
+				continue
+			var side := -1.0 if randf() < 0.5 else 1.0
+			var off := side * randf_range(0.45, 2.35)
+			var gp := p + perp * off + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
+			var pal := grass_dry_pal if randf() < 0.32 else grass_meadow_pal
+			add_tuft.call(gp.x, gp.y, randf_range(0.95, 1.45), randf_range(0.9, 1.25), pal)
+
+	# 2) Lush taller grass drifts lining both stream banks
+	for _i in 320:
+		var px := randf_range(-72.0, 72.0)
+		var side := -1.0 if randf() < 0.5 else 1.0
+		var pz := stream_z(px) + side * randf_range(STREAM_HALF_W + 0.75, STREAM_HALF_W + 4.8)
+		if drift_noise.get_noise_2d(px, pz) < -0.38 and randf() < 0.65:
+			continue
+		add_tuft.call(px, pz, randf_range(1.0, 1.50), randf_range(0.95, 1.32), grass_bank_pal)
+
+	# 3) Grass skirts nestled tightly around larger boulders so rocks feel rooted in turf
+	for rxf in rock_xf:
+		var r_scale := rxf.basis.x.length()
+		if r_scale < 0.34:
+			continue
+		var r_pos := rxf.origin
+		var r_rad := r_scale * 0.72
+		var n_skirt := 2 if r_scale < 0.75 else 3
+		for _j in n_skirt:
+			var ang := randf() * TAU
+			var dist := r_rad + randf_range(0.12, 0.58)
+			var pal := grass_bank_pal if (r_pos.z > 29.0 and absf(r_pos.z - stream_z(r_pos.x)) < 8.0) else (grass_dry_pal if randf() < 0.35 else grass_meadow_pal)
+			add_tuft.call(r_pos.x + cos(ang) * dist, r_pos.z + sin(ang) * dist, randf_range(0.88, 1.38), randf_range(0.9, 1.25), pal)
+
+	# 4) Organic noise-driven meadow drifts (explicitly sparse & worn in the central fight zone)
+	for _i in 4200:
+		if grass_xf.size() >= max_tufts:
+			break
 		var px := randf_range(-56.0, 56.0)
 		var pz := randf_range(-44.0, 58.0)
-		if absf(px - road_x(pz)) < 2.6:
+		var center_d := Vector2(px / 22.0, pz / 19.0).length()
+		var wear := _smoothstep(0.32, 1.15, center_d)
+		var drift := clampf((drift_noise.get_noise_2d(px, pz) + 0.22) * 1.15, 0.0, 1.0)
+		var clump := clampf((clump_noise.get_noise_2d(px, pz) + 0.15) * 1.25, 0.0, 1.0)
+		var density := drift * 0.62 + clump * 0.38
+		if density < 0.34:
 			continue
-		if pz > 29.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 0.8:
+		# Thin & trampled in the center where the armies march and clash
+		var keep_prob := lerpf(0.14, 1.0, wear) * density
+		if randf() > keep_prob:
 			continue
 		var py := ground(px, pz)
-		var sc := randf_range(0.65, 1.55)
-		grass_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(sc, sc * randf_range(0.75, 1.25), sc)), Vector3(px, py - 0.02, pz)))
-		grass_col.append(grass_pal.pick_random())
-	_make_multimesh(_build_grass_clump_mesh(0.22, 0.24), grass_xf, grass_col, grass_mat, false)
+		var pal := grass_meadow_pal
+		if pz > 29.0 and absf(pz - stream_z(px)) < 8.5:
+			pal = grass_bank_pal
+		elif drift_noise.get_noise_2d(px + 37.0, pz - 19.0) > 0.18 or py > 2.2:
+			pal = grass_dry_pal
+		var sc := lerpf(randf_range(0.60, 0.88), randf_range(0.86, 1.34), wear)
+		var h_mult := lerpf(randf_range(0.68, 0.88), randf_range(0.85, 1.22), wear)
+		add_tuft.call(px, pz, sc, h_mult, pal)
+		# Cohesive sub-clump neighbor inside richer outer drifts
+		if drift > 0.58 and wear > 0.55 and randf() < 0.55:
+			var ang := randf() * TAU
+			var dist := randf_range(0.24, 0.62)
+			add_tuft.call(px + cos(ang) * dist, pz + sin(ang) * dist, sc * randf_range(0.82, 1.12), h_mult * randf_range(0.85, 1.15), pal)
+
+	_make_multimesh(_build_grass_tuft_mesh(), grass_xf, grass_col, tuft_mat, false)
 
 	# Wildflower clusters in buttercup, chamomile, poppy & cornflower patches
 	var flower_xf: Array[Transform3D] = []
@@ -1026,6 +1138,113 @@ func _build_cluster_mesh(lobes: Array) -> ArrayMesh:
 		for k in idx:
 			st.add_vertex(verts[k] * sc + offset)
 	st.generate_normals()
+	return st.commit()
+
+func _make_grass_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode cull_disabled, world_vertex_coords, diffuse_burley, specular_schlick_ggx;
+
+uniform float wind_strength : hint_range(0.0, 0.20) = 0.05;
+uniform float wind_speed : hint_range(0.0, 4.0) = 1.55;
+uniform vec2 wind_dir = vec2(0.86, 0.51);
+
+varying float v_height;
+varying vec3 v_world_normal;
+
+void vertex() {
+	v_height = clamp(UV.y, 0.0, 1.0);
+	float gust = sin(TIME * wind_speed + VERTEX.x * 0.28 + VERTEX.z * 0.21);
+	VERTEX.xz += wind_dir * (gust * wind_strength * v_height * v_height);
+	v_world_normal = normalize(NORMAL);
+	if (!OUTPUT_IS_SRGB) {
+		COLOR.rgb = mix(
+			pow((COLOR.rgb + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)),
+			COLOR.rgb * (1.0 / 12.92),
+			lessThan(COLOR.rgb, vec3(0.04045))
+		);
+	}
+}
+
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	NORMAL = normalize((VIEW_MATRIX * vec4(v_world_normal, 0.0)).xyz);
+	ROUGHNESS = 0.84;
+	SPECULAR = 0.16;
+	BACKLIGHT = COLOR.rgb * (0.09 * v_height);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+# 7 slender arching blades fanning outward with root-to-tip vertex color gradient and upward foliage normals
+func _build_grass_tuft_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var col_root := Color(0.50, 0.47, 0.36)
+	var col_mid := Color(0.84, 0.86, 0.75)
+	var col_tip := Color(1.0, 0.99, 0.84)
+
+	# [angle_rad, base_offset, height, width, lean, twist_deg, mid_lift]
+	var blades := [
+		[0.10, 0.015, 0.34, 0.040, 0.065, 9.0, 0.56],
+		[1.02, 0.048, 0.29, 0.036, 0.145, -15.0, 0.58],
+		[1.94, 0.038, 0.25, 0.038, 0.180, 12.0, 0.60],
+		[2.86, 0.056, 0.21, 0.034, 0.205, -10.0, 0.62],
+		[3.78, 0.042, 0.30, 0.039, 0.155, 16.0, 0.57],
+		[4.66, 0.052, 0.23, 0.035, 0.190, -13.0, 0.61],
+		[5.52, 0.032, 0.27, 0.036, 0.125, 11.0, 0.58],
+	]
+
+	var emit := func(pos: Vector3, nrm: Vector3, col: Color, v_uv: float) -> void:
+		st.set_normal(nrm)
+		st.set_color(col)
+		st.set_uv(Vector2(0.0, v_uv))
+		st.add_vertex(pos)
+
+	for spec in blades:
+		var ang: float = spec[0]
+		var base_off: float = spec[1]
+		var h: float = spec[2]
+		var w: float = spec[3]
+		var lean: float = spec[4]
+		var twist: float = deg_to_rad(spec[5])
+		var mid_lift: float = spec[6]
+
+		var out := Vector3(cos(ang), 0.0, sin(ang))
+		var side_raw := Vector3(-sin(ang), 0.0, cos(ang))
+		var side := (Basis(Vector3.UP, twist) * side_raw).normalized()
+
+		var base := out * base_off + Vector3(0.0, -0.028, 0.0)
+		var mid := Vector3(base.x, h * mid_lift, base.z) + out * (lean * 0.36)
+		var tip := Vector3(base.x, h, base.z) + out * lean
+
+		var r_l := base - side * (w * 0.5)
+		var r_r := base + side * (w * 0.5)
+		var m_l := mid - side * (w * 0.30)
+		var m_r := mid + side * (w * 0.30)
+
+		var n_root := (out * 0.28 + Vector3.UP * 0.96).normalized()
+		var n_mid := (out * 0.22 + Vector3.UP * 0.975).normalized()
+		var n_tip := (out * 0.14 + Vector3.UP * 0.99).normalized()
+
+		# lower quad (2 tris)
+		emit.call(r_l, n_root, col_root, 0.0)
+		emit.call(m_l, n_mid, col_mid, 0.55)
+		emit.call(r_r, n_root, col_root, 0.0)
+
+		emit.call(r_r, n_root, col_root, 0.0)
+		emit.call(m_l, n_mid, col_mid, 0.55)
+		emit.call(m_r, n_mid, col_mid, 0.55)
+
+		# upper tapered point (1 tri)
+		emit.call(m_l, n_mid, col_mid, 0.55)
+		emit.call(tip, n_tip, col_tip, 1.0)
+		emit.call(m_r, n_mid, col_mid, 0.55)
+
 	return st.commit()
 
 func _build_grass_clump_mesh(width: float, height: float) -> ArrayMesh:
