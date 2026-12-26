@@ -110,6 +110,7 @@ var team := 0
 var kind := "sword"
 var group := "main"
 var order := ""
+var hunt := ""          # the kind of enemy he was told to go for
 var k: Dictionary
 var hp := 100.0
 var nerve := 0.5
@@ -287,7 +288,7 @@ func _stance() -> PackedFloat32Array:
 				p[RB] = 1.25
 				p[WP] = -1.05
 				p[TWIST] = -0.15
-	if shield_node and state not in ["flee", "cheer"]:
+	if shield_node and state not in ["flee", "cheer", "yield"]:
 		p[LX] = -0.75 if not fighting else -1.05
 		p[LY] = -0.2
 		p[LB] = 0.95
@@ -537,7 +538,22 @@ func pose(delta: float) -> void:
 		p[WP] = -1.5 + pump * 0.2
 		p[HEADX] -= 0.2
 		p[DROP] += maxf(0.0, pump) * 0.05
+	elif state == "yield" and not mounted:
+		# on his knees, empty hands up
+		p[DROP] = -0.45
+		p[HIP0] = 0.0
+		p[HIP1] = 0.0
+		p[KNEE0] = 1.55
+		p[KNEE1] = 1.55
+		p[LEAN] = 0.12
+		p[HEADX] = 0.45
+		p[RX] = -2.5
+		p[LX] = -2.5
+		p[RB] = 1.3
+		p[LB] = 1.3
 	var rate := 12.0
+	if state == "yield":
+		rate = 2.5 + nerve * 3.0
 	if move != "":
 		_attack_pose(p)
 		rate = 28.0
@@ -760,7 +776,7 @@ static func _swivel(bend: float) -> float:
 
 # the left hand really is on the shaft: work the shoulder and elbow back from it
 func _hold_shaft(delta: float) -> void:
-	var want := 0.0 if _dropped or state in ["dead", "flee", "cheer", "down"] else 1.0
+	var want := 0.0 if _dropped or state in ["dead", "flee", "cheer", "down", "yield"] else 1.0
 	_grip = move_toward(_grip, want, delta * 6.0)
 	if _grip <= 0.0 or _dropped:
 		return

@@ -194,8 +194,15 @@ func _kill(v: Unit, away: Vector3, at: Vector3, how: String, over: float, heavy:
 	v.die(death, away)
 	fx.sound("death", v.position + Vector3(0, 1.2, 0))
 	fx.burst(at, away + Vector3(0, 0.3, 0), 14 if heavy else 8, BLOOD, 5.0 if heavy else 3.5, 0.035)
+	if randf() < 0.75:
+		disarm(v, away)
+	for o in men:
+		if o.alive() and o.position.distance_to(v.position) < 5.0:
+			o.morale += (-0.1 if v.kind != "knight" else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
+
+func disarm(v: Unit, away := Vector3.ZERO) -> void:
 	var w := v.drop_weapon()
-	if w and randf() < 0.75:
+	if w:
 		var land := v.position + away * randf_range(-0.2, 0.7) + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
 		land.y = World.ground(land.x, land.z) + 0.04
 		w.reparent(self)
@@ -204,9 +211,6 @@ func _kill(v: Unit, away: Vector3, at: Vector3, how: String, over: float, heavy:
 		tween.tween_property(w, "position:z", land.z, 0.55)
 		tween.tween_property(w, "position:y", land.y, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
 		tween.tween_property(w, "rotation", Vector3(0, randf() * TAU, 0), 0.55)
-	for o in men:
-		if o.alive() and o.position.distance_to(v.position) < 5.0:
-			o.morale += (-0.1 if v.kind != "knight" else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
 
 # ---------------------------------------------------------------- arrows
 func _loose(u: Unit, e: Unit) -> void:

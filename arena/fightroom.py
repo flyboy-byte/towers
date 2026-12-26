@@ -33,8 +33,8 @@ to 30 (your right); z is how far back from the middle of the field, 3 (close) to
 men, 0.9 to 6 (about 1.05 for a closed wall). group is a short lower-case name you invent and later order by.
 rules: what your men do without asking you, each {{"who", "do", "target"?, "when"?, "say"?}}.
 do: hold, advance, charge, fall_back. target (charge only): one of the enemy types.
-when: time (seconds), enemy_within (metres), enemy_wavering (true), losses (0 to 1). No when = at the start.
-Give every group a rule, or it advances by itself after two seconds.
+when: time (seconds), enemy_within (metres), enemy_wavering (true), losses (0 to 1, of your whole army). No when = at the start.
+Give every group a rule, or it advances by itself at once.
 
 FIGHT: soldiers act sensibly by themselves: they answer an enemy who reaches them, tire, take fright, run,
 or make a last stand. Orders travel by runner and take a second or two. Closed walls protect; open ones die.
