@@ -1,13 +1,14 @@
 // Turns skeleton joints into instanced segments (people, animals, vehicles, engines).
 import * as THREE from 'three';
-import { J, poseHuman, poseHumanFar, setBasisYaw, weaponHidden, SEAT_GROUND, SEAT_ROW, W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER, W_DAGGER, SH_ROUND, SH_SMALL, SH_NONE, ACT_SHOOT, ACT_WORK } from '../anim/human.js';
+import { J, poseHuman, poseHumanFar, setBasisYaw, weaponHidden, SEAT_GROUND, SEAT_ROW, W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER, W_DAGGER, W_NONE, SH_ROUND, SH_SMALL, SH_NONE, ACT_SHOOT, ACT_WORK } from '../anim/human.js';
 import { Q, E, ANIMALS } from '../anim/quadruped.js';
 import { K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, TEAM_FLAG } from '../sim/defs.js';
-import { S_ALIVE, S_GETUP, S_GONE } from '../sim/agent.js';
+import { S_ALIVE, S_GETUP, S_DEAD, S_GONE } from '../sim/agent.js';
 import { computeMount, computeCrew, CHARIOT_CAR_Z, CHARIOT_HORSE_Z, CHARIOT_HORSE_X } from '../sim/mounts.js';
 import { col } from './segments.js';
 import { headProfileFor } from './head-profiles.js';
-import { clamp } from '../util.js';
+import { isGoreEnabled } from './fx.js';
+import { clamp, cosmeticRand } from '../util.js';
 
 const C_DARK = col(0x14100c);
 const C_BLOOD = col(0x5c0a08);
@@ -16,6 +17,21 @@ const C_ARROW = col(0x8a6a40);
 const C_ROPE = col(0x5a4630);
 const C_GOLD = col(0xe0c050);
 const C_IRON = col(0x5a5a60);
+
+// Cosmetic sever/drop bitmask (never touches sim state or seeded rand()).
+const SEVER_HEAD = 1;
+const SEVER_LARM = 2;
+const SEVER_RARM = 4;
+const SEVER_LLEG = 8;
+const SEVER_RLEG = 16;
+const SEVER_LIMB_MASK = 31;
+const SEVER_HIDE_W = 32;
+const SEVER_HIDE_SH = 64;
+
+// Bounded ring-buffer caps so memory and instanced segment counts stay cheap at 500+ men.
+export const MAX_LIMBS = 180;
+export const MAX_WEAPONS = 220;
+export const MAX_SHIELDS = 140;
 
 let T_NOW = 0;
 
@@ -42,13 +58,25 @@ function emitFlag(S, tx, ty, tz, px, py, pz, colr, size, phase) {
 const LIMBS = [[9, 12, 0.1, 'sleeve'], [12, 15, 0.08, 'skin'], [18, 21, 0.1, 'sleeve'], [21, 24, 0.08, 'skin'],
   [27, 30, 0.14, 'skin'], [30, 33, 0.1, 'legs'], [36, 39, 0.14, 'skin'], [39, 42, 0.1, 'legs']];
 const LIMBS_FAR = [[9, 15, 0.1, 'sleeve'], [18, 24, 0.1, 'sleeve'], [27, 33, 0.13, 'legs'], [36, 42, 0.13, 'legs']];
-function limbs(box, j, list, L, fx, fy, fz, rx, ry, rz) {
+function limbs(box, j, list, L, fx, fy, fz, rx, ry, rz, severMask = 0) {
   for (const [a, b, w, c] of list) {
+    if (severMask) {
+      if ((a === 9 || a === 12) && (severMask & SEVER_LARM)) continue;
+      if ((a === 18 || a === 21) && (severMask & SEVER_RARM)) continue;
+      if ((a === 27 || a === 30) && (severMask & SEVER_LLEG)) continue;
+      if ((a === 36 || a === 39) && (severMask & SEVER_RLEG)) continue;
+    }
     if (a < 27) box.seg(j[a], j[a + 1], j[a + 2], j[b], j[b + 1], j[b + 2], fx, fy, fz, w, w, L[c]);
     else box.seg(j[a], j[a + 1], j[a + 2], j[b], j[b + 1], j[b + 2], rx, ry, rz, w, w, L[c]);
   }
 }
-export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extra, hideHead = false) {
+function drawStump(box, j, a, b, rx, ry, rz, w) {
+  let dx = j[b] - j[a], dy = j[b + 1] - j[a + 1], dz = j[b + 2] - j[a + 2];
+  const dl = Math.hypot(dx, dy, dz) || 1;
+  const k = 0.08 / dl;
+  box.seg(j[a], j[a + 1], j[a + 2], j[a] + dx * k, j[a + 1] + dy * k, j[a + 2] + dz * k, rx, ry, rz, w, w, C_BLOOD);
+}
+export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extra, hideHead = false, severMask = 0) {
   const box = S.box, taper = S.taper, cyl = S.cyl;
   const px = j[0], py = j[1], pz = j[2];
   const nx = j[3], ny = j[4], nz = j[5];
@@ -79,14 +107,16 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       }
     }
   }
+  const skipHead = hideHead || (severMask & SEVER_HEAD) !== 0;
   const detailedHead = (lod === 0 || lod === 1 && L.helm && L.bigCrest && L.crest);
-  if (hideHead) { /* POV: the eye sits inside this head */ }
-  else if (detailedHead) {
+  if (skipHead) {
+    if ((severMask & SEVER_HEAD) && lod < 2) drawStump(box, j, 3, 6, rx, ry, rz, 0.11);
+  } else if (detailedHead) {
     const dx = hx - nx, dy = hy - ny, dz = hz - nz, len = Math.hypot(dx, dy, dz) || 1;
     S.head(headProfileFor(L), hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
   } else box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
   if (lod === 2) {
-    limbs(box, j, LIMBS_FAR, L, fx, fy, fz, rx, ry, rz);
+    limbs(box, j, LIMBS_FAR, L, fx, fy, fz, rx, ry, rz, severMask);
     taper.seg(px, py + 0.06, pz, px, py - 0.3, pz, rx, ry, rz, 0.4, 0.3, L.tunic);
   } else {
     taper.seg(px + ux * 0.06, py + uy * 0.06, pz + uz * 0.06, px - ux * 0.3, py - uy * 0.3, pz - uz * 0.3, rx, ry, rz, 0.4, 0.3, L.tunic);
@@ -99,9 +129,15 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       box.seg(j[27] - hx2 * e, j[28] - hy2 * e, j[29] - hz2 * e, j[36] + hx2 * e, j[37] + hy2 * e, j[38] + hz2 * e, ux, uy, uz, 0.2, 0.23, L.hips || L.legs);
       if (lod === 0) box.seg(px - rx * 0.6, py + uy * 0.04, pz - rz * 0.6, px + rx * 0.6, py + uy * 0.04, pz + rz * 0.6, ux, uy, uz, 0.07, 0.27, L.belt || L.wood);
     }
-    limbs(box, j, LIMBS, L, fx, fy, fz, rx, ry, rz);
+    limbs(box, j, LIMBS, L, fx, fy, fz, rx, ry, rz, severMask);
+    if (severMask & SEVER_LIMB_MASK) {
+      if (severMask & SEVER_LARM) drawStump(box, j, 9, 12, fx, fy, fz, 0.1);
+      if (severMask & SEVER_RARM) drawStump(box, j, 18, 21, fx, fy, fz, 0.1);
+      if (severMask & SEVER_LLEG) drawStump(box, j, 27, 30, rx, ry, rz, 0.13);
+      if (severMask & SEVER_RLEG) drawStump(box, j, 36, 39, rx, ry, rz, 0.13);
+    }
   }
-  if (!hideHead) {
+  if (!skipHead) {
   let hdx = hx - nx, hdy = hy - ny, hdz = hz - nz;
   const hl = Math.sqrt(hdx * hdx + hdy * hdy + hdz * hdz) || 1;
   hdx /= hl; hdy /= hl; hdz /= hl;
@@ -126,6 +162,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
     const gl = Math.sqrt(gx * gx + gz * gz);
     if (gl > 0.3) { gx /= gl; gz /= gl; } else { gx = fx; gy = fy; gz = fz; }
     for (const f of [33, 42]) {
+      if ((f === 33 && (severMask & SEVER_LLEG)) || (f === 42 && (severMask & SEVER_RLEG))) continue;
       const ax = j[f] - gx * 0.04, ay = j[f + 1] - 0.05 - gy * 0.04, az = j[f + 2] - gz * 0.04;
       box.seg(ax, ay, az, ax + gx * 0.2, ay + gy * 0.2, az + gz * 0.2, rx, ry, rz, 0.09, 0.06, L.legs);
     }
@@ -508,6 +545,167 @@ export function emitHwacha(S, a, lod) {
 const C_BORE = col(0x14110e), C_SHOT = col(0x9a948a);
 const ENGINE_MODELS = { tower: emitSiegeTower, trebuchet: emitTrebuchet, bombard: emitBombard, hwacha: emitHwacha };
 
+// ---------------------------------------------------------------- cosmetic pieces
+// Capped ring buffers for severed limbs (gore-gated) and dropped weapons/shields
+// (always shown as battlefield equipment). Drawn through the existing instanced
+// SegmentSet so they add zero draw calls and never touch simulation PRNG state.
+function rotVec(x, y, z, kx, ky, kz, ang) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const dot = kx * x + ky * y + kz * z;
+  const cx = ky * z - kz * y, cy = kz * x - kx * z, cz = kx * y - ky * x;
+  return [
+    x * c + cx * s + kx * dot * (1 - c),
+    y * c + cy * s + ky * dot * (1 - c),
+    z * c + cz * s + kz * dot * (1 - c),
+  ];
+}
+
+function perpAxis(dx, dy, dz) {
+  let ax = Math.abs(dy) < 0.9 ? -dz : 0;
+  let ay = Math.abs(dy) < 0.9 ? 0 : -dz;
+  let az = Math.abs(dy) < 0.9 ? dx : dy;
+  const al = Math.hypot(ax, ay, az) || 1;
+  return [ax / al, ay / al, az / al];
+}
+
+class PiecePool {
+  constructor(cap) {
+    this.cap = cap;
+    this.items = new Array(cap);
+    this.head = 0;
+    this.count = 0;
+  }
+  clear() {
+    this.items.fill(undefined);
+    this.head = 0;
+    this.count = 0;
+  }
+  push(p) {
+    this.items[this.head] = p;
+    this.head = (this.head + 1) % this.cap;
+    if (this.count < this.cap) this.count++;
+  }
+  step(dt, stage, fx) {
+    if (!this.count || dt <= 0) return;
+    const hasWater = stage.hasWater, WL = stage.WL;
+    for (let i = 0; i < this.count; i++) {
+      const p = this.items[i];
+      if (!p || p.rest) continue;
+      p.vy -= 9.8 * dt;
+      if (hasWater && p.y < WL) {
+        const drag = Math.pow(0.88, dt * 60);
+        p.vx *= drag; p.vz *= drag;
+        p.vy = Math.max(p.vy * drag, -0.5);
+        p.spin *= drag;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (Math.abs(p.x) > 495 || Math.abs(p.z) > 495) { p.rest = true; continue; }
+      if (p.spin > 0.05) {
+        const ang = p.spin * dt;
+        const nd = rotVec(p.dx, p.dy, p.dz, p.ax, p.ay, p.az, ang);
+        const dl = Math.hypot(nd[0], nd[1], nd[2]) || 1;
+        p.dx = nd[0] / dl; p.dy = nd[1] / dl; p.dz = nd[2] / dl;
+      }
+      const g = stage.floorAt(p.x, p.z) + p.floorPad;
+      if (p.y < g) {
+        p.y = g;
+        if (p.kind === 'limb' && !p.bloodied) {
+          p.bloodied = true;
+          if (fx && fx.addStain) fx.addStain(p.x, p.z, p.sub === 'head' ? 0.34 : 0.24 + cosmeticRand() * 0.16);
+        }
+        p.vy = Math.abs(p.vy) * 0.24;
+        p.vx *= 0.45; p.vz *= 0.45;
+        p.spin *= 0.38;
+        if (p.kind === 'shield') {
+          // Shields settle flat face-up/face-down.
+          const sign = p.dy >= 0 ? 1 : -1;
+          p.dy += (sign - p.dy) * 0.55;
+        } else {
+          // Limbs and weapons settle flat along the ground.
+          p.dy *= 0.25;
+        }
+        const dl = Math.hypot(p.dx, p.dy, p.dz) || 1;
+        p.dx /= dl; p.dy /= dl; p.dz /= dl;
+        if (p.vy < 0.45 && p.vx * p.vx + p.vz * p.vz < 0.09) {
+          p.vy = 0; p.vx = 0; p.vz = 0; p.spin = 0;
+          if (p.kind === 'shield') {
+            p.dx = 0; p.dy = p.dy >= 0 ? 1 : -1; p.dz = 0;
+          } else if (p.sub !== 'head') {
+            p.dy = 0;
+            const hl = Math.hypot(p.dx, p.dz) || 1;
+            p.dx /= hl; p.dz /= hl;
+          }
+          p.rest = true;
+        }
+      }
+    }
+  }
+}
+
+function emitPiece(S, p, lod) {
+  const box = S.box, taper = S.taper, cyl = S.cyl;
+  const hx = p.dx * p.half, hy = p.dy * p.half, hz = p.dz * p.half;
+  const ax = p.x - hx, ay = p.y - hy, az = p.z - hz;
+  const bx = p.x + hx, by = p.y + hy, bz = p.z + hz;
+  const sx = Math.abs(p.dy) < 0.9 ? -p.dz : 1, sy = 0, sz = Math.abs(p.dy) < 0.9 ? p.dx : 0;
+
+  if (p.kind === 'limb') {
+    if (p.sub === 'head') {
+      box.seg(ax, ay, az, bx, by, bz, sx, sy, sz, 0.19, 0.22, p.c1);
+      if (lod === 0 && p.helm) cyl.seg(p.x, p.y, p.z, bx + p.dx * 0.05, by + p.dy * 0.05, bz + p.dz * 0.05, sx, sy, sz, 0.23, 0.23, p.c2);
+      if (lod < 2) box.seg(ax - p.dx * 0.05, ay - p.dy * 0.05, az - p.dz * 0.05, ax + p.dx * 0.03, ay + p.dy * 0.03, az + p.dz * 0.03, sx, sy, sz, 0.13, 0.13, C_BLOOD);
+    } else {
+      if (p.c2) {
+        box.seg(ax, ay, az, p.x, p.y, p.z, sx, sy, sz, p.w, p.w, p.c1);
+        box.seg(p.x, p.y, p.z, bx, by, bz, sx, sy, sz, p.w * 0.85, p.w * 0.85, p.c2);
+      } else {
+        box.seg(ax, ay, az, bx, by, bz, sx, sy, sz, p.w, p.w, p.c1);
+      }
+      if (lod < 2) box.seg(ax - p.dx * 0.04, ay - p.dy * 0.04, az - p.dz * 0.04, ax + p.dx * 0.05, ay + p.dy * 0.05, az + p.dz * 0.05, sx, sy, sz, p.w * 1.05, p.w * 1.05, C_BLOOD);
+    }
+    return;
+  }
+
+  if (p.kind === 'weapon') {
+    const w = p.sub;
+    if (w === W_SWORD || w === W_DAGGER) {
+      box.seg(ax, ay, az, bx, by, bz, sx, sy, sz, 0.05, 0.016, p.c1);
+      if (lod === 0) box.seg(ax + p.dx * 0.14 - sx * 0.1, ay + p.dy * 0.14, az + p.dz * 0.14 - sz * 0.1, ax + p.dx * 0.14 + sx * 0.1, ay + p.dy * 0.14, az + p.dz * 0.14 + sz * 0.1, p.dx, p.dy, p.dz, 0.035, 0.03, p.c2 || C_IRON);
+    } else if (w === W_SPEAR || w === W_PIKE || w === W_JAV) {
+      const tipK = w === W_PIKE ? 0.3 : w === W_JAV ? 0.18 : 0.24;
+      const mx = bx - p.dx * tipK, my = by - p.dy * tipK, mz = bz - p.dz * tipK;
+      box.seg(ax, ay, az, mx, my, mz, sx, sy, sz, w === W_JAV ? 0.025 : 0.035, w === W_JAV ? 0.025 : 0.035, p.c2 || C_ARROW);
+      taper.seg(bx, by, bz, mx, my, mz, sx, sy, sz, 0.065, 0.018, p.c1 || C_IRON);
+    } else if (w === W_AXE || w === W_HAMMER || w === W_MACE) {
+      box.seg(ax, ay, az, bx, by, bz, sx, sy, sz, 0.04, 0.04, p.c2 || C_ARROW);
+      if (w === W_MACE) cyl.seg(bx - p.dx * 0.16, by - p.dy * 0.16, bz - p.dz * 0.16, bx, by, bz, sx, sy, sz, 0.13, 0.13, C_IRON);
+      else box.seg(bx - p.dx * 0.08 - sx * 0.05, by - p.dy * 0.08, bz - p.dz * 0.08 - sz * 0.05, bx - p.dx * 0.08 + sx * 0.2, by - p.dy * 0.08, bz - p.dz * 0.08 + sz * 0.2, p.dx, p.dy, p.dz, w === W_AXE ? 0.16 : 0.08, 0.03, w === W_AXE ? (p.c1 || C_IRON) : C_IRON);
+    } else if (w === W_XBOW) {
+      box.seg(ax, ay, az, bx, by, bz, sx, sy, sz, 0.06, 0.06, p.c2 || C_ARROW);
+      box.seg(bx - p.dx * 0.1 - sx * 0.32, by - p.dy * 0.1, bz - p.dz * 0.1 - sz * 0.32, bx - p.dx * 0.1 + sx * 0.32, by - p.dy * 0.1, bz - p.dz * 0.1 + sz * 0.32, p.dx, p.dy, p.dz, 0.03, 0.03, p.c2 || C_ARROW);
+    } else if (w === W_BANNER) {
+      box.seg(ax, ay, az, bx, by, bz, sx, sy, sz, 0.04, 0.04, p.c2 || C_ARROW);
+      if (lod === 0) cyl.seg(bx, by, bz, bx + p.dx * 0.14, by + p.dy * 0.14, bz + p.dz * 0.14, sx, sy, sz, 0.12, 0.12, C_GOLD);
+    } else {
+      box.seg(ax, ay, az, bx, by, bz, sx, sy, sz, 0.032, 0.032, p.c2 || C_ARROW);
+    }
+    return;
+  }
+
+  // shield
+  const sh = p.sub;
+  if (sh === SH_ROUND || sh === SH_SMALL) {
+    const dmt = sh === SH_SMALL ? 0.56 : 0.86;
+    cyl.seg(p.x - p.dx * 0.03, p.y - p.dy * 0.03, p.z - p.dz * 0.03, p.x + p.dx * 0.03, p.y + p.dy * 0.03, p.z + p.dz * 0.03, sx, sy, sz, dmt, dmt, p.c1);
+    if (lod === 0) cyl.seg(p.x + p.dx * 0.03, p.y + p.dy * 0.03, p.z + p.dz * 0.03, p.x + p.dx * 0.07, p.y + p.dy * 0.07, p.z + p.dz * 0.07, sx, sy, sz, 0.18, 0.18, p.c2 || C_IRON);
+  } else {
+    box.seg(p.x - p.dx * 0.035, p.y - p.dy * 0.035, p.z - p.dz * 0.035, p.x + p.dx * 0.035, p.y + p.dy * 0.035, p.z + p.dz * 0.035, sx, sy, sz, 0.64, 1.05, p.c1);
+    if (lod === 0) cyl.seg(p.x + p.dx * 0.035, p.y + p.dy * 0.035, p.z + p.dz * 0.035, p.x + p.dx * 0.075, p.y + p.dy * 0.075, p.z + p.dz * 0.075, sx, sy, sz, 0.16, 0.16, p.c2 || C_IRON);
+  }
+}
+
 // ---------------------------------------------------------------- world
 const sphere = new THREE.Sphere();
 const tmpJ = new Float32Array(18 * 3);
@@ -522,12 +720,190 @@ export class BodyRenderer {
     this.m = new THREE.Matrix4();
     this.visibleCount = 0;
     this.frame = 0;
+    this.limbs = new PiecePool(MAX_LIMBS);
+    this.weapons = new PiecePool(MAX_WEAPONS);
+    this.shields = new PiecePool(MAX_SHIELDS);
+    this._seen = new WeakMap();
+    this._lastWorld = null;
+    this._lastWorldTime = 0;
   }
   visible(x, y, z, r) {
     sphere.center.set(x, y, z); sphere.radius = r;
     return this.frustum.intersectsSphere(sphere);
   }
+  _spawnLimb(world, a, j, part, baseVx, baseVy, baseVz, extraSpd) {
+    const L = a.look;
+    let i0, i1, w, c1, c2 = null, helm = false, pad = 0.06;
+    if (part === 'head') {
+      i0 = 3; i1 = 6; w = 0.19; c1 = L.skin; c2 = L.helmCol || L.hairCol || L.skin; helm = !!L.helm; pad = 0.11;
+    } else if (part === 'larm') {
+      i0 = 9; i1 = 15; w = 0.095; c1 = L.sleeve; c2 = L.skin;
+    } else if (part === 'rarm') {
+      i0 = 18; i1 = 24; w = 0.095; c1 = L.sleeve; c2 = L.skin;
+    } else if (part === 'lleg') {
+      i0 = 27; i1 = 33; w = 0.125; c1 = L.skin; c2 = L.legs;
+    } else {
+      i0 = 36; i1 = 42; w = 0.125; c1 = L.skin; c2 = L.legs;
+    }
+    const ax = j[i0], ay = j[i0 + 1], az = j[i0 + 2];
+    const bx = j[i1], by = j[i1 + 1], bz = j[i1 + 2];
+    const rx = bx - ax, ry = by - ay, rz = bz - az;
+    const len = Math.hypot(rx, ry, rz) || 0.35;
+    const dx = rx / len, dy = ry / len, dz = rz / len;
+    const perp = perpAxis(dx, dy, dz);
+    const outAng = cosmeticRand() * 6.283;
+    const kick = 1.6 + extraSpd * 0.45 + cosmeticRand() * 1.8;
+    const px = (ax + bx) * 0.5, py = (ay + by) * 0.5, pz = (az + bz) * 0.5;
+    this.limbs.push({
+      kind: 'limb', sub: part, x: px, y: py, z: pz,
+      vx: baseVx * 0.65 + Math.cos(outAng) * kick,
+      vy: Math.max(1.8, baseVy * 0.55) + 1.4 + cosmeticRand() * 2.1,
+      vz: baseVz * 0.65 + Math.sin(outAng) * kick,
+      dx, dy, dz, ax: perp[0], ay: perp[1], az: perp[2],
+      spin: 5 + cosmeticRand() * 8, half: Math.min(0.45, len * 0.5), w, c1, c2, helm,
+      floorPad: pad, bloodied: false, rest: false,
+    });
+    if (world.fx && world.fx.blood) {
+      world.fx.blood(ax, ay, az, Math.cos(outAng) * 1.2, Math.sin(outAng) * 1.2, 5);
+    }
+  }
+  _spawnWeapon(a, j, baseVx, baseVy, baseVz, fumble) {
+    const wb = J.WBASE * 3, wt = J.WTIP * 3;
+    const ax = j[wb], ay = j[wb + 1], az = j[wb + 2];
+    const bx = j[wt], by = j[wt + 1], bz = j[wt + 2];
+    const rx = bx - ax, ry = by - ay, rz = bz - az;
+    const raw = Math.hypot(rx, ry, rz);
+    const w = a.weapon;
+    const len = raw > 0.15 ? clamp(raw, 0.35, 4.4) : (w === W_PIKE ? 3.8 : w === W_SPEAR ? 2.4 : w === W_DAGGER ? 0.45 : 0.9);
+    const dx = raw > 0.05 ? rx / raw : Math.sin(a.heading);
+    const dy = raw > 0.05 ? ry / raw : 0.4;
+    const dz = raw > 0.05 ? rz / raw : Math.cos(a.heading);
+    const dl = Math.hypot(dx, dy, dz) || 1;
+    const udx = dx / dl, udy = dy / dl, udz = dz / dl;
+    const perp = perpAxis(udx, udy, udz);
+    const ang = cosmeticRand() * 6.283;
+    const pop = fumble ? 1.1 + cosmeticRand() * 0.8 : 1.5 + cosmeticRand() * 1.6;
+    const L = a.look;
+    this.weapons.push({
+      kind: 'weapon', sub: w,
+      x: (ax + bx) * 0.5, y: Math.max(a.y + 0.4, (ay + by) * 0.5), z: (az + bz) * 0.5,
+      vx: baseVx * 0.6 + Math.cos(ang) * pop,
+      vy: Math.max(1.2, baseVy * 0.45) + 1.1 + cosmeticRand() * 1.5,
+      vz: baseVz * 0.6 + Math.sin(ang) * pop,
+      dx: udx, dy: udy, dz: udz, ax: perp[0], ay: perp[1], az: perp[2],
+      spin: 4 + cosmeticRand() * 6, half: len * 0.5, w: 0.04,
+      c1: L.metal || C_IRON, c2: L.wood || C_ARROW, helm: false,
+      floorPad: 0.03, bloodied: true, rest: false,
+    });
+  }
+  _spawnShield(a, j, shieldType, baseVx, baseVy, baseVz) {
+    const lh = J.LHAND * 3, sn = J.SHN * 3;
+    let dx = j[sn] - j[lh], dy = j[sn + 1] - j[lh + 1], dz = j[sn + 2] - j[lh + 2];
+    const dl = Math.hypot(dx, dy, dz) || 1;
+    dx /= dl; dy /= dl; dz /= dl;
+    const perp = perpAxis(dx, dy, dz);
+    const ang = cosmeticRand() * 6.283;
+    const pop = 1.2 + cosmeticRand() * 1.5;
+    const L = a.look;
+    this.shields.push({
+      kind: 'shield', sub: shieldType,
+      x: j[lh], y: Math.max(a.y + 0.4, j[lh + 1]), z: j[lh + 2],
+      vx: baseVx * 0.55 + Math.cos(ang) * pop,
+      vy: Math.max(1.0, baseVy * 0.4) + 1.0 + cosmeticRand() * 1.4,
+      vz: baseVz * 0.55 + Math.sin(ang) * pop,
+      dx, dy, dz, ax: perp[0], ay: perp[1], az: perp[2],
+      spin: 3 + cosmeticRand() * 5, half: 0.04, w: 0.4,
+      c1: L.shield || L.wood || C_ARROW, c2: L.shieldBoss || L.shieldRim || C_IRON, helm: false,
+      floorPad: 0.04, bloodied: true, rest: false,
+    });
+  }
+  _trackInf(world, a, j) {
+    let info = this._seen.get(a);
+    if (!info) {
+      info = { hp: a.hp, state: a.state, shield: a.shield, droppedWeapon: a.droppedWeapon, severMask: 0 };
+      this._seen.set(a, info);
+      return 0;
+    }
+    const rv = a.rag ? a.rag.v : null;
+    const bvx = rv ? rv[0] : a.vx;
+    const bvy = rv ? rv[1] : 0;
+    const bvz = rv ? rv[2] : a.vz;
+    // Shield break in melee (combat.js sets t.shield = SH_NONE)
+    if (info.shield !== SH_NONE && a.shield === SH_NONE && !(info.severMask & SEVER_HIDE_SH)) {
+      this._spawnShield(a, j, info.shield, bvx, bvy, bvz);
+      info.severMask |= SEVER_HIDE_SH;
+    }
+    // Wounded weapon fumble (combat.js sets t.droppedWeapon = true)
+    if (!info.droppedWeapon && a.droppedWeapon && a.weapon !== W_NONE && !(info.severMask & SEVER_HIDE_W)) {
+      this._spawnWeapon(a, j, bvx, bvy, bvz, true);
+      info.severMask |= SEVER_HIDE_W;
+    }
+    // Death: drop weapon/shield and, on heavy hits/charges with gore on, sever limbs
+    if (info.state !== S_DEAD && a.state === S_DEAD) {
+      const ragSpd = Math.hypot(bvx, bvz);
+      const heavyKill = info.hp >= 40 || ragSpd >= 5.0;
+      const gore = isGoreEnabled();
+      const lefty = !!(a.st && a.st.lefty);
+      if (gore && heavyKill && cosmeticRand() < (ragSpd >= 6.0 ? 0.72 : 0.48)) {
+        const pick = () => {
+          const r = cosmeticRand();
+          if (r < 0.22) return 'head';
+          if (r < 0.40) return 'larm';
+          if (r < 0.58) return 'rarm';
+          if (r < 0.79) return 'lleg';
+          return 'rleg';
+        };
+        const sever = (part) => {
+          const bit = part === 'head' ? SEVER_HEAD : part === 'larm' ? SEVER_LARM : part === 'rarm' ? SEVER_RARM : part === 'lleg' ? SEVER_LLEG : SEVER_RLEG;
+          if (info.severMask & bit) return;
+          info.severMask |= bit;
+          this._spawnLimb(world, a, j, part, bvx, bvy, bvz, ragSpd);
+          const weaponArm = lefty ? 'larm' : 'rarm';
+          const shieldArm = lefty ? 'rarm' : 'larm';
+          if (part === weaponArm && a.weapon !== W_NONE && !(info.severMask & SEVER_HIDE_W)) {
+            this._spawnWeapon(a, j, bvx, bvy, bvz, false);
+            info.severMask |= SEVER_HIDE_W;
+          }
+          if (part === shieldArm && a.shield !== SH_NONE && !(info.severMask & SEVER_HIDE_SH)) {
+            this._spawnShield(a, j, a.shield, bvx, bvy, bvz);
+            info.severMask |= SEVER_HIDE_SH;
+          }
+        };
+        sever(pick());
+        if (ragSpd >= 7.0 && cosmeticRand() < 0.30) sever(pick());
+      }
+      if (a.weapon !== W_NONE && !a.droppedWeapon && !(info.severMask & SEVER_HIDE_W) && cosmeticRand() < (heavyKill ? 0.85 : 0.45)) {
+        this._spawnWeapon(a, j, bvx, bvy, bvz, false);
+        info.severMask |= SEVER_HIDE_W;
+      }
+      if (a.shield !== SH_NONE && !(info.severMask & SEVER_HIDE_SH) && cosmeticRand() < (heavyKill ? 0.65 : 0.30)) {
+        this._spawnShield(a, j, a.shield, bvx, bvy, bvz);
+        info.severMask |= SEVER_HIDE_SH;
+      }
+    }
+    info.hp = a.hp;
+    info.state = a.state;
+    info.shield = a.shield;
+    info.droppedWeapon = a.droppedWeapon;
+    return info.severMask;
+  }
   emit(world, camera, selection, stageR, povAgent = null) {
+    if (world !== this._lastWorld || world.time < this._lastWorldTime) {
+      this._lastWorld = world;
+      this._lastWorldTime = world.time;
+      this.limbs.clear();
+      this.weapons.clear();
+      this.shields.clear();
+      this._seen = new WeakMap();
+    }
+    const pieceDt = clamp(world.time - this._lastWorldTime, 0, 0.05);
+    this._lastWorldTime = world.time;
+    const goreOn = isGoreEnabled();
+    if (pieceDt > 0) {
+      if (goreOn) this.limbs.step(pieceDt, world.stage, world.fx);
+      this.weapons.step(pieceDt, world.stage, null);
+      this.shields.step(pieceDt, world.stage, null);
+    }
     T_NOW = world.time;
     this.frame++;
     this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -541,7 +917,11 @@ export class BodyRenderer {
       if (st.box.n > st.box.cap - 60 || st.taper.n > st.taper.cap - 10 || st.cyl.n > st.cyl.cap - 10) break;
       if (a.kind === K_INF) {
         if (!a.rag) continue;
-        emitHuman(st, a.rag.x, a.look, a.weapon, a.shield, false, false, 1, null);
+        const info = this._seen.get(a);
+        const sm = info ? info.severMask : 0;
+        const hw = (sm & SEVER_HIDE_W) !== 0 || weaponHidden(a.st, a.weapon);
+        const shd = (sm & SEVER_HIDE_SH) !== 0 ? SH_NONE : a.shield;
+        emitHuman(st, a.rag.x, a.look, a.weapon, shd, hw, false, 1, null, false, goreOn ? (sm & SEVER_LIMB_MASK) : 0);
         a.frozen = true; a.rag = null;
       } else {
         computeMount(a);
@@ -611,7 +991,10 @@ export class BodyRenderer {
             L.tunic = L.tunicBase.map(v => v * kt); L.sleeve = L.tunic;
           }
         }
-        emitHuman(S, j, a.look, a.weapon, a.shield, weaponHidden(st2, a.weapon), nocked, a.state === S_ALIVE ? lod : Math.min(lod, 1), st2, a === povAgent);
+        const sm = this._trackInf(world, a, j);
+        const hw = (sm & SEVER_HIDE_W) !== 0 || weaponHidden(st2, a.weapon);
+        const shd = (sm & SEVER_HIDE_SH) !== 0 ? SH_NONE : a.shield;
+        emitHuman(S, j, a.look, a.weapon, shd, hw, nocked, a.state === S_ALIVE ? lod : Math.min(lod, 1), st2, a === povAgent, goreOn ? (sm & SEVER_LIMB_MASK) : 0);
         // ladders are drawn by the stage renderer, a man's own load here
         if (a.load && a.state === S_ALIVE) emitLoad(S, a, j, st2.action === ACT_WORK);
         if (dist < 160) {
@@ -656,9 +1039,23 @@ export class BodyRenderer {
       }
     }
     this.visibleCount = vis;
-    for (const s of world.fx?.stains || []) {
-      if (s) sh.disc(s.x, world.stage.floorAt(s.x, s.z) + 0.02, s.z, s.r, s.r * 1.6, Math.cos(s.a), Math.sin(s.a), C_BLOOD);
+    if (goreOn) {
+      for (const s of world.fx?.stains || []) {
+        if (s) sh.disc(s.x, world.stage.floorAt(s.x, s.z) + 0.02, s.z, s.r, s.r * 1.6, Math.cos(s.a), Math.sin(s.a), C_BLOOD);
+      }
     }
+    const emitPool = (pool) => {
+      for (let i = 0; i < pool.count; i++) {
+        const p = pool.items[i];
+        if (!p || !this.visible(p.x, p.y, p.z, Math.max(1.2, p.half + 0.3))) continue;
+        const d = Math.hypot(p.x - cx, p.y - cy, p.z - cz);
+        if (d > 220) continue;
+        emitPiece(S, p, d > 130 ? 2 : d > 65 ? 1 : 0);
+      }
+    };
+    if (goreOn) emitPool(this.limbs);
+    emitPool(this.weapons);
+    emitPool(this.shields);
     if (world.landing) this.emitRowers(world.landing, world.stage.WL, cx, cy, cz);
 
     if (selection) {

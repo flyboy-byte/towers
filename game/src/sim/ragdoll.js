@@ -60,18 +60,34 @@ export class Ragdoll {
     this.gh = new Float32Array(NJ);
   }
   // base velocity + impulse, split between upper and lower body by `topple`
-  // (topple>0 : upper body gets more => body rotates in impulse direction)
+  // (topple>0 : upper body gets more => body rotates in impulse direction;
+  //  topple<0 : lower body gets more => legs sweep out from under the body)
   kick(vx, vy, vz, ix, iy, iz, topple) {
     const v = this.v;
+    const pureVel = ix === 0 && iy === 0 && iz === 0 && topple !== 0;
+    const hSpd = pureVel ? Math.hypot(vx, vz) : 0;
+    // Horse/elephant charges, rock blasts and knockDowns pass ix=iy=iz=0 with a
+    // non-zero topple; apply the torque split to horizontal velocity (keeping
+    // mean momentum centered on the pelvis) and lift swept legs on low hits.
+    const split = pureVel && hSpd > 0.5 ? topple * 0.65 : 0;
+    const vyLift = pureVel && topple < 0 && hSpd > 3 ? Math.min(2.2, hSpd * 0.22) * -topple : 0;
     for (let i = 0; i < NJ; i++) {
-      const w = 1 + topple * (UPPER[i] * 2 - 1);
+      const u = UPPER[i] * 2 - 1;
+      const w = 1 + topple * u;
+      const hw = 1 + split * u;
       const j = i * 3;
       // seeded rand(), not Math.random: a knocked-down man who gets up is
       // placed at this ragdoll's pelvis, so this jitter feeds back into the
       // battle and must replay from the battle seed
-      v[j] = vx + ix * w + (rand() - 0.5) * 0.4;
-      v[j + 1] = vy + iy * w + (rand() - 0.5) * 0.3;
-      v[j + 2] = vz + iz * w + (rand() - 0.5) * 0.4;
+      let jvx = vx * hw + ix * w + (rand() - 0.5) * 0.4;
+      let jvy = vy + iy * w + vyLift * (1 - UPPER[i]) + (rand() - 0.5) * 0.3;
+      let jvz = vz * hw + iz * w + (rand() - 0.5) * 0.4;
+      if (jvy > MAX_UP) jvy = MAX_UP;
+      const jh2 = jvx * jvx + jvz * jvz;
+      if (jh2 > MAX_H * MAX_H) { const k = MAX_H / Math.sqrt(jh2); jvx *= k; jvz *= k; }
+      v[j] = jvx;
+      v[j + 1] = jvy;
+      v[j + 2] = jvz;
     }
     this.sleeping = false; this.calm = 0;
   }

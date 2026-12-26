@@ -3,6 +3,41 @@ import * as THREE from 'three';
 import { cosmeticRand } from '../util.js'; // render-only particle jitter
 
 const CAP = 12000;
+const MAX_STAINS = 1400;
+const GORE_KEY = 'towers.gore';
+
+// Gore toggle: default ON. Readable/persisted via ?gore=0/1 or localStorage['towers.gore'].
+// Controls blood sprays, blood ground stains, and severed limbs (dropped weapons/shields
+// remain visible as battlefield equipment even when gore is off).
+let goreEnabled = (() => {
+  try {
+    if (typeof location !== 'undefined') {
+      const p = new URLSearchParams(location.search).get('gore');
+      if (p === '0' || p === 'false' || p === 'off') return false;
+      if (p === '1' || p === 'true' || p === 'on') return true;
+    }
+    if (typeof localStorage !== 'undefined') {
+      const v = localStorage.getItem(GORE_KEY);
+      if (v === '0' || v === 'false') return false;
+      if (v === '1' || v === 'true') return true;
+    }
+  } catch { /* ignore storage/URL errors in restricted contexts */ }
+  return true;
+})();
+
+export function isGoreEnabled() {
+  return goreEnabled;
+}
+
+export function setGoreEnabled(on) {
+  goreEnabled = !!on;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(GORE_KEY, goreEnabled ? '1' : '0');
+    }
+  } catch { /* ignore storage errors */ }
+  return goreEnabled;
+}
 
 export class FX {
   constructor(scene) {
@@ -85,16 +120,35 @@ export class FX {
         1.5 + cosmeticRand() * 1.5, 0.5 * s, 0.9 * s, 0.3, c, c * 0.87, c * 0.66, 0.3);
     }
   }
+  addStain(x, z, r = 0.25 + cosmeticRand() * 0.22) {
+    if (!goreEnabled) return;
+    this.stains ||= [];
+    this.stainAt = ((this.stainAt || 0) + 1) % MAX_STAINS;
+    this.stains[this.stainAt] = { x, z, r, a: cosmeticRand() * 6.28 };
+  }
+  clearGore() {
+    if (this.stains) this.stains.length = 0;
+    this.stainAt = 0;
+  }
   blood(x, y, z, dx, dz, n) {
+    if (!goreEnabled) return;
     // Towers: the ground keeps what was spilled; oldest stains are reused
     if (n >= 4) {
-      this.stains ||= []; this.stainAt = ((this.stainAt || 0) + 1) % 1400;
-      this.stains[this.stainAt] = { x: x + dx * (0.3 + cosmeticRand()), z: z + dz * (0.3 + cosmeticRand()), r: 0.2 + n * 0.06 + cosmeticRand() * 0.25, a: cosmeticRand() * 6.28 };
+      this.addStain(x + dx * (0.3 + cosmeticRand()), z + dz * (0.3 + cosmeticRand()), 0.2 + n * 0.06 + cosmeticRand() * 0.25);
     }
     for (let i = 0; i < n; i++) {
       this.spawn(x, y, z,
         dx * (0.5 + cosmeticRand()) + (cosmeticRand() - 0.5) * 1.5, cosmeticRand() * 2, dz * (0.5 + cosmeticRand()) + (cosmeticRand() - 0.5) * 1.5,
         0.5 + cosmeticRand() * 0.4, 0.07, 0, 9.8, 0.45 + cosmeticRand() * 0.15, 0.02, 0.02, 0.95);
+    }
+    // Heavy hits (melee > 40 dmg: n=8, charge/horse impact: n=6) spray chunky dark droplets
+    if (n >= 6) {
+      const chunks = Math.min(5, n - 3);
+      for (let i = 0; i < chunks; i++) {
+        this.spawn(x, y, z,
+          dx * (0.7 + cosmeticRand() * 1.1) + (cosmeticRand() - 0.5) * 2.4, 1.4 + cosmeticRand() * 2.6, dz * (0.7 + cosmeticRand() * 1.1) + (cosmeticRand() - 0.5) * 2.4,
+          0.7 + cosmeticRand() * 0.5, 0.11 + cosmeticRand() * 0.05, 0, 10.5, 0.34 + cosmeticRand() * 0.12, 0.01, 0.01, 0.98);
+      }
     }
   }
   splash(x, y, z, n) {
