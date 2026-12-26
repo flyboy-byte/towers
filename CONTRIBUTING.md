@@ -12,7 +12,7 @@ Read AGENTS.md, README.md's Start contributing section, CONTRIBUTING.md
 and the F-01 entry in docs/ROADMAP.md. Follow its linked evaluation steps.
 Check for an existing report or active PR before duplicating work.
 Pin the Towers and upstream commits. Use an isolated stock checkout.
-Write the requested evidence report and open one focused PR if authorized.
+Write the requested evidence report. Push it to main if you maintain the repo, otherwise open a PR.
 Do not change gameplay, vendor upstream files, choose an engine or spend
 provider credits. Stop after this task. Report exactly what ran, what failed,
 what remains unknown and what evidence would change your conclusion.
@@ -22,9 +22,11 @@ For parallel work, assign F-03 and F-04 to separate contributors. Reserve F-02 f
 
 ## Evidence workflow
 
-Start from current main on a short branch such as `research/f-01-linux`. Check the relevant report and open PRs. If somebody already has the task, coordinate before duplicating it. If the report is partial, address only the missing evidence. If it is complete, return its link and the next open ID.
+Maintainers commit straight to main. Outside contributors use a short branch and a PR. Check the relevant report and open PRs first. If somebody already has the task, coordinate before duplicating it. If the report is partial, address only the missing evidence. If it is complete, return its link and the next open ID.
 
-Create the path specified by the queue using [the evidence template](docs/evidence/TEMPLATE.md). Keep upstream installations outside Towers. Include short sanitized results, not dependency trees or private logs. Review local links and run `git diff --check`. Documentation-only research does not require the entire Python suite. Use a PR title like `F-01: Verify stock Linux battle runner`. Link the report and leave the box open for review. If PR access is unavailable, return the local diff and the specific blocker.
+Create the path specified by the queue using [the evidence template](docs/evidence/TEMPLATE.md). Keep upstream installations outside Towers. Include short sanitized results, not dependency trees or private logs. Review local links and run `git diff --check`. Documentation-only research does not require the entire Python suite. Start the commit or PR title with the task ID. Leave the box open until the maintainer accepts the report. If you can't push, return the diff and the blocker.
+
+**Checking someone else's work** (a person's or an agent's): open the lines it cites, or repeat the one command behind a claim that would change the engine choice. If it's wrong, fix the report in place and say what you saw. There is no required checker, score or sign-off.
 
 ## What would make you want a rematch?
 

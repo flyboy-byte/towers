@@ -14,7 +14,7 @@ Use the [battle experience checks](BATTLE_EXPERIENCE.md) to record placement gra
 
 ## First candidate · Legiomachia
 
-After reviewing dependencies in an isolated checkout of the [pinned source](FOUNDATIONS.md), use its stock tooling. The following are planned Linux commands derived from the manifest and bench source. They have not been executed here.
+After reviewing dependencies in an isolated checkout of the [pinned source](FOUNDATIONS.md), use its stock tooling. The following are planned Linux commands derived from the manifest and bench source. [F-01](evidence/F-01.md) ran them on 2026-12-26; add `LEGIO_LANG=en` to read unit names in English, and don't expose the dev server to a network.
 
 ```sh
 git clone https://github.com/reki2000/legiomachia.git
