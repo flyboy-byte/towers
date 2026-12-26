@@ -1,0 +1,15 @@
+{
+  "c0": 197,
+  "c1": 222,
+  "r0": 205,
+  "r1": 229,
+  "tolerance": 3,
+  "config": {
+    "stage": "field",
+    "size": "S",
+    "seed": 7,
+    "mode": "annihilate",
+    "secs": 90
+  },
+  "note": "Recorded with tools/test.mjs. The sim is seed-deterministic (all sim-path randomness uses the seeded PRNG in src/util.js); no Math.random pin is used or needed."
+}

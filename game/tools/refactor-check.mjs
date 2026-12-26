@@ -1,0 +1,165 @@
+// Exact-output oracles for mechanical module splits. No timings or speed runs.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { buildStage, STAGE_NAMES } from '../src/sim/stage.js';
+import { rand } from '../src/util.js';
+const root=fileURLToPath(new URL('..',import.meta.url));
+function gitText(args) {
+  try { return execFileSync('git',args,{encoding:'utf8'}); }
+  catch(e) { if(e.status===0 && typeof e.stdout==='string')return e.stdout;throw e; }
+}
+function originalSource(file, ref='4862d1d') { return gitText(['show',`${ref}:${file}`]); }
+async function original(file) {
+  let source=originalSource(file);
+  source=source.replace(/from ['"]([^'"]+)['"]/g,(_,spec)=>`from '${spec.startsWith('.')?pathToFileURL(resolve(root,file,'..',spec)).href:import.meta.resolve(spec)}'`);
+  return import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+}
+function digest(value) {
+  const h=createHash('sha256'), seen=new Map();
+  function visit(v) {
+    if(typeof v!=='object' || v===null) { h.update(`${typeof v}:${String(v)};`);return; }
+    if(seen.has(v)){h.update(`ref:${seen.get(v)};`);return;}seen.set(v,seen.size);
+    if(ArrayBuffer.isView(v)){h.update(v.constructor.name);h.update(Buffer.from(v.buffer,v.byteOffset,v.byteLength));return;}
+    if(v instanceof Map){h.update('Map');for(const [k,x]of v){visit(k);visit(x);}return;}
+    h.update(Array.isArray(v)?'Array':'Object');
+    for(const k of Object.keys(v)){h.update(k+':');visit(v[k]);}
+  }
+  visit(value);return h.digest('hex');
+}
+const baseStage=(await original('src/sim/stage.js')).buildStage;
+let cases=0;
+for(const id of Object.keys(STAGE_NAMES))for(const scale of [.4,1]) {
+  const before=baseStage(id,scale),tail=rand(),beforeHash=digest(before);
+  const after=buildStage(id,scale);
+  assert.equal(rand(),tail,`${id}/${scale} random tail`);
+  assert.equal(digest(after),beforeHash,`${id}/${scale} stage data/raster/order`);
+  for(let z=-300;z<=300;z+=43)for(let x=-300;x<=300;x+=47) {
+    assert.equal(after.terrainExact(x,z),before.terrainExact(x,z),id+' exact terrain');
+    assert.equal(after.terrain(x,z),before.terrain(x,z),id+' sampled terrain');
+    assert.equal(after.floorAt(x,z),before.floorAt(x,z),id+' floor');
+    assert.equal(after.flagAt(x,z),before.flagAt(x,z),id+' flags');
+  }
+  cases++;
+}
+console.log(`PASS: ${cases} original-stage oracles; exact data, raster, heights, flags, insertion order and random tails`);
+
+// (the deployment oracle against the original scenario.js was dropped when the
+// standard armies moved to shared roster tables: deployments differ on purpose)
+
+if(existsSync(resolve(root,'src/camera/camera-events.js'))) {
+  const {CameraRig}=await import('../src/camera/camera.js'),BaseRig=(await original('src/camera.js')).CameraRig;
+  const subject={state:0,x:1,z:2},other={state:0,x:4,z:5},reg={agents:[subject,other]};
+  function trace(proto) {
+    const d=Object.create(proto);d.events=[];d.subjectCooldown=new Map();const out=[];
+    for(let i=0;i<40;i++)d.pushEvent(i%2?'charge':'hit',{x:i*100,z:0,weight:2,ttl:10,reg},i*.1);
+    out.push(digest(d.events));assert.equal(d.events.length,32);
+    d.pushEvent('charge',{x:900,z:1,weight:3,ttl:10,reg,subject},4);
+    d.subjectCooldown.set(reg,8);
+    out.push(digest(d.peekBestEvent(5)),digest(d.popBestEvent(5)));
+    d.pushEvent('generaldeath',{x:900,z:1,weight:2,ttl:10,reg,subject},6);
+    d.pushEvent('gatebreak',{x:900,z:1,weight:2,ttl:10,reg,subject},6);
+    out.push(digest(d.popBestEvent(6)),digest(d.popBestEvent(6)),digest(d.events));
+    assert.equal(d.resolveEventAgent({subject},{}),subject);
+    assert.equal(d.resolveEventAgent({subject:{state:4},reg},{}),subject);
+    assert.equal(d.resolveEventAgent({x:0,z:0},{agents:[other,subject]}),subject);
+    d.pruneEvents(30);out.push(d.events.length);assert.equal(d.events.length,0);return out;
+  }
+  assert.deepEqual(trace(CameraRig.prototype),trace(BaseRig.prototype));
+  console.log('PASS: original camera event merging, cap, cooldown, score/ties, expiry and subject selection');
+}
+
+if(existsSync(resolve(root,'src/render/tree-geometries.js'))) {
+  const {makeTreeGeos}=await import('../src/terrain.js'),before=(await original('src/terrain.js')).makeTreeGeos();
+  const {setSeed}=await import('../src/util.js');setSeed(97);const tail=rand();setSeed(97);
+  const after=makeTreeGeos();assert.equal(rand(),tail,'tree geometry never advances simulation randomness');
+  for(const key of Object.keys(before)) {
+    for(const attr of ['position','normal','uv'])assert.equal(digest(after[key].getAttribute(attr)?.array),digest(before[key].getAttribute(attr)?.array),key+' '+attr);
+    assert.equal(digest(after[key].index?.array),digest(before[key].index?.array),key+' indices');
+  }
+  console.log('PASS: original tree position/normal/UV/index buffers and untouched simulation random stream');
+}
+
+// (the mid-run AI oracle against the original modules was dropped together with the
+// deployment oracle: the standard armies now deploy from shared roster tables)
+
+// Replay each gesture against the original rig and compare after every input.
+{
+  const { CameraRig } = await import('../src/camera/camera.js');
+  const base = (await original('src/camera.js')).CameraRig;
+  function replay(Rig) {
+    const handlers = new Map();
+    const dom = { addEventListener(type, cb) { handlers.set(type, cb); } };
+    globalThis.window = dom;
+    try {
+      const rig = new Rig({ fov: 50 }, dom);
+      rig.mode = 'cine';
+      const states = [];
+      function send(type, props = {}) {
+        handlers.get(type)({ type, target: {}, preventDefault() {}, ...props });
+        states.push([rig.mode, rig.target.toArray(), rig.yaw, rig.pitch, rig.dist, [...rig.keys]]);
+      }
+      send('keydown', {code: 'KeyW'});
+      send('blur');
+      send('mousedown', {button: 1});
+      send('mousemove', {movementX: 12, movementY: 4});
+      send('mouseup');
+      send('wheel', {deltaY: -20});
+      return states;
+    } finally { delete globalThis.window; }
+  }
+  assert.deepEqual(replay(CameraRig), replay(base));
+  console.log('PASS: keyboard, orbit and wheel input replay');
+}
+
+// Each rig module starts with the same private camera PRNG seed.
+{
+  const { PerspectiveCamera } = await import('three');
+  const { setStage } = await import('../src/terrain.js');
+  const stage = buildStage('field', .4);
+  setStage(stage);
+  const base = (await original('src/camera.js')).CameraRig;
+  const current = (await import('../src/camera/camera.js?frame-oracle')).CameraRig;
+  function frames(Rig) {
+    const dom = { addEventListener() {} };
+    globalThis.window = dom;
+    try {
+      const camera = new PerspectiveCamera(50, 1, .1, 1000);
+      const rig = new Rig(camera, dom);
+      rig.mode = 'cine';
+      const r = {team: 0, alive: 8, cx: 8, cz: 4, cols: 4, spX: 1};
+      const er = {...r, team: 1, cx: 28, cz: 32};
+      const a = {x: 9, z: 8, kind: 0, heading: .6, state: 0, reg: r};
+      const world = {stage, regs: [r, er], agents: [a], armies: [], time: 0, phase: 'battle', on() {}};
+      const trace = [];
+      const types = ['side', 'chase', 'anticipate', 'front', 'low', 'high', 'wide', 'vista', 'crane'];
+      while (types.length) {
+        const type = rig.pickShotType(types);
+        types.splice(types.indexOf(type), 1);
+        rig.shot = {type, a, r, er, tr: er, rx: 8, rz: 4, ex: 28, ez: 32, fx: 18, fz: 18, t: 0, side: 1, span: 45, ang: .4};
+        rig.cut = true;
+        rig.shotT = 10;
+        rig.dangerT = 10;
+        camera.fov = 41;
+        for (const dt of [1/30, 1/60, .041, 1/60]) {
+          world.time += dt;
+          a.z += dt;
+          rig.update(dt, world);
+          trace.push([type, camera.position.toArray(), rig.smoothLook.toArray(), camera.fov]);
+        }
+      }
+      world.landing = { boats: [{ x: 200, z: 120, cargo: [a] }] };
+      for (let i = 0; i < 6; i++) {
+        rig.nextStop(world, i === 0);
+        trace.push([{...rig.tour}, rig.tourT, rig.target.toArray(), rig.dist]);
+      }
+      return trace;
+    } finally { delete globalThis.window; }
+  }
+  assert.deepEqual(frames(current), frames(base));
+  console.log('PASS: nine shot compositions, seeded choices and fixed-dt camera frames');
+}

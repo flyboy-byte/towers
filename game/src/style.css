@@ -1,0 +1,219 @@
+:root {
+  --card: rgba(19, 17, 15, 0.9);
+  --line: rgba(255, 255, 255, 0.1);
+  --fill: rgba(255, 255, 255, 0.08);
+  --ink: #f4efe4;
+  --muted: #b9b0a0;
+  --accent: #e8c870;
+  --red: #ee6a5f;
+  --blue: #7ba4f2;
+  --go: #c23f2b;
+  --gap: 8px;
+  --top: 100px; /* bottom edge of the top card, and --bar the dock's top edge from below; main.js keeps both true */
+  --bar: 72px;
+  --mm: 168px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink); font: 14px/1.5 "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; font-feature-settings: "tnum"; -webkit-text-size-adjust: 100%; }
+#app { position: fixed; inset: 0; }
+#app canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+
+/* ---- parts ---- */
+.card { position: absolute; z-index: 1; pointer-events: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.small { font-size: 12px; color: var(--muted); }
+.red { color: var(--red); } .blue { color: var(--blue); }
+.ic { width: 24px; height: 24px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+button, select, input { font: inherit; color: inherit; }
+button { min-height: 36px; padding: 4px 12px; border: 0; border-radius: 8px; background: var(--fill); cursor: pointer; }
+button:hover { background: rgba(255, 255, 255, 0.16); }
+button:disabled { opacity: 0.4; cursor: default; }
+button:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--go); color: #fff; font-weight: 700; }
+button.primary:hover { background: #d9503a; }
+select option { background: #1b1712; color: #f4efe4; }
+h2, h3, p { margin: 0; }
+h2 { font-size: 15px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x { flex: none; font-size: 13px; margin-right: -4px; }
+kbd { font: inherit; font-size: 11px; color: var(--muted); }
+.seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--fill); }
+.seg button { flex: 1; min-height: 32px; background: none; color: var(--muted); }
+.seg button.on { background: rgba(255, 255, 255, 0.16); color: var(--ink); font-weight: 600; }
+.bar { display: inline-block; width: 44px; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.14); position: relative; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: #8fce6a; }
+.bar.m i { background: var(--accent); }
+
+/* ---- top card ---- */
+#status { left: var(--gap); top: var(--gap); width: 320px; padding: 8px 14px 10px; }
+#stagePick { position: relative; display: inline-block; }
+#stagePick .title { font-size: 16px; font-weight: 700; line-height: 1.6; }
+#stagePick .title::after { content: ""; display: inline-block; margin: 0 0 3px 8px; border: solid var(--accent); border-width: 0 2px 2px 0; padding: 3px; transform: rotate(45deg); }
+#stagePick:hover .title, #stagePick:focus-within .title { color: var(--accent); }
+#stagePick .appName { display: none; }
+/* a clear native select covers the name (16px keeps iOS from zooming in) */
+#sStageTop { position: absolute; inset: -8px -14px; width: calc(100% + 28px); height: calc(100% + 14px); opacity: 0; font-size: 16px; cursor: pointer; }
+.armies { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.armies b { font-size: 16px; color: var(--ink); }
+#balance { height: 5px; margin: 2px 0 6px; border-radius: 3px; overflow: hidden; background: var(--blue); }
+#balance i { display: block; height: 100%; background: var(--red); border-right: 2px solid #14110f; transition: width 0.4s; }
+#objective { font-size: 13px; color: var(--muted); }
+.deploy #objective { color: var(--accent); }
+#perfHud { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font: 11px/1.5 ui-monospace, monospace; white-space: pre-wrap; color: var(--muted); }
+
+/* ---- dock ---- */
+#controls { position: absolute; left: 50%; bottom: var(--gap); transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; pointer-events: auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+#controls > * { position: relative; flex: 1 1 0; width: 74px; min-width: 0; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border-radius: 11px; background: none; font-size: 11px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+#controls > *:hover { background: var(--fill); }
+#controls > [aria-expanded="true"], #controls > [aria-pressed="true"] { color: var(--accent); }
+#controls > [aria-expanded="true"] { background: var(--fill); }
+#controls label:focus-within { outline: 2px solid var(--accent); }
+#controls select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+#controls b { font-size: 17px; line-height: 24px; }
+#controls > .primary { flex-grow: 1.5; background: var(--go); font-size: 14px; }
+#controls > .primary:hover { background: #d9503a; }
+#hud:not(.deploy) #bStart, .deploy #bPause { display: none; }
+#bPause { flex-grow: 1.5; }
+#bPause .ic + .ic, #bPause.paused .ic { display: none; }
+#bPause.paused .ic + .ic { display: block; }
+#bPause.paused { background: var(--accent); color: #1b1712; }
+
+/* ---- drawers ---- */
+.drawer { left: var(--gap); top: var(--top); width: 320px; max-height: calc(100% - var(--top) - var(--bar)); display: flex; flex-direction: column; padding: 8px 0 0 14px; }
+.drawer header { padding: 0 14px 8px 0; }
+.drawer > :last-child { overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 12px 0; }
+#tree .tabs { margin-bottom: 6px; }
+#tree .legend, #tree .reg { display: grid; grid-template-columns: 1fr 44px 44px 44px; gap: 8px; align-items: center; }
+#tree .legend { font-size: 11px; color: var(--muted); }
+#tree .legend span:first-child { grid-column: 2; }
+#tree .legend span, #tree .reg > :nth-child(2) { text-align: right; }
+#tree .army, #tree .wing, #tree .reg { padding: 3px 6px; margin: 0 -6px; border-radius: 6px; cursor: pointer; }
+#tree .army { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+#tree .wing { margin-top: 6px; font-size: 13px; color: var(--accent); }
+#tree .wing.dead { color: #9a8f7c; text-decoration: line-through; }
+#tree .reg { font-size: 13px; }
+#tree .reg:hover, #tree .wing:hover, #tree .army:hover { background: var(--fill); }
+#tree .reg.sel { background: rgba(232, 200, 112, 0.2); }
+#tree .reg .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tree .reg.rout .n { color: #e09a90; }
+#tree .reg.dead { opacity: 0.4; }
+
+#settingsPanel h3 { margin-top: 14px; font-size: 12px; font-weight: 600; color: var(--accent); }
+#settingsPanel h3:first-child { margin-top: 0; }
+#settingsPanel .note { font-size: 12px; color: var(--muted); }
+.row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.row > .ic { width: 20px; height: 20px; color: var(--muted); }
+.row > span { flex: none; }
+.row > :last-child:not(span) { margin-left: auto; }
+label.row { cursor: pointer; }
+.row select { min-width: 0; flex: 1; height: 44px; padding: 0 18px 0 8px; border: 0; appearance: none; -webkit-appearance: none; text-align: right; text-align-last: right; text-overflow: ellipsis; cursor: pointer; background: linear-gradient(45deg, transparent 50%, var(--accent) 50%) right 5px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--accent) 50%) right 0 center / 5px 5px no-repeat; }
+.row select:hover { color: var(--accent); }
+.row input[type="number"] { width: 110px; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--fill); text-align: right; }
+.switch { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: rgba(255, 255, 255, 0.2); cursor: pointer; transition: background 0.15s; }
+.switch::after { content: ""; display: block; width: 20px; height: 20px; margin: 3px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.switch:checked { background: #6fa84c; }
+.switch:checked::after { transform: translateX(18px); }
+details { border-bottom: 1px solid var(--line); }
+details summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+details .row { padding-left: 14px; }
+details .row:last-child { border: 0; }
+#help p { margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+.wide { width: 100%; min-height: 44px; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#ghLink { border: 0; }
+#ghLink svg { width: 20px; height: 20px; }
+#ghLink:hover { color: var(--accent); }
+
+/* ---- selected regiment, soldier ---- */
+#selPanel { left: 50%; bottom: var(--bar); transform: translateX(-50%); width: 440px; max-height: calc(100% - var(--bar) - 8px); overflow-y: auto; }
+.orders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.orders button { min-height: 40px; padding: 2px 4px; }
+.orders.form { grid-template-columns: auto repeat(3, 1fr); align-items: center; }
+#engToggle, #engOrders > span { grid-column: 1 / -1; }
+#engOrders > span { display: none; }
+#engOrders.collapsed .engBody { display: none; }
+#soldier { right: var(--gap); top: var(--gap); width: 260px; max-height: calc(100% - var(--mm) - var(--gap) * 6); overflow-y: auto; }
+#soldierName { display: block; width: 100%; padding: 0; overflow: hidden; text-overflow: ellipsis; background: none; text-align: left; font-weight: 700; white-space: nowrap; pointer-events: none; }
+#soldier .row { min-height: 0; gap: 8px; border: 0; font-size: 12px; }
+#soldier .row span:first-child { width: 64px; color: var(--muted); }
+#soldier .row .bar { flex: 1; }
+#soldier .row > :last-child { width: 26px; margin: 0; text-align: right; }
+#soldier hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+
+/* ---- map, GPU, messages ---- */
+#minimapPanel { position: absolute; right: var(--gap); bottom: 28px; width: var(--mm); height: var(--mm); pointer-events: auto; border-radius: 50%; border: 1px solid var(--line); overflow: hidden; }
+#minimap { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; opacity: 0.9; }
+#gpu { position: absolute; right: var(--gap); bottom: 2px; pointer-events: auto; z-index: 3; text-align: right; }
+#gpu > button { display: block; max-width: 300px; min-height: 24px; padding: 0 4px; background: none; font-size: 10px; line-height: 24px; color: #fff; opacity: 0.75; text-shadow: 0 0 3px #000, 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gpu > button:hover, #gpu > button[aria-expanded="true"] { opacity: 1; color: var(--accent); }
+#gpu > div { position: absolute; right: 0; bottom: 100%; width: min(290px, calc(100vw - 16px)); padding: 10px 14px; background: rgba(19, 17, 15, 0.97); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; text-align: left; }
+#gpu p { margin: 4px 0; color: var(--muted); }
+#gpu p.on { color: var(--accent); }
+#gpu > div button { width: 100%; min-height: 44px; margin: 4px 0; text-align: left; }
+#log { position: absolute; left: 50%; top: 12px; width: 420px; max-width: calc(100% - 2 * 336px); transform: translateX(-50%); text-align: center; font-size: 14px; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+#log div { transition: opacity 1s; }
+#log div:nth-last-child(n+4) { display: none; }
+#banner { position: absolute; top: 30%; width: 100%; text-align: center; font-size: 42px; font-weight: 800; letter-spacing: 0.15em; color: #f4e2b0; text-shadow: 0 2px 12px #000; opacity: 0; transition: opacity 0.6s; }
+#dragBox { position: absolute; border: 1px solid #8f8; background: rgba(120, 255, 120, 0.08); }
+
+/* ---- results ---- */
+#results { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow-y: auto; z-index: 20; padding: 16px 20px; background: rgba(19, 17, 15, 0.97); }
+#results .title { font-size: 22px; font-weight: 700; text-align: center; color: var(--accent); margin-bottom: 6px; }
+#resMeta { text-align: center; margin-bottom: 8px; }
+#resArmies { margin-bottom: 6px; }
+#resMvp { color: var(--accent); margin-bottom: 8px; }
+#resRegs { max-height: 220px; overflow-y: auto; margin-bottom: 8px; }
+#resRegs table, #resTimeline table { width: 100%; border-collapse: collapse; font-size: 12px; }
+#resRegs td, #resRegs th, #resTimeline td { padding: 2px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+#resRegs td.n, #resRegs th.n { text-align: right; }
+#resRegs table { white-space: nowrap; }
+#resTimeline { max-height: 160px; overflow-y: auto; }
+
+@media (pointer: coarse) {
+  .x { min-height: 44px; }
+  .orders button { min-height: 44px; }
+  .seg button { min-height: 40px; }
+  #tree .reg, #tree .wing, #tree .army { padding-block: 8px; }
+  kbd { display: none; }
+}
+
+/* ---- small screens (panels.js uses the same condition) ----
+   Cards become sheets that rise from the dock, one at a time, and take the map's place. */
+@media (max-width: 900px), (max-height: 500px) {
+  :root { --mm: 120px; }
+  #controls { left: 0; right: 0; bottom: 0; transform: none; border-width: 1px 0 0; border-radius: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); gap: 2px; }
+  .drawer, #selPanel { left: var(--gap); right: var(--gap); top: auto; bottom: var(--bar); width: auto; transform: none; }
+  .drawer { max-height: min(62%, calc(100% - var(--top) - var(--bar))); }
+  #selPanel { max-height: 50%; }
+  #soldier { top: var(--top); width: 240px; max-height: calc(100% - var(--top) - var(--bar)); padding: 4px 10px; z-index: 2; }
+  #soldierName { pointer-events: auto; min-height: 44px; }
+  #soldierName::before { content: "▸ "; color: var(--accent); }
+  .soldier-open #soldierName::before { content: "▾ "; }
+  #hud:not(.soldier-open) #soldierBody { display: none; }
+  #soldierBody { padding-bottom: 6px; }
+  #soldier .row span:first-child { width: 54px; }
+  #minimapPanel { bottom: calc(var(--bar) + 18px); }
+  #gpu { bottom: calc(var(--bar) - 8px); }
+  #gpu > button { max-width: 250px; }
+  #hud:has(.drawer:not([hidden]), #selPanel:not([hidden])) :is(#minimapPanel, #gpu, #log) { display: none; }
+  #log { left: 14px; top: auto; bottom: var(--bar); transform: none; width: auto; max-width: calc(100% - var(--mm) - 32px); text-align: left; font-size: 12px; line-height: 1.4; }
+  #log div:nth-last-child(n+3) { display: none; }
+  #resRegs td, #resRegs th { padding: 2px 3px; }
+  #resRegs table { font-size: 11px; }
+  #banner { font-size: 26px; letter-spacing: 0.08em; }
+}
+@media (max-width: 600px) { #status { right: var(--gap); width: auto; } .soldier-open #selPanel { display: none; } }
+/* short landscape: the sheets take the top card's place on the left, the field stays in view */
+@media (max-height: 500px) {
+  :root { --mm: 100px; }
+  #status { padding-block: 4px 6px; }
+  #status .armies { margin-top: -2px; }
+  #controls > * { height: 46px; }
+  .drawer, #selPanel { right: auto; width: 340px; }
+  .drawer { max-height: calc(100% - var(--bar) - 8px); z-index: 2; }
+  #selPanel { max-height: calc(100% - var(--bar) - 8px); z-index: 2; }
+  #soldier { top: var(--gap); max-height: calc(100% - var(--bar) - 8px); }
+  #hud.soldier-open #minimapPanel { display: none; }
+  #hud:has(.drawer:not([hidden]), #selPanel:not([hidden])) #status { display: none; }
+}
