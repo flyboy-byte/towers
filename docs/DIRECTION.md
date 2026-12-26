@@ -32,3 +32,14 @@ Where we differ from the handoff: it puts feelings and reviews late. We think a 
 1. Watch a real clash (needs the owner's eyes).
 2. If it lives: two drafted armies and Start.
 3. Then one AI general that says what it expects to happen.
+
+## Holes a sceptical agent found, and the fixes we'd take
+
+| Hole | Fix (proposal) |
+| --- | --- |
+| Both generals wait and nothing happens | One contested objective that drains the absent side's confidence |
+| A step back could be an order, sense, a trick or fear | Banner says "ordered" or "own choice"; a caption names the trigger; regiments show steady, wavering or breaking |
+| Too much for a first game | One battle, equal fresh armies, confidence plus one lull. Speeches, veterans and oaths come later |
+| Nothing says what the friend does | At a lull, give your general one line of advice. It may refuse, and the replay shows both. Commanding a side yourself stays open as its own role |
+
+Still thin: **gore and physics**, which the owner asked for. It needs its own pass after we have watched a clash.
