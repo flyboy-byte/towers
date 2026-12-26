@@ -14,7 +14,7 @@ The visual reference is the spectacle of *Totally Accurate Battle Simulator*. Th
 
 ## Start contributing
 
-**Current task: F-01 · Run the stock Legiomachia Linux check.** We have read its source. The missing evidence is whether it actually builds, runs and repeats on Linux. [Check the active queue](docs/ROADMAP.md#foundation-queue) before starting so two people do not repeat a run.
+**Current evidence:** [F-01](docs/evidence/F-01.md) shows the stock Legiomachia builds, runs and repeats on Linux, and [F-04](docs/evidence/F-04.md) lists what fair two-player command would need. Next: F-02, watching it on a real screen. [Check the queue](docs/ROADMAP.md#foundation-queue) first.
 
 [Copy the agent handoff](CONTRIBUTING.md#agent-handoff) · [Read project instructions](AGENTS.md) · [See the evaluation commands](docs/EVALUATION.md)
 
