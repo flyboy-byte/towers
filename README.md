@@ -14,7 +14,7 @@ The visual reference is the spectacle of *Totally Accurate Battle Simulator*. Th
 
 ## Start contributing
 
-[Expansion handoff](docs/HANDOFF.md) — current evidence, open decisions, my recommended sequence and assignments for graphical and source-only sessions.
+[Our direction](docs/DIRECTION.md) — the short version of where this is going. [Expansion handoff](docs/HANDOFF.md) — current evidence, open decisions, my recommended sequence and assignments for graphical and source-only sessions.
 
 **Current evidence:** [F-01](docs/evidence/F-01.md) shows the stock Legiomachia builds, runs and repeats on Linux, and [F-04](docs/evidence/F-04.md) lists what fair two-player command would need. Next: F-02, watching it on a real screen. [Check the queue](docs/ROADMAP.md#foundation-queue) first.
 
