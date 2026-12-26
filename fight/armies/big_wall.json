@@ -1,0 +1,16 @@
+{
+  "commander": "Lady Ysolde",
+  "says": "Shields first. Let them break on the pikes.",
+  "advance_after": 14,
+  "orders": {},
+  "units": [
+    {"type": "shield", "x": 0, "z": 8, "count": 21, "gap": 1.05, "group": "centre"},
+    {"type": "pike", "x": 0, "z": 9.4, "count": 21, "gap": 1.05, "group": "centre"},
+    {"type": "archer", "x": 0, "z": 13, "count": 15, "gap": 1.5, "group": "archers"},
+    {"type": "halberd", "x": -10, "z": 10, "count": 3, "group": "left"},
+    {"type": "halberd", "x": 10, "z": 10, "count": 3, "group": "right"},
+    {"type": "sword", "x": -12, "z": 9, "count": 6, "group": "left"},
+    {"type": "sword", "x": 12, "z": 9, "count": 6, "group": "right"},
+    {"type": "horse", "group": "riders", "x": 22, "z": 11, "count": 8, "gap": 1.9}
+  ]
+}

@@ -4,6 +4,8 @@ extends Node3D
 
 const MAX_MEN := 120        # per side, for frame rate
 const HALF := World.HALF
+# no lord has more than this; the same for both sides
+const MUSTER := {"knight": 10, "horse": 24, "halberd": 24}
 
 var men: Array[Unit] = []
 var armies: Array = []
@@ -14,16 +16,18 @@ var clock := 0.0
 var fighting := false
 var speed := 1.0
 var labels: Array[Label3D] = []
-var hud: Label
+var hud: RichTextLabel
 var banner_text: Label
 var shot_dir := ""
 var shots: Array = []
 var winner := -1
+var quick := false
 var vel := {}               # man -> velocity now; nobody starts or stops dead
 var lane := {}              # man -> the file he marches in until the enemy is close
 var slide := {}             # man -> way round the friend in front of him
 var turn_of := 0            # whose turn it is to think
 var think_owed := 0.0
+var companies := {}         # "team:group" -> {team, name, men, front, broken}
 var news := ""
 var news_until := 0.0
 var orders_timer := 0.0
@@ -31,14 +35,21 @@ var orders_timer := 0.0
 func _ready() -> void:
 	var files := ["res://armies/wall.json", "res://armies/hammer.json"]
 	var n := 0
+	var chosen := int(Time.get_unix_time_from_system()) % 100000
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot_dir = a.trim_prefix("--shot=")
-			shots = [2.0, 16.0, 30.0, 55.0]
+			shots = [2.0, 12.0, 16.0, 22.0, 30.0, 45.0]
+			chosen = 11
+		elif a == "--quick":
+			quick = true            # stop when it is decided
+		elif a.begins_with("--seed="):
+			chosen = int(a.trim_prefix("--seed="))
 		elif a.ends_with(".json") and n < 2:
 			files[n] = a
 			n += 1
-	seed(11 if shot_dir else int(Time.get_unix_time_from_system()))
+	seed(chosen)
+	print("SEED ", chosen)      # same seed: same land, same men, same nerves
 	add_child(World.new())
 	fx = Fx.new()
 	add_child(fx)
@@ -66,6 +77,7 @@ func _load_army(path: String) -> Dictionary:
 # how far back from the middle of the field.
 func _deploy(team: int, army: Dictionary) -> void:
 	var count := 0
+	var had := {}
 	var side := -1.0 if team == 0 else 1.0
 	for e in army.units:
 		if typeof(e) != TYPE_DICTIONARY or not Unit.KINDS.has(e.get("type")):
@@ -73,9 +85,10 @@ func _deploy(team: int, army: Dictionary) -> void:
 		var many := clampi(int(e.get("count", 1)), 1, 40)
 		var gap := clampf(float(e.get("gap", 1.3)), 0.9, 6.0)
 		for i in many:
-			if count >= MAX_MEN:
+			if count >= MAX_MEN or had.get(e.type, 0) >= MUSTER.get(e.type, MAX_MEN):
 				break
 			count += 1
+			had[e.type] = had.get(e.type, 0) + 1
 			var u := Unit.new()
 			add_child(u)
 			u.build(team, e.type)
@@ -88,6 +101,10 @@ func _deploy(team: int, army: Dictionary) -> void:
 			lane[u] = u.position.x
 			u.rotation.y = 0.0 if team == 0 else PI
 			men.append(u)
+			var key := "%d:%s" % [team, u.group]
+			if not companies.has(key):
+				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false}
+			companies[key].men.append(u)
 	var name := str(army.get("commander", "Unnamed")).left(40)
 	armies.append({"name": name, "says": str(army.get("says", "")).left(160), "men": count, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0})
 	var tag := Label3D.new()
@@ -134,11 +151,14 @@ func _read_orders() -> void:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	hud = Label.new()
+	hud = RichTextLabel.new()
+	hud.bbcode_enabled = true
+	hud.fit_content = true
+	hud.scroll_active = false
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hud.offset_top = 14
-	hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud.add_theme_font_size_override("font_size", 28)
+	hud.add_theme_font_size_override("normal_font_size", 28)
 	hud.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.05))
 	hud.add_theme_constant_override("outline_size", 8)
 	layer.add_child(hud)
@@ -168,9 +188,35 @@ func _think(delta: float) -> void:
 			_look(u)
 			_decide(u)
 
+# where each company's line is, and whether it still is one
+func _muster() -> void:
+	if quick and int(clock * 2.0) % 40 == 0:
+		var now := {}
+		for u in men:
+			var w := "%d %s %s" % [u.team, u.kind, u.state]
+			if u.alive():
+				now[w] = now.get(w, 0) + 1
+		print("AT ", int(clock), " ", now)
+	for c in companies.values():
+		var up := 0
+		var sum := 0.0
+		for u: Unit in c.men:
+			if u.alive() and u.state != "flee":
+				up += 1
+				sum += u.position.z
+		c.front = sum / maxi(up, 1)
+		if not c.broken and winner < 0 and up <= c.men.size() * 0.35:
+			c.broken = true
+			var who: String = armies[c.team].name
+			news = "%s's %s: %s" % [who, c.name, "cut down!" if up == 0 else "breaking!"]
+			news_until = clock + 3.5
+			for u: Unit in c.men:
+				u.morale -= 0.12 * (1.2 - u.nerve)
+
 func _look(u: Unit) -> void:
 	u.allies = 0
 	u.foes = 0
+	var running := 0
 	var best: Unit = null
 	var score := 1e9
 	var now := u.target
@@ -183,6 +229,8 @@ func _look(u: Unit) -> void:
 				u.allies += 1
 			else:
 				u.foes += 1
+		elif o.team == u.team and o.state == "flee" and d < 6.0:
+			running += 1
 		if o.team != u.team:
 			# stick with the man already chosen unless another is clearly better
 			var v := d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == now else 0.0)
@@ -195,6 +243,7 @@ func _look(u: Unit) -> void:
 				best.attackers += 1
 			u.target = best
 	var goal: float = 0.45 + u.nerve * 0.45 + clampf((u.allies - u.foes) * 0.05, -0.3, 0.2) - (1.0 - u.hp / u.k.hp) * 0.3 - (1.0 - u.stamina) * 0.12
+	goal -= minf(0.18, running * 0.045) * (1.3 - u.nerve)      # fear is catching
 	u.morale = lerpf(u.morale, goal, 0.12)
 
 func _decide(u: Unit) -> void:
@@ -238,7 +287,8 @@ func _decide(u: Unit) -> void:
 	var since: float = clock - armies[u.team].advance
 	# holding is not being stupid: an enemy close by gets an answer
 	var holding := u.order == "hold" or (u.order == "" and since < 0.0)
-	if holding and d > 5.0:
+	# and horsemen never take a charge standing still
+	if holding and d > (18.0 if u.mounted else 5.0):
 		u.state = "hold"
 	elif d < 8.0 and _blocked(u, e):
 		var way := _way_round(u, e)
@@ -303,12 +353,18 @@ func _act(u: Unit, delta: float) -> void:
 				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.kind not in ["shield", "pike"]
 				var aim := e.position - u.position
 				var v: float = u.k.speed * fresh
-				if d > near + 2.0 and u.order != "charge":
+				if d > near + 2.0 and u.order != "charge" and absf(aim.z) > absf(aim.x):
 					# march in formation: keep your file and the slowest man's pace
 					aim = Vector3(lane[u] - u.position.x, 0, signf(e.position.z - u.position.z) * 4.0)
 					v = (2.6 if u.mounted else 1.25) * fresh
 				elif rush:
 					v *= 1.7
+				elif not u.mounted and d > 3.0 and absf(aim.z) > absf(aim.x):
+					# shields and pikes close as a wall: hold your place in it
+					aim.x = lerpf(aim.x, lane[u] - u.position.x, 0.6)
+				if not u.mounted and not rush:
+					var ahead: float = (u.position.z - companies["%d:%s" % [u.team, u.group]].front) * (1.0 if u.team == 0 else -1.0)
+					v *= clampf(1.0 - (ahead - 0.8) * 0.35, 0.55, 1.3)
 				if slide.has(u):
 					aim = slide[u]
 					v = minf(v, 1.3)
@@ -430,8 +486,9 @@ func _process(delta: float) -> void:
 		_think(step)
 	orders_timer -= step
 	if fighting and orders_timer <= 0.0:
-		orders_timer = 1.0
+		orders_timer = 0.5
 		_read_orders()
+		_muster()
 	if step > 0.0:
 		for u in men:
 			if fighting:
@@ -441,15 +498,21 @@ func _process(delta: float) -> void:
 		for u in men:
 			u.position.y = World.ground(u.position.x, u.position.z)
 		combat.fly(step)
-	cam.follow(minf(delta, 0.05) if not shot_dir else step, men, clock, fighting)
+	cam.follow(minf(delta, 0.05) if not shot_dir else step, men, clock, winner < 0)
 	var up := [0, 0]
 	for u in men:
 		if u.alive() and u.state != "flee":
 			up[u.team] += 1
-	hud.text = "%s   %d      ⚔      %d   %s" % [armies[0].name, up[0], up[1], armies[1].name]
+	var line := "[center][color=#ff8a7d]%s   %d[/color]      ⚔      [color=#8fb4ff]%d   %s[/color][/center]" % [armies[0].name.replace("[", "("), up[0], up[1], armies[1].name.replace("[", "(")]
+	if hud.text != line:
+		hud.text = line
 	if winner < 0 and fighting and (up[0] == 0 or up[1] == 0):
 		winner = 0 if up[0] > 0 else 1
 		labels[winner].text = armies[winner].name + " wins"
+		print("RESULT ", armies[winner].name, " left=", up[winner], " t=", int(clock))
+		if quick:
+			print("TALLY ", combat.tally)
+			get_tree().quit()
 	if clock < 8.0:
 		banner_text.text = "“%s”        “%s”" % [armies[0].says, armies[1].says]
 	elif clock < news_until:

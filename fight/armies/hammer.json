@@ -4,11 +4,11 @@
   "advance_after": 0,
   "orders": {},
   "units": [
-    {"type": "knight", "x": 0, "z": 8, "count": 4, "gap": 2.0, "group": "knights"},
-    {"type": "halberd", "x": 0, "z": 10, "count": 9, "gap": 1.5, "group": "knights"},
-    {"type": "sword", "x": -9, "z": 9, "count": 14, "gap": 1.2, "group": "left"},
-    {"type": "sword", "x": 9, "z": 9, "count": 14, "gap": 1.2, "group": "right"},
-    {"type": "archer", "x": 0, "z": 13, "count": 8, "gap": 2.5, "group": "archers"},
-    {"type": "horse", "group": "riders", "x": -21, "z": 9, "count": 12, "gap": 1.9}
+    {"type": "knight", "x": 0, "z": 8, "count": 3, "gap": 1.8, "group": "knights"},
+    {"type": "halberd", "x": 0, "z": 9.6, "count": 7, "gap": 1.4, "group": "knights"},
+    {"type": "sword", "x": -8, "z": 9, "count": 12, "gap": 1.1, "group": "left"},
+    {"type": "sword", "x": 8, "z": 9, "count": 12, "gap": 1.1, "group": "right"},
+    {"type": "archer", "x": 0, "z": 13, "count": 9, "gap": 2.2, "group": "archers"},
+    {"type": "horse", "x": -17, "z": 10, "count": 7, "gap": 1.9, "group": "riders"}
   ]
 }

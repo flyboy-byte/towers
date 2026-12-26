@@ -37,6 +37,9 @@ var legs: Array[Node3D] = []
 var knees: Array[Node3D] = []
 var arm_r: Node3D
 var arm_l: Node3D
+var elbow_r: Node3D
+var elbow_l: Node3D
+var hocks: Array[Node3D] = []      # horse's knees, one per hoof
 var weapon: Node3D
 var shield_node: Node3D
 var mounted := false
@@ -236,6 +239,42 @@ class Sculpt:
 				var patch := 0.65 + 0.35 * sin(v[i].x * 71.0 + v[i].z * 53.0 + v[i].y * 29.0)
 				c[i] = c[i].lerp(MUD, h * amount * patch)
 
+	# keep only what lies above (or below) a joint; the lower half is moved to hang from it
+	func split(at: Vector3, below: bool) -> void:
+		var near := 0
+		for i in v.size():
+			if v[i].distance_squared_to(at) < v[near].distance_squared_to(at):
+				near = i
+		var ball := c[near]
+		var stuff := Vector3(uv[near].x, uv[near].y, uv2[near].x)
+		var size := v[near].distance_to(at)
+		var old := [v, n, c, uv, uv2, idx]
+		v = PackedVector3Array()
+		n = PackedVector3Array()
+		c = PackedColorArray()
+		uv = PackedVector2Array()
+		uv2 = PackedVector2Array()
+		idx = PackedInt32Array()
+		var moved := {}
+		for t in range(0, old[5].size(), 3):
+			var mid: float = (old[0][old[5][t]].y + old[0][old[5][t + 1]].y + old[0][old[5][t + 2]].y) / 3.0
+			if (mid < at.y) != below:
+				continue
+			for k in 3:
+				var i: int = old[5][t + k]
+				if not moved.has(i):
+					moved[i] = v.size()
+					v.append(old[0][i] - (at if below else Vector3.ZERO))
+					n.append(old[1][i])
+					c.append(old[2][i])
+					uv.append(old[3][i])
+					uv2.append(old[4][i])
+				idx.append(moved[i])
+		if not below:
+			# a rounded joint, so a bend never opens a gap
+			var r := size * 0.98
+			tube([[at + Vector3(0, r, 0), 0.004, 0.004], [at + Vector3(0, r * 0.7, 0), r * 0.71, r * 0.71], [at, r, r], [at - Vector3(0, r * 0.7, 0), r * 0.71, r * 0.71], [at - Vector3(0, r, 0), 0.004, 0.004]], ball, stuff, 8)
+
 	func mesh() -> ArrayMesh:
 		var a := []
 		a.resize(Mesh.ARRAY_MAX)
@@ -292,6 +331,15 @@ static func made(key: String, make: Callable) -> ArrayMesh:
 		cache[key] = s.mesh()
 	return cache[key]
 
+# one half of a limb, cut at a joint; both halves share a seed so they match
+static func _half(s: Sculpt, r: RandomNumberGenerator, key: String, make: Callable, at: Vector3, below: bool) -> void:
+	r.seed = hash(key)
+	make.call(s, r)
+	s.split(at, below)
+
+static func half(key: String, make: Callable, at: Vector3, below: bool) -> ArrayMesh:
+	return made(key + ("lo" if below else "up"), _half.bind(key, make, at, below))
+
 static func piece(parent: Node3D, at: Vector3, m: ArrayMesh) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = m
@@ -331,8 +379,18 @@ func dress(team_id: int, what: String) -> void:
 	var hv := randi() % 8
 	head = piece(torso, Vector3(0, 0.64, 0), made("head%s%d%d" % [k, hv, face], _head.bind(team_id, what, hv, face)))
 	var av := randi() % 3
-	arm_r = piece(torso, Vector3(-0.23, 0.5, 0), made("armr%s%d%d%d" % [k, outfit, av, face], _arm.bind(team_id, what, outfit, av, face, -1.0)))
-	arm_l = piece(torso, Vector3(0.23, 0.5, 0), made("arml%s%d%d%d" % [k, outfit, av, face], _arm.bind(team_id, what, outfit, av, face, 1.0)))
+	for side: float in [-1.0, 1.0]:
+		var ak := "arm%s%s%d%d%d" % ["r" if side < 0 else "l", k, outfit, av, face]
+		var make := _arm.bind(team_id, what, outfit, av, face, side)
+		var bend := Vector3(side * 0.028, -0.29, -0.022)
+		var upper := piece(torso, Vector3(0.23 * side, 0.5, 0), half(ak, make, bend, false))
+		var fore := piece(upper, bend, half(ak, make, bend, true))
+		if side < 0:
+			arm_r = upper
+			elbow_r = fore
+		else:
+			arm_l = upper
+			elbow_l = fore
 
 	var arm_kind := what
 	if what in ["sword", "shield", "horse"]:
@@ -340,7 +398,7 @@ func dress(team_id: int, what: String) -> void:
 	elif what == "knight":
 		arm_kind = "longsword" if randf() < 0.7 else "mace"
 	var wv := randi() % 3
-	weapon = joint(arm_r, Vector3(0, -0.6, 0))         # an archer's right hand holds nothing
+	weapon = joint(elbow_r, Vector3(0, -0.6, 0) - elbow_r.position)         # an archer's right hand holds nothing
 	if what != "archer":
 		piece(weapon, Vector3.ZERO, made("weapon%s%s%d" % [arm_kind, what == "horse", wv], _weapon.bind(arm_kind, what == "horse", wv)))
 
@@ -354,7 +412,7 @@ func dress(team_id: int, what: String) -> void:
 	if shape:
 		var style := randi() % 6
 		var at := Vector3(0.0, -0.56, 0.2) if shape == "tower" else Vector3(0.04, -0.54, 0.165)
-		shield_node = piece(arm_l, at, made("shield%d%s%d" % [team_id, shape, style], _shield.bind(team_id, shape, style)))
+		shield_node = piece(elbow_l, at - elbow_l.position, made("shield%d%s%d" % [team_id, shape, style], _shield.bind(team_id, shape, style)))
 		shield_node.rotation = Vector3(0.65, 0.12 if shape == "tower" else 0.3, 0)
 
 	var tall := randf_range(0.96, 1.05) * (1.08 if what == "knight" else 1.0)
@@ -748,7 +806,11 @@ func _mount(team: int) -> void:
 		for end in [-1.0, 1.0]:
 			var fore: bool = end > 0
 			var white: bool = socks == 1 and fore == (side > 0)
-			var hip := piece(body, Vector3(0.18 * side, 1.08, 0.5 * end), made("hleg%d%s%s" % [coat, fore, white], _horse_leg.bind(coat, fore, white)))
+			var lk := "hleg%d%s%s" % [coat, fore, white]
+			var make := _horse_leg.bind(coat, fore, white)
+			var bend := Vector3(0, -0.53, 0.01) if fore else Vector3(0, -0.52, -0.12)
+			var hip := piece(body, Vector3(0.18 * side, 1.08, 0.5 * end), half(lk, make, bend, false))
+			hocks.append(piece(hip, bend, half(lk, make, bend, true)))
 			hooves.append(hip)
 
 static func _horse_leg(s: Sculpt, _r: RandomNumberGenerator, coat: int, fore: bool, white: bool) -> void:

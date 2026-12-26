@@ -9,6 +9,8 @@ const GUARD := {"slash_r": "left", "slash_l": "right", "sweep": "left", "overhea
 
 var men: Array[Unit]
 var fx: Fx
+var seen := {}              # where each man stood last tick, to lead a shot
+var tally := {}             # "team kind" -> [damage dealt, kills], for --quick
 var arrows: Array = []      # [node, from, to, t, duration, damage, victim, shooter]
 
 func _pick(u: Unit, e: Unit) -> String:
@@ -45,7 +47,7 @@ func attack(u: Unit) -> void:
 	var seconds: float = Unit.MOVES[what].hit / (0.75 + 0.25 * u.stamina) * randf_range(0.92, 1.1)
 	if last:
 		seconds *= 0.85
-	u.stamina = maxf(0.0, u.stamina - 0.03)
+	u.stamina = maxf(0.0, u.stamina - (0.06 if u.kind == "knight" else 0.03))   # plate is hot work
 	u.begin(what, seconds)
 	u.strike = seconds
 	u.timer = seconds * Unit.MOVES[what].end
@@ -55,10 +57,23 @@ func attack(u: Unit) -> void:
 	var charge := u.mounted and u.run_up > 1.0
 	if not charge and _can_guard(e, u):
 		var chance: float = e.k.block * (0.7 + 0.3 * e.stamina) * (0.6 if u.kind == "halberd" else 1.0)
+		if _in_wall(e):
+			chance = minf(0.9, chance + 0.35)
+		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, e.attackers - 1))      # nobody guards three ways
 		if randf() < chance:
 			e.raise_guard(GUARD[what], seconds)
 			e.cooldown = maxf(e.cooldown, seconds + 0.15)
 			u.expect_block = true
+
+# a shield bearer at your shoulder is worth more than your own arm; lose the line and it is gone
+func _in_wall(v: Unit) -> bool:
+	if v.kind not in ["shield", "pike"]:
+		return false
+	var beside := 0
+	for o in men:
+		if o != v and o.team == v.team and o.kind == "shield" and o.alive() and o.state not in ["flee", "down", "waver"] and o.position.distance_squared_to(v.position) < 2.9:
+			beside += 1
+	return beside >= 2 or (v.kind == "pike" and beside >= 1)
 
 func _can_guard(v: Unit, from: Unit) -> bool:
 	if v.state not in ["duel", "strike", "wait", "hold", "waver", "laststand", "march"] or v.strike >= 0.0:
@@ -84,17 +99,19 @@ func _land(u: Unit) -> void:
 			v.fx = fx
 			v.begin("pike", 0.12)
 			fx.sound("hit", u.position + Vector3(0, 1.2, 0))
-			_wound(u, 170.0, -away, v, "pike")
+			_wound(u, 270.0, -away, v, "pike")
 			return
-		_wound(v, randf_range(60, 90), away, u, "charge")
+		_wound(v, randf_range(65, 105), away, u, "charge")
 		if v.alive() and not v.mounted:
 			v.knock_down(2.4)
 		# the horse does not stop at one
+		var ridden := 0
 		for o in men:
-			if o != v and o.team != u.team and o.alive() and not o.mounted and o.kind != "knight" and o.position.distance_to(v.position) < 1.4:
+			if ridden < 1 and o != v and o.team != u.team and o.alive() and not o.mounted and o.kind not in ["knight", "shield"] and o.position.distance_to(v.position) < 1.4:
 				o.fx = fx
 				o.jolt(_flat(o.position - u.position), 0.6, 1.0)
 				o.knock_down(2.0)
+				ridden += 1
 		return
 	var height := 1.6 if u.move in ["overhead", "chop", "mslash"] else 1.15
 	if u.expect_block and v.strike < 0.0 and v.state != "down":
@@ -114,12 +131,20 @@ func _land(u: Unit) -> void:
 	var damage := randf_range(u.k.dmg[0], u.k.dmg[1]) * (1.0 if front else 1.5)
 	if u.move == "bash":
 		damage *= 0.6
+	if u.kind == "halberd" and v.kind == "knight":
+		damage *= 1.5      # what it was made for
+	if v.state == "down":
+		damage *= 1.4
 	fx.sound("hit", v.position + Vector3(0, height, 0))
 	_wound(v, damage, away, u, u.move)
 
 func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> void:
 	away = _flat(away)
 	v.fx = fx
+	var who := "%d %s" % [1 - v.team, by.kind + (" charge" if how == "charge" else "") if by else "archer"]
+	var t: Array = tally.get_or_add(who, [0, 0])
+	t[0] += int(minf(damage, v.hp))
+	t[1] += 1 if v.hp <= damage else 0
 	v.hp -= damage
 	var armoured := v.kind == "knight" or v.mounted
 	var heavy := how in ["chop", "sweep", "bash", "charge", "trample"] or (by and by.kind == "knight")
@@ -138,7 +163,7 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 		v.strike = -1.0
 		v.move = ""
 		v.cooldown = maxf(v.cooldown, 0.7)
-	if by and (heavy or by.kind == "halberd") and randf() < 0.18 and v.kind != "knight" and not v.mounted and v.state != "laststand":
+	if by and (heavy or by.kind == "halberd") and randf() < (0.18 if v.kind != "knight" else (0.14 if by.kind == "halberd" or v.attackers > 2 else 0.0)) and not v.mounted and v.state != "laststand":
 		v.knock_down(2.0)
 
 func _death_for(v: Unit, how: String, over: float, heavy: bool) -> String:
@@ -214,6 +239,13 @@ func fly(delta: float) -> void:
 			if a[3] < 0.0:
 				continue
 			a[1] = shooter.position + Vector3(0, 1.45 * shooter.scale.y, 0)
+			# he aims where the man will be, and misses more the further off and faster he is
+			var mark: Unit = a[6]
+			var gap := shooter.position.distance_to(mark.position)
+			a[4] = maxf(0.35, gap / 26.0)
+			var going: Vector3 = (mark.position - seen.get(mark, mark.position)) / maxf(delta, 0.001)
+			var stray := gap * 0.022 + going.length() * 0.12
+			a[2] = mark.position + going.limit_length(6.0) * a[4] + Vector3(randf_range(-stray, stray), 1.6 if mark.mounted else 1.0, randf_range(-stray, stray))
 			node.position = a[1]
 			node.visible = true
 			fx.sound("arrow", a[1])
@@ -228,6 +260,8 @@ func fly(delta: float) -> void:
 		if t >= 1.0:
 			_arrive(node, a[6], from, to, a[5])
 			arrows.remove_at(i)
+	for u in men:
+		seen[u] = u.position
 
 func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: float) -> void:
 	if not v.alive() or Vector2(v.position.x - to.x, v.position.z - to.z).length() >= (1.0 if v.mounted else 0.55):

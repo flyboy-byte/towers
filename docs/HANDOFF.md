@@ -2,6 +2,10 @@
 
 2026-12-26 · Snapshot after `ad390c4`. The playable game lives in `game/` (fork of Legiomachia, MIT) with the war room host in `arena/warroom.py` and desktop launcher in `game/install.sh`. Older Phase 0 notes live in [docs/archive/phase0.md](archive/phase0.md).
 
+## Newest: the Godot fight (`fight/`)
+
+`fight/run.sh` plays a 50 v 50 close up: soldiers with elbows, nerves and stamina, formed shield walls, cavalry, a camera that cuts to the action, and armies any AI can write and command as JSON ([fight/README.md](../fight/README.md)). It is a separate prototype with its own rules, not yet connected to the war room. **Owner's open decision:** which of `fight/` and `game/` gets the investment. Unchecked: how it feels in motion, sound, and balance beyond the sample armies.
+
 ## What runs today
 
 - **Battle game:** `game/play.sh` (or `game/install.sh` for desktop app). Pick a general (12 JSON plans in `game/public/plans/`), army preset (balanced, horse, foot, bows), and battlefield (open field, Crestline Ridge, Twin Fords — [docs/MAPS.md](MAPS.md)).

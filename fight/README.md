@@ -23,7 +23,7 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
 }
 ```
 
-At most 120 men a side. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
+The samples are 50 a side (`big_*.json` are larger). At most 120 men a side, and no lord has more than 10 knights, 24 horse or 24 halberds. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
 
 | type | what it is |
 |---|---|
@@ -34,6 +34,16 @@ At most 120 men a side. `x` runs along the line (-30 to 30, negative is your lef
 | halberd | heavy blows that floor men and beat shields |
 | horse | fast, a charge floors men; dies on a braced pike line |
 | knight | armoured, very hard to kill, his fall shakes everyone near |
+
+Things that decide battles: shields and pikes shoulder to shoulder cover each other, and lose that when the line opens. Nobody can guard three ways. Horse needs a run-up and is weak standing still. Halberds open knights. Fear spreads from men who run.
+
+## Repeat or compare
+
+`-- --seed=7` gives the same land, men and nerves; the seed is printed at the start. Battles still vary a little with frame rate when watched. For fast results with no window, and who did the killing:
+
+```sh
+godot --headless --path fight --fixed-fps 30 -- --quick --seed=7 res://armies/wall.json res://armies/hammer.json
+```
 
 ## Command during the battle
 

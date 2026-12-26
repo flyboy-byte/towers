@@ -20,6 +20,16 @@ game/install.sh         # once
 
 Linux, Node 20.19+ (or 22+), Python 3.11+.
 
+## New: the close-up fight
+
+![Knights and horsemen in a melee, seen from a few metres away](docs/art/fight.png)
+
+```sh
+fight/run.sh            # needs Godot 4
+```
+
+A 50 v 50 trial in Godot, about the fighting itself: men who parry, tire, waver, run or make a last stand, and shield walls that hold only while they stay closed. Ask any AI to [write an army and command it](fight/README.md). It is a separate prototype for now; the AI war room below belongs to the main game.
+
 ## What you can do
 
 | | |
