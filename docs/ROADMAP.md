@@ -4,9 +4,11 @@
 
 ## Foundation queue
 
+[Expansion handoff](HANDOFF.md) · F-02 is the next missing observation. A separately assigned F-04 follow-up can examine control boundaries without a graphical session. F-06 remains proposed.
+
 Use one ID per contribution. Check the evidence directory and open PRs before starting. An unchecked box means the evidence has yet to be accepted. A failed experiment can satisfy a task when it identifies a reproducible limitation.
 
-- [ ] **F-01 · Linux baseline** — start here. Follow [the pinned stock commands](EVALUATION.md) in an isolated checkout. Record exact revisions, environment, dependency installation, test and build results, and two same-seed medieval field runs. Compare outcomes separately from timing. Check offline startup if possible. Deliver `docs/evidence/F-01.md`. Stop before modifying upstream or writing an adapter. [Report ready for review](evidence/F-01.md).
+- [ ] **F-01 · Linux baseline** — report submitted. Follow [the pinned stock commands](EVALUATION.md) in an isolated checkout. Record exact revisions, environment, dependency installation, test and build results, and two same-seed medieval field runs. Compare outcomes separately from timing. Check offline startup if possible. Deliver `docs/evidence/F-01.md`. Stop before modifying upstream or writing an adapter. [Report ready for review](evidence/F-01.md).
 - [ ] **F-02 · Spectator and placement review** — follows F-01 or an independently working stock installation. Use [both views and placement checks](BATTLE_EXPERIENCE.md). Report what a player can place, what happens on Start and which reactions occur before a fall. Record camera, scene, timestamps and observed limitations in `docs/evidence/F-02.md`. Needs a graphical session. A friend can do this without coding.
 - [ ] **F-03 · Distribution audit** — independent of F-01. Check the pinned candidate's code, required assets, dependency licenses, clean Linux build and runtime services separately. Cite exact paths and unresolved rights in `docs/evidence/F-03.md`. No asset imports. [Report ready for review](evidence/F-03.md).
 - [ ] **F-04 · Command fairness** — independent source audit. Trace two mirrored player orders from submission to application, replacement and cancellation. Examine team-specific automation, observation boundaries and replay timing. Give source locations and concrete failure cases in `docs/evidence/F-04.md`. No bridge implementation.

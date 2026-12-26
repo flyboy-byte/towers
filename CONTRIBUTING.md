@@ -4,21 +4,32 @@ Start with the [foundation review](docs/STACK.md). Current contributions should 
 
 ## Agent handoff
 
-Paste this into a repository-aware Claude Code, Codex or other agent session. Replace F-01 if assigning a different task.
+Use [the handoff](docs/HANDOFF.md) to choose **one** assignment. Check current reports first. These prompts describe work against the pinned stock upstream, before gameplay implementation.
+
+### Graphical session · F-02
 
 ```text
-Work on flyboy-byte/towers, Phase 0, F-01 only.
-Read AGENTS.md, README.md's Start contributing section, CONTRIBUTING.md
-and the F-01 entry in docs/ROADMAP.md. Follow its linked evaluation steps.
-Check for an existing report or active PR before duplicating work.
-Pin the Towers and upstream commits. Use an isolated stock checkout.
-Write the requested evidence report. Push it to main if you maintain the repo, otherwise open a PR.
-Do not change gameplay, vendor upstream files, choose an engine or spend
-provider credits. Stop after this task. Report exactly what ran, what failed,
-what remains unknown and what evidence would change your conclusion.
+Work on flyboy-byte/towers, F-02 only. Read AGENTS.md, the foundation queue
+and Next session A in docs/HANDOFF.md. Reuse the F-01 stock setup.
+Watch the medieval field on real hardware. Record placement limits, living
+contact, camera readability, measured performance if available, and one
+moment worth replaying. Write docs/evidence/F-02.md. If you cannot see
+the game, say so and stop. Do not infer visual quality from source.
+No gameplay changes, engine selection or subscription calls. Follow the
+repository publication workflow and report the revision.
 ```
 
-For parallel work, assign F-03 and F-04 to separate contributors. Reserve F-02 for someone who can actually see the stock demo. Keep the same upstream revision across reports.
+### Source-only session · F-04 follow-up
+
+```text
+Work on flyboy-byte/towers. Read AGENTS.md and Next session B in
+docs/HANDOFF.md. Trace only the unresolved order-ownership and visibility
+questions from F-04 at the pinned upstream commit. Write the narrow
+boundary recommendation in docs/evidence/F-04-control.md. Cite source
+symbols and what would change your answer. No implementation, duplicate
+benchmark runs, provider calls or engine decision. Follow the repository
+publication workflow and report the revision.
+```
 
 ## Evidence workflow
 
