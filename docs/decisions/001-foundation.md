@@ -11,7 +11,7 @@ Fork Legiomachia and keep its simulation. Spend our effort on the AI general, ar
 - It already has what would take longest to make: formations, morale, routing, chains of command, melee, ragdolls, 19 maps and a camera.
 - A regiment is placed with one call, `b.reg(team, type, cols, rows, x, z, name)` (`src/eras/deploy.js`). An AI's army can be a list of those calls with a price per soldier. That is the draft-and-place game without a new editor.
 - It installs, builds and runs offline on Linux ([F-01](../evidence/F-01.md)) under MIT with no art files ([F-03](../evidence/F-03.md)).
-- Its problems for fair play are a few known lines ([F-04](../evidence/F-04.md)).
+- Fair control looks possible from an outside adapter for one field battle ([follow-up](../evidence/F-04-control.md)). Visibility, order records and a spectator view are still real work.
 
 Godot with Jolt gives better physics and a blank page: formations, pathing, morale and combat would all be ours to write. Pick it only if the look here cannot be fixed.
 
