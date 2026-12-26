@@ -1,7 +1,7 @@
 # Write a general
 
 A general is one JSON file here. Ask any AI: "Read this and write me a general that beats hammer.json."
-Then open the game with `?blue=yourfile` (or `?red=yourfile`). `?red=none` gives that side the built-in commander.
+Pick a preset on the start screen, or send a custom plan from a friend link or an AI seat over MCP (see `game/play.sh`).
 
 ```json
 {

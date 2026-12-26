@@ -1,35 +1,26 @@
 # Contributing to Towers
 
-Start with the [foundation review](docs/STACK.md). Current contributions should document an upstream candidate, license, compatibility constraint or existing demo. Use the [decision template](docs/DECISION.md). Gameplay, asset integration and new prototypes wait for the stack decision in [Phase 0](PLAN.md). The ideas below are for later phases.
+A first playable build is live in `game/` (fork of Legiomachia, MIT) with a host server in `arena/warroom.py`. The owner lifted the Phase 0 no-gameplay gate on 2026-12-26; see [PLAN.md](PLAN.md), [docs/ROADMAP.md](docs/ROADMAP.md), and [docs/archive/phase0.md](docs/archive/phase0.md).
 
 ## Agent handoff
 
-Use [the handoff](docs/HANDOFF.md) to choose **one** assignment. Check current reports first. These prompts describe work against the pinned stock upstream, before gameplay implementation.
+Check [docs/HANDOFF.md](docs/HANDOFF.md) and [the queue](docs/ROADMAP.md#foundation-queue) first and pick **one** scoped task. Keep ownership clear when multiple sessions run in parallel (use a separate git worktree if another session owns the main checkout).
 
 ### Graphical session · F-02
 
 ```text
 Work on flyboy-byte/towers, F-02 only. Read AGENTS.md, the foundation queue
-and Next session A in docs/HANDOFF.md. Reuse the F-01 stock setup.
-Watch the medieval field on real hardware. Record placement limits, living
-contact, camera readability, measured performance if available, and one
-moment worth replaying. Write docs/evidence/F-02.md. If you cannot see
-the game, say so and stop. Do not infer visual quality from source.
-No gameplay changes, engine selection or subscription calls. Follow the
-repository publication workflow and report the revision.
+and docs/BATTLE_EXPERIENCE.md. Watch the current playable build on real
+hardware. Record placement limits, living contact, camera readability,
+measured performance if available, and one moment worth replaying. Write
+docs/evidence/F-02.md. If you cannot see the game, say so and stop. Do not
+infer visual quality from source. No gameplay changes or subscription calls.
+Follow the repository publication workflow and report the revision.
 ```
 
-### Source-only session · F-04 follow-up
+### Code and playtest work
 
-```text
-Work on flyboy-byte/towers. Read AGENTS.md and Next session B in
-docs/HANDOFF.md. Trace only the unresolved order-ownership and visibility
-questions from F-04 at the pinned upstream commit. Write the narrow
-boundary recommendation in docs/evidence/F-04-control.md. Cite source
-symbols and what would change your answer. No implementation, duplicate
-benchmark runs, provider calls or engine decision. Follow the repository
-publication workflow and report the revision.
-```
+Pick one item from [the playable backlog](docs/ROADMAP.md#playable-backlog) or coordinate directly with the maintainer. Keep diffs small and run the relevant tests before pushing.
 
 ## Evidence workflow
 
