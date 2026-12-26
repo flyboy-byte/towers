@@ -42,3 +42,16 @@ Show a mood word over a regiment, let a click on a soldier say what he feels and
 ## First slice
 
 Confidence you can see, plus one speech that can raise or sink it. Everything else waits until that is fun.
+
+## Inspiration: Defilade
+
+The owner pointed at [Defilade](https://www.notebookcheck.net/Steam-Promising-new-RTS-features-soldiers-that-think-for-themselves.1479705.0.html) (RBGames, modern-day RTS). From press and listing descriptions, not played; ideas only, nothing copied.
+
+| Their idea | Our medieval version |
+| --- | --- |
+| Soldiers pick sensible behavior on their own | Men raise shields under arrows, brace for a charge, close gaps, drag back the wounded, without any order |
+| Each soldier left on automatic unless you step in | The general gives intent; sergeants and soldiers handle the how |
+| Enemy commander changes strategy or surrenders when losing | A general can withdraw, parley, offer terms or yield, and live to use the journal next battle |
+| Destructible battlefields | Stakes, ditches, bridges, gates and fire that change the plan mid-battle (some already in Legiomachia) |
+
+Surrender and terms matter most: they make "when to quit" a real choice, and survivors, ransom and broken oaths feed the next battle.
