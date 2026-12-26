@@ -1,5 +1,23 @@
 # What we want to find out
 
+## What the owner has said (2026-12-26)
+
+Stated by the owner. It outranks the proposals further down.
+
+- Wanted moments, all of them: watching the battle, an AI making a bold or bad call, beating friends, small models against one big one.
+- **Gore and physics.** The look leans physics chaos or gritty war. Not cards or board pieces.
+- **Long-running battles.**
+- **An engine that works with any map.**
+- The player's role can be any of: set up and watch, coach between rounds, command a side, spectate.
+- The stage is early: shape the idea before more tests or prototype work.
+- **Don't reinvent the wheel.** Find what already exists and build only what is missing.
+- **FOSS, all Linux, no dependence on Steam games.** Things that are free to use are welcome too. Medieval pitched battles first.
+- A good product: fast to set up and use, detailed, and fun to use with an agent.
+
+Still open: where the key decisions happen, and physics chaos versus gritty war.
+
+See also [Claude's thoughts](THOUGHTS.md) (proposals).
+
 ## Why build Towers?
 
 For the fun of watching two armies make surprising choices. A benchmark can tell us who won more often. A good battle lets two friends disagree about the turning point, rewind to it and set up a rematch to test their theories.
