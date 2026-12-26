@@ -10,6 +10,7 @@ import { headProfileFor } from './head-profiles.js';
 import { clamp } from '../util.js';
 
 const C_DARK = col(0x14100c);
+const C_BLOOD = col(0x5c0a08);
 const C_STRING = col(0xe8e0c8);
 const C_ARROW = col(0x8a6a40);
 const C_ROPE = col(0x5a4630);
@@ -655,6 +656,9 @@ export class BodyRenderer {
       }
     }
     this.visibleCount = vis;
+    for (const s of world.fx?.stains || []) {
+      if (s) sh.disc(s.x, world.stage.floorAt(s.x, s.z) + 0.02, s.z, s.r, s.r * 1.6, Math.cos(s.a), Math.sin(s.a), C_BLOOD);
+    }
     if (world.landing) this.emitRowers(world.landing, world.stage.WL, cx, cy, cz);
 
     if (selection) {

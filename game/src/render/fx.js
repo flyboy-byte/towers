@@ -86,6 +86,11 @@ export class FX {
     }
   }
   blood(x, y, z, dx, dz, n) {
+    // Towers: the ground keeps what was spilled; oldest stains are reused
+    if (n >= 4) {
+      this.stains ||= []; this.stainAt = ((this.stainAt || 0) + 1) % 1400;
+      this.stains[this.stainAt] = { x: x + dx * (0.3 + cosmeticRand()), z: z + dz * (0.3 + cosmeticRand()), r: 0.2 + n * 0.06 + cosmeticRand() * 0.25, a: cosmeticRand() * 6.28 };
+    }
     for (let i = 0; i < n; i++) {
       this.spawn(x, y, z,
         dx * (0.5 + cosmeticRand()) + (cosmeticRand() - 0.5) * 1.5, cosmeticRand() * 2, dz * (0.5 + cosmeticRand()) + (cosmeticRand() - 0.5) * 1.5,

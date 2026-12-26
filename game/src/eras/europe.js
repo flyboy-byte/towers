@@ -118,7 +118,7 @@ const TYPES_EU2 = {
   ...TYPES_EU1,
   eu_knight: { kind: K_CAV, name: L('騎士', 'Knight'), animal: 'horse', rider: W_LANCE, barding: true, hp: 340, riderHp: 175, max: 11.5, march: 3.2, accel: 3.6, turn: 1.8, radius: 0.65, ext: 0.64, mass: 820, chargeDist: 150, disc: 0.85 },
   eu_squire: { kind: K_CAV, name: L('従騎士', 'Squire'), animal: 'horse', rider: W_SPEAR, hp: 200, riderHp: 120, max: 12.5, march: 3.5, accel: 4.2, turn: 2.1, radius: 0.62, ext: 0.62, mass: 610, chargeDist: 140, disc: 0.6 },
-  eu_heavyinf: { kind: K_INF, name: L('重装歩兵', 'Men-at-arms'), weapon: W_SWORD, hp: 160, run: 5.0, march: 1.7, mass: 92, chargeDist: 40, disc: 0.75, radius: 0.34 },
+  eu_heavyinf: { kind: K_INF, name: L('重装歩兵', 'Men-at-arms'), weapon: W_SPEAR, hp: 160, run: 5.0, march: 1.7, mass: 92, chargeDist: 40, disc: 0.75, radius: 0.34 },
   eu_xbow_e: { kind: K_INF, name: L('弩兵', 'Crossbowman'), weapon: W_XBOW, hp: 95, run: 5.2, march: 1.8, mass: 75, chargeDist: 0, disc: 0.5, radius: 0.32 },
   eu_trebuchet: { kind: K_ENG, name: L('トレビュシェット', 'Trebuchet'), sub: 'onager', hp: 750, max: 0.6, march: 0.6, accel: 0.5, turn: 0.5, radius: 1.6, ext: 1.2, mass: 3400, crew: 5, range: 330, disc: 1, model: 'trebuchet', shot: { proj: P_ROCK, reload: [12, 15], breach: true } },
   eu_siegetower: { kind: K_ENG, name: L('攻城塔', 'Siege tower'), sub: 'ram', hp: 2600, max: 1.0, march: 1.0, accel: 0.6, turn: 0.4, radius: 1.5, ext: 2.4, mass: 6000, crew: 8, disc: 1, model: 'tower' },
