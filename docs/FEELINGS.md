@@ -25,7 +25,7 @@ Motivation is the new idea. It makes two identical-looking regiments behave diff
 
 ## What a general can do about it
 
-- **Speech** before battle, written by the AI, aimed at what each regiment cares about. A bad read can backfire.
+- **Speech** before battle, written by the AI. It picks what to appeal to (pay, home, revenge); the game scores that pick against each regiment's motivation, and the words are for the audience. A bad read backfires.
 - **Promises** (plunder, land, leave). Breaking one costs later.
 - **Lead from the front:** nearby men take heart, and the general can die.
 - **Rest and rotate** tired or shaken regiments behind fresh ones.
