@@ -2,94 +2,221 @@ class_name Combat
 extends Node3D
 # Blows, blocks, wounds, arrows and deaths.
 
+const BLOOD := Color(0.55, 0.02, 0.02)
+const SPARK := Color(1.0, 0.85, 0.45)
+# where a guard has to be to meet each blow (the attacker's right is your left)
+const GUARD := {"slash_r": "left", "slash_l": "right", "sweep": "left", "overhead": "high", "chop": "high", "mslash": "high", "thrust": "front", "pike": "front", "bash": "front", "trample": "high"}
+
 var men: Array[Unit]
 var fx: Fx
-var arrows: Array = []      # [node, from, to, t, duration, damage, victim]
+var arrows: Array = []      # [node, from, to, t, duration, damage, victim, shooter]
+
+func _pick(u: Unit, e: Unit) -> String:
+	var r := randf()
+	match u.kind:
+		"shield": return "bash" if r < 0.35 else "thrust"
+		"pike": return "pike"
+		"halberd": return "chop" if r < 0.55 else ("sweep" if r < 0.8 else "pike")
+		"horse":
+			return "trample" if not e.mounted and (e.state == "down" or r < 0.18) else "mslash"
+		"knight": return "overhead" if r < 0.4 else ("slash_r" if r < 0.75 else "slash_l")
+	return "slash_r" if r < 0.35 else ("slash_l" if r < 0.55 else ("overhead" if r < 0.75 else "thrust"))
 
 func attack(u: Unit) -> void:
 	var e := u.target
-	u.swing = 0.0
+	u.fx = fx
+	e.fx = fx
+	var last := u.state == "laststand"
 	u.cooldown = u.k.pause * randf_range(0.8, 1.6) / (0.6 + 0.4 * u.stamina) + 0.6
-	u.stamina = maxf(0.0, u.stamina - 0.03)
+	if last:
+		u.cooldown *= 0.7
 	if u.kind == "archer":
-		u.timer = 0.8
-		var a := MeshInstance3D.new()
-		a.mesh = Unit.box(0.03, 0.03, 0.7)
-		a.material_override = Unit.mat(Color(0.25, 0.18, 0.1))
-		add_child(a)
-		var from := u.position + Vector3(0, 1.6, 0)
-		var spread := u.position.distance_to(e.position) * 0.04
-		var to := e.position + Vector3(randf_range(-spread, spread), 1.6 if e.mounted else 1.0, randf_range(-spread, spread))
-		arrows.append([a, from, to, -0.45, maxf(0.35, from.distance_to(to) / 26.0), randf_range(u.k.dmg[0], u.k.dmg[1]), e])
+		_loose(u, e)
 		return
-	u.state = "strike" if u.state != "laststand" else "laststand"
-	u.strike = 0.42
-	u.timer = 0.8
+	# a frightened or winded man starts a blow and thinks better of it
+	var doubt := maxf(0.0, 0.55 - u.morale) * 1.4 + maxf(0.0, 0.3 - u.stamina) - u.nerve * 0.1
+	if not last and not u.mounted and randf() < doubt:
+		u.begin("feint", 0.45)
+		u.state = "strike"
+		u.timer = 0.65
+		u.cooldown *= 0.6
+		return
+	var what := _pick(u, e)
+	var seconds: float = Unit.MOVES[what].hit / (0.75 + 0.25 * u.stamina) * randf_range(0.92, 1.1)
+	if last:
+		seconds *= 0.85
+	u.stamina = maxf(0.0, u.stamina - 0.03)
+	u.begin(what, seconds)
+	u.strike = seconds
+	u.timer = seconds * Unit.MOVES[what].end
+	if not last:
+		u.state = "strike"
+	# whoever sees it coming gets something in the way, and does not swing into it
+	var charge := u.mounted and u.run_up > 1.0
+	if not charge and _can_guard(e, u):
+		var chance: float = e.k.block * (0.7 + 0.3 * e.stamina) * (0.6 if u.kind == "halberd" else 1.0)
+		if randf() < chance:
+			e.raise_guard(GUARD[what], seconds)
+			e.cooldown = maxf(e.cooldown, seconds + 0.15)
+			u.expect_block = true
+
+func _can_guard(v: Unit, from: Unit) -> bool:
+	if v.state not in ["duel", "strike", "wait", "hold", "waver", "laststand", "march"] or v.strike >= 0.0:
+		return false
+	return v.basis.z.normalized().dot((from.position - v.position).normalized()) > 0.2
+
+func _flat(v: Vector3) -> Vector3:
+	v.y = 0.0
+	return v.normalized()
 
 func _land(u: Unit) -> void:
 	var v := u.target
 	if u.kind == "archer" or v == null or not v.alive() or u.position.distance_to(v.position) > u.k.reach + 0.7:
 		return
-	var front := v.basis.z.normalized().dot((u.position - v.position).normalized()) > 0.2
+	v.fx = fx
+	var away := _flat(v.position - u.position)
+	var front := v.basis.z.normalized().dot(-away) > 0.2
 	var charge := u.mounted and u.run_up > 1.0
 	u.run_up = 0.0
 	if charge:
+		fx.sound("charge", v.position)
 		if v.kind == "pike" and front:
-			_wound(u, 170.0, (u.position - v.position).normalized(), v)
+			v.fx = fx
+			v.begin("pike", 0.12)
+			fx.sound("hit", u.position + Vector3(0, 1.2, 0))
+			_wound(u, 170.0, -away, v, "pike")
 			return
-		_wound(v, randf_range(60, 90), (v.position - u.position).normalized(), u)
+		_wound(v, randf_range(60, 90), away, u, "charge")
 		if v.alive() and not v.mounted:
-			v.state = "down"
-			v.fall_dir = 1.0
-			v.timer = 2.4
+			v.knock_down(2.4)
+		# the horse does not stop at one
+		for o in men:
+			if o != v and o.team != u.team and o.alive() and not o.mounted and o.kind != "knight" and o.position.distance_to(v.position) < 1.4:
+				o.fx = fx
+				o.jolt(_flat(o.position - u.position), 0.6, 1.0)
+				o.knock_down(2.0)
 		return
-	var ready := v.state in ["duel", "strike", "wait", "hold", "waver", "laststand", "march"] and front
-	if ready and randf() < v.k.block * (0.7 + 0.3 * v.stamina) * (0.6 if u.kind == "halberd" else 1.0):
-		v.flinch = 0.2
+	var height := 1.6 if u.move in ["overhead", "chop", "mslash"] else 1.15
+	if u.expect_block and v.strike < 0.0 and v.state != "down":
+		var at := v.position + Vector3(0, height * v.scale.y, 0) - away * 0.45
+		u.blocked = true
+		u.cooldown += 0.35
 		v.stamina = maxf(0.0, v.stamina - 0.05)
-		fx.burst(v.position + Vector3(0, 1.2, 0) + v.basis.z * 0.45, Vector3.UP, 5, Color(1.0, 0.85, 0.45), 3.0, 0.018)
+		var heavy := u.kind in ["halberd", "knight"] or u.move == "bash"
+		v.knock += away * (1.8 if heavy else 0.6)
+		u.knock -= away * 0.5
+		fx.burst(at, -away, 6, SPARK, 3.0, 0.018)
+		fx.sound("clang", at)
+		# and straight back at him, if he has it in him
+		if randf() < 0.35 + v.nerve * 0.5:
+			v.cooldown = minf(v.cooldown, randf_range(0.3, 0.5))
 		return
-	_wound(v, randf_range(u.k.dmg[0], u.k.dmg[1]) * (1.0 if front else 1.5), (v.position - u.position).normalized(), u)
+	var damage := randf_range(u.k.dmg[0], u.k.dmg[1]) * (1.0 if front else 1.5)
+	if u.move == "bash":
+		damage *= 0.6
+	fx.sound("hit", v.position + Vector3(0, height, 0))
+	_wound(v, damage, away, u, u.move)
 
-func _wound(v: Unit, damage: float, away: Vector3, by: Unit) -> void:
+func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> void:
+	away = _flat(away)
+	v.fx = fx
 	v.hp -= damage
-	v.flinch = 0.0
-	fx.burst(v.position + Vector3(0, 1.1, 0), away, 8, Color(0.55, 0.02, 0.02), 3.5, 0.03)
-	var push := 0.1 if v.kind == "knight" or v.mounted else (0.45 if by and by.kind in ["halberd", "knight"] else 0.18)
-	v.position += away * push
+	var armoured := v.kind == "knight" or v.mounted
+	var heavy := how in ["chop", "sweep", "bash", "charge", "trample"] or (by and by.kind == "knight")
+	var push := 0.08 if armoured else (0.45 if heavy else 0.18)
+	var height := 1.55 if how in ["overhead", "chop", "mslash"] else 1.1
+	var at := v.position + Vector3(0, height * v.scale.y, 0)
+	fx.burst(at, away, 8 + int(damage * 0.15), BLOOD, 3.5, 0.03)
 	if randf() < 0.3:
 		fx.stain(v.position + away * randf_range(0.3, 0.9), randf_range(0.2, 0.45))
 	if v.hp <= 0.0:
-		v.state = "dead"
+		_kill(v, away, at, how, -v.hp, heavy)
+		return
+	v.jolt(away, push, damage / 35.0)
+	# a solid hit spoils whatever he was winding up
+	if not armoured and v.strike >= 0.0 and damage > 18.0 and v.state != "laststand":
 		v.strike = -1.0
-		v.fall_dir = 1.0 if v.basis.z.dot(away) < 0 else -1.0
-		v.rotation.y += randf_range(-0.5, 0.5)
-		fx.stain(v.position - v.basis.z * 0.7 * v.fall_dir, randf_range(0.6, 1.1))
-		if v.weapon and randf() < 0.7:
-			var w: Node3D = v.weapon
-			var at := v.position + Vector3(randf_range(-0.7, 0.7), 0.04, randf_range(-0.7, 0.7))
-			w.reparent(self)
-			at.y = World.ground(at.x, at.z) + 0.04
-			create_tween().tween_property(w, "position", at, 0.45)
-			create_tween().tween_property(w, "rotation", Vector3(0, randf() * TAU, 0), 0.45)
-		for o in men:
-			if o.alive() and o.position.distance_to(v.position) < 5.0:
-				o.morale += (-0.1 if v.kind != "knight" else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
-	elif by and by.kind in ["halberd", "knight"] and randf() < 0.18 and v.kind != "knight" and not v.mounted and v.state != "laststand":
-		v.state = "down"
-		v.fall_dir = 1.0
-		v.strike = -1.0
-		v.timer = 2.0
+		v.move = ""
+		v.cooldown = maxf(v.cooldown, 0.7)
+	if by and (heavy or by.kind == "halberd") and randf() < 0.18 and v.kind != "knight" and not v.mounted and v.state != "laststand":
+		v.knock_down(2.0)
+
+func _death_for(v: Unit, how: String, over: float, heavy: bool) -> String:
+	var r := randf()
+	if how in ["charge", "trample", "bash"]:
+		return "back"
+	if how == "chop" or how == "overhead":
+		return "cleave" if r < 0.7 else "back"
+	# a blow that only just does it leaves a man a little while
+	if over < 14.0 and not heavy and not v.mounted and randf() < 0.55:
+		return "crawl" if randf() < 0.55 else "stumble"
+	if how == "sweep":
+		return "spin" if r < 0.6 else "back"
+	if how.begins_with("slash") or how == "mslash":
+		return "spin" if r < 0.4 else ("knees" if r < 0.75 else "crumple")
+	if how == "arrow":
+		return "back" if r < 0.3 else ("knees" if r < 0.6 else "crumple")
+	return "knees" if r < 0.45 else ("crumple" if r < 0.85 else "back")
+
+func _kill(v: Unit, away: Vector3, at: Vector3, how: String, over: float, heavy: bool) -> void:
+	var death := _death_for(v, how, over, heavy)
+	var throw := 0.0
+	if death == "back":
+		throw = 1.3 if how in ["charge", "trample"] else (0.7 if heavy else 0.3)
+	elif death != "stumble" and death != "crawl":
+		throw = 0.15
+	v.jolt(away, throw, 1.0)
+	v.die(death, away)
+	fx.sound("death", v.position + Vector3(0, 1.2, 0))
+	fx.burst(at, away + Vector3(0, 0.3, 0), 14 if heavy else 8, BLOOD, 5.0 if heavy else 3.5, 0.035)
+	var w := v.drop_weapon()
+	if w and randf() < 0.75:
+		var land := v.position + away * randf_range(-0.2, 0.7) + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
+		land.y = World.ground(land.x, land.z) + 0.04
+		w.reparent(self)
+		var tween := create_tween().set_parallel()
+		tween.tween_property(w, "position:x", land.x, 0.55)
+		tween.tween_property(w, "position:z", land.z, 0.55)
+		tween.tween_property(w, "position:y", land.y, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+		tween.tween_property(w, "rotation", Vector3(0, randf() * TAU, 0), 0.55)
+	for o in men:
+		if o.alive() and o.position.distance_to(v.position) < 5.0:
+			o.morale += (-0.1 if v.kind != "knight" else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
+
+# ---------------------------------------------------------------- arrows
+func _loose(u: Unit, e: Unit) -> void:
+	var draw: float = Unit.MOVES.shoot.hit * randf_range(0.9, 1.2)
+	u.begin("shoot", draw)
+	u.timer = draw * Unit.MOVES.shoot.end
+	u.stamina = maxf(0.0, u.stamina - 0.03)
+	var a := MeshInstance3D.new()
+	a.mesh = Unit.box(0.03, 0.03, 0.7)
+	a.material_override = Unit.mat(Color(0.25, 0.18, 0.1))
+	a.visible = false
+	add_child(a)
+	var from := u.position + Vector3(0, 1.45, 0)
+	var spread := u.position.distance_to(e.position) * 0.04
+	var to := e.position + Vector3(randf_range(-spread, spread), 1.6 if e.mounted else 1.0, randf_range(-spread, spread))
+	arrows.append([a, from, to, -draw, maxf(0.35, from.distance_to(to) / 26.0), randf_range(u.k.dmg[0], u.k.dmg[1]), e, u])
 
 func fly(delta: float) -> void:
 	for i in range(arrows.size() - 1, -1, -1):
 		var a: Array = arrows[i]
-		a[3] += delta
 		var node: MeshInstance3D = a[0]
-		if a[3] < 0.0:
-			node.visible = false
-			continue
-		node.visible = true
+		var waiting: bool = a[3] < 0.0
+		a[3] += delta
+		if waiting:
+			var shooter: Unit = a[7]
+			if not shooter.alive() or shooter.move != "shoot":
+				node.queue_free()      # he never got it off
+				arrows.remove_at(i)
+				continue
+			if a[3] < 0.0:
+				continue
+			a[1] = shooter.position + Vector3(0, 1.45 * shooter.scale.y, 0)
+			node.position = a[1]
+			node.visible = true
+			fx.sound("arrow", a[1])
 		var t: float = a[3] / a[4]
 		var from: Vector3 = a[1]
 		var to: Vector3 = a[2]
@@ -99,16 +226,29 @@ func fly(delta: float) -> void:
 			node.look_at_from_position(next, next + (next - node.position).normalized(), Vector3.UP)
 		node.position = next
 		if t >= 1.0:
-			var v: Unit = a[6]
-			if v.alive() and Vector2(v.position.x - to.x, v.position.z - to.z).length() < (1.0 if v.mounted else 0.55):
-				var front := v.basis.z.dot(from - v.position) > 0
-				if v.shield_node and front and randf() < v.k.block:
-					v.flinch = 0.2
-				elif not (v.kind == "knight" and randf() < 0.6):
-					_wound(v, a[5], (to - from).normalized() * Vector3(1, 0, 1), null)
-				node.queue_free()
-			else:
-				node.rotation.x = -1.0  # stuck in the ground
-				node.position.y = World.ground(node.position.x, node.position.z) + 0.2
-				get_tree().create_timer(8.0).timeout.connect(node.queue_free)
+			_arrive(node, a[6], from, to, a[5])
 			arrows.remove_at(i)
+
+func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: float) -> void:
+	if not v.alive() or Vector2(v.position.x - to.x, v.position.z - to.z).length() >= (1.0 if v.mounted else 0.55):
+		node.position.y = World.ground(node.position.x, node.position.z) + 0.2
+		node.rotation.x = -1.0  # stuck in the ground
+		get_tree().create_timer(8.0).timeout.connect(node.queue_free)
+		return
+	v.fx = fx
+	var front := v.basis.z.dot(from - v.position) > 0
+	if v.shield_node and front and randf() < v.k.block:
+		v.jolt(_flat(to - from), 0.04, 0.3)
+		fx.sound("hit", node.position)
+		node.reparent(v.shield_node)
+		return
+	if v.kind == "knight" and randf() < 0.6:
+		fx.burst(node.position, _flat(from - to), 4, SPARK, 2.5, 0.015)
+		fx.sound("clang", node.position)
+		node.queue_free()
+		return
+	# and it stays in him
+	node.position -= node.basis.z * -0.1
+	node.reparent(v.torso)
+	fx.sound("hit", node.global_position)
+	_wound(v, damage, to - from, null, "arrow")

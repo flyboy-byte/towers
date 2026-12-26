@@ -14,6 +14,95 @@ const KINDS := {
 	"knight": {"label": "Knight", "hp": 420.0, "dmg": [30, 48], "reach": 1.8, "pause": 1.1, "speed": 1.35, "block": 0.65},
 }
 
+# A pose is one flat row of numbers. Everything on screen is eased toward such a
+# row, so no change of mind, blow or death can snap a man from one shape to another.
+# R*/L* right and left arm, WP/WY where the weapon points (pitch, + is down; yaw,
+# + is his left), HIP/KNEE per leg (0 is the right), B* the whole body, EXT how far
+# the shaft has slid through the hands.
+enum { RX, RY, RZ, LX, LY, LZ, WP, WY, LEAN, TWIST, HEADX, HEADY, HIP0, KNEE0, HIP1, KNEE1, BPITCH, BROLL, DROP, LUNGE, EXT, SIZE }
+
+# A blow: "hit" is the seconds from the start to contact, key times are fractions
+# of that (1.0 is contact), "end" is when he has recovered.
+const MOVES := {
+	"slash_r": {"hit": 0.5, "end": 1.9, "keys": [
+		[0.62, {RX: -2.5, RZ: -0.7, WP: -2.3, WY: -0.7, TWIST: -0.6, LEAN: -0.08, HIP1: -0.35, KNEE1: 0.35}],
+		[1.0, {RX: -1.4, RY: 0.25, WP: 0.05, WY: 0.1, TWIST: 0.1, LEAN: 0.3, HIP1: -0.55, KNEE1: 0.55, HIP0: 0.35}],
+		[1.35, {RX: -0.6, RY: 0.9, WP: 0.7, WY: 1.2, TWIST: 0.65, LEAN: 0.35, HIP1: -0.5, KNEE1: 0.5, HIP0: 0.3}]]},
+	"slash_l": {"hit": 0.48, "end": 1.9, "keys": [
+		[0.62, {RX: -1.9, RY: 1.1, WP: -1.0, WY: 2.0, TWIST: 0.65, HIP0: -0.3, KNEE0: 0.3}],
+		[1.0, {RX: -1.45, RY: 0.15, WP: 0.1, WY: 0.0, TWIST: -0.05, LEAN: 0.28, HIP1: -0.45, KNEE1: 0.45}],
+		[1.35, {RX: -1.1, RY: -0.9, RZ: -0.3, WP: 0.4, WY: -1.4, TWIST: -0.6, LEAN: 0.2}]]},
+	"overhead": {"hit": 0.6, "end": 1.8, "keys": [
+		[0.65, {RX: -3.3, WP: -2.7, LEAN: -0.25, HEADX: 0.1, HIP1: -0.3}],
+		[1.0, {RX: -1.5, RY: 0.2, WP: 0.05, LEAN: 0.45, HIP1: -0.6, KNEE1: 0.65, HIP0: 0.4, DROP: -0.08}],
+		[1.3, {RX: -0.7, RY: 0.25, WP: 0.9, LEAN: 0.6, HIP1: -0.6, KNEE1: 0.75, HIP0: 0.4, DROP: -0.12}]]},
+	"thrust": {"hit": 0.45, "end": 1.7, "keys": [
+		[0.65, {RX: 0.55, RZ: -0.25, WP: 0.02, TWIST: -0.55, LEAN: -0.08, HIP1: -0.25}],
+		[1.0, {RX: -1.45, RY: 0.22, WP: 0.02, TWIST: 0.3, LEAN: 0.38, HIP1: -0.7, KNEE1: 0.7, HIP0: 0.45, DROP: -0.08}],
+		[1.25, {RX: -1.4, RY: 0.22, WP: 0.02, TWIST: 0.3, LEAN: 0.38, HIP1: -0.7, KNEE1: 0.7, HIP0: 0.45, DROP: -0.08}]]},
+	"bash": {"hit": 0.45, "end": 1.9, "keys": [
+		[0.65, {LX: -0.55, LY: 0.2, TWIST: 0.55, LEAN: -0.05, HIP1: 0.15, KNEE1: 0.4, KNEE0: 0.4, DROP: -0.08}],
+		[1.0, {LX: -1.6, LY: -0.45, TWIST: -0.45, LEAN: 0.45, HIP1: -0.7, KNEE1: 0.6, HIP0: 0.5}],
+		[1.35, {LX: -1.4, LY: -0.35, TWIST: -0.3, LEAN: 0.3, HIP1: -0.6, KNEE1: 0.5, HIP0: 0.4}]]},
+	"pike": {"hit": 0.55, "end": 1.9, "keys": [
+		[0.65, {RX: 0.25, RZ: -0.2, LX: -1.2, LY: -0.4, WP: 0.02, TWIST: -0.45, LEAN: -0.05, EXT: -0.35}],
+		[1.0, {RX: -1.2, RY: 0.2, LX: -1.4, LY: -0.35, WP: 0.06, TWIST: 0.25, LEAN: 0.35, HIP1: -0.6, KNEE1: 0.65, HIP0: 0.45, DROP: -0.08}],
+		[1.2, {RX: -1.15, RY: 0.2, LX: -1.4, LY: -0.35, WP: 0.06, TWIST: 0.25, LEAN: 0.33, HIP1: -0.6, KNEE1: 0.6, HIP0: 0.4, DROP: -0.08}]]},
+	"chop": {"hit": 0.8, "end": 1.75, "keys": [
+		[0.7, {RX: -3.2, LX: -2.9, LY: -0.4, WP: -2.5, LEAN: -0.3, HIP1: -0.3, HIP0: 0.2}],
+		[1.0, {RX: -1.3, RY: 0.25, LX: -1.35, LY: -0.45, WP: 0.15, LEAN: 0.5, HIP1: -0.7, KNEE1: 0.75, HIP0: 0.45, DROP: -0.12}],
+		[1.3, {RX: -0.7, RY: 0.25, LX: -0.85, LY: -0.45, WP: 0.6, LEAN: 0.65, HIP1: -0.7, KNEE1: 0.9, HIP0: 0.45, DROP: -0.18}]]},
+	"sweep": {"hit": 0.7, "end": 1.85, "keys": [
+		[0.65, {RX: -1.5, RY: -0.9, RZ: -0.3, LX: -1.3, LY: -1.0, WP: -0.35, WY: -2.0, TWIST: -0.75}],
+		[1.0, {RX: -1.35, RY: 0.2, LX: -1.35, LY: -0.4, WP: 0.1, WY: 0.0, TWIST: 0.1, LEAN: 0.28, HIP1: -0.5, KNEE1: 0.5}],
+		[1.35, {RX: -1.2, RY: 0.9, LX: -1.3, LY: 0.2, WP: 0.25, WY: 1.5, TWIST: 0.75, LEAN: 0.25, HIP1: -0.4, KNEE1: 0.4}]]},
+	"mslash": {"hit": 0.5, "end": 1.9, "keys": [
+		[0.62, {RX: -3.0, RZ: -0.6, WP: -2.4, TWIST: -0.6, LEAN: -0.15}],
+		[1.0, {RX: -1.1, RY: 0.15, RZ: -0.35, WP: 0.55, TWIST: 0.1, LEAN: 0.45}],
+		[1.35, {RX: -0.1, RZ: -0.3, WP: 1.3, TWIST: 0.55, LEAN: 0.4}]]},
+	"trample": {"hit": 0.75, "end": 1.6, "keys": [
+		[0.65, {BPITCH: -0.55, LEAN: 0.45, RX: -2.6, WP: -2.0}],
+		[1.0, {BPITCH: 0.06, LEAN: 0.2, RX: -1.0, WP: 0.6}]]},
+	"shoot": {"hit": 0.9, "end": 1.35, "keys": [
+		[0.4, {LX: -1.55, LZ: 0.05, RX: -1.45, RY: 0.55, TWIST: -0.5}],
+		[0.95, {LX: -1.58, LZ: 0.05, RX: -1.55, RY: -0.25, RZ: -0.55, TWIST: -0.65, LEAN: -0.08, HEADY: 0.5}],
+		[1.1, {LX: -1.45, LZ: 0.05, RX: -0.9, RY: -0.5, RZ: -1.0, TWIST: -0.55}]]},
+	# he means to, and does not: half a windup and back behind his guard
+	"feint": {"hit": 0.45, "end": 1.4, "keys": [
+		[0.6, {RX: -1.5, WP: -1.4, LEAN: -0.15, TWIST: -0.2}],
+		[1.0, {RX: -0.7, WP: -0.9, LEAN: -0.2}]]},
+}
+
+# Ways to die. Times are seconds.
+const DEATHS := {
+	# knees give way, he sags and rolls onto his side
+	"crumple": [
+		[0.14, {LEAN: 0.45, HEADX: 0.4, RX: -0.7, RY: 0.7, LX: -0.8, LY: -0.7}],
+		[0.55, {DROP: -0.5, HIP0: -1.2, KNEE0: 2.1, HIP1: -0.3, KNEE1: 1.7, LEAN: 0.8, HEADX: 0.6, RX: -0.5, LX: -0.6}],
+		[1.15, {BROLL: 1.45, DROP: 0.12, HIP0: -1.0, KNEE0: 1.6, HIP1: -0.4, KNEE1: 0.9, LEAN: 0.45, HEADX: 0.3, RX: -0.9, RZ: -0.2, LX: -0.3}]],
+	# drops to his knees, stays there a moment, then goes on his face
+	"knees": [
+		[0.15, {LEAN: -0.15, HEADX: -0.3, RX: -0.3, RZ: -0.6, LZ: 0.6}],
+		[0.55, {DROP: -0.45, KNEE0: 1.55, KNEE1: 1.55, LEAN: 0.15, HEADX: 0.35, RX: -0.15, RZ: -0.25, LX: -0.1, LZ: 0.25}],
+		[1.45, {DROP: -0.45, KNEE0: 1.55, KNEE1: 1.55, LEAN: 0.35, HEADX: 0.6, RX: -0.05, RZ: -0.1, LX: -0.05, LZ: 0.1}],
+		[1.8, {BPITCH: 0.8, DROP: -0.2, KNEE0: 1.1, KNEE1: 1.1, LEAN: 0.2, RX: -0.6, LX: -0.7}],
+		[2.05, {BPITCH: 1.54, DROP: 0.14, KNEE0: 0.25, KNEE1: 0.5, LEAN: 0.0, HEADY: 0.9, RX: -2.6, RZ: -0.5, LX: -0.6, LZ: 0.5}]],
+	# taken off his feet
+	"back": [
+		[0.16, {BPITCH: -0.4, LEAN: -0.45, HEADX: -0.5, RX: -2.2, RZ: -0.8, LX: -2.0, LZ: 0.8, HIP0: -0.5, HIP1: -0.9, KNEE1: 0.5, DROP: 0.14}],
+		[0.55, {BPITCH: -1.52, DROP: 0.14, LEAN: -0.1, HEADX: 0.15, RX: -2.3, RZ: -1.0, LX: -1.8, LZ: 1.1, HIP0: -0.45, KNEE0: 0.6, HIP1: -0.15}],
+		[0.9, {BPITCH: -1.54, DROP: 0.11, HEADY: 0.6, RX: -0.6, RZ: -1.25, LX: -0.3, LZ: 1.2, HIP0: -0.1, HIP1: 0.05}]],
+	# twisted round by the cut and down on his side
+	"spin": [
+		[0.18, {TWIST: 0.9, LEAN: -0.2, HEADY: 0.7, RX: -1.6, RZ: -1.0, LZ: 0.5, HIP1: -0.4}],
+		[0.55, {TWIST: 0.6, BROLL: 0.7, DROP: -0.15, KNEE0: 0.9, KNEE1: 0.5, RX: -1.8, LX: -0.6}],
+		[0.95, {TWIST: 0.25, BROLL: 1.52, BPITCH: 0.15, DROP: 0.13, HIP0: -0.7, KNEE0: 1.0, HIP1: 0.1, RX: -2.2, LX: -0.4, LZ: 0.3}]],
+	# split from above: folds straight down over himself
+	"cleave": [
+		[0.12, {LEAN: 0.7, HEADX: 0.8, DROP: -0.2, KNEE0: 0.7, KNEE1: 0.7, RX: -0.2, LX: -0.2}],
+		[0.42, {DROP: -0.55, HIP0: -0.5, KNEE0: 2.0, HIP1: -0.9, KNEE1: 2.0, LEAN: 1.0, HEADX: 0.7, RX: -0.5, LX: -0.3}],
+		[0.85, {BPITCH: 1.5, DROP: 0.14, HIP0: -0.1, KNEE0: 0.8, HIP1: -0.5, KNEE1: 1.1, LEAN: 0.15, HEADY: -0.8, RX: -1.9, RZ: -0.6, LX: -0.4, LZ: 0.7}]],
+}
 
 var team := 0
 var kind := "sword"
@@ -28,18 +117,48 @@ var state := "hold"
 var timer := 0.0
 var cooldown := 0.0
 var strike := -1.0
-var swing := 9.0        # seconds since the last swing began
+var swing := 9.0        # seconds since the last blow of his began
 var flinch := 9.0
 var walk := 0.0
 var moving := 0.0
-var fall := 0.0
-var fall_dir := 1.0
 var target: Unit = null
 var attackers := 0
 var allies := 0
 var foes := 0
-
 var run_up := 0.0       # seconds of gallop behind a charge
+var fx: Fx
+
+var move := ""          # the blow he is in the middle of
+var move_hit := 0.5     # its seconds to contact
+var expect_block := false
+var blocked := false
+var guard := ""         # "high", "front", "left" or "right"
+var guard_t := 0.0
+var guard_hit := 0.0
+var knock := Vector3.ZERO
+var hit_dir := Vector3.BACK   # which way the last blow drove him, in his own frame
+var hit_size := 0.0
+var down_t := 0.0
+var down_len := 2.0
+
+var death := ""
+var dead_t := 0.0
+var crawl := 0.0        # seconds he still drags himself along after falling
+var stumble := 0.0      # seconds he still reels about before falling
+var side := 1.0
+var spin := 0.0
+var settled := false
+
+var _now := PackedFloat32Array()
+var _gait := 0.0
+var _clock := 0.0
+var _swung := false
+var _charging := false
+var _landed := false
+var _smear := 0.0
+var _dropped := false
+var _hand := Vector3.ZERO
+var _rider: Node3D
 
 func alive() -> bool:
 	return state != "dead" and state != "gone"
@@ -51,105 +170,526 @@ func build(t: int, what: String) -> void:
 	hp = k.hp
 	nerve = clampf(randfn(0.55 + (0.25 if what == "knight" else 0.0), 0.18), 0.05, 1.0)
 	dress(t, what)
+	_hand = weapon.position
+	_clock = randf() * 10.0
+	walk = randf() * TAU
+	_now = _stance()
 
 func face(point: Vector3, delta: float, rate := 8.0) -> void:
 	var d := point - position
 	if d.length_squared() > 0.0001:
 		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, delta * rate))
 
-# ---- posing: everything is eased toward a target pose, so changes never snap
-func _ease(n: Node3D, to: Vector3, w: float) -> void:
-	n.rotation = n.rotation.lerp(to, w)
+# ---------------------------------------------------------------- what combat asks for
+func begin(what: String, seconds: float) -> void:
+	move = what
+	move_hit = seconds
+	swing = 0.0
+	blocked = false
+	expect_block = false
+	_swung = false
+	guard = ""
+
+func raise_guard(how: String, seconds: float) -> void:
+	guard = how
+	guard_t = 0.0
+	guard_hit = seconds
+	move = ""
+
+# a blow landed on him: reel away from it
+func jolt(away: Vector3, push: float, size: float) -> void:
+	knock += away * push * 7.0
+	hit_dir = global_basis.orthonormalized().inverse() * away
+	hit_size = clampf(size, 0.25, 1.0)
+	flinch = 0.0
+
+func knock_down(seconds: float) -> void:
+	state = "down"
+	timer = seconds
+	down_len = seconds
+	down_t = 0.0
+	strike = -1.0
+	move = ""
+	guard = ""
+
+func die(how: String, away: Vector3) -> void:
+	state = "dead"
+	strike = -1.0
+	move = ""
+	guard = ""
+	dead_t = 0.0
+	side = -1.0 if randf() < 0.5 else 1.0
+	spin = randf_range(-0.9, 0.9)
+	death = how
+	if how == "crawl":
+		death = "knees" if randf() < 0.4 else "crumple"
+		crawl = randf_range(3.0, 7.0)
+	elif how == "stumble":
+		death = "knees"
+		stumble = randf_range(0.9, 2.2)
+	# struck in the back he goes forward, not backward
+	if death == "back" and (global_basis.orthonormalized().inverse() * away).z > 0.3:
+		death = "cleave"
+	if mounted:
+		_unhorse()
+
+# the horse goes one way and the man goes over its head
+func _unhorse() -> void:
+	_rider = joint(self, Vector3(0, seat, 0))
+	var parts: Array = [torso, legs[0], legs[1]]
+	for n: Node3D in parts:
+		n.reparent(_rider)
+	knock += global_basis.z.normalized() * (1.5 + _gait * 2.0)
+
+# ---------------------------------------------------------------- poses
+func _stance() -> PackedFloat32Array:
+	var p := PackedFloat32Array()
+	p.resize(SIZE)
+	p[RX] = -0.25
+	p[RZ] = -0.12
+	p[LX] = -0.2
+	p[LZ] = 0.12
+	p[WP] = -0.4
+	p[LEAN] = 0.05
+	var fighting := state in ["duel", "strike", "wait", "laststand", "waver"]
+	match kind:
+		"pike":
+			p[RX] = -0.35
+			p[WP] = -1.45
+			if fighting or state == "brace":
+				p[RX] = -0.5
+				p[WP] = -0.02 if fighting else 0.12
+				p[LX] = -1.15
+				p[LY] = -0.35
+				p[TWIST] = -0.2
+		"halberd":
+			p[RX] = -0.6
+			p[LX] = -0.9
+			p[LY] = -0.5
+			p[WP] = -0.95 if not fighting else -0.45
+		"archer":
+			p[WP] = 0.1
+		_:
+			if fighting:
+				p[RX] = -0.55
+				p[WP] = -1.05
+				p[TWIST] = -0.15
+	if shield_node and state not in ["flee", "cheer"]:
+		p[LX] = -0.75 if not fighting else -1.0
+		p[LY] = -0.2
+	if fighting and not mounted:
+		# feet apart, weight low
+		p[HIP1] = -0.3
+		p[KNEE1] = 0.35
+		p[HIP0] = 0.2
+		p[KNEE0] = 0.25
+		p[DROP] = -0.04
+		p[LEAN] = 0.14
+	return p
+
+func _walking(p: PackedFloat32Array) -> void:
+	var limp := 1.0 - 0.5 * clampf(1.0 - hp / (k.hp * 0.5), 0.0, 1.0)
+	var run := clampf(_gait - 1.0, 0.0, 1.0)
+	var stride := clampf(_gait, 0.0, 1.6) * 0.55
+	var shift := 1.0 - clampf(_gait, 0.0, 1.0)
+	p[HIP0] = p[HIP0] * shift - sin(walk) * stride
+	p[HIP1] = p[HIP1] * shift - sin(walk + PI) * stride * limp
+	p[KNEE0] = p[KNEE0] * shift + maxf(0.0, sin(walk - 1.3)) * stride * 1.6 + 0.05
+	p[KNEE1] = p[KNEE1] * shift + maxf(0.0, sin(walk + PI - 1.3)) * stride * 1.6 * limp + 0.05
+	p[LEAN] += run * 0.3
+	p[TWIST] += sin(walk) * stride * 0.12
+	p[DROP] += (absf(cos(walk)) - 0.6) * stride * (0.16 if mounted else 0.09)
+	if kind in ["sword", "horse", "knight"] and state == "march":
+		p[RX] += sin(walk) * stride * 0.35
+
+func _mood(p: PackedFloat32Array) -> void:
+	# spent: bent, blade sagging, heaving for breath
+	var tired := clampf((0.6 - stamina) / 0.6, 0.0, 1.0)
+	p[LEAN] += tired * 0.3 + sin(_clock * (2.2 + tired * 4.0)) * (0.012 + tired * 0.05)
+	p[HEADX] += tired * 0.2
+	if kind != "pike":
+		p[WP] += tired * 0.55
+	var wound := clampf(1.0 - hp / (k.hp * 0.45), 0.0, 1.0)
+	p[LEAN] += wound * 0.22
+	if wound > 0.3 and not shield_node and kind != "pike" and state != "strike":
+		p[LX] = -0.75
+		p[LY] = -0.8
+	# afraid: leaning away, shoulders up, looking round for a way out
+	var fear := clampf((0.6 - morale) / 0.4, 0.0, 1.0)
+	if state != "flee" and state != "cheer":
+		p[LEAN] -= fear * 0.16
+		p[HEADX] += fear * 0.15
+		var glance := sin(_clock * 1.7 + nerve * 31.0)
+		if fear > 0.4 and glance > 0.55:
+			p[HEADY] += signf(sin(_clock * 0.43 + nerve * 9.0)) * 1.1
+		if state == "waver":
+			p[TWIST] += sin(_clock * 3.0 + nerve * 20.0) * 0.1
+			p[RX] += 0.25
+
+func _flail(p: PackedFloat32Array) -> void:
+	p[RX] = sin(walk) * 0.9
+	p[LX] = -sin(walk) * 0.9
+	p[WP] = 0.7
+	p[LEAN] += 0.2
+	p[HEADY] += sin(walk * 0.31 + nerve * 8.0) * 0.6
+
+# blend the pose row p toward the keys of a blow or a death
+func _keyed(p: PackedFloat32Array, keys: Array, t: float, end: float) -> void:
+	var from_t := 0.0
+	var from := {}
+	var i := 0
+	while i < keys.size() and t > keys[i][0]:
+		from_t = keys[i][0]
+		from = keys[i][1]
+		i += 1
+	var to := {}
+	var to_t := end
+	if i < keys.size():
+		to = keys[i][1]
+		to_t = keys[i][0]
+	var w := clampf((t - from_t) / maxf(to_t - from_t, 0.001), 0.0, 1.0)
+	# the last stretch into contact speeds up and does not slow down
+	w = w * w if i == 1 and keys.size() > 1 and keys[1][0] == 1.0 else w * w * (3.0 - 2.0 * w)
+	for n in SIZE:
+		if from.has(n) or to.has(n):
+			p[n] = lerpf(from.get(n, p[n]), to.get(n, p[n]), w)
+
+func _attack_pose(p: PackedFloat32Array) -> void:
+	var m: Dictionary = MOVES[move]
+	var t := swing / move_hit
+	if not _swung and t > 0.72 and move not in ["shoot", "feint"]:
+		_swung = true
+		if fx:
+			fx.sound("swing", position + Vector3(0, 1.3, 0))
+	if t >= m.end:
+		move = ""
+		return
+	var stopped := blocked and t > 1.0
+	if stopped:
+		# stopped dead on the guard, then thrown back off it
+		t = 1.0 - minf(0.3, (t - 1.0) * 1.1)
+	var base := p.duplicate()
+	_keyed(p, m.keys, t, m.end)
+	if stopped:
+		var back := clampf((swing / move_hit - 1.25) / 0.5, 0.0, 1.0)
+		for n in SIZE:
+			p[n] = lerpf(p[n], base[n], back)
+		p[LEAN] -= 0.18 * (1.0 - back)
+	_aim(p, t)
+
+# make the weapon arrive where the man is: step in if short, slide the shaft if long
+func _aim(p: PackedFloat32Array, t: float) -> void:
+	if target == null or move in ["shoot", "feint", "trample"]:
+		return
+	var tip: float = {"pike": 2.8, "halberd": 1.7, "knight": 1.0, "horse": 1.0}.get(kind, 0.75)
+	var lean := 0.4
+	var reach := 0.5 * sin(lean) + 0.62 * 0.95 + tip * 0.95
+	if move == "bash":
+		reach = 0.7
+	reach *= scale.z
+	var want := Vector2(target.position.x - position.x, target.position.z - position.z).length() - reach
+	want -= 0.45 if expect_block else 0.12
+	var w := clampf(1.0 - absf(t - 1.0) / 0.65, 0.0, 1.0)
+	if mounted:
+		p[LEAN] += clampf(want, 0.0, 0.8) * 0.4 * w
+		return
+	if kind == "pike" or kind == "halberd":
+		p[EXT] += clampf(want, -1.4, 0.0) * w
+		p[LUNGE] += clampf(want, 0.0, 0.7) * w
+	else:
+		p[LUNGE] += clampf(want, -0.3, 0.75) * w
+
+func _guard_pose(p: PackedFloat32Array, delta: float) -> void:
+	guard_t += delta
+	var out := guard_hit + 0.3
+	if guard_t > out + 0.2:
+		guard = ""
+		return
+	var w := smoothstep(0.0, guard_hit * 0.75, guard_t) * (1.0 - smoothstep(out, out + 0.2, guard_t))
+	var g := p.duplicate()
+	if shield_node:
+		g[LX] = -2.15 if guard == "high" else -1.3
+		g[LY] = {"left": 0.15, "right": -0.85, "high": -0.2, "front": -0.4}[guard]
+		g[RX] = -0.4
+		g[WP] = -1.2
+		g[HEADX] += 0.2
+	elif kind == "pike" or kind == "halberd":
+		# the shaft across the line of the blow
+		g[RX] = -2.2 if guard == "high" else -1.2
+		g[LX] = g[RX]
+		g[RY] = 0.45
+		g[LY] = -0.55
+		g[WY] = 1.45
+		g[WP] = -0.15
+	else:
+		match guard:
+			"high":
+				g[RX] = -2.35
+				g[RY] = 0.35
+				g[WP] = -0.25
+				g[WY] = 1.35
+			"left":
+				g[RX] = -1.2
+				g[RY] = 0.85
+				g[WP] = -1.35
+				g[WY] = 0.5
+				g[TWIST] = 0.35
+			"right":
+				g[RX] = -1.1
+				g[RY] = -0.6
+				g[WP] = -1.35
+				g[WY] = -0.4
+				g[TWIST] = -0.35
+			_:
+				g[RX] = -1.05
+				g[RY] = 0.7
+				g[WP] = -0.75
+				g[WY] = 0.7
+	g[KNEE0] += 0.2
+	g[KNEE1] += 0.2
+	g[DROP] -= 0.07
+	var shock := maxf(0.0, 1.0 - absf(guard_t - guard_hit - 0.08) / 0.14)
+	g[LEAN] -= shock * 0.25
+	for n in SIZE:
+		p[n] = lerpf(p[n], g[n], w)
+
+func _down_pose(p: PackedFloat32Array, delta: float) -> void:
+	down_t += delta
+	var up := maxf(down_len - 1.1, 0.7)
+	var keys := [
+		[0.45, {BPITCH: -1.45, DROP: 0.12, LEAN: -0.1, RX: -1.6, RZ: -0.9, LX: -1.2, LZ: 0.8, HIP0: -0.6, KNEE0: 0.9, HIP1: -0.2}],
+		[up, {BPITCH: -1.45, DROP: 0.12, LEAN: 0.2, HEADX: 0.5, RX: -0.9, RZ: -0.7, LX: -1.3, LZ: 0.4, HIP0: -0.9, KNEE0: 1.4, HIP1: -0.4, KNEE1: 0.5}],
+		# up onto one knee first
+		[up + 0.55, {DROP: -0.4, LEAN: 0.55, HEADX: -0.2, HIP1: -1.5, KNEE1: 1.5, HIP0: 0.1, KNEE0: 1.5, RX: -0.3}]]
+	_keyed(p, keys, down_t, up + 1.1)
+
+func _flinch_pose(p: PackedFloat32Array) -> void:
+	if flinch > 0.45:
+		return
+	var a := sin(sqrt(flinch / 0.45) * PI) * hit_size
+	p[LEAN] += hit_dir.z * a * 0.75
+	p[TWIST] += hit_dir.x * a * 0.8
+	p[HEADX] += hit_dir.z * a * 0.5
+	p[RZ] -= a * 0.5
+	p[LZ] += a * 0.4
+	p[KNEE0] += a * 0.5
+	p[KNEE1] += a * 0.3
+	p[DROP] -= a * 0.06
 
 func pose(delta: float) -> void:
+	if settled or delta <= 0.0:
+		return
 	swing += delta
 	flinch += delta
-	var w := minf(1.0, delta * 14.0)
-	if state == "dead" or state == "down":
-		fall = minf(1.0, fall + delta * (1.3 + fall * 4.0))
-	else:
-		fall = maxf(0.0, fall - delta * 1.6)
-	walk += moving * delta * (3.2 if mounted else 4.6)
-	var stride := clampf(moving, 0.0, 1.6) * 0.5
-	for i in 2:
-		var s := sin(walk + i * PI)
-		_ease(legs[i], Vector3(-s * stride, 0, 0), w)
-		_ease(knees[i], Vector3(maxf(0.0, sin(walk + i * PI - 1.3)) * stride * 1.5 + 0.05, 0, 0), w)
+	_clock += delta
+	if knock.length_squared() > 0.01:
+		position += knock * delta
+		knock *= exp(-7.0 * delta)
+	_gait = lerpf(_gait, moving if alive() else 0.0, 1.0 - exp(-7.0 * delta))
+	walk += _gait * delta * (3.2 if mounted else 4.6)
+	if state == "dead":
+		_die_on(delta)
+		return
+	var p := _stance()
+	_walking(p)
+	_mood(p)
+	if state == "flee":
+		_flail(p)
+	elif state == "cheer":
+		var pump := sin(_clock * 6.0 + nerve * 9.0)
+		p[RX] = -2.75 + pump * 0.25
+		p[RZ] = -0.25
+		p[WP] = -1.5 + pump * 0.2
+		p[HEADX] -= 0.2
+		p[DROP] += maxf(0.0, pump) * 0.05
+	var rate := 12.0
+	if move != "":
+		_attack_pose(p)
+		rate = 28.0
+	if guard != "":
+		_guard_pose(p, delta)
+		rate = 24.0
+	if state == "down":
+		_down_pose(p, delta)
+		rate = 18.0
+	_flinch_pose(p)
 	if mounted:
-		var gallop := clampf(moving, 0.0, 2.0) * 0.45
+		_charge_sound()
+	_apply(p, delta, rate)
+
+func _charge_sound() -> void:
+	if run_up > 0.8 and not _charging:
+		_charging = true
+		if fx:
+			fx.sound("charge", position)
+	elif run_up <= 0.0:
+		_charging = false
+
+# ---------------------------------------------------------------- dying
+func _die_on(delta: float) -> void:
+	var p := _now.duplicate()
+	if stumble > 0.0:
+		# hit, not yet fallen: reels about clutching at it
+		stumble -= delta
+		walk += delta * 5.0
+		p = _stance()
+		var s := sin(walk)
+		p[HIP0] = -s * 0.45
+		p[HIP1] = s * 0.45
+		p[KNEE0] = 0.3 + maxf(0.0, sin(walk - 1.3)) * 0.8
+		p[KNEE1] = 0.3 + maxf(0.0, sin(walk + PI - 1.3)) * 0.8
+		p[LEAN] = 0.5 + s * 0.15
+		p[TWIST] = sin(_clock * 3.1) * 0.35
+		p[HEADX] = 0.45
+		p[LX] = -0.8
+		p[LY] = -0.9
+		p[RX] = -0.1
+		p[RZ] = -0.45
+		p[WP] = 1.2
+		p[DROP] = -0.12
+		rotation.y += sin(_clock * 2.3) * delta * 1.2
+		position -= global_basis.z.normalized() * delta * 0.5
+		_drip(delta)
+		_flinch_pose(p)
+		_apply(p, delta, 9.0)
+		return
+	dead_t += delta
+	var keys: Array = DEATHS[death]
+	var last: float = keys[keys.size() - 1][0]
+	_keyed(p, keys, dead_t, last)
+	p[BROLL] *= side
+	p[BPITCH] += side * spin * 0.05
+	p[LUNGE] = 0.0
+	p[EXT] = 0.0
+	if dead_t < 0.8:
+		rotation.y += spin * delta
+	if not _landed and dead_t > last * 0.85:
+		_landed = true
+		_splash()
+	if crawl > 0.0 and dead_t > last:
+		# not dead yet: drags himself off, slower and slower
+		crawl -= delta
+		var go := clampf(crawl / 3.0, 0.0, 1.0)
+		var pull := sin(_clock * 3.0)
+		p = _now.duplicate()
+		p[BPITCH] = 1.54
+		p[BROLL] = pull * 0.12
+		p[DROP] = 0.14
+		p[HEADX] = -0.5 * go
+		p[HEADY] = 0.0
+		p[LEAN] = -0.18 * go
+		p[RX] = -2.4 - pull * 0.55
+		p[RZ] = -0.3
+		p[LX] = -2.4 + pull * 0.55
+		p[LZ] = 0.3
+		p[HIP0] = -maxf(0.0, pull) * 0.6
+		p[KNEE0] = maxf(0.0, pull) * 1.2
+		p[HIP1] = -maxf(0.0, -pull) * 0.6
+		p[KNEE1] = maxf(0.0, -pull) * 1.2
+		position += global_basis.z.normalized() * delta * 0.35 * go * (0.3 + absf(pull))
+		_drip(delta)
+	if mounted:
+		_horse_down(p, delta)
+		if dead_t > last + 1.0:
+			settled = true
+		return
+	_apply(p, delta, 16.0)
+	if dead_t > last + 0.8 and crawl <= 0.0 and knock.length_squared() < 0.02:
+		settled = true
+
+func _drip(delta: float) -> void:
+	_smear -= delta
+	if _smear <= 0.0 and fx:
+		_smear = 0.35
+		fx.stain(position + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), randf_range(0.18, 0.35))
+
+# he hits the ground
+func _splash() -> void:
+	if fx == null or torso == null:
+		return
+	var at := torso.global_position
+	fx.stain(at, randf_range(0.55, 1.0))
+	fx.burst(Vector3(at.x, World.ground(at.x, at.z) + 0.15, at.z), Vector3.UP, 6, Color(0.5, 0.02, 0.02), 2.0, 0.025)
+
+func _horse_down(p: PackedFloat32Array, delta: float) -> void:
+	var w := 1.0 - exp(-12.0 * delta)
+	# front legs fold first, then it rolls onto its side
+	var buckle := smoothstep(0.0, 0.35, dead_t)
+	var roll := smoothstep(0.25, 0.95, dead_t)
+	roll *= roll
+	body.rotation.x = lerp_angle(body.rotation.x, 0.4 * buckle * (1.0 - roll), w)
+	body.rotation.z = lerp_angle(body.rotation.z, side * 1.5 * roll, w)
+	body.position = body.position.lerp(Vector3(0, -0.28 * buckle * (1.0 - roll) + 0.3 * roll, 0), w)
+	var kick := maxf(0.0, 1.0 - dead_t / 2.2)
+	for i in 4:
+		var front := i % 2 == 1
+		var fold := (-1.3 if front else 0.0) * buckle * (1.0 - roll) + (-0.5 if front else 0.4) * roll
+		hooves[i].rotation.x = lerp_angle(hooves[i].rotation.x, fold + sin(_clock * 11.0 + i * 2.1) * 0.6 * kick * roll, w)
+	if _rider == null:
+		return
+	# over the horse's head, in an arc, and lands on his face or his back
+	var t := clampf(dead_t / 0.75, 0.0, 1.0)
+	var flip := 1.55 if spin > -0.3 else -1.55
+	_rider.position = Vector3(side * -0.5 * t, lerpf(seat, 0.16, t) + sin(t * PI) * 0.75, t * 1.1)
+	_rider.rotation = Vector3(flip * smoothstep(0.0, 1.0, t), spin * t, side * 0.25 * t)
+	for i in 2:
+		legs[i].position = legs[i].position.lerp(Vector3(0.11 * (i * 2 - 1), 0, 0), w)
+		legs[i].rotation = legs[i].rotation.lerp(Vector3(-0.35 * i, 0, (i * 2 - 1) * 0.12), w)
+		knees[i].rotation.x = lerp_angle(knees[i].rotation.x, 0.4 + 0.5 * i, w)
+	torso.position = torso.position.lerp(Vector3.ZERO, w)
+	torso.rotation = torso.rotation.lerp(Vector3.ZERO, w)
+	head.rotation = head.rotation.lerp(Vector3(0.2, side * 0.6, 0), w)
+	arm_r.rotation = arm_r.rotation.lerp(Vector3(-2.4 + 1.6 * t, 0, -0.9), w)
+	arm_l.rotation = arm_l.rotation.lerp(Vector3(-2.1 + 1.4 * t, 0, 0.9), w)
+	if t >= 1.0 and not _landed:
+		_landed = true
+		_splash()
+
+func drop_weapon() -> Node3D:
+	if _dropped or weapon.get_child_count() == 0:
+		return null
+	_dropped = true
+	return weapon
+
+# ---------------------------------------------------------------- onto the joints
+func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
+	var w := 1.0 - exp(-rate * delta)
+	for n in SIZE:
+		_now[n] = lerpf(_now[n], p[n], w)
+	var q := _now
+	torso.rotation = Vector3(q[LEAN], q[TWIST], 0)
+	torso.position.y = seat + sin(_clock * 2.0 + nerve * 7.0) * 0.008
+	head.rotation = Vector3(q[HEADX] - q[LEAN] * 0.6, q[HEADY] - q[TWIST] * 0.6, 0)
+	arm_r.rotation = Vector3(q[RX], q[RY], q[RZ])
+	arm_l.rotation = Vector3(q[LX], q[LY], q[LZ])
+	if not _dropped:
+		# the weapon is aimed from the chest, whatever the arm is doing
+		var chain := Basis.IDENTITY
+		var n: Node = weapon.get_parent()
+		while n != torso and n is Node3D:
+			chain = (n as Node3D).basis * chain
+			n = n.get_parent()
+		var aim := chain.orthonormalized().inverse() * Basis.from_euler(Vector3(q[WP], q[WY], 0))
+		weapon.basis = aim
+		weapon.position = _hand + aim.z * q[EXT]
+	if mounted:
+		var gallop := clampf(_gait, 0.0, 2.0) * 0.45
+		var rear := clampf(-q[BPITCH] / 0.5, 0.0, 1.0)
 		for i in 4:
-			_ease(hooves[i], Vector3(sin(walk * 2.0 + [0.0, 2.6, 0.5, 3.1][i]) * gallop, 0, 0), w)
+			var h := sin(walk * 2.0 + [0.0, 2.6, 0.5, 3.1][i]) * gallop
+			if i % 2 == 1:
+				h -= rear * (1.0 + sin(_clock * 14.0 + i) * 0.4)
+			hooves[i].rotation.x = lerp_angle(hooves[i].rotation.x, h, w)
 		for i in 2:
 			legs[i].rotation = Vector3(-1.15, 0, (i * 2 - 1) * 0.3)
 			knees[i].rotation = Vector3(1.35, 0, 0)
-	var lean := 0.06 + clampf(moving - 1.0, 0.0, 1.0) * 0.3 + (1.0 - stamina) * 0.22
-	var twist := 0.0
-	var right := Vector3(-0.25, 0, -0.1)
-	var left := Vector3(-0.2, 0, 0.1)
-	var wrist := 0.0       # pitch of the weapon relative to the hand
-	if kind == "pike":
-		right = Vector3(-0.35, 0, -0.05)
-		wrist = -1.15 if state in ["hold", "march", "cheer"] else 0.35
-	elif kind == "halberd":
-		right = Vector3(-0.6, 0, -0.05)
-		left = Vector3(-0.9, -0.3, 0)
-		wrist = -0.3
-	elif kind == "archer":
-		wrist = 0.0
-	if shield_node and state not in ["flee", "cheer"]:
-		left = Vector3(-0.75, -0.15, 0.1)
-	if state == "brace" or (state == "wait" and shield_node):
-		left = Vector3(-1.0, -0.3, 0.1)
-		lean += 0.1
-	if swing < 0.75:
-		var t := swing / 0.75
-		match kind:
-			"pike":
-				var jab := sin(clampf((t - 0.25) / 0.5, 0, 1) * PI)
-				right = Vector3(-0.45 - jab * 0.9, 0, -0.05)
-				wrist = 0.4 + jab * 0.9
-				twist = -jab * 0.35
-				lean += jab * 0.25
-			"archer":
-				left = Vector3(-1.55, 0, 0.05)
-				right = Vector3(-1.5, 0, -0.9 * minf(1.0, t * 1.6))
-				twist = -0.5
-			_:
-				if t < 0.45:
-					var a := t / 0.45
-					right = Vector3(-0.3 - 2.3 * a, 0, -0.35 * a)
-					twist = 0.55 * a
-				else:
-					var a := minf(1.0, (t - 0.45) / 0.22)
-					right = Vector3(-2.6 + 2.1 * a, 0, -0.35 + 0.7 * a)
-					twist = 0.55 - 1.1 * a
-					lean += 0.3 * a
-				wrist = -0.35 if kind != "halberd" else 0.2
-	if flinch < 0.35:
-		lean -= sin(flinch / 0.35 * PI) * 0.5
-		twist += sin(flinch / 0.35 * PI) * 0.3
-	match state:
-		"waver":
-			lean -= 0.12
-			twist += sin(walk * 3.0 + nerve * 20.0) * 0.08
-		"flee":
-			right = Vector3(sin(walk) * 0.9, 0, -0.1)
-			left = Vector3(-sin(walk) * 0.9, 0, 0.1)
-			lean += 0.2
-		"cheer":
-			right = Vector3(-2.7 + sin(walk + nerve * 9.0) * 0.25, 0, -0.2)
-	_ease(arm_r, right, w)
-	_ease(arm_l, left, w)
-	_ease(weapon, Vector3(-right.x * 0.9 + wrist if kind != "pike" else wrist - right.x * 0.4, 0, 0), w)
-	_ease(torso, Vector3(lean, twist, 0), w)
-	_ease(head, Vector3(-lean * 0.6, -twist * 0.6, 0), w)
-	# breathing keeps a waiting line from looking like furniture
-	walk += delta * (0.6 if moving < 0.05 else 0.0)
-	torso.position.y = seat + sin(walk * 1.4 + nerve * 7.0) * 0.008 - absf(sin(walk)) * (-clampf(moving, 0.0, 2.0) * 0.06 if mounted else stride * 0.06)
-	var e := fall * fall
-	body.rotation.x = 0.0 if mounted else -e * 1.5 * fall_dir
-	body.rotation.z = e * 1.45 * fall_dir if mounted else 0.0
-	body.position.y = e * (0.3 if mounted else 0.16)
-	if state == "dead" and fall >= 1.0:
-		_ease(arm_r, Vector3(-0.2, 0, -1.2), w)
-		_ease(arm_l, Vector3(0.1, 0, 1.1), w)
+	else:
+		legs[0].rotation = Vector3(q[HIP0], 0, 0)
+		legs[1].rotation = Vector3(q[HIP1], 0, 0)
+		knees[0].rotation = Vector3(q[KNEE0], 0, 0)
+		knees[1].rotation = Vector3(q[KNEE1], 0, 0)
+	var turn := Basis.from_euler(Vector3(q[BPITCH], 0, q[BROLL]))
+	# a horse rears about its hind feet
+	var pivot := Vector3(0, 0, -0.55) if mounted else Vector3.ZERO
+	body.basis = turn
+	body.position = Vector3(0, q[DROP], q[LUNGE]) + pivot - turn * pivot
