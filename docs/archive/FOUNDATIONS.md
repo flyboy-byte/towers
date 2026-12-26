@@ -1,6 +1,8 @@
 # What can Towers reuse?
 
-Phase 0 source review · 26 December 2026 · [Stack criteria](STACK.md) · [Development gates](../PLAN.md)
+> Archived Phase 0 source review (26 December 2026). The owner lifted the no-gameplay gate on 2026-12-26 and a playable build lives in `game/`.
+
+Phase 0 source review · 26 December 2026 · [Stack criteria](../STACK.md) · [Development gates](../../PLAN.md)
 
 **Recommendation: evaluate Legiomachia first as a complete simulation.** It is the first candidate in this review where the same source tree contains an army simulation, individual contact and recovery, regiment orders, medieval content and a display-free runner. That changes the order of investigation. It does not settle the engine choice. No gameplay work is authorized by this note.
 
@@ -49,4 +51,4 @@ If a hit looks like an animation switching instantly to a limp body, compare the
 
 ## Evidence limits
 
-READ — listed files and linked upstream documentation. INFERRED — relative integration cost and host design. UNCHECKED — actual upstream Linux installs, network-free execution, visual quality, frame rate, bridge behavior, asset-by-asset rights, and third-party maintenance. The research environment had Node but no resolvable Three package. At the time of this review nothing had been run. Later results: [F-01](evidence/F-01.md), [F-03](evidence/F-03.md), [F-04](evidence/F-04.md). The [evaluation sheet](EVALUATION.md) defines the next evidence to collect.
+READ — listed files and linked upstream documentation. INFERRED — relative integration cost and host design. UNCHECKED — actual upstream Linux installs, network-free execution, visual quality, frame rate, bridge behavior, asset-by-asset rights, and third-party maintenance. The research environment had Node but no resolvable Three package. At the time of this review nothing had been run. Later results: [F-01](../evidence/F-01.md), [F-03](../evidence/F-03.md), [F-04](../evidence/F-04.md). The [evaluation sheet](EVALUATION.md) defines the next evidence to collect.

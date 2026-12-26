@@ -6,7 +6,7 @@ A small control-point game used to work out seats, fog of war and replays. It is
 
 The prototype plays a small control-point game with six squads. You can run scripted matches, connect authenticated MCP workers and open a completed replay in Godot. The viewer uses simple 3D blocks. Large animated battles, human controls, campaign play and commander-to-squad communication are still design ideas.
 
-[Explore the vision](INTENT.md) · [Sketch a game mechanic](DESIGN_NOTE.md) · [See what we can reuse](REUSE.md) · [Contribute](CONTRIBUTING.md)
+[Explore the vision](INTENT.md) · [Sketch a game mechanic](DESIGN_NOTE.md) · [See what we can reuse](REUSE.md) · [Contribute](../CONTRIBUTING.md)
 
 ## Try a match without a model
 

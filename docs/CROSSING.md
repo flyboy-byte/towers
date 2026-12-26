@@ -1,6 +1,6 @@
 # The Crossing · paper test 01
 
-> Backlog only. [Phase 0](../PLAN.md) selects the engine and supporting layers before gameplay work.
+> Backlog paper-test sketch only. Active playable direction is in [PLAN.md](../PLAN.md).
 
 A two-player design experiment. The current Python game uses different rules.
 

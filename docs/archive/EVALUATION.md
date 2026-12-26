@@ -1,10 +1,12 @@
 # Phase 0 evaluation sheet
 
+> Archived Phase 0 evaluation sheet. The owner lifted the no-gameplay gate on 2026-12-26 and a playable build lives in `game/`.
+
 Copy this page for each candidate. Use stock demos only during foundation selection. Mark each item RAN, READ, INFERRED or UNCHECKED. A missing observation stays unknown.
 
 ## First pass · finish within one session
 
-Use the [battle experience checks](BATTLE_EXPERIENCE.md) to record placement granularity and standing reactions separately from knockdowns.
+Use the [battle experience checks](../BATTLE_EXPERIENCE.md) to record placement granularity and standing reactions separately from knockdowns.
 
 1. Record upstream URL, revision, operating system, CPU, RAM, GPU, driver, resolution, renderer, runtime and dependency versions. Check that demo assets and mandatory dependencies have a usable license. Record network, Steam and account requirements separately for install and play.
 2. Open the stock demo on Linux. Time launch to first visible battle and count manual steps. Repeat with the network disconnected after installation. Record external requests or missing content. Skip a candidate if a mandatory Steam or proprietary core dependency is confirmed.
@@ -14,7 +16,7 @@ Use the [battle experience checks](BATTLE_EXPERIENCE.md) to record placement gra
 
 ## First candidate · Legiomachia
 
-After reviewing dependencies in an isolated checkout of the [pinned source](FOUNDATIONS.md), use its stock tooling. The following are planned Linux commands derived from the manifest and bench source. [F-01](evidence/F-01.md) ran them on 2026-12-26; add `LEGIO_LANG=en` to read unit names in English, and don't expose the dev server to a network.
+After reviewing dependencies in an isolated checkout of the [pinned source](FOUNDATIONS.md), use its stock tooling. The following are planned Linux commands derived from the manifest and bench source. [F-01](../evidence/F-01.md) ran them on 2026-12-26; add `LEGIO_LANG=en` to read unit names in English, and don't expose the dev server to a network.
 
 ```sh
 git clone https://github.com/reki2000/legiomachia.git
@@ -46,4 +48,4 @@ The two benchmark runs should use separate processes. Compare game results and c
 
 ## Decision output
 
-Write one page using [the decision template](DECISION.md). Include the best evidence against the recommended stack, which pieces will remain upstream, what would be maintained locally, and what additional result would change the choice. Make a separate call on controller quality and battle scale. No soldier build until the foundation decision is reviewed.
+Write one page using [the decision template](../DECISION.md). Include the best evidence against the recommended stack, which pieces will remain upstream, what would be maintained locally, and what additional result would change the choice. Make a separate call on controller quality and battle scale. No soldier build until the foundation decision is reviewed.
