@@ -3,29 +3,22 @@ extends Node3D
 # they fight (edit the file); otherwise every man decides for himself.
 
 const MAX_MEN := 120        # per side, for frame rate
-const HALF := 30.0          # half width of the field
+const HALF := World.HALF
 
 var men: Array[Unit] = []
 var armies: Array = []
-var cam: Camera3D
+var cam: StoryCamera
+var fx: Fx
+var combat: Combat
 var clock := 0.0
 var think := 0.0
 var fighting := false
 var speed := 1.0
-var yaw := 0.0
-var pitch := 0.55
-var dist := 30.0
-var focus := Vector3.ZERO
-var want := Vector3.ZERO
-var manual := false
-var arrows: Array = []      # [node, from, to, t, duration, damage, victim]
-var stains: Array[MeshInstance3D] = []
 var labels: Array[Label3D] = []
 var hud: Label
 var banner_text: Label
 var shot_dir := ""
 var shots: Array = []
-var blood: StandardMaterial3D
 var winner := -1
 var news := ""
 var news_until := 0.0
@@ -42,13 +35,18 @@ func _ready() -> void:
 			files[n] = a
 			n += 1
 	seed(11 if shot_dir else int(Time.get_unix_time_from_system()))
-	_build_world()
+	add_child(World.new())
+	fx = Fx.new()
+	add_child(fx)
+	combat = Combat.new()
+	combat.men = men
+	combat.fx = fx
+	add_child(combat)
 	for team in 2:
 		_deploy(team, _load_army(files[team]))
 		armies[team].path = files[team]
 		armies[team].stamp = FileAccess.get_modified_time(files[team])
-	cam = Camera3D.new()
-	cam.fov = 40
+	cam = StoryCamera.new()
 	add_child(cam)
 	_build_hud()
 
@@ -81,7 +79,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			var x := clampf(float(e.get("x", 0.0)) + (i - (many - 1) / 2.0) * gap, -HALF, HALF)
 			var z := clampf(float(e.get("z", 8.0)), 3.0, 28.0)
 			u.position = Vector3(x * -side + randf_range(-0.08, 0.08), 0, side * z + randf_range(-0.08, 0.08))
-			u.position.y = ground(u.position.x, u.position.z)
+			u.position.y = World.ground(u.position.x, u.position.z)
 			u.rotation.y = 0.0 if team == 0 else PI
 			men.append(u)
 	var name := str(army.get("commander", "Unnamed")).left(40)
@@ -94,7 +92,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.modulate = Unit.TEAM[team].lightened(0.55)
-	tag.position = Vector3(0, ground(0, side * 11.0) + 4.6, side * 11.0)
+	tag.position = Vector3(0, World.ground(0, side * 11.0) + 4.6, side * 11.0)
 	add_child(tag)
 	labels.append(tag)
 
@@ -126,151 +124,6 @@ func _read_orders() -> void:
 			news = "%s:  %s" % [a.name, "  ".join(said)]
 			news_until = clock + 4.0
 			print("ORDER t=", int(clock), " ", news)
-
-# ---------------------------------------------------------------- world
-func _build_world() -> void:
-	var env := Environment.new()
-	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.36, 0.55, 0.78)
-	sm.sky_horizon_color = Color(0.80, 0.86, 0.86)
-	sm.ground_horizon_color = Color(0.72, 0.74, 0.62)
-	sm.ground_bottom_color = Color(0.45, 0.45, 0.36)
-	sky.sky_material = sm
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.1
-	env.adjustment_contrast = 1.05
-	env.ssao_enabled = true
-	env.ssao_intensity = 2.0
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.78, 0.82, 0.78)
-	env.fog_density = 0.002
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-38, 58, 0)
-	sun.light_color = Color(1.0, 0.93, 0.80)
-	sun.light_energy = 1.0
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 90.0
-	add_child(sun)
-
-	_land_and_fields()
-	for i in 1100:
-		var p := Vector3(randf_range(-110, 110), 0, randf_range(-110, 110))
-		# woods thicken away from the fighting ground
-		if absf(p.x) < HALF + 5 and absf(p.z) < 32 or absf(p.x - road_x(p.z)) < 3.0:
-			continue
-		if copse.get_noise_2d(p.x, p.z) < 0.08 and randf() < 0.93:
-			continue
-		_tree(Vector3(p.x, ground(p.x, p.z), p.z))
-	for i in 90:
-		var p := Vector3(randf_range(-HALF - 14, HALF + 14), 0, randf_range(-38, 38))
-		p.y = ground(p.x, p.z) + 0.05
-		var rock := SphereMesh.new()
-		rock.radial_segments = 6
-		rock.rings = 3
-		var r := Unit.part(self, rock, p, Color(0.50, 0.49, 0.45))
-		r.scale = Vector3.ONE * (randf_range(0.08, 0.3) if absf(p.x) < HALF else randf_range(0.3, 1.1))
-		r.rotation = Vector3(randf(), randf() * TAU, randf())
-	for i in 22:
-		var angle := i / 22.0 * TAU + randf() * 0.2
-		var h := randf_range(28, 60)
-		var at := Vector3(cos(angle), 0, sin(angle)) * randf_range(170, 210)
-		Unit.part(self, Unit.cyl(0.0, snappedf(h * randf_range(1.1, 1.8), 1.0), snappedf(h, 1.0), 6), at + Vector3(0, h * 0.4, 0), Color(0.36, 0.43, 0.48)).rotation.y = randf() * TAU
-	blood = StandardMaterial3D.new()
-	blood.albedo_color = Color(0.45, 0.03, 0.03)
-	blood.roughness = 0.35
-
-static var hills: FastNoiseLite
-static var copse: FastNoiseLite
-
-static func road_x(z: float) -> float:
-	return -7.0 + sin(z * 0.055) * 9.0
-
-# gentle under the armies, bigger further out
-static func ground(x: float, z: float) -> float:
-	var far := clampf((Vector2(x * 0.8, z).length() - 25.0) / 50.0, 0.0, 1.0)
-	return hills.get_noise_2d(x, z) * (2.2 + far * 9.0)
-
-func _land_and_fields() -> void:
-	hills = FastNoiseLite.new()
-	hills.seed = randi()
-	hills.frequency = 0.018
-	copse = FastNoiseLite.new()
-	copse.seed = randi()
-	copse.frequency = 0.035
-	var patch := FastNoiseLite.new()
-	patch.seed = randi()
-	patch.noise_type = FastNoiseLite.TYPE_CELLULAR
-	patch.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
-	patch.frequency = 0.035
-	var grain := FastNoiseLite.new()
-	grain.frequency = 0.25
-	var fields := [Color(0.20, 0.31, 0.10), Color(0.25, 0.37, 0.12), Color(0.33, 0.40, 0.14), Color(0.52, 0.45, 0.17), Color(0.30, 0.24, 0.13)]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)          # flat facets
-	var cells := 150
-	var size := 2.0
-	for i in cells:
-		for j in cells:
-			var x0 := (i - cells / 2) * size
-			var z0 := (j - cells / 2) * size
-			var cx := x0 + size / 2
-			var cz := z0 + size / 2
-			var c: Color = fields[clampi(int((patch.get_noise_2d(cx, cz) + 1.0) * 2.5), 0, 4)]
-			c = c.lightened(grain.get_noise_2d(cx, cz) * 0.08)
-			var road := absf(cx - road_x(cz))
-			if road < 2.0:
-				c = Color(0.45, 0.33, 0.20).lightened(grain.get_noise_2d(cz, cx) * 0.1)
-			st.set_color(c)
-			for p in [[x0, z0], [x0 + size, z0], [x0, z0 + size], [x0 + size, z0], [x0 + size, z0 + size], [x0, z0 + size]]:
-				st.add_vertex(Vector3(p[0], ground(p[0], p[1]), p[1]))
-	st.generate_normals()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 1.0
-	var land := MeshInstance3D.new()
-	land.mesh = st.commit()
-	land.material_override = m
-	add_child(land)
-	var blade := PrismMesh.new()
-	blade.size = Vector3(0.18, 0.16, 0.01)
-	var grass := Unit.mat(Color(0.24, 0.34, 0.11))
-	blade.material = grass
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = blade
-	mm.instance_count = 7000
-	for i in mm.instance_count:
-		var p := Vector3(randf_range(-HALF - 10, HALF + 10), 0, randf_range(-36, 36))
-		p.y = ground(p.x, p.z) + 0.05 if absf(p.x - road_x(p.z)) > 2.4 else -20.0
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * randf_range(0.6, 1.5)), p))
-	var tufts := MultiMeshInstance3D.new()
-	tufts.multimesh = mm
-	add_child(tufts)
-
-func _tree(p: Vector3) -> void:
-	var h: float = snappedf(randf_range(2.5, 5.5), 0.5)
-	Unit.part(self, Unit.cyl(0.12, 0.18, 1.2, 5), p + Vector3(0, 0.5, 0), Color(0.28, 0.19, 0.11))
-	var green: Color = [Color(0.14, 0.27, 0.15), Color(0.19, 0.33, 0.14), Color(0.27, 0.38, 0.13), Color(0.45, 0.33, 0.10)].pick_random()
-	if randf() < 0.6:
-		for tier in 3:
-			Unit.part(self, Unit.cyl(0.0, snappedf(h * (0.34 - tier * 0.07), 0.1), snappedf(h * 0.42, 0.1), 6), p + Vector3(0, 1.1 + tier * h * 0.22, 0), green)
-	else:
-		var crown := SphereMesh.new()
-		crown.radial_segments = 6
-		crown.rings = 3
-		var c := Unit.part(self, crown, p + Vector3(0, 1.0 + h * 0.3, 0), green)
-		c.scale = Vector3(h * 0.6, h * 0.7, h * 0.6)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -396,7 +249,7 @@ func _act(u: Unit, delta: float) -> void:
 	if u.strike >= 0.0:
 		u.strike -= delta
 		if u.strike < 0.0:
-			_land(u)
+			combat._land(u)
 	var e := u.target
 	var has := e != null and e.alive()
 	var fresh := 0.65 + 0.35 * u.stamina
@@ -425,7 +278,7 @@ func _act(u: Unit, delta: float) -> void:
 					u.position -= fwd * 0.6 * delta
 					u.moving = 0.5
 				if u.cooldown <= 0.0 and d <= u.k.reach + 0.3:
-					_attack(u)
+					combat.attack(u)
 		"strike":
 			if has:
 				u.face(e.position, delta, 4.0)
@@ -435,7 +288,7 @@ func _act(u: Unit, delta: float) -> void:
 			if has:
 				u.face(e.position, delta)
 				if u.cooldown <= 0.0:
-					_attack(u)
+					combat.attack(u)
 		"back":
 			if has:
 				u.face(e.position, delta)
@@ -467,145 +320,6 @@ func _act(u: Unit, delta: float) -> void:
 			u.face(e.position, delta, 3.0)
 	u.position.x = clampf(u.position.x, -HALF - 2, HALF + 2)
 
-func _attack(u: Unit) -> void:
-	var e := u.target
-	u.swing = 0.0
-	u.cooldown = u.k.pause * randf_range(0.8, 1.6) / (0.6 + 0.4 * u.stamina) + 0.6
-	u.stamina = maxf(0.0, u.stamina - 0.03)
-	if u.kind == "archer":
-		u.timer = 0.8
-		var a := MeshInstance3D.new()
-		a.mesh = Unit.box(0.03, 0.03, 0.7)
-		a.material_override = Unit.mat(Color(0.25, 0.18, 0.1))
-		add_child(a)
-		var from := u.position + Vector3(0, 1.6, 0)
-		var spread := u.position.distance_to(e.position) * 0.04
-		var to := e.position + Vector3(randf_range(-spread, spread), 1.6 if e.mounted else 1.0, randf_range(-spread, spread))
-		arrows.append([a, from, to, -0.45, maxf(0.35, from.distance_to(to) / 26.0), randf_range(u.k.dmg[0], u.k.dmg[1]), e])
-		return
-	u.state = "strike" if u.state != "laststand" else "laststand"
-	u.strike = 0.42
-	u.timer = 0.8
-
-func _land(u: Unit) -> void:
-	var v := u.target
-	if u.kind == "archer" or v == null or not v.alive() or u.position.distance_to(v.position) > u.k.reach + 0.7:
-		return
-	var front := v.basis.z.normalized().dot((u.position - v.position).normalized()) > 0.2
-	var charge := u.mounted and u.run_up > 1.0
-	u.run_up = 0.0
-	if charge:
-		if v.kind == "pike" and front:
-			_wound(u, 170.0, (u.position - v.position).normalized(), v)
-			return
-		_wound(v, randf_range(60, 90), (v.position - u.position).normalized(), u)
-		if v.alive() and not v.mounted:
-			v.state = "down"
-			v.fall_dir = 1.0
-			v.timer = 2.4
-		return
-	var ready := v.state in ["duel", "strike", "wait", "hold", "waver", "laststand", "march"] and front
-	if ready and randf() < v.k.block * (0.7 + 0.3 * v.stamina) * (0.6 if u.kind == "halberd" else 1.0):
-		v.flinch = 0.2
-		v.stamina = maxf(0.0, v.stamina - 0.05)
-		_burst(v.position + Vector3(0, 1.2, 0) + v.basis.z * 0.45, Vector3.UP, 5, Color(1.0, 0.85, 0.45), 3.0, 0.018)
-		return
-	_wound(v, randf_range(u.k.dmg[0], u.k.dmg[1]) * (1.0 if front else 1.5), (v.position - u.position).normalized(), u)
-
-func _wound(v: Unit, damage: float, away: Vector3, by: Unit) -> void:
-	v.hp -= damage
-	v.flinch = 0.0
-	_burst(v.position + Vector3(0, 1.1, 0), away, 8, Color(0.55, 0.02, 0.02), 3.5, 0.03)
-	var push := 0.1 if v.kind == "knight" or v.mounted else (0.45 if by and by.kind in ["halberd", "knight"] else 0.18)
-	v.position += away * push
-	if randf() < 0.3:
-		_stain(v.position + away * randf_range(0.3, 0.9), randf_range(0.2, 0.45))
-	if v.hp <= 0.0:
-		v.state = "dead"
-		v.strike = -1.0
-		v.fall_dir = 1.0 if v.basis.z.dot(away) < 0 else -1.0
-		v.rotation.y += randf_range(-0.5, 0.5)
-		_stain(v.position - v.basis.z * 0.7 * v.fall_dir, randf_range(0.6, 1.1))
-		if v.weapon and randf() < 0.7:
-			var w: Node3D = v.weapon
-			var at := v.position + Vector3(randf_range(-0.7, 0.7), 0.04, randf_range(-0.7, 0.7))
-			w.reparent(self)
-			at.y = ground(at.x, at.z) + 0.04
-			create_tween().tween_property(w, "position", at, 0.45)
-			create_tween().tween_property(w, "rotation", Vector3(0, randf() * TAU, 0), 0.45)
-		for o in men:
-			if o.alive() and o.position.distance_to(v.position) < 5.0:
-				o.morale += (-0.1 if v.kind != "knight" else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
-	elif by and by.kind in ["halberd", "knight"] and randf() < 0.18 and v.kind != "knight" and not v.mounted and v.state != "laststand":
-		v.state = "down"
-		v.fall_dir = 1.0
-		v.strike = -1.0
-		v.timer = 2.0
-
-func _stain(at: Vector3, r: float) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = Unit.cyl(1.0, 1.0, 0.004, 9)
-	m.material_override = blood
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
-	m.position = Vector3(at.x, ground(at.x, at.z) + 0.05 + randf() * 0.01, at.z)
-	m.rotation.y = randf() * TAU
-	m.scale = Vector3(r * 0.3, 1, r * 0.2)
-	create_tween().tween_property(m, "scale", Vector3(r, 1, r * randf_range(0.6, 1.0)), 2.0)
-	stains.append(m)
-	if stains.size() > 400:
-		stains.pop_front().queue_free()
-
-func _burst(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: float) -> void:
-	var p := CPUParticles3D.new()
-	p.mesh = Unit.box(size * 2, size * 2, size * 2)
-	p.material_override = Unit.mat(color)
-	p.one_shot = true
-	p.explosiveness = 0.95
-	p.amount = n
-	p.lifetime = 0.5
-	p.direction = dir + Vector3(0, 0.6, 0)
-	p.spread = 35
-	p.initial_velocity_min = v * 0.4
-	p.initial_velocity_max = v
-	p.gravity = Vector3(0, -11, 0)
-	add_child(p)
-	p.position = at
-	p.emitting = true
-	get_tree().create_timer(0.9).timeout.connect(p.queue_free)
-
-func _fly(delta: float) -> void:
-	for i in range(arrows.size() - 1, -1, -1):
-		var a: Array = arrows[i]
-		a[3] += delta
-		var node: MeshInstance3D = a[0]
-		if a[3] < 0.0:
-			node.visible = false
-			continue
-		node.visible = true
-		var t: float = a[3] / a[4]
-		var from: Vector3 = a[1]
-		var to: Vector3 = a[2]
-		var arc := Vector3(0, sin(minf(t, 1.0) * PI) * from.distance_to(to) * 0.09, 0)
-		var next := from.lerp(to, minf(t, 1.0)) + arc
-		if next.distance_to(node.position) > 0.01 and t < 1.0:
-			node.look_at_from_position(next, next + (next - node.position).normalized(), Vector3.UP)
-		node.position = next
-		if t >= 1.0:
-			var v: Unit = a[6]
-			if v.alive() and Vector2(v.position.x - to.x, v.position.z - to.z).length() < (1.0 if v.mounted else 0.55):
-				var front := v.basis.z.dot(from - v.position) > 0
-				if v.shield_node and front and randf() < v.k.block:
-					v.flinch = 0.2
-				elif not (v.kind == "knight" and randf() < 0.6):
-					_wound(v, a[5], (to - from).normalized() * Vector3(1, 0, 1), null)
-				node.queue_free()
-			else:
-				node.rotation.x = -1.0  # stuck in the ground
-				node.position.y = ground(node.position.x, node.position.z) + 0.2
-				get_tree().create_timer(8.0).timeout.connect(node.queue_free)
-			arrows.remove_at(i)
-
 func _separate() -> void:
 	for i in men.size():
 		var a := men[i]
@@ -626,53 +340,16 @@ func _separate() -> void:
 				b.position -= push
 
 # ---------------------------------------------------------------- loop
-func _camera(delta: float) -> void:
-	if not manual:
-		var sum := Vector3.ZERO
-		var weight := 0.0
-		var spread := 0.0
-		for u in men:
-			if u.alive() and u.state != "flee":
-				var w := 1.0 + (3.0 if u.state in ["duel", "strike", "laststand", "down"] else 0.0)
-				sum += u.position * w
-				weight += w
-		want = sum / maxf(weight, 1.0)
-		for u in men:
-			if u.alive() and u.state != "flee":
-				spread = maxf(spread, u.position.distance_to(want))
-		dist = lerpf(dist, clampf(spread * 1.0, 11.0, 26.0), delta * 0.5)
-		# swing slowly from behind one army round toward the side as the lines meet
-		yaw = lerpf(yaw, 1.05 if fighting and clock > 9.0 else 0.0, delta * 0.12)
-		pitch = lerpf(pitch, 0.44 if fighting and clock > 9.0 else 0.62, delta * 0.2)
-	focus = focus.lerp(want, minf(1.0, delta * 1.2))
-	var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
-	cam.position = focus + back * dist
-	cam.look_at(focus + Vector3(0, 0.7, 0))
-
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_R: get_tree().reload_current_scene()
-			KEY_C: manual = false
+			KEY_C: cam.manual = false
 			KEY_SPACE: speed = 0.0 if speed > 0.0 else 1.0
 			KEY_1: speed = 0.3
 			KEY_2: speed = 1.0
 			KEY_3: speed = 2.5
 			KEY_ESCAPE: get_tree().quit()
-	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		manual = true
-		yaw -= event.relative.x * 0.006
-		pitch = clampf(pitch + event.relative.y * 0.004, 0.08, 1.45)
-	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		manual = true
-		want += (cam.basis.x * -event.relative.x + cam.basis.z * -event.relative.y) * Vector3(1, 0, 1) * dist * 0.0015
-	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			manual = true
-			dist = maxf(4.0, dist * 0.9)
-		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			manual = true
-			dist = minf(60.0, dist * 1.1)
 
 func _process(delta: float) -> void:
 	var step := minf(delta, 0.05) * speed
@@ -697,9 +374,9 @@ func _process(delta: float) -> void:
 			u.pose(step)
 		_separate()
 		for u in men:
-			u.position.y = ground(u.position.x, u.position.z)
-		_fly(step)
-	_camera(minf(delta, 0.05) if not shot_dir else step)
+			u.position.y = World.ground(u.position.x, u.position.z)
+		combat.fly(step)
+	cam.follow(minf(delta, 0.05) if not shot_dir else step, men, clock, fighting)
 	var up := [0, 0]
 	for u in men:
 		if u.alive() and u.state != "flee":
