@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "towers"
+version = "0.1.0"
+description = "Towers: lightweight agent competition lab"
+requires-python = ">=3.11"
+dependencies = []
+[project.optional-dependencies]
+network = ["mcp==1.29.0", "httpx==0.28.1", "uvicorn==0.52.1"]
+[project.scripts]
+towers = "arena.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["arena*"]

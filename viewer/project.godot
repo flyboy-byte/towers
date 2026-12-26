@@ -1,0 +1,14 @@
+; Towers 3D replay viewer: original primitive geometry; no simulation logic.
+config_version=5
+
+[application]
+config/name="Towers Replay Viewer"
+run/main_scene="res://main.tscn"
+
+[display]
+window/size/viewport_width=1120
+window/size/viewport_height=720
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
