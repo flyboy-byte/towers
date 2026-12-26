@@ -11,7 +11,7 @@ Use one ID per contribution. Check the evidence directory and open PRs before st
 - [ ] **F-03 · Distribution audit** — independent of F-01. Check the pinned candidate's code, required assets, dependency licenses, clean Linux build and runtime services separately. Cite exact paths and unresolved rights in `docs/evidence/F-03.md`. No asset imports. [Report ready for review](evidence/F-03.md).
 - [ ] **F-04 · Command fairness** — independent source audit. Trace two mirrored player orders from submission to application, replacement and cancellation. Examine team-specific automation, observation boundaries and replay timing. Give source locations and concrete failure cases in `docs/evidence/F-04.md`. No bridge implementation.
 - [ ] **F-05 · Focused comparison** — use a gap in F-01–04 to pick one competing stock demo from [the stack review](STACK.md). Evaluate the same gap and record the maintenance tradeoff in `docs/evidence/F-05.md`. Skip with a reason if no comparison is necessary.
-- [ ] **F-06 · Decision review** — synthesize accepted findings in `docs/decisions/001-foundation.md` using [the template](DECISION.md). Include unresolved gates, the strongest alternative and reversal criteria. A recommendation stays proposed until the maintainer records the decision.
+- [ ] **F-06 · Decision review** — synthesize accepted findings in `docs/decisions/001-foundation.md` using [the template](DECISION.md). Include unresolved gates, the strongest alternative and reversal criteria. A recommendation stays proposed until the maintainer records the decision. [Proposal ready](decisions/001-foundation.md).
 
 ## Later backlog
 
