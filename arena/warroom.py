@@ -1,10 +1,13 @@
-"""War room: serve the battle, and give each side one seat over MCP or a web page.
+"""War room: serve the battle, and give each side a general seat plus optional captain seats.
 
 The host's own browser runs the battle. It sends each side a filtered report and
-collects that side's plan and orders. Plain HTTP: use --lan on a trusted network only.
+collects plans and orders. Plain HTTP: use --lan on a trusted network only.
 """
 import argparse
+import asyncio
+from collections import deque
 import json
+import math
 import mimetypes
 import secrets
 import socket
@@ -15,15 +18,68 @@ from .security import AuthGate, digest, principal
 
 GAME = Path(__file__).resolve().parent.parent / "game"
 SIDES = ("red", "blue")
+WINGS = ("left", "centre", "right")
 WHO = {"all", "knights", "squires", "horse", "infantry", "crossbows", "reserve", "left", "right", "centre"}
 DO = {"hold", "advance", "charge", "fall_back"}
 ORDER_GAP, ORDER_MAX = 8.0, 40
+CAPTAIN_ORDER_GAP, CAPTAIN_ORDER_MAX = 10.0, 12
+OVERRIDE_LOCK = 8.0
+SIGHT = 130.0
+SEAT_RATE_LIMIT = 120
+WAIT_MIN, WAIT_MAX = 0.1, 30.0
+
+GROUP_WINGS = {
+    "all": set(WINGS),
+    "left": {"left"},
+    "centre": {"centre"},
+    "right": {"right"},
+    "knights": {"left", "centre", "right"},
+    "horse": {"left", "centre", "right"},
+    "squires": {"left", "right"},
+    "infantry": {"centre"},
+    "crossbows": {"centre"},
+    "reserve": {"centre"},
+}
+
+UNITS = {
+    "era": "europe-mid",
+    "summary": "Mirrored medieval armies (about 250 men per side at size S). General's guard follows the general and ignores orders.",
+    "groups": {
+        "knights": {"wings": ["left", "centre", "right"], "role": "Heavy lance cavalry (3 regiments). Best shock charge, high discipline."},
+        "squires": {"wings": ["left", "right"], "role": "Lighter spear cavalry (2 regiments). Fast flankers."},
+        "infantry": {"wings": ["centre"], "role": "Men-at-arms (2 regiments). Sword and shield line infantry."},
+        "crossbows": {"wings": ["centre"], "role": "Crossbowmen (1 regiment). Ranged; step back when infantry closes in."},
+        "reserve": {"wings": ["centre"], "role": "Shieldwall (1 regiment). Rear infantry reserve."},
+    },
+}
+
+GROUND = {
+    "stage": "field",
+    "description": "Open medieval field with gentle rises. Flat core radius is about 160 m at scale 1; hills rise outside.",
+    "coordinates": "ahead (m) is forward from your starting line; side (m) is to your right (negative is left).",
+    "sight_meters": int(SIGHT),
+    "order_delay": "Orders go through a runner and take time to arrive (longer if leaders fall). Soldiers keep basic self-preservation.",
+}
+
+
+def parse_seat(seat):
+    if seat in SIDES:
+        return seat, None
+    side, sep, wing = seat.partition("-")
+    if sep and side in SIDES and wing in WINGS:
+        return side, wing
+    raise ValueError(f"unknown seat: {seat}")
 
 
 def text(value, name, limit=240):
-    if not isinstance(value, str) or not value.strip() or len(value) > limit:
+    if not isinstance(value, str):
         raise ValueError(f"{name} must be 1-{limit} characters")
-    return value.strip()
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise ValueError(f"{name} must not contain control characters")
+    cleaned = value.strip()
+    if not cleaned or len(cleaned) > limit:
+        raise ValueError(f"{name} must be 1-{limit} characters")
+    return cleaned
 
 
 def rule(raw):
@@ -33,13 +89,17 @@ def rule(raw):
     who = who if isinstance(who, list) else [who]
     if not who or len(who) > 8 or not all(isinstance(w, str) and w in WHO for w in who):
         raise ValueError(f"who must be from {sorted(WHO)}")
-    if raw.get("do") not in DO:
+    action = raw.get("do")
+    if action not in DO:
         raise ValueError(f"do must be from {sorted(DO)}")
-    out = {"who": who, "do": raw["do"], "say": text(raw.get("say") or f"{', '.join(who)}: {raw['do']}", "say")}
-    if raw.get("target") is not None:
-        if raw["target"] not in ("archers", "horse"):
+    out = {"who": who, "do": action, "say": text(raw.get("say") or f"{', '.join(who)}: {action}", "say")}
+    target = raw.get("target")
+    if target is not None:
+        if action != "charge":
+            raise ValueError("target is only allowed with charge")
+        if target not in ("archers", "horse"):
             raise ValueError("target is archers or horse")
-        out["target"] = raw["target"]
+        out["target"] = target
     when = raw.get("when") or {}
     if not isinstance(when, dict) or set(when) - {"time", "enemy_within", "enemy_wavering", "losses"}:
         raise ValueError("when has only time, enemy_within, enemy_wavering, losses")
@@ -47,7 +107,12 @@ def rule(raw):
         if key == "enemy_wavering":
             if value is not True:
                 raise ValueError("enemy_wavering is true or absent")
-        elif isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 3600:
+        elif (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or not 0 <= value <= 3600
+        ):
             raise ValueError(f"{key} must be a number from 0 to 3600")
     out["when"] = when
     return out
@@ -56,53 +121,330 @@ def rule(raw):
 def plan(raw):
     if not isinstance(raw, dict):
         raise ValueError("plan must be an object")
+    if set(raw) - {"general", "says", "expects", "rules"}:
+        raise ValueError("plan has only general, says, expects, rules")
     rules = raw.get("rules")
     if not isinstance(rules, list) or not 1 <= len(rules) <= 20:
         raise ValueError("plan needs 1-20 rules")
-    return {"general": text(raw.get("general"), "general", 60), "says": text(raw.get("says"), "says"),
-            "expects": text(raw.get("expects"), "expects"), "rules": [rule(r) for r in rules]}
+    return {
+        "general": text(raw.get("general"), "general", 60),
+        "says": text(raw.get("says"), "says"),
+        "expects": text(raw.get("expects"), "expects"),
+        "rules": [rule(r) for r in rules],
+    }
+
+
+def _finite_num(value):
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+
+
+def _in_wing(reg, wing):
+    if not isinstance(reg, dict):
+        return False
+    tagged = reg.get("wing")
+    if tagged in WINGS:
+        return tagged == wing
+    side_pos = reg.get("side")
+    if not _finite_num(side_pos):
+        return False
+    # Matches game/src/general/general.js and panel.js (side = -cx * fwd).
+    if wing == "left":
+        return side_pos < -20
+    if wing == "right":
+        return side_pos > 20
+    return abs(side_pos) <= 40
+
+
+def _near(a, b, limit=SIGHT):
+    if not (
+        _finite_num(a.get("ahead")) and _finite_num(a.get("side"))
+        and _finite_num(b.get("ahead")) and _finite_num(b.get("side"))
+    ):
+        return False
+    return math.hypot(a["ahead"] - b["ahead"], a["side"] - b["side"]) < limit
+
+
+def _covered_wings(who_list):
+    wings = set()
+    for w in who_list:
+        wings.update(GROUP_WINGS.get(w, ()))
+    return wings
+
+
+def _filter_report(raw, wing):
+    if not isinstance(raw, dict):
+        return {}
+    own_all = raw.get("own") if isinstance(raw.get("own"), list) else []
+    enemy_all = raw.get("enemy") if isinstance(raw.get("enemy"), list) else []
+    news_all = raw.get("news") if isinstance(raw.get("news"), list) else []
+    own = [r for r in own_all if _in_wing(r, wing)]
+    enemy = [e for e in enemy_all if isinstance(e, dict) and any(_near(r, e) for r in own)]
+    names = {r["name"].lower() for r in own if isinstance(r.get("name"), str) and r["name"]}
+    news = [
+        line for line in news_all
+        if isinstance(line, str)
+        and ("VERDICT:" in line or wing in line.lower() or any(n in line.lower() for n in names))
+    ]
+    out = {"own": own, "enemy": enemy, "news": news}
+    if _finite_num(raw.get("time")):
+        out["time"] = raw["time"]
+    return out
+
+
+def _sanitize_report(raw):
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    if _finite_num(raw.get("time")):
+        out["time"] = raw["time"]
+    for key in ("own", "enemy"):
+        items = raw.get(key)
+        if isinstance(items, list):
+            out[key] = [x for x in items[:64] if isinstance(x, dict)]
+    if isinstance(raw.get("news"), list):
+        out["news"] = [s[:300] for s in raw["news"][:32] if isinstance(s, str)]
+    return out
+
+
+def _report_signature(rep):
+    own = tuple(
+        (r.get("name"), r.get("mood"), r.get("order"), r.get("men"))
+        for r in rep.get("own", []) if isinstance(r, dict)
+    )
+    enemy = tuple(
+        (e.get("kind"), e.get("men"))
+        for e in rep.get("enemy", []) if isinstance(e, dict)
+    )
+    news = tuple(rep.get("news", ()))
+    return (own, enemy, news)
+
+
+class RateLimiter:
+    def __init__(self, max_per_minute=SEAT_RATE_LIMIT):
+        self.max_per_minute = max_per_minute
+        self.requests = {}
+
+    def allow(self, key):
+        now = time.monotonic()
+        queue = self.requests.setdefault(key, deque())
+        while queue and now - queue[0] >= 60:
+            queue.popleft()
+        if len(queue) >= self.max_per_minute:
+            return False
+        queue.append(now)
+        return True
 
 
 class Room:
     def __init__(self):
+        self.seats = list(SIDES) + [f"{s}-{w}" for s in SIDES for w in WINGS]
         # 128-bit tokens (22 URL-safe chars): stronger than 9 bytes, still short enough for phone links.
-        self.tokens = {side: secrets.token_urlsafe(16) for side in SIDES}
+        self.tokens = {seat: secrets.token_urlsafe(16) for seat in self.seats}
         self.plans = dict.fromkeys(SIDES)
+        self.seq = dict.fromkeys(self.seats, 0)
+        self._waiters = {seat: [] for seat in self.seats}
         self.new_battle()
 
     def new_battle(self):
         # Keep self.plans across rematches so players do not have to re-submit them.
-        self.phase, self.reports, self.queue = "lobby", {}, {s: [] for s in SIDES}
-        self.sent, self.last = dict.fromkeys(SIDES, 0), dict.fromkeys(SIDES, 0.0)
+        self.phase = "lobby"
+        self.reports = {}
+        self.queue = {s: [] for s in SIDES}
+        self.sent = dict.fromkeys(self.seats, 0)
+        self.last = dict.fromkeys(self.seats, 0.0)
+        self.override_until = {s: dict.fromkeys(WINGS, 0.0) for s in SIDES}
+        self.overridden = {f"{s}-{w}": None for s in SIDES for w in WINGS}
+        self._last_sig = dict.fromkeys(self.seats)
+        self._notify()
 
-    def briefing(self, side):
-        return {"side": side, "how": (GAME / "public/plans/README.md").read_text(),
-                "example": json.loads((GAME / "public/plans/anvil.json").read_text()),
-                "flow": "submit_plan before the host presses Fight; then observe, and order only when it matters."}
+    def _notify(self, seats=None):
+        for seat in (self.seats if seats is None else seats):
+            self.seq[seat] += 1
+            waiters = self._waiters.get(seat)
+            if not waiters:
+                continue
+            self._waiters[seat] = []
+            for loop, event in waiters:
+                try:
+                    loop.call_soon_threadsafe(event.set)
+                except RuntimeError:
+                    pass
 
-    def submit_plan(self, side, raw):
+    def _limits(self, wing):
+        if wing is None:
+            return ORDER_MAX, ORDER_GAP, sorted(WHO)
+        return CAPTAIN_ORDER_MAX, CAPTAIN_ORDER_GAP, [wing]
+
+    def set_phase(self, phase):
+        if phase == "lobby":
+            self.new_battle()
+        elif phase in ("battle", "over"):
+            changed = phase != self.phase
+            self.phase = phase
+            if changed:
+                self._notify()
+        else:
+            raise ValueError("phase must be lobby, battle or over")
+        return self.phase
+
+    def briefing(self, seat):
+        side, wing = parse_seat(seat)
+        max_orders, gap, allowed_who = self._limits(wing)
+        example = (
+            json.loads((GAME / "public/plans/anvil.json").read_text())
+            if wing is None
+            else {"who": [wing], "do": "charge", "say": f"{wing.capitalize()} wing, forward!"}
+        )
+        flow = (
+            "submit_plan before the host presses Fight; then wait_for_news, and order only when it matters."
+            if wing is None
+            else f"You command the {wing} wing under {side}. Do not call submit_plan; wait_for_news, and order your wing only when needed."
+        )
+        return {
+            "seat": seat,
+            "side": side,
+            "role": "general" if wing is None else "captain",
+            "wing": wing,
+            "how": (GAME / "public/plans/README.md").read_text(),
+            "subagents": (GAME / "public/plans/SUBAGENTS.md").read_text(),
+            "units": UNITS,
+            "ground": GROUND,
+            "limits": {"orders_max": max_orders, "order_gap_seconds": gap, "allowed_who": allowed_who},
+            "example": example,
+            "flow": flow,
+        }
+
+    def submit_plan(self, seat, raw):
+        side, wing = parse_seat(seat)
+        if wing is not None:
+            raise ValueError("only the general may submit the opening plan")
         if self.phase != "lobby":
             raise ValueError("the battle has started; use order")
         self.plans[side] = plan(raw)
+        self._notify([side])
         return {"accepted": True, "general": self.plans[side]["general"]}
 
-    def observe(self, side):
-        return {"phase": self.phase, "plan_received": bool(self.plans[side]),
-                "orders_left": ORDER_MAX - self.sent[side], **self.reports.get(side, {})}
+    def observe(self, seat):
+        side, wing = parse_seat(seat)
+        max_orders, _, _ = self._limits(wing)
+        raw_report = self.reports.get(side, {})
+        rep = _filter_report(raw_report, wing) if wing is not None else raw_report
+        out = {
+            "seat": seat,
+            "side": side,
+            "role": "general" if wing is None else "captain",
+            "wing": wing,
+            "phase": self.phase,
+            "seq": self.seq[seat],
+            "plan_received": bool(self.plans[side]),
+            "orders_left": max_orders - self.sent[seat],
+            **rep,
+        }
+        if wing is not None and self.overridden.get(seat):
+            out["overridden"] = self.overridden[seat]
+        return out
 
-    def order(self, side, raw):
+    def order(self, seat, raw):
+        side, wing = parse_seat(seat)
         if self.phase != "battle":
             raise ValueError("no battle is running")
-        if self.sent[side] >= ORDER_MAX:
+        max_orders, gap, _ = self._limits(wing)
+        if self.sent[seat] >= max_orders:
             raise ValueError("no orders left")
-        wait = ORDER_GAP - (time.monotonic() - self.last[side])
+        now = time.monotonic()
+        wait = gap - (now - self.last[seat])
         if wait > 0:
             raise ValueError(f"your runner is still out; wait {wait:.0f}s")
         new = rule(raw)
-        self.queue[side].append(new)
-        self.sent[side] += 1
-        self.last[side] = time.monotonic()
-        return {"accepted": True, "orders_left": ORDER_MAX - self.sent[side]}
+        if wing is not None:
+            if new["who"] != [wing]:
+                raise ValueError(f"captain of {wing} may only order ['{wing}']")
+            lock_wait = self.override_until[side][wing] - now
+            if lock_wait > 0:
+                raise ValueError(f"general overrode {wing}; wait {lock_wait:.0f}s")
+            if not new["say"].startswith(f"[{wing}]"):
+                new["say"] = text(f"[{wing}] {new['say']}", "say")
+            self.overridden[seat] = None
+            self.queue[side].append(("captain", wing, new))
+        else:
+            covered = _covered_wings(new["who"])
+            dropped = []
+            kept = []
+            for entry in self.queue[side]:
+                if entry[0] == "captain" and entry[1] in covered:
+                    dropped.append(entry[1])
+                else:
+                    kept.append(entry)
+            kept.append(("general", None, new))
+            self.queue[side] = kept
+            for w in covered:
+                self.override_until[side][w] = now + OVERRIDE_LOCK
+            for w in set(dropped):
+                cap_seat = f"{side}-{w}"
+                self.overridden[cap_seat] = f"general ordered {new['say']}"
+                self._notify([cap_seat])
+        self.sent[seat] += 1
+        self.last[seat] = now
+        return {"accepted": True, "orders_left": max_orders - self.sent[seat]}
+
+    def ingest_report(self, data):
+        if not isinstance(data, dict):
+            raise ValueError("report must be an object")
+        sanitized = {s: _sanitize_report(data[s]) for s in SIDES if isinstance(data.get(s), dict)}
+        self.reports = sanitized
+        changed_seats = []
+        for side in SIDES:
+            rep = self.reports.get(side)
+            if rep is None:
+                continue
+            sig = _report_signature(rep)
+            if sig != self._last_sig[side]:
+                self._last_sig[side] = sig
+                changed_seats.append(side)
+            for wing in WINGS:
+                cap_seat = f"{side}-{wing}"
+                cap_sig = _report_signature(_filter_report(rep, wing))
+                if cap_sig != self._last_sig[cap_seat]:
+                    self._last_sig[cap_seat] = cap_sig
+                    changed_seats.append(cap_seat)
+        if changed_seats:
+            self._notify(changed_seats)
+        # Emit queued captain orders first, then general orders so general always wins.
+        orders = {}
+        for side in SIDES:
+            entries = self.queue[side]
+            caps = [e[2] for e in entries if e[0] == "captain"]
+            gens = [e[2] for e in entries if e[0] == "general"]
+            orders[side] = caps + gens
+        self.queue = {s: [] for s in SIDES}
+        return orders
+
+    async def wait_for_news(self, seat, timeout_seconds=20.0, since_seq=None):
+        parse_seat(seat)
+        if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not math.isfinite(timeout_seconds):
+            raise ValueError("timeout_seconds must be a finite number")
+        timeout = max(WAIT_MIN, min(WAIT_MAX, float(timeout_seconds)))
+        if since_seq is not None:
+            if isinstance(since_seq, bool) or not isinstance(since_seq, int) or since_seq < 0:
+                raise ValueError("since_seq must be a non-negative integer")
+            if self.seq[seat] > since_seq:
+                return {"woke": True, **self.observe(seat)}
+        loop = asyncio.get_running_loop()
+        event = asyncio.Event()
+        waiter = (loop, event)
+        self._waiters[seat].append(waiter)
+        woke = False
+        try:
+            await asyncio.wait_for(event.wait(), timeout=timeout)
+            woke = True
+        except asyncio.TimeoutError:
+            woke = False
+        finally:
+            try:
+                self._waiters[seat].remove(waiter)
+            except ValueError:
+                pass
+        return {"woke": woke, **self.observe(seat)}
 
 
 def build_mcp(room, hosts):
@@ -115,22 +457,27 @@ def build_mcp(room, hosts):
 
     @mcp.tool()
     async def briefing() -> dict:
-        """Read your side, how to write a plan, and an example. Start here."""
+        """Read your seat, role, units, ground, sub-agent rules, and limits. Start here."""
         return room.briefing(principal.get())
 
     @mcp.tool()
     async def submit_plan(plan: dict) -> dict:
-        """Before the battle: your general's name, says, expects and rules."""
+        """General only, before the battle: name, says, expects and rules."""
         return room.submit_plan(principal.get(), plan)
 
     @mcp.tool()
     async def observe() -> dict:
-        """Your regiments, the enemies your men can see, and recent events."""
+        """Your regiments, the enemies your seat can see, recent news, and current seq."""
         return room.observe(principal.get())
 
     @mcp.tool()
+    async def wait_for_news(timeout_seconds: float = 20.0, since_seq: int | None = None) -> dict:
+        """Sleep until phase changes, news arrives, or visibility/mood shifts (no polling)."""
+        return await room.wait_for_news(principal.get(), timeout_seconds, since_seq)
+
+    @mcp.tool()
     async def order(who: list[str], do: str, say: str, target: str | None = None) -> dict:
-        """During battle: send one order. It takes time to arrive."""
+        """During battle: send one order. Captains may order only their own wing."""
         return room.order(principal.get(), {"who": who, "do": do, "say": say, "target": target})
 
     return mcp
@@ -145,6 +492,10 @@ async def reply(send, status, body, kind="application/json"):
     await send({"type": "http.response.body", "body": body})
 
 
+def _reject_nonfinite(token):
+    raise ValueError(f"invalid number: {token}")
+
+
 async def read_json(receive):
     body = b""
     while True:
@@ -153,12 +504,24 @@ async def read_json(receive):
         if len(body) > 65536:
             raise ValueError("request too large")
         if not message.get("more_body"):
-            return json.loads(body or b"{}")
+            data = json.loads(body or b"{}", parse_constant=_reject_nonfinite)
+            if not isinstance(data, dict):
+                raise ValueError("JSON body must be an object")
+            return data
+
+
+def _join_entry(join_host, port, seat, token):
+    return {
+        "page": f"http://{join_host}:{port}/join.html#{token}",
+        "mcp": f"claude mcp add --transport http towers-{seat} http://{join_host}:{port}/mcp "
+               f'--header "Authorization: Bearer {token}"',
+    }
 
 
 def build_app(room, hosts, join_host, port):
     mcp_app = build_mcp(room, hosts).streamable_http_app()
-    gate = AuthGate(mcp_app, {s: digest(t) for s, t in room.tokens.items()}, max_per_minute=240)
+    gate = AuthGate(mcp_app, {s: digest(t) for s, t in room.tokens.items()}, max_per_minute=SEAT_RATE_LIMIT)
+    seat_limiter = RateLimiter(SEAT_RATE_LIMIT)
     dist = (GAME / "dist").resolve()
 
     async def app(scope, receive, send):
@@ -170,10 +533,11 @@ def build_app(room, hosts, join_host, port):
         if path == "/mcp":
             return await gate(scope, receive, send)
         headers = dict(scope["headers"])
-        host = headers.get(b"host", b"").decode("latin1").rsplit(":", 1)[0]
+        host = headers.get(b"host", b"").decode("latin1").rsplit(":", 1)[0].lower()
         if host not in hosts:
             return await reply(send, 421, {"error": "unknown host name"})
-        local = scope["client"][0] == "127.0.0.1" and host in ("127.0.0.1", "localhost")
+        client_ip = (scope.get("client") or ("", 0))[0]
+        local = client_ip == "127.0.0.1" and host in ("127.0.0.1", "localhost")
         try:
             if path.startswith("/api/host/"):
                 if not local:
@@ -184,23 +548,25 @@ def build_app(room, hosts, join_host, port):
                         return await reply(send, 415, {"error": "send JSON"})
                     data = await read_json(receive)
                 if path == "/api/host/setup":
-                    return await reply(send, 200, {"plans": room.plans, "join": {
-                        s: {"page": f"http://{join_host}:{port}/join.html#{t}",
-                            "mcp": f"claude mcp add --transport http towers-{s} http://{join_host}:{port}/mcp "
-                                   f'--header "Authorization: Bearer {t}"'}
-                        for s, t in room.tokens.items()}})
+                    return await reply(send, 200, {
+                        "plans": room.plans,
+                        "join": {
+                            s: {
+                                **_join_entry(join_host, port, s, room.tokens[s]),
+                                "captains": {
+                                    w: _join_entry(join_host, port, f"{s}-{w}", room.tokens[f"{s}-{w}"])
+                                    for w in WINGS
+                                },
+                            }
+                            for s in SIDES
+                        },
+                    })
                 if method != "POST":
                     return await reply(send, 405, {"error": "use POST"})
                 if path == "/api/host/phase":
-                    if data.get("phase") == "lobby":
-                        room.new_battle()
-                    elif data.get("phase") in ("battle", "over"):
-                        room.phase = data["phase"]
-                    return await reply(send, 200, {"phase": room.phase})
+                    return await reply(send, 200, {"phase": room.set_phase(data.get("phase"))})
                 if path == "/api/host/report":
-                    room.reports = {s: data[s] for s in SIDES if isinstance(data.get(s), dict)}
-                    orders, room.queue = room.queue, {s: [] for s in SIDES}
-                    return await reply(send, 200, {"orders": orders})
+                    return await reply(send, 200, {"orders": room.ingest_report(data)})
             elif path.startswith("/api/seat/"):
                 try:
                     scheme, token = headers.get(b"authorization", b"").decode("ascii").split(" ", 1)
@@ -208,15 +574,17 @@ def build_app(room, hosts, join_host, port):
                     return await reply(send, 401, {"error": "wrong or old join link"})
                 if scheme.lower() != "bearer" or not token:
                     return await reply(send, 401, {"error": "wrong or old join link"})
-                side = next((s for s, t in room.tokens.items() if secrets.compare_digest(token, t)), None)
-                if side is None:
+                seat = next((s for s, t in room.tokens.items() if secrets.compare_digest(token, t)), None)
+                if seat is None:
                     return await reply(send, 401, {"error": "wrong or old join link"})
+                if not seat_limiter.allow(seat):
+                    return await reply(send, 429, {"error": "rate limit"})
                 if path == "/api/seat/observe":
-                    return await reply(send, 200, {"side": side, **room.observe(side)})
+                    return await reply(send, 200, room.observe(seat))
                 if method == "POST" and path == "/api/seat/plan":
-                    return await reply(send, 200, room.submit_plan(side, await read_json(receive)))
+                    return await reply(send, 200, room.submit_plan(seat, await read_json(receive)))
                 if method == "POST" and path == "/api/seat/order":
-                    return await reply(send, 200, room.order(side, await read_json(receive)))
+                    return await reply(send, 200, room.order(seat, await read_json(receive)))
             elif method == "GET":
                 file = (dist / (path.lstrip("/") or "index.html")).resolve()
                 if file.is_relative_to(dist) and file.is_file():
