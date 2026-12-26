@@ -42,7 +42,12 @@ export class General {
     const list = Array.isArray(who) ? who : [who || 'all'];
     return this.regs.filter((r) => r.alive > 0 && list.some((g) => inGroup(r, g, this.x0.get(r))));
   }
-  enemies() { return this.w.regs.filter((r) => r.team !== this.team && r.alive > 0 && r.order !== 'rout'); }
+  // fighting units only: nobody gallops past an army to murder a lone commander
+  enemies() { return this.w.regs.filter((r) => r.team !== this.team && r.alive > 0 && r.order !== 'rout' && !r.follow && !r.T.commander); }
+  nearest(r, prefer) {
+    const score = (e) => Math.hypot(e.cx - r.cx, e.cz - r.cz) - (prefer && prefer(e) ? 80 : 0);
+    return this.enemies().reduce((best, e) => (!best || score(e) < score(best) ? e : best), null);
+  }
   ready(when, regs) {
     const t = this.w.elapsed();
     if (when.time !== undefined && t < when.time) return false;
@@ -76,9 +81,9 @@ export class General {
     if (it.do === 'charge') {
       // keep at it: a finished charge picks the next enemy
       if (r.order === 'charge' || (r.order === 'fire' && r.targetReg && r.targetReg.alive > 0)) return;
-      const pref = it.target === 'archers' ? (e) => (e.type === 'eu_xbow_e' ? 3 : 0)
-        : it.target === 'horse' ? (e) => (e.kind === K_CAV ? 3 : 0) : null;
-      const e = this.w.nearestEnemyReg(r, pref);
+      const pref = it.target === 'archers' ? (e) => e.type === 'eu_xbow_e'
+        : it.target === 'horse' ? (e) => e.kind === K_CAV : null;
+      const e = this.nearest(r, pref);
       const W = r.kind === K_INF ? WEAPONS[r.T.weapon] : null;
       if (e) this.w.issue(r, W && W.ranged && !W.ranged.ammo ? 'fire' : 'charge', e);
     } else if (!it.sent) {
@@ -92,7 +97,7 @@ export class General {
 // No plan makes soldiers stupid: whatever the general said, they answer a threat.
 General.prototype.commonSense = function (r, it) {
   if (it.do === 'charge' || it.do === 'fall_back') return false;
-  const e = this.w.nearestEnemyReg(r);
+  const e = this.nearest(r);
   if (!e) return false;
   const d = Math.hypot(e.cx - r.cx, e.cz - r.cz);
   const W = r.kind === K_INF ? WEAPONS[r.T.weapon] : null;
