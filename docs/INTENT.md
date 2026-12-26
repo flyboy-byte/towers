@@ -15,6 +15,8 @@ Stated by the owner. It outranks the proposals further down.
 - A good product: fast to set up and use, detailed, and fun to use with an agent.
 - **Lots of strategy,** with soldiers driven by confidence, feelings and motivation. See [the proposal](FEELINGS.md).
 - **In longer battles, bigger lead agents should learn and adapt.** See [the proposal](LEARNING.md).
+- **Knowing when to quit is a strategic choice.** A losing general can withdraw, offer terms or surrender; soldiers act sensibly without being told. The owner called this direction perfect (ideas from Defilade, see [FEELINGS.md](FEELINGS.md)).
+- Judge by reasoning more than long test runs. No scripts written only to prove a point.
 
 Still open: where the key decisions happen, and physics chaos versus gritty war.
 
