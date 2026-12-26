@@ -1,6 +1,6 @@
 # Towers · plan
 
-**Current state (2026-12-26):** A first playable build is out at `e240cf9`, built on a fork of Legiomachia (`game/`, MIT, imported at `e3ee9c5`). The owner lifted the Phase 0 no-gameplay gate on 2026-12-26. [Owner intent](docs/INTENT.md) outranks every proposal.
+**Current state (2026-12-26):** A playable build is out, built on a fork of Legiomachia (`game/`, MIT, imported at `e3ee9c5`). The owner lifted the Phase 0 no-gameplay gate on 2026-12-26. [Owner intent](docs/INTENT.md) outranks every proposal.
 
 The goal is a watchable medieval pitched battle on Linux: two sides pick or submit plans, state what they expect, press **Fight**, and watch soldiers react, fight, and upset the plan. Friends and AI agents can command a side over LAN or MCP.
 
@@ -8,9 +8,9 @@ The goal is a watchable medieval pitched battle on Linux: two sides pick or subm
 
 | Track | Owner |
 | --- | --- |
-| Soldiers, army setup, fairness, spectating | Claude |
-| MCP, sub-agents (wing captains), protections | Antigravity (Gemini) |
-| Maps | Second Gemini |
+| Soldiers, army setup, fairness, start and end screens, desktop app, Go core | Claude |
+| Gore and physics, camera, sound, general personalities, MCP, captains | Antigravity (Gemini) |
+| Maps | Second Gemini (first two maps done) |
 
 ## Now · Playtest and stabilize the first playable
 
