@@ -23,6 +23,7 @@ export function equipmentLook(L, role, team = 0) {
   if (L.armorKind === 0) L.armor = L.tunic;
   else if (L.armorKind === 1) L.armor = L.wood.map(v => v * 0.85);
   else if (L.armorKind === 2) L.armor = L.metal.map(v => v * 0.78);
+  if (L.surcoat) L.armor = L.surcoat;
   L.armorBase = L.armor;
   L.armorTrim = L.armor.map(v => v * 0.7);
   L.shieldWear = shoulderRoll;

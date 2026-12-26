@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Towers · command a side</title>
+<style>
+body{font:16px/1.45 system-ui,sans-serif;background:#181613;color:#eee;max-width:560px;margin:0 auto;padding:14px}
+h1{font-size:20px}input,textarea,button,select{font:inherit;width:100%;box-sizing:border-box;padding:9px;margin:4px 0;border-radius:8px;border:1px solid #555;background:#24211d;color:#eee}
+button{background:#7a5c22;border:0;font-weight:700;cursor:pointer}.row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#msg{min-height:1.4em;color:#e8c35c}pre{white-space:pre-wrap;font-size:13px}
+</style>
+<h1 id="title">Command a side</h1><div id="msg"></div>
+<section id="planBox">
+  <h2>Your plan</h2>
+  <select id="preset"><option value="anvil">Start from: Anvil (hold, then close the wings)</option><option value="hammer">Start from: Hammer (knights first)</option></select>
+  <input id="general" placeholder="General's name"><textarea id="says" rows="2" placeholder="The plan, said aloud"></textarea>
+  <textarea id="expects" rows="2" placeholder="What will happen if you are right"></textarea>
+  <button id="send">Send plan</button>
+</section>
+<section>
+  <h2>Orders during battle</h2>
+  <select id="who"><option>all</option><option>knights</option><option>squires</option><option>horse</option><option>infantry</option><option>crossbows</option><option>reserve</option><option>left</option><option>right</option><option>centre</option></select>
+  <div class="row"><button data-do="hold">Hold</button><button data-do="advance">Advance</button><button data-do="charge">Charge</button><button data-do="fall_back">Fall back</button></div>
+  <pre id="report">Waiting for the battle.</pre>
+</section>
+<script>
+const key = location.hash.slice(1), $ = (id) => document.getElementById(id);
+let rules = [];
+async function call(path, body) {
+  const res = await fetch('/api/seat/' + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + key }, body: body && JSON.stringify(body) });
+  const out = await res.json();
+  if (!res.ok) throw new Error(out.error);
+  return out;
+}
+const say = (t) => { $('msg').textContent = t; };
+async function preset() {
+  const p = await (await fetch('plans/' + $('preset').value + '.json')).json();
+  rules = p.rules; for (const f of ['general', 'says', 'expects']) $(f).value = p[f];
+}
+$('preset').onchange = preset; preset();
+$('send').onclick = () => call('plan', { general: $('general').value, says: $('says').value, expects: $('expects').value, rules })
+  .then(() => say('Plan received. The host presses Fight.'), (e) => say(e.message));
+for (const b of document.querySelectorAll('[data-do]')) b.onclick = () => call('order', { who: $('who').value, do: b.dataset.do, say: $('who').value + ': ' + b.textContent })
+  .then((o) => say('Runner sent. ' + o.orders_left + ' orders left.'), (e) => say(e.message));
+async function poll() {
+  try {
+    const o = await call('observe');
+    $('title').textContent = 'You command ' + o.side.toUpperCase();
+    $('planBox').hidden = o.phase !== 'lobby';
+    if (o.own) $('report').textContent = [`Time ${o.time}s`, 'YOURS', ...o.own.map((r) => `  ${r.name}: ${r.men} men, ${r.mood}, ${r.order}`),
+      'ENEMY IN SIGHT', ...o.enemy.map((r) => `  ${r.kind}: about ${r.men}, ${r.ahead}m ahead, ${r.side}m to the side`), 'NEWS', ...o.news].join('\n');
+    else $('report').textContent = 'Waiting for the battle.';
+  } catch (e) { say(e.message); }
+  setTimeout(poll, 1500);
+}
+poll();
+</script>

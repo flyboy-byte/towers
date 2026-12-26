@@ -1,0 +1,13 @@
+{
+  "general": "Baron Roderic",
+  "says": "Knights win battles. We hit their crossbows before they can trouble us, then ride down the rest.",
+  "expects": "Their shooters die early and the line panics.",
+  "rules": [
+    { "who": "horse", "do": "charge", "target": "archers", "say": "Knights! Take their crossbows!" },
+    { "who": "infantry", "do": "advance", "say": "Foot, march behind them." },
+    { "who": "crossbows", "do": "charge", "say": "Shoot them full of holes." },
+    { "who": "reserve", "do": "hold", "say": "Shieldwall waits." },
+    { "when": { "time": 20 }, "who": "infantry", "do": "charge", "say": "Into them!" },
+    { "when": { "enemy_wavering": true }, "who": "reserve", "do": "charge", "say": "They waver. Finish it!" }
+  ]
+}

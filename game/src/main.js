@@ -24,14 +24,15 @@ import { Minimap } from './ui/minimap.js';
 import { L, LANG, setLangPref } from './i18n.js';
 import { translateDom } from './ui/i18n-dom.js';
 import { getSeed, setSeed } from './util.js';
+import { showLobby } from './general/lobby.js';
 translateDom();
 
 const $ = id => document.getElementById(id);
 
 // ------------------------------------------------------------------ params
 const params = new URLSearchParams(location.search);
-let sizeKey = params.get('size') || 'M';
-if (!SIZES[sizeKey]) sizeKey = 'M';
+let sizeKey = params.get('size') || 'S';
+if (!SIZES[sizeKey]) sizeKey = 'S';
 let stageKind = params.get('stage') || 'field';
 // deleted stages fold into their successors (camp -> siege, ford/river -> bridge)
 stageKind = { camp: 'siege', ford: 'bridge', river: 'bridge' }[stageKind] || stageKind;
@@ -45,7 +46,7 @@ const diffVal = ['easy', 'normal', 'hard'].includes(params.get('diff')) ? params
 applyEraTables();
 const eraOpts = sel => { sel.innerHTML = ERA_LIST.map(p => `<option value="${p.id}">${p.name}</option>`).join(''); };
 eraOpts($('sEra')); eraOpts($('sEra0')); eraOpts($('sEra1'));
-const eraBoth = eraById(params.get('era') || 'rome');
+const eraBoth = eraById(params.get('era') || 'europe-mid');
 const packA = params.get('era0') ? eraById(params.get('era0')) : eraBoth;
 const packB = params.get('era1') ? eraById(params.get('era1')) : eraBoth;
 $('sEra').value = eraBoth.id; $('sEra0').value = packA.id; $('sEra1').value = packB.id;
@@ -249,6 +250,9 @@ function onWorldEvent(type, data) {
     case 'escortlost': { const s = L('輜重車が失われた', 'A wagon is lost'); log(s); noteTimeline(s); } break;
   }
 }
+
+// Towers: the start screen picks each side's general (field battles only)
+if (stageKind === 'field') showLobby(world, () => startBattle());
 
 // ------------------------------------------------------------------ UI
 $('bStart').onclick = () => startBattle();

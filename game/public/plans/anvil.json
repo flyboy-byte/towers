@@ -1,0 +1,13 @@
+{
+  "general": "Lady Ysolde",
+  "says": "My men-at-arms are the anvil. Let them come to us, then the knights close from both sides.",
+  "expects": "Their charge breaks on my infantry and their flanks collapse.",
+  "rules": [
+    { "who": ["infantry", "reserve"], "do": "hold", "say": "Stand fast. Let them come." },
+    { "who": "crossbows", "do": "charge", "say": "Crossbows, loose when they are in range." },
+    { "who": "horse", "do": "hold", "say": "Horse, wait on the wings." },
+    { "when": { "enemy_within": 90 }, "who": "horse", "do": "charge", "say": "Close the jaws!" },
+    { "when": { "enemy_within": 45 }, "who": "infantry", "do": "charge", "say": "Now! Meet them." },
+    { "when": { "losses": 0.25 }, "who": "reserve", "do": "charge", "say": "Shieldwall, forward. Everything now." }
+  ]
+}

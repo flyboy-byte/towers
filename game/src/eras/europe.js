@@ -46,14 +46,17 @@ registerNameSet('europe1', {
 });
 
 function look(team, role, period = 'early') {
-  const L = eraLook(team, role, [[0x5a2e2e, 0x7a7d84, 0x8a2a20, 0.04], [0x2e4a6a, 0x8a8d94, 0x2a4a8a, 0.04]], { helm: 1, helmCol: 0x8f9098 });
+  const L = eraLook(team, role, [[0xc0302a, 0xb8bcc4, 0xd8342a, 0.04], [0x2558c0, 0xb8bcc4, 0x2a68d8, 0.04]], { helm: 1, helmCol: 0xc4c9d2, hips: 0.55 });
   if (role && (role.includes('knight') || role.includes('huscarl') || role === 'officer' || role === 'general')) { L.crest = jit(team === 0 ? 0xd8b040 : 0xe8e0d0); }
   if (role && role.includes('berserk')) { L.helm = 0; L.hair = 2; }
   const heavy = role === 'rider' || role === 'officer' || role === 'general' || role?.includes('knight') || role === 'eu_heavyinf';
+  // Towers: team-coloured surcoats and pale shield rims, so sides read at a glance
+  L.surcoat = L.tunic; L.armor = L.tunic; L.armorBase = L.tunic;
+  L.shieldRim = team === 0 ? [0.85, 0.65, 0.2] : [0.85, 0.88, 0.92];
   L.helmProfile = period === 'early' ? 'nasal' : heavy ? 'great' : 'kettle';
   return L;
 }
-const SH_EU = { eu_shieldwall: SH_ROUND, eu_huscarl: SH_ROUND, eu_berserk: SH_ROUND, eu_knight_inf: SH_SMALL };
+const SH_EU = { eu_heavyinf: SH_ROUND, eu_squire: SH_SMALL, eu_shieldwall: SH_ROUND, eu_huscarl: SH_ROUND, eu_berserk: SH_ROUND, eu_knight_inf: SH_SMALL };
 
 // ------------------------------------------------------------ EU1 early (Vikings folded in)
 const TYPES_EU1 = {

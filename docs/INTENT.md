@@ -16,6 +16,7 @@ Stated by the owner. It outranks the proposals further down.
 - **Lots of strategy,** with soldiers driven by confidence, feelings and motivation. See [the proposal](FEELINGS.md).
 - **In longer battles, bigger lead agents should learn and adapt.** See [the proposal](LEARNING.md).
 - **Multi-agent play.** See [the proposal](MULTI_AGENT.md).
+- **Believable minds.** No massive intelligence gaps between commanders or soldiers, and no unreasonably unmotivated or over-motivated soldiers.
 - **Soldiers act on their own whenever it is sensible,** all through the battle, not only when losing: shields up under arrows, brace for a charge, close gaps, help the wounded, take cover, fall back and regroup. The owner called this perfect. Orders give intent; the men handle the how (ideas from Defilade, see [FEELINGS.md](FEELINGS.md)).
 - Knowing when to quit is also a strategic choice: a losing general can withdraw, offer terms or surrender.
 - Judge by reasoning more than long test runs. No scripts written only to prove a point.

@@ -26,7 +26,7 @@ export function installPanels($) {
   $('bMap').onclick = () => { saved.map = saved.map === false; save(); showMap(); };
   for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => toggle(b.dataset.close);
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && open) toggle(open); });
-  show(!compact.matches && saved.army !== false ? 'army' : null);
+  show(!compact.matches && saved.army === true ? 'army' : null);
   showMap();
   return {
     compact: () => compact.matches,
