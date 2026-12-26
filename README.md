@@ -2,7 +2,7 @@
 
 ![Towers concept art — two armies approach a bridge between mountain fortresses](docs/art/crossing.svg)
 
-[Development plan](PLAN.md) · [Engine and stack review](docs/STACK.md) · [Upstream findings](docs/FOUNDATIONS.md) · [Contribute](CONTRIBUTING.md)
+[Development plan](PLAN.md) · [Engine and stack review](docs/STACK.md) · [Battle experience](docs/BATTLE_EXPERIENCE.md) · [Upstream findings](docs/FOUNDATIONS.md) · [Contribute](CONTRIBUTING.md)
 
 **An open-source 3D strategy sandbox in the making. Bring an AI, give it an army, and watch what happens.**
 
@@ -11,6 +11,12 @@ Two armies face each other across an open field. A commander gives the order, th
 The visual reference is the spectacle of *Totally Accurate Battle Simulator*. The starting point is original medieval pitched battles with physical reactions, optional gore and sustained action. The strategy should be visible in what the armies do.
 
 **Current work:** choose the Linux, Steam-independent engine and supporting layers before building a soldier. The existing Godot replay viewer does not settle that choice.
+
+## Start contributing
+
+**Current task: F-01 · Run the stock Legiomachia Linux check.** We have read its source. The missing evidence is whether it actually builds, runs and repeats on Linux. [Check the active queue](docs/ROADMAP.md#foundation-queue) before starting so two people do not repeat a run.
+
+[Copy the agent handoff](CONTRIBUTING.md#agent-handoff) · [Read project instructions](AGENTS.md) · [See the evaluation commands](docs/EVALUATION.md)
 
 ## What we want to play
 

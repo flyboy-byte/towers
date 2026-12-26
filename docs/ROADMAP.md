@@ -1,10 +1,21 @@
-# Contribution ideas
+# Towers roadmap
 
-> Backlog only. [Phase 0](../PLAN.md) selects the engine and supporting layers before gameplay work.
+[PLAN.md](../PLAN.md) defines the phase gates. This queue defines the next individual contributions. The [battle experience](BATTLE_EXPERIENCE.md) describes what players should see.
 
-Follow the [working plan](../PLAN.md) for the proposed sequence. This page lists optional work.
+## Foundation queue
 
-This is a collection of experiments. The team has yet to choose an engine or milestone order. [Start with the vision](INTENT.md).
+Use one ID per contribution. Check the evidence directory and open PRs before starting. An unchecked box means the evidence has yet to be accepted. A failed experiment can satisfy a task when it identifies a reproducible limitation.
+
+- [ ] **F-01 · Linux baseline** — start here. Follow [the pinned stock commands](EVALUATION.md) in an isolated checkout. Record exact revisions, environment, dependency installation, test and build results, and two same-seed medieval field runs. Compare outcomes separately from timing. Check offline startup if possible. Deliver `docs/evidence/F-01.md`. Stop before modifying upstream or writing an adapter.
+- [ ] **F-02 · Spectator and placement review** — follows F-01 or an independently working stock installation. Use [both views and placement checks](BATTLE_EXPERIENCE.md). Report what a player can place, what happens on Start and which reactions occur before a fall. Record camera, scene, timestamps and observed limitations in `docs/evidence/F-02.md`. Needs a graphical session. A friend can do this without coding.
+- [ ] **F-03 · Distribution audit** — independent of F-01. Check the pinned candidate's code, required assets, dependency licenses, clean Linux build and runtime services separately. Cite exact paths and unresolved rights in `docs/evidence/F-03.md`. No asset imports.
+- [ ] **F-04 · Command fairness** — independent source audit. Trace two mirrored player orders from submission to application, replacement and cancellation. Examine team-specific automation, observation boundaries and replay timing. Give source locations and concrete failure cases in `docs/evidence/F-04.md`. No bridge implementation.
+- [ ] **F-05 · Focused comparison** — use a gap in F-01–04 to pick one competing stock demo from [the stack review](STACK.md). Evaluate the same gap and record the maintenance tradeoff in `docs/evidence/F-05.md`. Skip with a reason if no comparison is necessary.
+- [ ] **F-06 · Decision review** — synthesize accepted findings in `docs/decisions/001-foundation.md` using [the template](DECISION.md). Include unresolved gates, the strongest alternative and reversal criteria. A recommendation stays proposed until the maintainer records the decision.
+
+## Later backlog
+
+The T-series below is a pool of ideas. Revisit after F-06. The first planned gameplay milestone is one soldier.
 
 ## Playable and visual experiments
 

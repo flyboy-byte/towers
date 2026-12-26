@@ -4,6 +4,8 @@ Copy this page for each candidate. Use stock demos only during foundation select
 
 ## First pass · finish within one session
 
+Use the [battle experience checks](BATTLE_EXPERIENCE.md) to record placement granularity and standing reactions separately from knockdowns.
+
 1. Record upstream URL, revision, operating system, CPU, RAM, GPU, driver, resolution, renderer, runtime and dependency versions. Check that demo assets and mandatory dependencies have a usable license. Record network, Steam and account requirements separately for install and play.
 2. Open the stock demo on Linux. Time launch to first visible battle and count manual steps. Repeat with the network disconnected after installation. Record external requests or missing content. Skip a candidate if a mandatory Steam or proprietary core dependency is confirmed.
 3. Watch a standard field battle close up. Capture three timestamps or screenshots showing motion before contact, visible reaction and recovery or rest. Does momentum matter while someone is standing? Is a fall an animation, a simulated body, or both? Does an ordinary clash still look good at half speed?

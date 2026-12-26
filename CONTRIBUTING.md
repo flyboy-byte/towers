@@ -2,6 +2,30 @@
 
 Start with the [foundation review](docs/STACK.md). Current contributions should document an upstream candidate, license, compatibility constraint or existing demo. Use the [decision template](docs/DECISION.md). Gameplay, asset integration and new prototypes wait for the stack decision in [Phase 0](PLAN.md). The ideas below are for later phases.
 
+## Agent handoff
+
+Paste this into a repository-aware Claude Code, Codex or other agent session. Replace F-01 if assigning a different task.
+
+```text
+Work on flyboy-byte/towers, Phase 0, F-01 only.
+Read AGENTS.md, README.md's Start contributing section, CONTRIBUTING.md
+and the F-01 entry in docs/ROADMAP.md. Follow its linked evaluation steps.
+Check for an existing report or active PR before duplicating work.
+Pin the Towers and upstream commits. Use an isolated stock checkout.
+Write the requested evidence report and open one focused PR if authorized.
+Do not change gameplay, vendor upstream files, choose an engine or spend
+provider credits. Stop after this task. Report exactly what ran, what failed,
+what remains unknown and what evidence would change your conclusion.
+```
+
+For parallel work, assign F-03 and F-04 to separate contributors. Reserve F-02 for someone who can actually see the stock demo. Keep the same upstream revision across reports.
+
+## Evidence workflow
+
+Start from current main on a short branch such as `research/f-01-linux`. Check the relevant report and open PRs. If somebody already has the task, coordinate before duplicating it. If the report is partial, address only the missing evidence. If it is complete, return its link and the next open ID.
+
+Create the path specified by the queue using [the evidence template](docs/evidence/TEMPLATE.md). Keep upstream installations outside Towers. Include short sanitized results, not dependency trees or private logs. Review local links and run `git diff --check`. Documentation-only research does not require the entire Python suite. Use a PR title like `F-01: Verify stock Linux battle runner`. Link the report and leave the box open for review. If PR access is unavailable, return the local diff and the specific blocker.
+
 ## What would make you want a rematch?
 
 You can start with a sketch. Draw a battlefield, mark where each side starts and circle the spot you expect everyone to watch. Tell us what two different commanders might do there. Or take a replay and point out the first moment you lost track of a squad. Both are useful contributions.

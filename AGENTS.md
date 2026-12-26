@@ -1,6 +1,8 @@
 # Towers agent instructions
 
-Read PLAN.md, docs/INTENT.md and docs/STACK.md first. During Phase 0, compare upstream combinations and document evidence. Defer gameplay implementation until the stack decision. Towers is a game people should enjoy watching and playing with friends. Benchmarks are optional. For design work, explain what the player decides or what the spectator sees. Check existing licensed components before building a new system. Preserve lightweight hosting and affordable agent participation. Keep proposed features distinct from verified behavior.
+Start at the [foundation queue](docs/ROADMAP.md#foundation-queue) and follow [the contribution workflow](CONTRIBUTING.md#evidence-workflow). If given a task ID, stay on that ID. For an open-ended request to start Phase 0, check F-01 first. Use the roadmap for status and output paths. Read the assigned row, its linked evidence and the relevant portions of PLAN.md, docs/INTENT.md and docs/STACK.md. Avoid repeating completed audits. Do not silently switch tasks or start implementation.
+
+ During Phase 0, compare upstream combinations and document evidence. Defer gameplay implementation until the stack decision. Towers is a game people should enjoy watching and playing with friends. Benchmarks are optional. For design work, explain what the player decides or what the spectator sees. Check existing licensed components before building a new system. Preserve lightweight hosting and affordable agent participation. Keep proposed features distinct from verified behavior.
 
 Treat the architecture as hypotheses, not guarantees. Read README.md, SECURITY.md, docs/ARCHITECTURE.md and the specific roadmap task before changes. Work in a small, reviewable commit. Reuse licensed components instead of writing an engine from scratch; distinguish existing evidence from untested alternatives.
 
@@ -8,4 +10,4 @@ Never expose an underlying engine debug or eval interface to players. Keep autho
 
 Use the tests and report RAN / READ / INFERRED / UNCHECKED for meaningful claims. Run offline and real loopback MCP tests if working on the boundary. Maintain offline reference backend and deterministic replay verification. Keep 3D rendering cosmetic and optional. For imported code/assets, record provenance, version, license and changes. Don't recreate any specific protected game or fictional-world artwork.
 
-Stop and name the blocker if a task requires network access, credentials, unapproved spend or a license decision.
+Use permitted public upstream reads and stock evaluation commands for assigned research. Check dependency scripts first and keep upstream checkouts separate. If access fails, finish independent checks, document the precise blocker and mark missing results UNCHECKED. Stop before any unapproved spending, credential use or licensing commitment. Do not infer that Linux or an engine failed from a restricted runner.

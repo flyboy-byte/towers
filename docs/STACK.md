@@ -1,6 +1,8 @@
 # Foundation review · no engine selected
 
 **Current starting point:** [Source-level comparison](FOUNDATIONS.md) and [stock demo evaluation](EVALUATION.md). Legiomachia is the first complete simulator to evaluate. No engine is selected.
+
+Include [the two camera views, deployment fidelity and living balance](BATTLE_EXPERIENCE.md) in every finalist comparison.
 **Decision question:** Which existing Linux stack gives Towers convincing individual physical interactions and sustained army-scale play with the least new code to maintain?
 
 ## What counts as a candidate
