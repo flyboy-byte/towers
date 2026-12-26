@@ -3,6 +3,7 @@
 import { attachGenerals } from './panel.js';
 import { el, COLORS } from './dom.js';
 import { ARMIES, armyParam } from './armies.js';
+import { DATA_MAPS } from '../sim/stages/maps.js';
 
 const PRESETS = [['hammer', 'Baron Roderic — knights first'], ['anvil', 'Lady Ysolde — hold, then close the wings'], ['none', 'Built-in commander']];
 const BUTTON = 'all:unset;cursor:pointer;background:#8a6a26;color:#fff;font-weight:700;border-radius:8px;padding:10px 18px;text-align:center';
@@ -31,6 +32,14 @@ export async function showLobby(world, start) {
   const card = el(shade, 'div', '', 'background:#1d1a16;border-radius:14px;padding:22px;width:min(760px,94vw);max-height:94vh;overflow:auto;box-sizing:border-box');
   el(card, 'div', 'TOWERS', 'font-size:26px;font-weight:800;letter-spacing:4px');
   el(card, 'div', 'Two generals say what will happen. Press Fight and see who was right.', 'opacity:.75;margin-bottom:14px');
+  const mapRow = el(card, 'div', '', 'margin-bottom:12px');
+  el(mapRow, 'span', 'Battlefield ', 'opacity:.7');
+  const map = el(mapRow, 'select', '', 'padding:8px;border-radius:8px;background:#2a2621;color:#eee;max-width:100%');
+  el(map, 'option', 'Open Field').value = 'field';
+  for (const m of DATA_MAPS) el(map, 'option', m.name).value = m.id;
+  map.value = new URLSearchParams(location.search).get('stage') || 'field';
+  const about = el(mapRow, 'div', DATA_MAPS.find((m) => m.id === map.value)?.summary || 'Flat ground. Nothing to hide behind.', 'font-size:12px;opacity:.7;margin-top:4px');
+  map.onchange = () => { about.textContent = 'Loading…'; reload('stage', map.value); };
   const cols = el(card, 'div', '', 'display:flex;gap:14px;flex-wrap:wrap');
   const sides = ['red', 'blue'].map((side, i) => {
     const col = el(cols, 'div', '', 'flex:1;min-width:280px;border:1px solid #444;border-radius:10px;padding:12px');

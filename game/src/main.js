@@ -252,7 +252,7 @@ function onWorldEvent(type, data) {
 }
 
 // Towers: the start screen picks each side's general (field battles only)
-if (stageKind === 'field') showLobby(world, () => startBattle());
+if (stage.kind === 'field') showLobby(world, () => startBattle());
 
 // ------------------------------------------------------------------ UI
 $('bStart').onclick = () => startBattle();
