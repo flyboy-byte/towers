@@ -63,6 +63,14 @@ export async function showLobby(world, start) {
         el(join, 'div', label, 'opacity:.7;margin-top:6px');
         el(join, 'code', value, 'display:block;word-break:break-all;user-select:all;background:#111;padding:6px;border-radius:6px');
       }
+      const captains = el(col, 'details', '', 'margin-top:6px;font-size:12px');
+      el(captains, 'summary', 'Wing captains (helpers under this general)');
+      for (const [wing, links] of Object.entries(room.join[side].captains || {})) {
+        for (const [label, value] of [[`${wing}: friend opens`, links.page], [`${wing}: Claude Code`, links.mcp]]) {
+          el(captains, 'div', label, 'opacity:.7;margin-top:6px');
+          el(captains, 'code', value, 'display:block;word-break:break-all;user-select:all;background:#111;padding:6px;border-radius:6px');
+        }
+      }
     }
     return { select, describe, side };
   });

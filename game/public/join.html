@@ -42,8 +42,10 @@ for (const b of document.querySelectorAll('[data-do]')) b.onclick = () => call('
 async function poll() {
   try {
     const o = await call('observe');
-    $('title').textContent = 'You command ' + o.side.toUpperCase();
-    $('planBox').hidden = o.phase !== 'lobby';
+    const captain = o.role === 'captain';
+    $('title').textContent = captain ? `${o.side.toUpperCase()} captain, ${o.wing} wing` : 'You command ' + o.side.toUpperCase();
+    $('planBox').hidden = captain || o.phase !== 'lobby';
+    if (captain) { $('who').value = o.wing; $('who').disabled = true; say(o.overridden || $('msg').textContent); }
     if (o.own) $('report').textContent = [`Time ${o.time}s`, 'YOURS', ...o.own.map((r) => `  ${r.name}: ${r.men} men, ${r.mood}, ${r.order}`),
       'ENEMY IN SIGHT', ...o.enemy.map((r) => `  ${r.kind}: about ${r.men}, ${r.ahead}m ahead, ${r.side}m to the side`), 'NEWS', ...o.news].join('\n');
     else $('report').textContent = 'Waiting for the battle.';

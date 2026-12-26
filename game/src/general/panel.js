@@ -8,12 +8,12 @@ const WHY = { captaindeath: 'their captain fell', standardlost: 'the banner is d
 const SIGHT = 130;
 
 // what one side may know: its own men, and enemies near any of them
-function report(world, team, news) {
+function report(world, team, news, wings) {
   const mine = world.regs.filter((r) => r.team === team && r.alive > 0 && !r.follow && !r.T.commander);
   const fwd = team === 0 ? 1 : -1;
   return {
     time: Math.floor(world.elapsed()),
-    own: mine.map((r) => ({ name: r.name, type: r.type, men: r.alive, mood: mood(r), order: r.order, ahead: Math.round(r.cz * fwd), side: Math.round(-r.cx * fwd) })),
+    own: mine.map((r) => ({ wing: wings.get(r), name: r.name, type: r.type, men: r.alive, mood: mood(r), order: r.order, ahead: Math.round(r.cz * fwd), side: Math.round(-r.cx * fwd) })),
     enemy: world.regs.filter((e) => e.team !== team && e.alive > 0 && mine.some((r) => Math.hypot(e.cx - r.cx, e.cz - r.cz) < SIGHT))
       .map((e) => ({ kind: e.T.name, men: Math.max(5, Math.round(e.alive / 5) * 5), ahead: Math.round(e.cz * fwd), side: Math.round(-e.cx * fwd) })),
     news,
@@ -37,6 +37,11 @@ export function attachGenerals(world, plans, { api = null, onEnd = null } = {}) 
     return map;
   });
   const news = [[], []];
+  // a captain's wing is where the company deployed, not where it has wandered since
+  const wings = new Map(world.regs.map((r) => {
+    const x = r.ax * (r.team === 0 ? 1 : -1);
+    return [r, x > 20 ? 'left' : x < -20 ? 'right' : 'centre'];
+  }));
   let sync = 0, busy = false;
   const moodBox = el(body, 'div', '', 'margin-top:8px');
   const story = el(body, 'div', '', 'margin-top:8px;border-top:1px solid #555;padding-top:6px');
@@ -73,7 +78,7 @@ export function attachGenerals(world, plans, { api = null, onEnd = null } = {}) 
     if (api && !busy && performance.now() > sync) {
       busy = true;
       sync = performance.now() + 1000;
-      api('report', { red: report(world, 0, news[0]), blue: report(world, 1, news[1]) }).then(({ orders }) => {
+      api('report', { red: report(world, 0, news[0], wings), blue: report(world, 1, news[1], wings) }).then(({ orders }) => {
         ['red', 'blue'].forEach((side, team) => {
           for (const rule of orders[side]) {
             // a side with no plan gets a general the moment its player gives an order
