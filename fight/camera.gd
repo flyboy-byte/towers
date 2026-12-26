@@ -26,7 +26,7 @@ func follow(delta: float, men: Array[Unit], clock: float, fighting: bool) -> voi
 		for u in men:
 			if u.alive() and u.state != "flee":
 				spread = maxf(spread, u.position.distance_to(want))
-		dist = lerpf(dist, clampf(spread * 1.0, 11.0, 26.0), delta * 0.5)
+		dist = lerpf(dist, clampf(spread * 0.85, 10.0, 23.0), delta * 0.5)
 		# swing slowly from behind one army round toward the side as the lines meet
 		yaw = lerpf(yaw, 1.05 if fighting and clock > 9.0 else 0.0, delta * 0.12)
 		pitch = lerpf(pitch, 0.44 if fighting and clock > 9.0 else 0.62, delta * 0.2)

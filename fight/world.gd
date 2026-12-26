@@ -104,8 +104,9 @@ func _setup_environment() -> void:
 
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.78, 0.82, 0.90)
+	env.ambient_light_energy = 0.8
 	env.ambient_light_sky_contribution = 0.85
 
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -132,7 +133,7 @@ func _setup_environment() -> void:
 
 	# warm golden afternoon 3/4 side-key (~28 deg elevation) for dramatic depth and shadows
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-28.0, -115.0, 0.0)
+	sun.rotation_degrees = Vector3(-46.0, -125.0, 0.0)
 	sun.light_color = Color(1.0, 0.88, 0.70)
 	sun.light_energy = 1.15
 	sun.shadow_enabled = true
@@ -886,7 +887,7 @@ func _build_foliage() -> void:
 	var grass_xf: Array[Transform3D] = []
 	var grass_col: Array[Color] = []
 	var grass_pal := [Color(0.18, 0.30, 0.09), Color(0.24, 0.36, 0.11), Color(0.32, 0.40, 0.13), Color(0.43, 0.39, 0.15)]
-	for _i in 6500:
+	for _i in 1800:
 		var px := randf_range(-56.0, 56.0)
 		var pz := randf_range(-44.0, 58.0)
 		if absf(px - road_x(pz)) < 2.6:
