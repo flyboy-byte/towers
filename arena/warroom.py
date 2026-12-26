@@ -96,9 +96,9 @@ def rule(raw):
     target = raw.get("target")
     if target is not None:
         if action != "charge":
-            raise ValueError("target is only allowed with charge")
+            raise ValueError("target is only allowed with do='charge' (omit or pass null otherwise)")
         if target not in ("archers", "horse"):
-            raise ValueError("target is archers or horse")
+            raise ValueError("target must be 'archers' or 'horse' (or omit/null)")
         out["target"] = target
     when = raw.get("when") or {}
     if not isinstance(when, dict) or set(when) - {"time", "enemy_within", "enemy_wavering", "losses"}:
@@ -172,7 +172,7 @@ def _covered_wings(who_list):
 
 
 def _filter_report(raw, wing):
-    if not isinstance(raw, dict):
+    if not isinstance(raw, dict) or not raw:
         return {}
     own_all = raw.get("own") if isinstance(raw.get("own"), list) else []
     enemy_all = raw.get("enemy") if isinstance(raw.get("enemy"), list) else []
@@ -185,9 +185,12 @@ def _filter_report(raw, wing):
         if isinstance(line, str)
         and ("VERDICT:" in line or wing in line.lower() or any(n in line.lower() for n in names))
     ]
-    out = {"own": own, "enemy": enemy, "news": news}
+    out = {}
     if _finite_num(raw.get("time")):
         out["time"] = raw["time"]
+    out["own"] = own
+    out["enemy"] = enemy
+    out["news"] = news
     return out
 
 
@@ -251,7 +254,7 @@ class Room:
         self.reports = {}
         self.queue = {s: [] for s in SIDES}
         self.sent = dict.fromkeys(self.seats, 0)
-        self.last = dict.fromkeys(self.seats, 0.0)
+        self.last = dict.fromkeys(self.seats, None)
         self.override_until = {s: dict.fromkeys(WINGS, 0.0) for s in SIDES}
         self.overridden = {f"{s}-{w}": None for s in SIDES for w in WINGS}
         self._last_sig = dict.fromkeys(self.seats)
@@ -296,9 +299,9 @@ class Room:
             else {"who": [wing], "do": "charge", "say": f"{wing.capitalize()} wing, forward!"}
         )
         flow = (
-            "submit_plan before the host presses Fight; then wait_for_news, and order only when it matters."
+            "1) Call submit_plan in lobby before the host presses Fight. 2) Call wait_for_news(since_seq=...) to wait for battle events (no polling). 3) Call order only when it matters."
             if wing is None
-            else f"You command the {wing} wing under {side}. Do not call submit_plan; wait_for_news, and order your wing only when needed."
+            else f"You command the {wing} wing under {side}. Do not call submit_plan. 1) Call wait_for_news(since_seq=...) to wait for battle events (no polling). 2) Call order for ['{wing}'] only when needed."
         )
         return {
             "seat": seat,
@@ -326,7 +329,7 @@ class Room:
 
     def observe(self, seat):
         side, wing = parse_seat(seat)
-        max_orders, _, _ = self._limits(wing)
+        max_orders, gap, _ = self._limits(wing)
         raw_report = self.reports.get(side, {})
         rep = _filter_report(raw_report, wing) if wing is not None else raw_report
         out = {
@@ -340,6 +343,13 @@ class Room:
             "orders_left": max_orders - self.sent[seat],
             **rep,
         }
+        if self.phase == "battle":
+            now = time.monotonic()
+            wait = gap - (now - self.last[seat]) if self.last[seat] is not None else 0.0
+            if wing is not None:
+                wait = max(wait, self.override_until[side][wing] - now)
+            if wait > 0:
+                out["next_order_in_seconds"] = math.ceil(wait)
         if wing is not None and self.overridden.get(seat):
             out["overridden"] = self.overridden[seat]
         return out
@@ -351,17 +361,17 @@ class Room:
         max_orders, gap, _ = self._limits(wing)
         if self.sent[seat] >= max_orders:
             raise ValueError("no orders left")
-        now = time.monotonic()
-        wait = gap - (now - self.last[seat])
-        if wait > 0:
-            raise ValueError(f"your runner is still out; wait {wait:.0f}s")
         new = rule(raw)
+        if wing is not None and new["who"] != [wing]:
+            raise ValueError(f"captain of {wing} may only order ['{wing}']")
+        now = time.monotonic()
+        gap_wait = gap - (now - self.last[seat]) if self.last[seat] is not None else 0.0
+        lock_wait = (self.override_until[side][wing] - now) if wing is not None else 0.0
+        if lock_wait > 0 and lock_wait >= gap_wait:
+            raise ValueError(f"general overrode {wing}; wait {math.ceil(lock_wait)}s")
+        if gap_wait > 0:
+            raise ValueError(f"your runner is still out; wait {math.ceil(gap_wait)}s")
         if wing is not None:
-            if new["who"] != [wing]:
-                raise ValueError(f"captain of {wing} may only order ['{wing}']")
-            lock_wait = self.override_until[side][wing] - now
-            if lock_wait > 0:
-                raise ValueError(f"general overrode {wing}; wait {lock_wait:.0f}s")
             if not new["say"].startswith(f"[{wing}]"):
                 new["say"] = text(f"[{wing}] {new['say']}", "say")
             self.overridden[seat] = None
@@ -385,7 +395,7 @@ class Room:
                 self._notify([cap_seat])
         self.sent[seat] += 1
         self.last[seat] = now
-        return {"accepted": True, "orders_left": max_orders - self.sent[seat]}
+        return {"accepted": True, "orders_left": max_orders - self.sent[seat], "next_order_in_seconds": math.ceil(gap)}
 
     def ingest_report(self, data):
         if not isinstance(data, dict):
@@ -462,22 +472,22 @@ def build_mcp(room, hosts):
 
     @mcp.tool()
     async def submit_plan(plan: dict) -> dict:
-        """General only, before the battle: name, says, expects and rules."""
+        """General only, in lobby before Fight. Required keys: general (1-60 chars), says (1-240), expects (1-240), rules (1-20 objects with who, do, optional target='archers'|'horse' for charge, optional when={time, enemy_within, enemy_wavering, losses}, optional say)."""
         return room.submit_plan(principal.get(), plan)
 
     @mcp.tool()
     async def observe() -> dict:
-        """Your regiments, the enemies your seat can see, recent news, and current seq."""
+        """Your seat, phase, seq, orders_left, next_order_in_seconds (if cooling down), your regiments, visible enemies, and recent news."""
         return room.observe(principal.get())
 
     @mcp.tool()
     async def wait_for_news(timeout_seconds: float = 20.0, since_seq: int | None = None) -> dict:
-        """Sleep until phase changes, news arrives, or visibility/mood shifts (no polling)."""
+        """Sleep until phase changes, news arrives, or visibility/mood shifts. Pass since_seq from the last observe/wait_for_news call to avoid missing events. timeout_seconds is clamped to 0.1-30.0; woke=false means timeout with current state."""
         return await room.wait_for_news(principal.get(), timeout_seconds, since_seq)
 
     @mcp.tool()
-    async def order(who: list[str], do: str, say: str, target: str | None = None) -> dict:
-        """During battle: send one order. Captains may order only their own wing."""
+    async def order(who: list[str] | str, do: str, say: str, target: str | None = None) -> dict:
+        """During battle: queue one order (sent on the next host report, ~1 s). who: string or list from all, knights, squires, horse, infantry, crossbows, reserve, left, right, centre (captains: own wing only). do: hold, advance, charge, fall_back. target: 'archers' or 'horse' (only with do='charge'; omit or null otherwise). say: short battle cry shown on the host screen."""
         return room.order(principal.get(), {"who": who, "do": do, "say": say, "target": target})
 
     return mcp

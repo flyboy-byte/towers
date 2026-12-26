@@ -164,7 +164,9 @@ class WarroomUnitTests(unittest.TestCase):
 
         clock = [200.0]
         with patch("arena.warroom.time.monotonic", side_effect=lambda: clock[0]):
-            room.order("red-left", {"who": ["left"], "do": "charge", "say": "Go left!"})
+            first_cap = room.order("red-left", {"who": "left", "do": "charge", "say": "Go left!"})
+            self.assertEqual(first_cap["next_order_in_seconds"], int(CAPTAIN_ORDER_GAP))
+            self.assertEqual(room.observe("red-left")["next_order_in_seconds"], int(CAPTAIN_ORDER_GAP))
             room.order("red-right", {"who": ["right"], "do": "hold", "say": "Hold right!"})
             # General orders crossbows (centre only) -> must not drop left or right.
             room.order("red", {"who": ["crossbows"], "do": "charge", "say": "Loose!"})
@@ -172,9 +174,13 @@ class WarroomUnitTests(unittest.TestCase):
             # General orders left -> drops red-left's queued order, leaves red-right intact.
             room.order("red", {"who": ["left"], "do": "fall_back", "say": "Back left!"})
             self.assertIn("overridden", room.observe("red-left"))
-            with self.assertRaises(ValueError):
-                clock[0] += CAPTAIN_ORDER_GAP - OVERRIDE_LOCK + 0.1
+            # Advance close to captain gap expiry so override lock is the longer wait.
+            clock[0] += CAPTAIN_ORDER_GAP - OVERRIDE_LOCK + 0.1
+            with self.assertRaisesRegex(ValueError, r"general overrode left; wait [1-9]\d*s"):
                 room.order("red-left", {"who": ["left"], "do": "charge"})
+            # Invalid wing fails immediately even while cooling down.
+            with self.assertRaisesRegex(ValueError, r"captain of left may only order"):
+                room.order("red-left", {"who": ["right"], "do": "charge"})
 
             drained = room.ingest_report({"red": sample_report(11)})
             says = [o["say"] for o in drained["red"]]
@@ -225,6 +231,7 @@ class WarroomHttpTests(unittest.TestCase):
         self.assertEqual(status, 200)
         data = json.loads(body)
         self.assertEqual((data["seat"], data["side"], data["role"], data["wing"]), ("red-left", "red", "captain", "left"))
+        self.assertNotIn("own", data)
 
         # Reject non-dict JSON and NaN payloads.
         for raw in (b"[]", b'{"who":"left","do":"charge","when":{"time":NaN}}'):
