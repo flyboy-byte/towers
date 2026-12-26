@@ -1,5 +1,17 @@
 # Contribution ideas
 
+Follow the [working plan](../PLAN.md) for the proposed sequence. This page lists optional work.
+
+This is a collection of experiments. The team has yet to choose an engine or milestone order. [Start with the vision](INTENT.md).
+
+## Playable and visual experiments
+
+- **T-13 · Replay direction.** Pick a turning point in a recorded game. Sketch a wide shot and a close shot. Ask a viewer what changed without showing them the score.
+- **T-14 · A reason to withdraw.** Paper-test two linked battles with a shared roster. Record one situation where saving a squad helped and another where it cost the match.
+- **T-15 · Reuse an effect.** Find a compatible licensed animation or particle effect. Try it on one squad, document provenance and compare frame time with it disabled. Verify the replay outcome stays identical.
+
+## Other ways to help
+
 Maintain one vertical slice that is playable and testable. Issues below are proposals, not assigned obligations or promises.
 
 | ID | Area | Deliverable / acceptance test |

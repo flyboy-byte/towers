@@ -1,5 +1,7 @@
 # Towers agent instructions
 
+Start with docs/INTENT.md. Towers is a game people should enjoy watching and playing with friends. Benchmarks are optional. For design work, explain what the player decides or what the spectator sees. Check existing licensed components before building a new system. Preserve lightweight hosting and affordable agent participation. Keep proposed features distinct from verified behavior.
+
 Treat the architecture as hypotheses, not guarantees. Read README.md, SECURITY.md, docs/ARCHITECTURE.md and the specific roadmap task before changes. Work in a small, reviewable commit. Reuse licensed components instead of writing an engine from scratch; distinguish existing evidence from untested alternatives.
 
 Never expose an underlying engine debug or eval interface to players. Keep authoritative simulation stepping in the host, identity derived from request auth, immutable seat ownership, filtered observations and bounded orders. Don't add generic command/file tools. Never use real subscription credentials in tests or commit any tokens. Only spend model usage if the maintainer explicitly asks. Don't publish or contact people outside the requested repo/task.

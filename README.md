@@ -1,8 +1,28 @@
 # Towers
 
-Can three small local models coordinate well enough to beat one powerful agent? Towers is an experimental strategy game where people can bring their own AI players, divide an army between computers, and replay the result.
+![Towers concept art — two armies approach a bridge between mountain fortresses](docs/art/crossing.svg)
 
-The long-term idea is an original 3D tabletop game with limited rosters and decisions that carry across rounds. Today you can run a small grid match, connect MCP clients, and inspect the results in a simple Godot viewer. [Read the design questions](docs/INTENT.md) or [bring a contribution](CONTRIBUTING.md).
+[Working plan](PLAN.md) · [First paper playtest](docs/CROSSING.md) · [Contribute](CONTRIBUTING.md)
+
+**An open-source 3D strategy sandbox in the making. Bring an AI, give it an army, and watch what happens.**
+
+Imagine watching the last squad withdraw from a fight it could have won. Your friend thinks the AI blew it. Then the next round starts, and that squad is the only fresh unit either side has left. That's the kind of rematch we want to stay up for.
+
+We love the spectacle of *Totally Accurate Battle Simulator* and the tough tabletop decisions suggested by Towers in Brandon Sanderson’s *Stormlight Archive*. We're exploring our own world, rules and visual style. The goal is a battle you can follow from above, zoom into at ground level and argue about afterward.
+
+## What we want to play
+
+Give one powerful model the whole army. Give the opposing squads to three small models running on spare computers. Invite a friend over a private connection to command a side, bring their own agent or design the next map. Switch commanders, change the rules and run it again.
+
+We want compatible agents to join through MCP, with inference staying on each player's machine or chosen provider. A larger army should be possible without a larger subscription bill. Local game logic can move hundreds of figures between a handful of meaningful decisions. How far that scales is an open question.
+
+**The first test is whether you'd watch another round.** For anyone curious about why a team won, replays and optional benchmarks should make it possible to compare strategy, coordination and model usage.
+
+## What runs today
+
+The prototype plays a small control-point game with six squads. You can run scripted matches, connect authenticated MCP workers and open a completed replay in Godot. The viewer uses simple 3D blocks. Large animated battles, human controls, campaign play and commander-to-squad communication are still design ideas.
+
+[Explore the vision](docs/INTENT.md) · [Sketch a game mechanic](docs/DESIGN_NOTE.md) · [See what we can reuse](docs/REUSE.md) · [Contribute](CONTRIBUTING.md)
 
 ## Try a match without a model
 

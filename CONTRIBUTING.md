@@ -1,5 +1,15 @@
 # Contributing to Towers
 
+Start with [Phase 0](PLAN.md). The [Crossing paper test](docs/CROSSING.md) takes two players and ten coins. For technical choices, copy the [decision template](docs/DECISION.md) into a new file under docs/decisions/. Include what you tried and what would change your recommendation.
+
+## What would make you want a rematch?
+
+You can start with a sketch. Draw a battlefield, mark where each side starts and circle the spot you expect everyone to watch. Tell us what two different commanders might do there. Or take a replay and point out the first moment you lost track of a squad. Both are useful contributions.
+
+If you enjoy finding existing projects, bring a reusable animation, camera system, terrain tool or effect. Show where it came from, what the license allows and what it would take to use it. A short comparison can save weeks of custom work.
+
+[Read the vision](docs/INTENT.md) or [start a design note](docs/DESIGN_NOTE.md).
+
 The game is still being designed. Start with [the intent and open questions](docs/INTENT.md). You can help without running an AI model, owning a GPU or knowing Python.
 
 ## Choose a small contribution

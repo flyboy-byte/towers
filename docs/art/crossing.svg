@@ -1,0 +1,124 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480">
+<defs>
+<linearGradient id="sky" x2="0%" y2="100%"><stop stop-color="#394b64"/><stop offset=".65" stop-color="#f7bf87"/></linearGradient>
+<linearGradient id="land" x2="30%" y2="100%"><stop stop-color="#baa26c"/><stop offset="1" stop-color="#5f755c"/></linearGradient>
+<linearGradient id="shade"><stop stop-color="#111e29" stop-opacity=".93"/><stop offset=".54" stop-color="#111e29" stop-opacity="0"/></linearGradient>
+<g id="spire">
+<path d="M-50 0L-31 -134 0 -149 32 -134 47 0Z" fill="#c5a47f"/>
+<path d="M0 -149L32 -134 47 0 0 8Z" fill="#665969"/>
+<path d="M-42 -127V-158H-28V-146H-9V-158H9V-146H28V-158H42V-127L0 -114Z" fill="#e7c8a1"/>
+<path d="M-13 3V-39Q0 -65 13 -39V3M-4 -80V-99H4V-80" fill="#31303c"/>
+<path d="M0 -156V-219" stroke="#342c37" stroke-width="4"/><path d="M2 -217L65 -207 45 -199 62 -189 2 -194Z" fill="currentColor"/>
+</g>
+<g id="guard"><ellipse rx="10" ry="3" fill="#293536" opacity=".4"/><path d="M-4 0V-12H4V0" stroke="#272b34" stroke-width="3"/><path d="M-7 -4L-5 -18H5L7 -4Z" fill="currentColor"/><circle cy="-20" r="4" fill="#f8d6a6"/><path d="M-5 -21L0 -26 5 -21Z" fill="#38414a"/><path d="M7 -1L10 -31" stroke="#393339" stroke-width="1.6"/></g>
+</defs>
+<rect width="1200" height="480" fill="url(#sky)"/><circle cx="740" cy="103" r="65" fill="#ffdda4"/>
+<polygon fill="#967f82" points="0,480 0,55 65,63 130,38 195,117 260,75 325,86 390,44 455,36 520,33 585,27 650,76 715,95 780,142 845,62 910,127 975,122 1040,32 1105,53 1170,91 1235,93 1200,480"/>
+<polygon fill="#706775" points="0,480 0,126 65,115 130,179 195,102 260,185 325,93 390,113 455,107 520,200 585,198 650,83 715,186 780,162 845,183 910,113 975,182 1040,114 1105,104 1170,101 1235,119 1200,480"/>
+<polygon fill="#4a505c" points="0,480 0,172 65,215 130,246 195,228 260,257 325,244 390,243 455,247 520,182 585,146 650,243 715,212 780,178 845,220 910,184 975,199 1040,166 1105,157 1170,166 1235,195 1200,480"/>
+<path d="M0 260L550 198 1200 220V480H0Z" fill="url(#land)"/>
+<path d="M754 205L802 205 751 272 817 340 764 480H540L740 343 682 276Z" fill="#344457"/>
+<path d="M777 205L794 205 729 275 795 341 697 480H589L764 345 711 274Z" fill="#6f9295"/>
+<path d="M640 279L849 268 862 303 651 319Z" fill="#4b4144"/><path d="M640 270L849 259 862 291 651 307Z" fill="#dfbc85"/>
+<use xlink:href="#spire" transform="translate(553 236) scale(.84)" color="#bd4133"/>
+<use xlink:href="#spire" transform="translate(1018 252) scale(1.07)" color="#214975"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(645 287) scale(1.00 1.00)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(618 296) scale(1.00 1.00)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(583 293) scale(1.00 1.00)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(552 300) scale(1.00 1.00)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(521 305) scale(1.00 1.00)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(494 303) scale(1.00 1.00)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(461 308) scale(1.00 1.00)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(855 290) scale(-1.00 1.00)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(889 291) scale(-1.00 1.00)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(916 295) scale(-1.00 1.00)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(948 302) scale(-1.00 1.00)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(975 299) scale(-1.00 1.00)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1006 305) scale(-1.00 1.00)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1041 309) scale(-1.00 1.00)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(638 317) scale(1.09 1.09)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(606 320) scale(1.09 1.09)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(573 319) scale(1.09 1.09)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(540 321) scale(1.09 1.09)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(512 325) scale(1.09 1.09)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(482 329) scale(1.09 1.09)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(446 332) scale(1.09 1.09)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(868 317) scale(-1.09 1.09)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(898 320) scale(-1.09 1.09)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(932 319) scale(-1.09 1.09)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(960 321) scale(-1.09 1.09)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(986 329) scale(-1.09 1.09)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1020 329) scale(-1.09 1.09)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1051 330) scale(-1.09 1.09)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(624 338) scale(1.18 1.18)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(592 343) scale(1.18 1.18)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(557 343) scale(1.18 1.18)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(531 351) scale(1.18 1.18)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(496 351) scale(1.18 1.18)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(469 352) scale(1.18 1.18)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(438 357) scale(1.18 1.18)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(878 338) scale(-1.18 1.18)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(910 346) scale(-1.18 1.18)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(936 345) scale(-1.18 1.18)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(969 349) scale(-1.18 1.18)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1001 350) scale(-1.18 1.18)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1032 355) scale(-1.18 1.18)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1061 357) scale(-1.18 1.18)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(608 364) scale(1.27 1.27)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(577 368) scale(1.27 1.27)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(548 370) scale(1.27 1.27)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(520 373) scale(1.27 1.27)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(485 377) scale(1.27 1.27)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(456 380) scale(1.27 1.27)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(425 380) scale(1.27 1.27)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(884 362) scale(-1.27 1.27)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(915 370) scale(-1.27 1.27)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(948 372) scale(-1.27 1.27)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(979 375) scale(-1.27 1.27)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1008 378) scale(-1.27 1.27)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1046 381) scale(-1.27 1.27)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1073 382) scale(-1.27 1.27)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(597 387) scale(1.36 1.36)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(574 392) scale(1.36 1.36)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(541 398) scale(1.36 1.36)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(507 399) scale(1.36 1.36)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(476 400) scale(1.36 1.36)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(449 405) scale(1.36 1.36)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(418 405) scale(1.36 1.36)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(898 390) scale(-1.36 1.36)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(933 391) scale(-1.36 1.36)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(963 399) scale(-1.36 1.36)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(991 399) scale(-1.36 1.36)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1022 399) scale(-1.36 1.36)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1050 404) scale(-1.36 1.36)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1085 406) scale(-1.36 1.36)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(594 413) scale(1.45 1.45)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(558 418) scale(1.45 1.45)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(528 419) scale(1.45 1.45)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(498 421) scale(1.45 1.45)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(467 428) scale(1.45 1.45)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(432 431) scale(1.45 1.45)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(406 435) scale(1.45 1.45)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(906 415) scale(-1.45 1.45)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(943 415) scale(-1.45 1.45)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(974 419) scale(-1.45 1.45)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1001 423) scale(-1.45 1.45)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1034 429) scale(-1.45 1.45)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1068 433) scale(-1.45 1.45)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1097 436) scale(-1.45 1.45)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(581 441) scale(1.54 1.54)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(547 445) scale(1.54 1.54)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(517 445) scale(1.54 1.54)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(488 449) scale(1.54 1.54)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(452 455) scale(1.54 1.54)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(424 457) scale(1.54 1.54)"/>
+<use xlink:href="#guard" color="#b63228" transform="translate(392 455) scale(1.54 1.54)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(923 441) scale(-1.54 1.54)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(950 446) scale(-1.54 1.54)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(983 448) scale(-1.54 1.54)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1010 452) scale(-1.54 1.54)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1043 454) scale(-1.54 1.54)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1079 456) scale(-1.54 1.54)"/>
+<use xlink:href="#guard" color="#204984" transform="translate(1110 460) scale(-1.54 1.54)"/>
+<rect width="1200" height="480" fill="url(#shade)"/>
+<g fill="#fff2da" font-family="DejaVu Sans,sans-serif"><text x="50" y="173" font-size="16" letter-spacing="5">STRATEGY SANDBOX</text><text x="43" y="258" font-family="DejaVu Serif,serif" font-size="88" letter-spacing="2">TOWERS</text><path d="M52 286H415" stroke="#e8bb78"/><text x="50" y="328" font-size="22">Bring an AI. Give it an army.</text><text x="50" y="448" font-size="14" letter-spacing="3">CONCEPT ART</text></g></svg>

@@ -1,5 +1,23 @@
 # What we want to find out
 
+## Why build Towers?
+
+For the fun of watching two armies make surprising choices. A benchmark can tell us who won more often. A good battle lets two friends disagree about the turning point, rewind to it and set up a rematch to test their theories.
+
+The original spark was watching models draft and position armies for a physics sandbox. We want to see what happens when those minds stay in the game. Can a commander trust a subordinate with a valuable squad? Can three local models work together against one frontier model? Would a player spend a scarce decision to change orders now, or save it for the next round?
+
+## What should survive changes of engine or rules?
+
+**Spectacle and clarity.** Let people see large formations move, pick out a favorite squad and follow it through the confusion. A close camera should reveal a moment worth replaying. A wide camera should explain why it mattered.
+
+**Strategy across rounds.** Explore positional advantages, hidden commitments, withdrawal and scarce reserves. A card might stand for a whole formation that comes alive on the 3D board. Try that idea on paper before committing to a deck system.
+
+**Room to experiment.** Give friends the freedom to run ridiculous mismatches as well as carefully controlled tournaments. Support independent squads, delegated command and mixed-model teams as experiments. Keep a lightweight host, private remote play and a way to conserve credits central to the design.
+
+**Reuse first.** Start each feature by checking what compatible engines, mods, animation libraries and licensed effects already provide. For example, optional blood effects could come from an existing particle pack. Check the license, measure the cost on modest hardware and keep cosmetics out of scoring. Spend original development time on the decisions, agent interactions and moments that make Towers distinctive.
+
+These are design priorities. The examples below are open for playtesting.
+
 Towers should make a match interesting to watch even when nobody cares about model rankings. A spectator should be able to point to a decision on a replay, see what that player knew, and understand the tradeoff. The first audience is a couple of people playing over a private connection with computers they already own.
 
 Imagine a three-round contest. You can commit an expensive squad to take the opening objective, save it for a later round, or send a cheaper group and accept a lower chance of winning now. If a squad withdraws, what carries forward? If an agent spends its last decision early, what behavior continues? Those are examples to playtest. The rules are open.
@@ -32,6 +50,6 @@ For a first comparison, replay identical scripted policies with both side assign
 
 Grid-v1 has only two objective layouts and a symmetric scripted matchup often ends in mutual elimination. It can reveal broken scheduling or permissions. A claim about strategic skill needs richer decisions, diverse held-out maps and measured model runs.
 
-## When to turn this into a plan
+## When to commit to an engine
 
-Bring back one small playable rules proposal, one reproducible 3D engine experiment and a measured private two-machine match. Record what each ruled out and what is still unknown. Those results should determine the first milestone. The [work ideas](ROADMAP.md) can be picked up in parallel as interest allows.
+Bring back one small playable rules proposal, one reproducible 3D engine experiment and a measured private two-machine match. Record what each ruled out and what is still unknown. Use those results to revise the [working plan](../PLAN.md). The [work ideas](ROADMAP.md) can be picked up in parallel as interest allows.
