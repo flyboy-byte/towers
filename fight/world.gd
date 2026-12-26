@@ -114,10 +114,7 @@ func _setup_environment() -> void:
 	env.adjustment_contrast = 1.11
 	env.adjustment_saturation = 1.16
 
-	env.ssao_enabled = true
-	env.ssao_radius = 1.0
-	env.ssao_intensity = 1.8
-	env.ssao_power = 1.4
+	env.ssao_enabled = false
 
 	# depth fog keeps foreground soldiers crisp while giving distant ridges aerial perspective
 	env.fog_enabled = true
@@ -141,7 +138,7 @@ func _setup_environment() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
-	sun.directional_shadow_max_distance = 115.0
+	sun.directional_shadow_max_distance = 75.0
 	sun.directional_shadow_blend_splits = true
 	add_child(sun)
 
@@ -201,6 +198,52 @@ func _land_and_fields() -> void:
 			var z := j * size - half_span
 			heights[i * stride + j] = ground(x, z)
 
+	var _cell_color := func(cx: float, cz: float, ch: float, slope: float) -> Color:
+		var pidx := clampi(int((patch.get_noise_2d(cx, cz) + 1.0) * 3.0), 0, 5)
+		var c: Color = palette[pidx]
+		if pidx == 3 or pidx == 5:
+			var angle := float(pidx) * 0.8 + macro.get_noise_2d(cx * 0.3, cz * 0.3) * 0.5
+			var furrow := sin((cx * cos(angle) + cz * sin(angle)) * 1.45)
+			c = c.darkened(maxf(0.0, -furrow) * 0.14).lightened(maxf(0.0, furrow) * 0.06)
+		var arena_d := maxf(absf(cx) / (HALF + 4.0), absf(cz) / 31.0)
+		if arena_d < 1.0 and (pidx == 5 or pidx == 3):
+			c = c.lerp(Color(0.22, 0.33, 0.10), 0.62)
+		var g := grain.get_noise_2d(cx, cz)
+		c = c.lightened(g * 0.05) if g > 0.0 else c.darkened(-g * 0.06)
+		var rock_t := _smoothstep(0.26, 0.58, slope)
+		var rc := rock_col.lerp(rock_warm, clampf(macro.get_noise_2d(cx, cz) * 0.5 + 0.5, 0.0, 1.0))
+		c = c.lerp(rc, rock_t * 0.88)
+		c = c.lerp(heather_col, _smoothstep(3.0, 8.5, ch) * 0.48)
+		c = c.lerp(rock_col, _smoothstep(7.5, 11.5, ch) * 0.55)
+		if cz > 29.0:
+			var sd := absf(cz - stream_z(cx))
+			if sd < 9.5:
+				c = c.lerp(bank_grass, (1.0 - _smoothstep(STREAM_HALF_W + 1.0, 9.5, sd)) * 0.65)
+			if sd < STREAM_HALF_W + 2.2:
+				c = c.lerp(mud_col, (1.0 - _smoothstep(STREAM_HALF_W - 0.3, STREAM_HALF_W + 2.2, sd)) * 0.92)
+			if sd < STREAM_HALF_W:
+				c = c.lerp(bed_col, (1.0 - _smoothstep(0.0, STREAM_HALF_W, sd)) * 0.75)
+		var rd := absf(cx - road_x(cz))
+		if rd < 3.1:
+			c = c.lerp(Color(0.23, 0.17, 0.10), (1.0 - _smoothstep(1.7, 3.1, rd)) * 0.6)
+		return c
+
+	var vcols: Array[Color] = []
+	vcols.resize(stride * stride)
+	for i in stride:
+		var vx := i * size - half_span
+		for j in stride:
+			var vz := j * size - half_span
+			var vh := heights[i * stride + j]
+			var il := maxi(0, i - 1)
+			var ir := mini(cells, i + 1)
+			var jd := maxi(0, j - 1)
+			var ju := mini(cells, j + 1)
+			var sx := heights[ir * stride + j] - heights[il * stride + j]
+			var sz := heights[i * stride + ju] - heights[i * stride + jd]
+			var vslope := clampf(Vector2(sx, sz).length() / (size * 2.0), 0.0, 1.0)
+			vcols[i * stride + j] = _cell_color.call(vx, vz, vh, vslope)
+
 	for i in cells:
 		var x0 := i * size - half_span
 		var x1 := x0 + size
@@ -211,61 +254,17 @@ func _land_and_fields() -> void:
 			var h10 := heights[(i + 1) * stride + j]
 			var h01 := heights[i * stride + j + 1]
 			var h11 := heights[(i + 1) * stride + j + 1]
+			var c00 := vcols[i * stride + j]
+			var c10 := vcols[(i + 1) * stride + j]
+			var c01 := vcols[i * stride + j + 1]
+			var c11 := vcols[(i + 1) * stride + j + 1]
 
-			var cx := (x0 + x1) * 0.5
-			var cz := (z0 + z1) * 0.5
-			var ch := (h00 + h10 + h01 + h11) * 0.25
-
-			var pidx := clampi(int((patch.get_noise_2d(cx, cz) + 1.0) * 3.0), 0, 5)
-			var c: Color = palette[pidx]
-			# plowed furrow rows on wheat (3) and turned loam (5)
-			if pidx == 3 or pidx == 5:
-				var angle := float(pidx) * 0.8 + macro.get_noise_2d(cx * 0.3, cz * 0.3) * 0.5
-				var furrow := sin((cx * cos(angle) + cz * sin(angle)) * 1.45)
-				c = c.darkened(maxf(0.0, -furrow) * 0.16).lightened(maxf(0.0, furrow) * 0.08)
-			# subtly darken outer pasture & keep fighting field lush and readable
-			var arena_d := maxf(absf(cx) / (HALF + 4.0), absf(cz) / 31.0)
-			if arena_d < 1.0 and (pidx == 5 or pidx == 3):
-				c = c.lerp(Color(0.22, 0.33, 0.10), 0.55)
-			var g := grain.get_noise_2d(cx, cz)
-			c = c.lightened(g * 0.07) if g > 0.0 else c.darkened(-g * 0.09)
-
-			# slope & elevation rock / highland blending
-			var nx := h00 - h10 + h01 - h11
-			var nz := h00 - h01 + h10 - h11
-			var slope := clampf(Vector2(nx, nz).length() / (size * 2.0), 0.0, 1.0)
-			var rock_t := _smoothstep(0.26, 0.58, slope)
-			var rc := rock_col.lerp(rock_warm, clampf(macro.get_noise_2d(cx, cz) * 0.5 + 0.5, 0.0, 1.0))
-			c = c.lerp(rc, rock_t * 0.88)
-			var hi_t := _smoothstep(3.0, 8.5, ch)
-			c = c.lerp(heather_col, hi_t * 0.48)
-			c = c.lerp(rock_col, _smoothstep(7.5, 11.5, ch) * 0.55)
-
-			# stream bank lushness, wet mud, and riverbed pebbles
-			if cz > 29.0:
-				var sd := absf(cz - stream_z(cx))
-				if sd < 9.5:
-					var lush_t := 1.0 - _smoothstep(STREAM_HALF_W + 1.0, 9.5, sd)
-					c = c.lerp(bank_grass, lush_t * 0.65)
-				if sd < STREAM_HALF_W + 2.2:
-					var mud_t := 1.0 - _smoothstep(STREAM_HALF_W - 0.3, STREAM_HALF_W + 2.2, sd)
-					c = c.lerp(mud_col, mud_t * 0.92)
-				if sd < STREAM_HALF_W:
-					var bed_t := 1.0 - _smoothstep(0.0, STREAM_HALF_W, sd)
-					c = c.lerp(bed_col, bed_t * 0.75)
-
-			# slight darkening right under road shoulders for grounded edges
-			var rd := absf(cx - road_x(cz))
-			if rd < 3.1:
-				c = c.lerp(Color(0.23, 0.17, 0.10), (1.0 - _smoothstep(1.7, 3.1, rd)) * 0.6)
-
-			st.set_color(c)
-			st.add_vertex(Vector3(x0, h00, z0))
-			st.add_vertex(Vector3(x1, h10, z0))
-			st.add_vertex(Vector3(x0, h01, z1))
-			st.add_vertex(Vector3(x1, h10, z0))
-			st.add_vertex(Vector3(x1, h11, z1))
-			st.add_vertex(Vector3(x0, h01, z1))
+			st.set_color(c00); st.add_vertex(Vector3(x0, h00, z0))
+			st.set_color(c10); st.add_vertex(Vector3(x1, h10, z0))
+			st.set_color(c01); st.add_vertex(Vector3(x0, h01, z1))
+			st.set_color(c10); st.add_vertex(Vector3(x1, h10, z0))
+			st.set_color(c11); st.add_vertex(Vector3(x1, h11, z1))
+			st.set_color(c01); st.add_vertex(Vector3(x0, h01, z1))
 
 	st.generate_normals()
 	var land := MeshInstance3D.new()
@@ -922,12 +921,11 @@ func _build_foliage() -> void:
 			var pz := cz + randf_range(-2.6, 2.6)
 			if absf(px - road_x(pz)) < 2.6:
 				continue
-			var sc := randf_range(0.75, 1.45)
-			flower_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) + 0.10, pz)))
+			var sc := randf_range(0.55, 0.95)
+			flower_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) + 0.04, pz)))
 			flower_col.append(patch_col.lightened(randf_range(-0.06, 0.08)))
-	var flower_mesh := BoxMesh.new()
-	flower_mesh.size = Vector3(0.16, 0.10, 0.16)
-	_make_multimesh(flower_mesh, flower_xf, flower_col, foliage_mat, false)
+	var flower_mesh := _build_grass_clump_mesh(0.11, 0.14)
+	_make_multimesh(flower_mesh, flower_xf, flower_col, grass_mat, false)
 
 # Layered rolling foothills + distant alpine peak ring merged into 2 crisp draw calls
 func _build_mountains() -> void:
@@ -1052,13 +1050,14 @@ func _add_box(st: SurfaceTool, xf: Transform3D, sz: Vector3, col: Color) -> void
 		Vector3(-hx, -hy, -hz), Vector3(hx, -hy, -hz), Vector3(hx, hy, -hz), Vector3(-hx, hy, -hz),
 		Vector3(-hx, -hy, hz), Vector3(hx, -hy, hz), Vector3(hx, hy, hz), Vector3(-hx, hy, hz),
 	]
+	# Godot front faces are clockwise when viewed from outside.
 	var faces := [
-		[4, 5, 6, 4, 6, 7], # +Z
-		[1, 0, 3, 1, 3, 2], # -Z
-		[5, 1, 2, 5, 2, 6], # +X
-		[0, 4, 7, 0, 7, 3], # -X
-		[7, 6, 2, 7, 2, 3], # +Y
-		[0, 1, 5, 0, 5, 4], # -Y
+		[4, 6, 5, 4, 7, 6], # +Z
+		[1, 3, 0, 1, 2, 3], # -Z
+		[5, 2, 1, 5, 6, 2], # +X
+		[0, 7, 4, 0, 3, 7], # -X
+		[7, 2, 6, 7, 3, 2], # +Y
+		[0, 5, 1, 0, 4, 5], # -Y
 	]
 	st.set_color(col)
 	for f in faces:
@@ -1083,11 +1082,11 @@ func _add_cyl(st: SurfaceTool, xf: Transform3D, r_top: float, r_bot: float, heig
 			st.add_vertex(t0)
 			st.add_vertex(t1)
 			st.add_vertex(xf * Vector3(0, hh, 0))
-			st.add_vertex(t1)
 			st.add_vertex(t0)
+			st.add_vertex(t1)
 		st.add_vertex(xf * Vector3(0, -hh, 0))
-		st.add_vertex(b0)
 		st.add_vertex(b1)
+		st.add_vertex(b0)
 
 func _add_prism_roof(st: SurfaceTool, xf: Transform3D, width: float, height: float, length: float, col: Color) -> void:
 	var hw := width * 0.5
@@ -1100,14 +1099,14 @@ func _add_prism_roof(st: SurfaceTool, xf: Transform3D, width: float, height: flo
 	var br := xf * Vector3(hw, -hh, -hl)
 	var bt := xf * Vector3(0, hh, -hl)
 	st.set_color(col)
-	# gables
-	st.add_vertex(fl); st.add_vertex(fr); st.add_vertex(ft)
-	st.add_vertex(br); st.add_vertex(bl); st.add_vertex(bt)
+	# gables (clockwise from outside)
+	st.add_vertex(fl); st.add_vertex(ft); st.add_vertex(fr)
+	st.add_vertex(br); st.add_vertex(bt); st.add_vertex(bl)
 	# left & right slopes
-	st.add_vertex(bl); st.add_vertex(fl); st.add_vertex(ft)
-	st.add_vertex(bl); st.add_vertex(ft); st.add_vertex(bt)
-	st.add_vertex(fr); st.add_vertex(br); st.add_vertex(bt)
-	st.add_vertex(fr); st.add_vertex(bt); st.add_vertex(ft)
+	st.add_vertex(bl); st.add_vertex(ft); st.add_vertex(fl)
+	st.add_vertex(bl); st.add_vertex(bt); st.add_vertex(ft)
+	st.add_vertex(fr); st.add_vertex(bt); st.add_vertex(br)
+	st.add_vertex(fr); st.add_vertex(ft); st.add_vertex(bt)
 	# underside
-	st.add_vertex(fl); st.add_vertex(bl); st.add_vertex(br)
-	st.add_vertex(fl); st.add_vertex(br); st.add_vertex(fr)
+	st.add_vertex(fl); st.add_vertex(br); st.add_vertex(bl)
+	st.add_vertex(fl); st.add_vertex(fr); st.add_vertex(br)
