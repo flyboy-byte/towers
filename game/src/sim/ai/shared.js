@@ -35,6 +35,9 @@ export function updateMorale(w, a, dt, rider) {
   }
   const rate = target > a.morale ? (a.nearEnemy ? 0.015 : 0.05) : 0.03;
   a.morale += (target - a.morale) * Math.min(1, dt * rate * 3);
+  // Towers: shocks can shake a man, but he does not run while his own company is
+  // still mostly standing. Cowards and shirkers keep their own limits.
+  if (!a.fleeing && (reg.casualty || 0) < 0.25 && tr !== 'coward' && a.behaviour !== 'shirker') a.morale = Math.max(a.morale, fleeAt + 0.03);
   if (!a.fleeing && a.morale < fleeAt && w.phase === 'battle' && !(tr === 'berserk' && a.nearEnemy)) {
     a.fleeing = true;
     w.setTarget(a, null);

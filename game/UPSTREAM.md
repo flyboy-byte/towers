@@ -8,3 +8,4 @@ Fork of [Legiomachia](https://github.com/reki2000/legiomachia) by reki2000, MIT 
 - `src/main.js`: start screen hook; default era `europe-mid`, size `S`.
 - `src/eras/europe.js`, `src/sim/equipment-looks.js`: brighter team surcoats and shields; men-at-arms and squires carry shields.
 - `src/ui/panels.js`: army list starts closed.
+- `src/sim/ai/shared.js`: nobody (bar cowards and shirkers) runs before his company has lost a quarter. Upstream bench numbers differ from here on.
