@@ -159,6 +159,8 @@ var _smear := 0.0
 var _dropped := false
 var _hand := Vector3.ZERO
 var _rider: Node3D
+var _from := PackedFloat32Array()   # how he stood when the blow that killed him came
+var _shield_at := Vector3.ZERO
 
 func alive() -> bool:
 	return state != "dead" and state != "gone"
@@ -171,6 +173,8 @@ func build(t: int, what: String) -> void:
 	nerve = clampf(randfn(0.55 + (0.25 if what == "knight" else 0.0), 0.18), 0.05, 1.0)
 	dress(t, what)
 	_hand = weapon.position
+	if shield_node:
+		_shield_at = shield_node.position
 	_clock = randf() * 10.0
 	walk = randf() * TAU
 	_now = _stance()
@@ -218,6 +222,7 @@ func die(how: String, away: Vector3) -> void:
 	move = ""
 	guard = ""
 	dead_t = 0.0
+	_from = _now.duplicate()
 	side = -1.0 if randf() < 0.5 else 1.0
 	spin = randf_range(-0.9, 0.9)
 	death = how
@@ -527,7 +532,7 @@ func _charge_sound() -> void:
 
 # ---------------------------------------------------------------- dying
 func _die_on(delta: float) -> void:
-	var p := _now.duplicate()
+	var p := _from.duplicate()
 	if stumble > 0.0:
 		# hit, not yet fallen: reels about clutching at it
 		stumble -= delta
@@ -556,7 +561,7 @@ func _die_on(delta: float) -> void:
 	dead_t += delta
 	var keys: Array = DEATHS[death]
 	var last: float = keys[keys.size() - 1][0]
-	_keyed(p, keys, dead_t, last)
+	_keyed(p, keys, minf(dead_t, last), last)
 	p[BROLL] *= side
 	p[BPITCH] += side * spin * 0.05
 	p[LUNGE] = 0.0
@@ -571,7 +576,6 @@ func _die_on(delta: float) -> void:
 		crawl -= delta
 		var go := clampf(crawl / 3.0, 0.0, 1.0)
 		var pull := sin(_clock * 3.0)
-		p = _now.duplicate()
 		p[BPITCH] = 1.54
 		p[BROLL] = pull * 0.12
 		p[DROP] = 0.14
@@ -590,7 +594,7 @@ func _die_on(delta: float) -> void:
 		_drip(delta)
 	if mounted:
 		_horse_down(p, delta)
-		if dead_t > last + 1.0:
+		if dead_t > last + 1.5:
 			settled = true
 		return
 	_apply(p, delta, 16.0)
@@ -670,8 +674,21 @@ func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
 			chain = (n as Node3D).basis * chain
 			n = n.get_parent()
 		var aim := chain.orthonormalized().inverse() * Basis.from_euler(Vector3(q[WP], q[WY], 0))
+		if state == "dead" and stumble <= 0.0:
+			# the wrist goes slack: the weapon falls in line with the arm
+			aim = weapon.basis.orthonormalized().slerp(Basis.from_euler(Vector3(PI / 2, 0, 0)), w * 0.5)
 		weapon.basis = aim
 		weapon.position = _hand + aim.z * q[EXT]
+	if shield_node and alive():
+		# the shield stays square to the front, and only tips to cover the head
+		var held := Basis.IDENTITY
+		var m: Node = shield_node.get_parent()
+		while m != torso and m is Node3D:
+			held = (m as Node3D).basis * held
+			m = m.get_parent()
+		var undo := held.orthonormalized().inverse()
+		shield_node.basis = undo * Basis.from_euler(Vector3(minf(0.0, q[LX] + 1.25), 0, 0))
+		shield_node.position = Vector3(_shield_at.x, _shield_at.y, 0) + undo * Vector3(0, 0, _shield_at.z)
 	if mounted:
 		var gallop := clampf(_gait, 0.0, 2.0) * 0.45
 		var rear := clampf(-q[BPITCH] / 0.5, 0.0, 1.0)
