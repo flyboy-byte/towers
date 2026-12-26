@@ -479,7 +479,6 @@ func _way_round(u: Unit, e: Unit) -> Vector3:
 	return Vector3.ZERO
 
 func _act(u: Unit, delta: float) -> void:
-	u.moving = 0.0
 	if not u.alive():
 		return
 	u.timer -= delta
@@ -528,13 +527,17 @@ func _act(u: Unit, delta: float) -> void:
 				u.face(e.position, delta)
 				var d := u.position.distance_to(e.position)
 				var to := (e.position - u.position).normalized()
-				if d > u.k.reach:
+				if d > u.k.reach + 0.1:
 					go = to * u.k.speed * 0.8
-				elif d < u.k.reach * 0.55 or (u.kind == "pike" and d < 1.3):
-					go = -to * 0.6
-				elif u.cooldown > 0.5:
-					# never stand like a post: circle and shift weight
-					go = to.rotated(Vector3.UP, PI / 2) * sin(clock * 1.3 + u.nerve * 17.0) * 0.35
+				elif u.kind == "pike" or u.mounted:
+					if d < (1.3 if u.kind == "pike" else 0.9):
+						go = -to * 0.6
+				else:
+					# out of reach to breathe, back in to strike, and round him all the while
+					var part: float = u.k.reach * lerpf(0.72, 0.98, clampf(u.cooldown * 1.6, 0.0, 1.0))
+					go = to * clampf((d - part) * 3.0, -1.1, 1.4)
+					if u.kind != "shield":
+						go += to.rotated(Vector3.UP, PI / 2) * sin(clock * 0.9 + u.nerve * 17.0) * 0.55
 				if u.cooldown <= 0.0 and d <= u.k.reach + 0.3:
 					combat.attack(u)
 		"strike":
@@ -582,33 +585,43 @@ func _act(u: Unit, delta: float) -> void:
 	if u.state == "down":
 		vel[u] = Vector3.ZERO
 		return
-	# legs follow the body's real speed, so feet never skate on the spot
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
 	var v: Vector3 = vel[u].move_toward(go, pull * delta)
 	vel[u] = v
 	u.position += v * delta
-	u.moving = v.length() / (2.2 if u.mounted else 1.5)
 	u.position.x = clampf(u.position.x, -HALF - 2, HALF + 2)
 
 func _separate(delta: float) -> void:
 	var give := minf(1.0, delta * 9.0) * 0.5   # shoulder past, don't bounce
-	for i in men.size():
-		var a := men[i]
-		if not a.alive() or a.state == "down":
-			continue
-		for j in range(i + 1, men.size()):
-			var b := men[j]
-			if not b.alive() or b.state == "down":
-				continue
-			var dx := a.position.x - b.position.x
-			var dz := a.position.z - b.position.z
+	var up: Array[Unit] = []
+	for u in men:
+		if u.alive() and u.state != "down":
+			up.append(u)
+	# in order from left to right, a man only needs checking against those just beside him
+	up.sort_custom(func(a: Unit, b: Unit) -> bool: return a.position.x < b.position.x)
+	var at := PackedVector3Array()
+	for u in up:
+		at.append(u.position)
+	for i in up.size():
+		var pa := at[i]
+		var wide := up[i].mounted
+		for j in range(i + 1, up.size()):
+			var pb := at[j]
+			var dx := pa.x - pb.x
+			if dx < -1.7:
+				break
+			var dz := pa.z - pb.z
 			var d2 := dx * dx + dz * dz
-			var room := 1.7 if a.mounted or b.mounted else 0.85
-			if d2 < room * room and d2 > 0.0001:
+			if d2 >= 2.89 or d2 <= 0.0001:
+				continue
+			var room := 1.7 if wide or up[j].mounted else 0.85
+			if d2 < room * room:
 				var d := sqrt(d2)
 				var push := Vector3(dx, 0, dz) / d * (room - d) * give
-				a.position += push
-				b.position -= push
+				pa += push
+				at[j] = pb - push
+		at[i] = pa
+		up[i].position = pa
 
 # ---------------------------------------------------------------- loop
 func _unhandled_input(event: InputEvent) -> void:

@@ -123,7 +123,8 @@ var strike := -1.0
 var swing := 9.0        # seconds since the last blow of his began
 var flinch := 9.0
 var walk := 0.0
-var moving := 0.0
+var moving: float:         # 1 is a walk; the dust and footsteps read this
+	get: return _gait
 var target: Unit = null
 var attackers := 0
 var allies := 0
@@ -153,7 +154,14 @@ var spin := 0.0
 var settled := false
 
 var _now := PackedFloat32Array()
+var _speed := PackedFloat32Array()   # how fast each joint is moving
 var _gait := 0.0
+var _was := Vector3.INF
+var _ahead := 0.0          # ground speed forward and to his left, m/s
+var _aside := 0.0
+var _turn := 0.0
+var step_out := 0.0
+const NONE := {}
 var _clock := 0.0
 var _swung := false
 var _charging := false
@@ -182,11 +190,17 @@ func build(t: int, what: String) -> void:
 	_clock = randf() * 10.0
 	walk = randf() * TAU
 	_now = _stance()
+	_speed.resize(SIZE)
 
 func face(point: Vector3, delta: float, rate := 8.0) -> void:
 	var d := point - position
-	if d.length_squared() > 0.0001:
-		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, delta * rate))
+	if d.length_squared() > 0.0001 and delta > 0.0:
+		var off := wrapf(rotation.y - atan2(d.x, d.z), -PI, PI)
+		var pull := rate * 1.6
+		var c := (_turn + pull * off) * delta
+		var fade := exp(-pull * delta)
+		_turn = clampf((_turn - pull * c) * fade, -9.0, 9.0)
+		rotation.y += (off + c) * fade - off
 
 # ---------------------------------------------------------------- what combat asks for
 func begin(what: String, seconds: float) -> void:
@@ -304,20 +318,26 @@ func _stance() -> PackedFloat32Array:
 
 func _walking(p: PackedFloat32Array) -> void:
 	var limp := 1.0 - 0.5 * clampf(1.0 - hp / (k.hp * 0.5), 0.0, 1.0)
-	var run := clampf(_gait - 1.0, 0.0, 1.0)
-	var stride := clampf(_gait, 0.0, 1.6) * 0.55
+	var run := clampf(_gait - 1.0, 0.0, 1.0) * (1.0 if _ahead > 0.0 else 0.0)
+	var on := smoothstep(0.03, 0.3, _gait)
+	var span := _span() * on
+	var v := maxf(_gait * (2.2 if mounted else 1.5), 0.01)
+	var fore := _ahead / v
 	var shift := 1.0 - clampf(_gait, 0.0, 1.0)
-	p[HIP0] = p[HIP0] * shift - sin(walk) * stride
-	p[HIP1] = p[HIP1] * shift - sin(walk + PI) * stride * limp
-	p[KNEE0] = p[KNEE0] * shift + maxf(0.0, sin(walk - 1.3)) * stride * 1.6 + 0.05
-	p[KNEE1] = p[KNEE1] * shift + maxf(0.0, sin(walk + PI - 1.3)) * stride * 1.6 * limp + 0.05
-	p[LEAN] += run * 0.3
+	var s := sin(walk)
+	p[HIP0] = p[HIP0] * shift - s * span * fore
+	p[HIP1] = p[HIP1] * shift + s * span * fore * limp
+	step_out = s * span * _aside / v * 0.8
+	# the foot is off the ground while its leg swings the way he is going
+	p[KNEE0] = p[KNEE0] * shift + maxf(0.0, cos(walk + 0.5)) * span * (1.5 + run * 0.6) + 0.05
+	p[KNEE1] = p[KNEE1] * shift + maxf(0.0, -cos(walk + 0.5)) * span * (1.5 + run * 0.6) * limp + 0.05
+	p[LEAN] += run * 0.25
 	p[RB] += run * 0.6
 	p[LB] += run * 0.6
-	p[TWIST] += sin(walk) * stride * 0.12
-	p[DROP] += (absf(cos(walk)) - 0.6) * stride * (0.16 if mounted else 0.09)
+	p[TWIST] -= s * span * fore * 0.16
+	p[DROP] += (absf(cos(walk)) - 0.7) * span * (0.16 if mounted else 0.1)
 	if kind in ["sword", "horse", "knight"] and state == "march":
-		p[RX] += sin(walk) * stride * 0.35
+		p[RX] += s * span * 0.35
 
 func _mood(p: PackedFloat32Array) -> void:
 	# spent: bent, blade sagging, heaving for breath
@@ -352,26 +372,40 @@ func _flail(p: PackedFloat32Array) -> void:
 	p[LEAN] += 0.2
 	p[HEADY] += sin(walk * 0.31 + nerve * 8.0) * 0.6
 
-# blend the pose row p toward the keys of a blow or a death
+# Move the pose row p along the keys of a blow or a death, as one curve through
+# them. It rests at the windup and wherever a joint turns back, nowhere else.
 func _keyed(p: PackedFloat32Array, keys: Array, t: float, end: float) -> void:
-	var from_t := 0.0
-	var from := {}
+	var last := keys.size() - 1
 	var i := 0
-	while i < keys.size() and t > keys[i][0]:
-		from_t = keys[i][0]
-		from = keys[i][1]
+	while i <= last and t > keys[i][0]:
 		i += 1
-	var to := {}
-	var to_t := end
-	if i < keys.size():
-		to = keys[i][1]
-		to_t = keys[i][0]
-	var w := clampf((t - from_t) / maxf(to_t - from_t, 0.001), 0.0, 1.0)
-	# the last stretch into contact speeds up and does not slow down
-	w = w * w if i == 1 and keys.size() > 1 and keys[1][0] == 1.0 else w * w * (3.0 - 2.0 * w)
+	var blow: bool = last > 0 and keys[1][0] == 1.0
+	var t1: float = keys[i - 1][0] if i > 0 else 0.0
+	var t2: float = keys[i][0] if i <= last else end
+	var gap := maxf(t2 - t1, 0.001)
+	var x := clampf((t - t1) / gap, 0.0, 1.0)
+	var x2 := x * x
+	var x3 := x2 * x
+	var from: Dictionary = keys[i - 1][1] if i > 0 else NONE
+	var to: Dictionary = keys[i][1] if i <= last else NONE
 	for n in SIZE:
-		if from.has(n) or to.has(n):
-			p[n] = lerpf(from.get(n, p[n]), to.get(n, p[n]), w)
+		if not (from.has(n) or to.has(n)):
+			continue
+		var a: float = from.get(n, p[n])
+		var b: float = to.get(n, p[n])
+		var slope := (b - a) / gap
+		var m1 := 0.0
+		var m2 := 0.0
+		if i > 0 and not (blow and i == 1):
+			var t0: float = keys[i - 2][0] if i > 1 else 0.0
+			m1 = _through((a - (keys[i - 2][1].get(n, p[n]) if i > 1 else p[n])) / maxf(t1 - t0, 0.001), slope)
+		if i <= last and not (blow and i == 0):
+			var t3: float = keys[i + 1][0] if i < last else end
+			m2 = _through(slope, ((keys[i + 1][1].get(n, p[n]) if i < last else p[n]) - b) / maxf(t3 - t2, 0.001))
+		p[n] = (2.0 * x3 - 3.0 * x2 + 1.0) * a + (x3 - 2.0 * x2 + x) * gap * m1 + (3.0 * x2 - 2.0 * x3) * b + (x3 - x2) * gap * m2
+
+static func _through(before: float, after: float) -> float:
+	return 2.0 * before * after / (before + after) if before * after > 0.0 else 0.0
 
 func _attack_pose(p: PackedFloat32Array) -> void:
 	var m: Dictionary = MOVES[move]
@@ -512,6 +546,27 @@ func _flinch_pose(p: PackedFloat32Array) -> void:
 	p[KNEE1] += a * 0.3
 	p[DROP] -= a * 0.06
 
+# how fast the ground passes under him, and which way: pushes and shoves count
+func _ground(delta: float) -> void:
+	var real := (position - _was) / delta if _was != Vector3.INF else Vector3.ZERO
+	_was = position
+	if not alive() or state == "down":
+		real = Vector3.ZERO
+	real.y = 0.0
+	var w := 1.0 - exp(-10.0 * delta)
+	_ahead = lerpf(_ahead, real.dot(basis.z.normalized()), w)
+	_aside = lerpf(_aside, real.dot(basis.x.normalized()), w)
+	var v := sqrt(_ahead * _ahead + _aside * _aside)
+	_gait = v / (2.2 if mounted else 1.5)
+	if mounted:
+		walk += _gait * delta * 3.2 * (1.0 if _ahead > -0.1 else -1.0)
+	elif v > 0.01:
+		# one full cycle covers exactly the ground his legs can span
+		walk += v * delta * TAU / (3.6 * sin(_span()))
+
+func _span() -> float:
+	return 0.5 * sqrt(clampf(_gait, 0.02, 1.9))
+
 func pose(delta: float) -> void:
 	if settled or delta <= 0.0:
 		return
@@ -521,8 +576,7 @@ func pose(delta: float) -> void:
 	if knock.length_squared() > 0.01:
 		position += knock * delta
 		knock *= exp(-7.0 * delta)
-	_gait = lerpf(_gait, moving if alive() else 0.0, 1.0 - exp(-7.0 * delta))
-	walk += _gait * delta * (3.2 if mounted else 4.6)
+	_ground(delta)
 	if state == "dead":
 		_die_on(delta)
 		return
@@ -551,7 +605,7 @@ func pose(delta: float) -> void:
 		p[LX] = -2.5
 		p[RB] = 1.3
 		p[LB] = 1.3
-	var rate := 12.0
+	var rate := 9.0
 	if state == "yield":
 		rate = 2.5 + nerve * 3.0
 	if move != "":
@@ -587,8 +641,8 @@ func _die_on(delta: float) -> void:
 		var s := sin(walk)
 		p[HIP0] = -s * 0.45
 		p[HIP1] = s * 0.45
-		p[KNEE0] = 0.3 + maxf(0.0, sin(walk - 1.3)) * 0.8
-		p[KNEE1] = 0.3 + maxf(0.0, sin(walk + PI - 1.3)) * 0.8
+		p[KNEE0] = 0.3 + maxf(0.0, cos(walk + 0.5)) * 0.8
+		p[KNEE1] = 0.3 + maxf(0.0, -cos(walk + 0.5)) * 0.8
 		p[LEAN] = 0.5 + s * 0.15
 		p[TWIST] = sin(_clock * 3.1) * 0.35
 		p[HEADX] = 0.45
@@ -708,8 +762,14 @@ func drop_weapon() -> Node3D:
 # ---------------------------------------------------------------- onto the joints
 func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
 	var w := 1.0 - exp(-rate * delta)
+	# joints have momentum: they gather speed and slow down, never jump
+	var pull := rate * 2.0
+	var fade := exp(-pull * delta)
 	for n in SIZE:
-		_now[n] = lerpf(_now[n], p[n], w)
+		var off := _now[n] - p[n]
+		var c := (_speed[n] + pull * off) * delta
+		_speed[n] = (_speed[n] - pull * c) * fade
+		_now[n] = p[n] + (off + c) * fade
 	var q := _now
 	torso.rotation = Vector3(q[LEAN], q[TWIST], 0)
 	torso.position.y = seat + sin(_clock * 2.0 + nerve * 7.0) * 0.008
@@ -760,8 +820,8 @@ func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
 			legs[i].rotation = Vector3(-1.15, 0, (i * 2 - 1) * 0.3)
 			knees[i].rotation = Vector3(1.35, 0, 0)
 	else:
-		legs[0].rotation = Vector3(q[HIP0], 0, 0)
-		legs[1].rotation = Vector3(q[HIP1], 0, 0)
+		legs[0].rotation = Vector3(q[HIP0], 0, step_out if alive() else 0.0)
+		legs[1].rotation = Vector3(q[HIP1], 0, -step_out if alive() else 0.0)
 		knees[0].rotation = Vector3(q[KNEE0], 0, 0)
 		knees[1].rotation = Vector3(q[KNEE1], 0, 0)
 	var rock := sin(walk * 2.0 + 0.6) * clampf(_gait - 0.6, 0.0, 1.0) * 0.09 if mounted else 0.0

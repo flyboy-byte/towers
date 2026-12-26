@@ -7,6 +7,7 @@ var pitch := 0.55
 var dist := 30.0
 var focus := Vector3.ZERO
 var want := Vector3.ZERO
+var drift := Vector3.ZERO
 var manual := false
 
 func _ready() -> void:
@@ -39,7 +40,13 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 			pitch = lerpf(pitch, low if clear else 0.75, 1.0 - exp(-delta * (0.8 if clear else 2.5)))
 		else:
 			_wide(men, delta, clock)
-	focus = focus.lerp(want, 1.0 - exp(-delta * (3.5 if close else 1.4)))
+	# the camera has weight: it eases off and eases in
+	var pull := 5.0 if close else 2.4
+	var off := focus - want
+	var step := (drift + off * pull) * delta
+	var fade := exp(-pull * delta)
+	drift = (drift - step * pull) * fade
+	focus = want + (off + step) * fade
 	var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 	position = focus + back * dist
 	position.y = maxf(position.y, World.ground(position.x, position.z) + 0.7)
@@ -72,6 +79,7 @@ func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
 		turn = 1.0 if randf() < 0.5 else -1.0
 		dist = randf_range(5.5, 8.0)
 		focus = star.position
+		drift = Vector3.ZERO
 		low = randf_range(0.2, 0.36)
 		var least := 1e9
 		for i in 16:
@@ -90,6 +98,7 @@ func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
 			pitch = 0.46
 			dist = 19.0
 			focus = _middle(men)
+			drift = Vector3.ZERO
 		shot_left = 5.5 if clock > 9.0 else 9.0 - clock
 
 # how much stands between the lens and what it is looking at
