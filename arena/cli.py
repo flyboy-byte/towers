@@ -14,7 +14,9 @@ def main():
     init = sub.add_parser("init", help="create private single-use match and seat tokens")
     init.add_argument("run", type=Path)
     init.add_argument("--seed", type=int, default=1)
-    init.add_argument("--split", action="store_true", help="six independently authorized squad seats")
+    grouping = init.add_mutually_exclusive_group()
+    grouping.add_argument("--split-team", choices=["red", "blue"], help="three squad seats against one commander")
+    grouping.add_argument("--split", action="store_true", help="six independently authorized squad seats")
     serve = sub.add_parser("serve", help="serve on loopback; connect via SSH tunnel")
     serve.add_argument("run", type=Path)
     serve.add_argument("--epoch-seconds", type=float, default=30)
@@ -40,9 +42,9 @@ def main():
     worker.add_argument("--max-calls", type=int, default=24)
     a = p.parse_args()
     if a.command == "init":
-        seats = make_seats(GridEngine(a.seed), a.split)
+        seats = make_seats(GridEngine(a.seed), a.split, split_team=a.split_team)
         issue(a.run, seats)
-        private_write(a.run / "match.json", json.dumps({"seed": a.seed, "split": a.split}) + "\n")
+        private_write(a.run / "match.json", json.dumps({"seed": a.seed, "split": a.split, "split_team": a.split_team}) + "\n")
         print(f"Created {a.run}; seats: {', '.join(s.name for s in seats)}. Share only assigned token.")
     elif a.command == "serve":
         if not 1 <= a.epoch_seconds <= 3600 or not 1024 <= a.port <= 65535 or not 0 <= a.lobby_seconds <= 3600:

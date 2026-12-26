@@ -24,6 +24,7 @@ class Engine(Protocol):
     def rules(self) -> dict: ...
     def snapshot(self) -> dict: ...
     def observe(self, team: str) -> dict: ...
+    def validate_order(self, order: dict) -> None: ...
     def advance(self, orders: dict[str, dict]) -> None: ...
 
 
@@ -76,6 +77,19 @@ class GridEngine:
                 abs(u["x"] - a["x"]) + abs(u["y"] - a["y"]) <= self.vision for a in own)]
         full["team"] = team
         return full
+
+    def validate_order(self, order):
+        """Validate game-specific fields after the arena checks ownership."""
+        action = order.get("action")
+        if action == "hold" and set(order) == {"unit", "action"}:
+            pass
+        elif action == "move" and set(order) == {"unit", "action", "x", "y"}:
+            x, y = order["x"], order["y"]
+            if (type(x) is not int or type(y) is not int or
+                    not 0 <= x < self.width or not 0 <= y < self.height):
+                raise ValueError("invalid target")
+        else:
+            raise ValueError("invalid order schema")
 
     def advance(self, orders):
         if self.done:

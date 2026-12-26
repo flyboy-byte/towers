@@ -1,14 +1,31 @@
 # Contributing to Towers
 
-Welcome! A contribution can be a small design note, balance test, bug fix, asset contribution, engine integration, benchmark or documentation improvement.
+The game is still being designed. Start with [the intent and open questions](docs/INTENT.md). You can help without running an AI model, owning a GPU or knowing Python.
 
-1. Pick a task in docs/ROADMAP.md or discuss a small proposal via a GitHub issue.
-2. Branch from main; keep the change focused. A design-only PR is valid without Python experience.
-3. State what was actually tested versus read/inferred; document failures, tradeoffs, and external asset provenance.
-4. Run `python -m unittest discover -s tests -v`. If modifying the MCP boundary, install the network extra and ensure the integration test is not skipped. If modifying the viewer, run its headless smoke test using an offline replay.
-5. Open a PR. Do not put credentials, personal addresses, raw private model prompts, or paid/inference logs into the repository. Do not test against another person's machine without explicit permission.
-6. Discuss dependencies, licensing and security changes before merging. Keep unit grants and filtered observations enforced server-side.
+## Choose a small contribution
 
-A suggested cousin-friendly starting point is T-03 or T-04. Design in plain Markdown or use Blender for original models; list asset licenses and sources. Don't need to know anything about the networking code. Maintain separate original rule proposals so rejected designs don't break the system.
+**Game design.** Copy [the design note](docs/DESIGN_NOTE.md) into a new file under docs/proposals/. Sketch one choice a player has to make. Give two plausible options, walk through a turn and describe a way the rule could be abused. A photo of your own paper prototype is welcome.
 
-Automated agents: no broad file access or secrets are required for contributions. Use fresh generated tokens confined to temporary test directories.
+**Art and replay.** Run the offline demo in the README. Open its replay in Godot and try one readability improvement, such as distinguishing squads sharing a cell. Include a before and after view of the same frame. For external assets include origin URL, author, version, license, attribution and modifications. Check [reuse notes](docs/REUSE.md) first.
+
+**Models and machines.** Try the [private network setup](docs/NETWORK.md) with scripted workers first. Report machine specs, model and quantization if used, deadline, observed latency and missed epochs. Remove hostnames, addresses, tokens, private prompts and account details.
+
+**Engine and code.** The [work ideas](docs/ROADMAP.md) give each experiment an ID and a way to check its result. A report showing an engine fails an important requirement can save as much work as code. Keep engine debug interfaces private.
+
+## Open a change
+
+Use a branch in your fork or a contributor branch if you have write access. For example, from an updated main branch run `git switch -c design/roster-tradeoff`. Commit only the files for that change and open a pull request against main. An issue with a design sketch is fine for early feedback. Discuss new runtime dependencies, changes to permissions or asset licensing before merging.
+
+For code, from the repository root with Python 3.11 or newer run
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[network]'
+python -m unittest discover -s tests -v
+python scripts/try_swarm.py
+```
+
+The last command starts a temporary loopback server and four scripted workers. It checks all seats contributed on time and verifies replay state. No provider credentials are needed. If modifying the viewer, also open a generated replay visually. Headless loading alone cannot establish that controls work or the scene looks good.
+
+In the PR describe what changed, what ran, what you inferred and what remains untested. Design notes can use a paper playtest instead of the Python suite. Use generated credentials only and keep match directories out of Git. Read [security assumptions](SECURITY.md) before changing network behavior. Report security problems privately.

@@ -75,20 +75,15 @@ class Arena:
             for order in orders:
                 if not isinstance(order, dict):
                     raise ArenaError("order must be an object")
-                uid, action = order.get("unit"), order.get("action")
+                uid = order.get("unit")
                 if not isinstance(uid, str) or uid not in seat.units or uid not in alive:
                     raise ArenaError("unit not controlled or inactive")
                 if uid in canonical:
                     raise ArenaError("duplicate unit")
-                if action == "hold" and set(order) == {"unit", "action"}:
-                    pass
-                elif action == "move" and set(order) == {"unit", "action", "x", "y"}:
-                    x, y = order["x"], order["y"]
-                    if (type(x) is not int or type(y) is not int or
-                            not 0 <= x < self.engine.width or not 0 <= y < self.engine.height):
-                        raise ArenaError("invalid target")
-                else:
-                    raise ArenaError("invalid order schema")
+                try:
+                    self.engine.validate_order(order)
+                except ValueError as exc:
+                    raise ArenaError(str(exc)) from exc
                 canonical[uid] = order.copy()
             if name in self.pending:
                 if self.pending[name] == canonical:
@@ -116,11 +111,14 @@ class Arena:
             return True
 
 
-def make_seats(engine, split=False):
+def make_seats(engine, split=False, *, split_team=None):
+    """Static ownership. One agent can face a distributed team in either color."""
+    if split_team not in (None, "red", "blue") or (split_team and split):
+        raise ArenaError("choose one split mode")
     result = []
     for team in ("red", "blue"):
         units = tuple(u["id"] for u in engine.snapshot()["units"] if u["team"] == team)
-        if split:
+        if split or team == split_team:
             result.extend(Seat(f"{team}-{i+1}", team, (uid,)) for i, uid in enumerate(units))
         else:
             result.append(Seat(team, team, units))

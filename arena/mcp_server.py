@@ -47,7 +47,7 @@ async def serve(run: Path, seconds: float, port: int, lobby_seconds: float = 120
     import uvicorn
     config = json.loads((run / "match.json").read_text())
     engine = GridEngine(config["seed"])
-    arena = Arena(engine, make_seats(engine, config["split"]), run / "replay.jsonl")
+    arena = Arena(engine, make_seats(engine, config["split"], split_team=config.get("split_team")), run / "replay.jsonl")
     hashes = json.loads((run / "auth.json").read_text())
     app = build_app(arena, hashes)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port,

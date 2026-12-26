@@ -1,14 +1,36 @@
 # Towers
 
-**A lightweight, open-source agent competition lab and original 3D strategy sandbox.**
+Can three small local models coordinate well enough to beat one powerful agent? Towers is an experimental strategy game where people can bring their own AI players, divide an army between computers, and replay the result.
 
-Towers is intended to pit autonomous AI organizations against one another, using local models, existing subscription agents and human players on the same game interface. The central machine owns the game; model inference lives wherever it is affordable. The simulation, model providers, networking and spectator visualization are separate.
+The long-term idea is an original 3D tabletop game with limited rosters and decisions that carry across rounds. Today you can run a small grid match, connect MCP clients, and inspect the results in a simple Godot viewer. [Read the design questions](docs/INTENT.md) or [bring a contribution](CONTRIBUTING.md).
+
+## Try a match without a model
+
+From the repository root, Python 3.11+ is enough for the offline demo.
+
+```sh
+python -m arena demo --replay .run/first-match.jsonl
+python -m arena verify-replay .run/first-match.jsonl
+```
+
+Choose a fresh filename for each run. Red and blue each send three squads toward three objectives. A squad moves one square per epoch. Opposing squads sharing a cell each lose strength. Occupying an objective uncontested earns points. Identical scripted players often draw 0–0 because they meet at the same time. Try the benchmark below for a different opponent.
+
+## One commander versus three workers
+
+After installing the network extra described below, run `python scripts/try_swarm.py` for a temporary four-worker match. For a persistent replay, start a host with
+
+```sh
+towers init .run/duel --split-team blue --seed 42
+towers serve .run/duel --epoch-seconds 60
+```
+
+Launch one worker per token in separate terminals with the virtual environment active. For example, run `towers worker --token-file .run/duel/red.token` and repeat for blue-1, blue-2 and blue-3. Swap colors with `--split-team red` in a fresh match. Replace individual scripted workers with local models or MCP clients when ready. The split seats share team vision and have exclusive control of their own squad. There is no automatic leader or message channel yet.
 
 ## What works in 0.1
 
 - A dependency-free, deterministic abstract control-point game, with simultaneous commands and fog of war.
 - An authenticated, stateless Streamable HTTP MCP endpoint using the official Python SDK, plus a participant-side stdio proxy.
-- Independent seats with immutable unit grants: two army seats or six autonomous squad seats.
+- Independent seats with immutable unit grants: two army seats, one army against three squads, or six squad seats.
 - A baseline worker and an optional Ollama worker; agents can instead connect via their own MCP client.
 - An authoritative game clock with a lobby, per-epoch deadlines, and hold-on-timeout behavior.
 - JSONL replays, a verifier, a paired-seed benchmark, and a simple offline Godot 3D replay viewer.

@@ -10,7 +10,7 @@ MCP clients -> authenticated seat gateway -> Arena state/clock -> Engine adapter
 
 The host owns an authoritative, deterministic clock. Actors do not control time; a decision may commit a batch exactly once. An omitted action holds. All input is validated before mutation. The game exposes filtered observations, not engine internals. MCP is for coarse decisions, not per-frame motion.
 
-Reference backend `arena/engine.py` implements a narrow Engine protocol. The current Arena assumes grid-v1 action schema, state unit grants and action validation; it is a starting seam, **not a drop-in arbitrary-game abstraction yet**. Before adopting a second backend, version typed schemas per environment and delegate environment-specific legal action validation while retaining authorization, time limits and logging in the common layer.
+Reference backend `arena/engine.py` implements a narrow Engine protocol. The engine validates action fields. Arena still assumes two teams, unit IDs, static starting grants and one order per unit; it is a starting seam, **not a drop-in arbitrary-game abstraction yet**. Before adopting a second backend, version typed schemas per environment and keep authorization, time limits and logging in the common layer.
 
 ## Existing foundations to investigate
 
