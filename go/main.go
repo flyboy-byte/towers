@@ -89,6 +89,7 @@ func main() {
 	var b *Battle
 	realtime := false
 	clock := time.NewTicker(time.Second / TickHz)
+	defer clock.Stop()
 	reported := false
 	for {
 		select {
@@ -127,7 +128,11 @@ func main() {
 					}
 				}
 				out.Encode(map[string]any{"event": "ordered", "tick": b.Tick, "units": sent})
-			case c.Cmd == "run" && !realtime:
+			case c.Cmd == "run":
+				if realtime {
+					out.Encode(map[string]any{"event": "error", "error": "run is only valid when realtime is false"})
+					continue
+				}
 				for i := 0; i < min(max(c.Ticks, 0), 3600*TickHz); i++ {
 					b.Step()
 				}

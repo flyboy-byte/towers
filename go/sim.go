@@ -27,8 +27,8 @@ type Kind struct {
 }
 
 var kinds = map[string]*Kind{
-	"knights":   {Name: "knights", Cav: true, HP: 340, Speed: 11.5, Reach: 2.4, DmgLo: 40, DmgHi: 75, Cooldown: 1.3, ChargeBonus: 2.2},
-	"squires":   {Name: "squires", Cav: true, HP: 200, Speed: 12.5, Reach: 1.8, DmgLo: 22, DmgHi: 45, Cooldown: 1.0, ChargeBonus: 1.8},
+	"knights":   {Name: "knights", Cav: true, HP: 340, Speed: 11.5, Reach: 2.6, DmgLo: 26, DmgHi: 48, Cooldown: 1.15, AntiCav: 0.3, ChargeBonus: 2.2},
+	"squires":   {Name: "squires", Cav: true, HP: 200, Speed: 12.5, Reach: 1.8, DmgLo: 22, DmgHi: 45, Cooldown: 1.0, AntiCav: 0.55},
 	"infantry":  {Name: "infantry", HP: 160, Speed: 5.0, Reach: 1.8, DmgLo: 22, DmgHi: 45, Cooldown: 1.0, AntiCav: 0.55},
 	"crossbows": {Name: "crossbows", HP: 95, Speed: 5.2, Reach: 0.8, DmgLo: 12, DmgHi: 26, Cooldown: 0.9, Range: 150, Reload: 3.2},
 	"reserve":   {Name: "reserve", HP: 140, Speed: 5.6, Reach: 0.95, DmgLo: 30, DmgHi: 56, Cooldown: 1.1},
@@ -54,10 +54,10 @@ type Unit struct {
 }
 
 type Man struct {
-	Unit                       int
-	X, Z, HP, Morale, Cooldown float64
-	OffX, OffZ, Nerve, Run     float64
-	Dead, Fleeing              bool
+	Unit                                int
+	X, Z, HP, Morale, Cooldown, LanceCd float64
+	OffX, OffZ, Nerve, Run              float64
+	Dead, Fleeing                       bool
 }
 
 type Battle struct {
@@ -117,6 +117,9 @@ func NewBattle(seed uint64) *Battle {
 
 // Issue queues an order; a runner takes 0.15 to 3.15 seconds to deliver it.
 func (b *Battle) Issue(unit int, do string) uint64 {
+	if unit < 0 || unit >= len(b.Units) {
+		return b.Tick
+	}
 	due := b.Tick + uint64((0.15+3*b.rand())*TickHz)
 	for i := 0; i < len(b.Pending); i++ {
 		if b.Pending[i].Unit == unit { // a newer order overtakes the old one
@@ -275,6 +278,9 @@ func (b *Battle) Step() {
 		}
 		u := b.Units[m.Unit]
 		m.Cooldown -= dt
+		if m.LanceCd > 0 {
+			m.LanceCd -= dt
+		}
 		// nerve: shaken by events, never broken while the company is mostly standing
 		casualty := 1 - float64(u.Alive)/float64(u.Initial)
 		m.Morale += (0.7 - 0.55*casualty - m.Morale) * dt * 0.06
@@ -304,8 +310,10 @@ func (b *Battle) Step() {
 				if foe.K.Cav {
 					dmg *= 1 + u.K.AntiCav
 				}
-				if u.K.ChargeBonus > 0 && u.Order == "charge" {
+				if u.K.ChargeBonus > 0 && u.Order == "charge" && m.LanceCd <= 0 {
+					// Couched lance matches combat.js: once per charge, 20 s cooldown.
 					dmg *= u.K.ChargeBonus
+					m.LanceCd = 20
 					b.shake(j, 0.004)
 				}
 				if b.rand() < 0.35 { // most blows are parried or caught on a shield
@@ -360,6 +368,7 @@ func (b *Battle) Digest() uint64 {
 	f := func(v float64) { put(math.Float64bits(v)) }
 	put(b.Tick)
 	put(b.rng)
+	put(uint64(b.Winner + 1))
 	for i := range b.Men {
 		m := &b.Men[i]
 		f(m.X)
@@ -367,12 +376,19 @@ func (b *Battle) Digest() uint64 {
 		f(m.HP)
 		f(m.Morale)
 		f(m.Cooldown)
+		f(m.LanceCd)
+		if m.Dead {
+			put(2)
+		}
 		if m.Fleeing {
 			put(1)
 		}
 	}
 	for _, u := range b.Units {
 		h.Write([]byte(u.Order))
+		if u.Routing {
+			put(1)
+		}
 	}
 	for _, o := range b.Pending {
 		put(o.Due)
