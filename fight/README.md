@@ -1,11 +1,47 @@
-# Fight trial
+# Fight
 
-A look test: two small warbands, close up, in Godot. Judge it against `game/`. No strategy, no AI generals; only the fighting.
+Two armies placed by whoever wrote them, who can send orders while they fight. Built in Godot to judge the look and feel of the fighting beside `game/`.
 
 ```sh
-fight/run.sh
+fight/run.sh                                        # the two sample armies
+fight/run.sh res://armies/mine.json res://armies/hammer.json
 ```
 
-Mouse drag to orbit, wheel to zoom, WASD to move, **C** story camera, **Space** slow motion, **R** again.
+Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** speed, **Space** pause, **R** again.
 
-Characters and animations: KayKit Adventurers 1.0 by Kay Lousberg, CC0 (`chars/LICENSE-KayKit.txt`), from github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0. Changes at load time: heads shrunk, colours tinted.
+## Write an army
+
+Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." Save it in `fight/armies/`.
+
+```json
+{
+  "commander": "name over your army",
+  "says": "your plan, said aloud",
+  "advance_after": 14,
+  "orders": {},
+  "units": [ {"type": "shield", "group": "centre", "x": 0, "z": 8, "count": 14, "gap": 1.0} ]
+}
+```
+
+At most 120 men a side. `x` runs along the line (-24 to 24, negative is your left), `z` is how far back from the middle (3 to 20). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
+
+| type | what it is |
+|---|---|
+| shield | tower shield, hard to hurt, hits weakly |
+| sword | quick, sometimes carries a buckler |
+| pike | very long reach, poor when crowded |
+| archer | shoots 38 m, fragile |
+| halberd | heavy blows that floor men and beat shields |
+| knight | armoured, very hard to kill, his fall shakes everyone near |
+
+## Command during the battle
+
+Edit your army file while the fight runs. The game re-reads it every second and your men obey:
+
+```json
+"orders": {"knights": "charge", "left": "hold"}
+```
+
+Orders: `advance`, `hold`, `charge`, `fall_back`. Name a `group` from your units, or `all`. A routing man stops listening.
+
+All art is made in code here.
