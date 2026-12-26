@@ -138,8 +138,8 @@ func _setup_environment() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
-	sun.directional_shadow_max_distance = 75.0
-	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_max_distance = 55.0
+	sun.directional_shadow_blend_splits = false
 	add_child(sun)
 
 func _make_vcol_mat(roughness := 0.96, specular := 0.15) -> StandardMaterial3D:
