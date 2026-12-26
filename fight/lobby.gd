@@ -1,61 +1,537 @@
 class_name Lobby
 extends CanvasLayer
-# The start screen, over the two armies drawn up behind it. Plain version; the
-# signals and functions are what fight.gd uses.
+# The medieval start screen, floating around the live drawn-up armies so the
+# middle of the field stays clear. All external/agent text uses plain Label.text.
 
 signal picked(team: int, path: String)
 signal fight
 
+const COPY_LABEL := "Copy AI command"
+const COPIED_LABEL := "Copied"
+const COPY_RESET_SECONDS := 2.0
+
+const INK := Color(0.95, 0.90, 0.78)
+const INK_MUTED := Color(0.79, 0.72, 0.59)
+const INK_QUOTE := Color(0.90, 0.84, 0.71)
+const GOLD := Color(0.84, 0.68, 0.36)
+const GOLD_BRIGHT := Color(0.95, 0.82, 0.52)
+const GOLD_DIM := Color(0.56, 0.44, 0.24, 0.65)
+const UMBER := Color(0.10, 0.08, 0.06, 0.84)
+const UMBER_DEEP := Color(0.07, 0.055, 0.04, 0.94)
+const UMBER_LIGHT := Color(0.18, 0.14, 0.10, 0.90)
+const STATUS_AI := Color(0.45, 0.86, 0.50)
+const STATUS_WAIT := Color(0.92, 0.70, 0.28)
+const STATUS_LOCAL := Color(0.68, 0.62, 0.52)
+
 var _names: Array[Label] = []
+var _quotes: Array[Label] = []
+var _men: Array[Label] = []
+var _status_dots: Array[Panel] = []
+var _status_labels: Array[Label] = []
 var _picks: Array[OptionButton] = []
 var _links: Array[Button] = []
+var _fight_btn: Button
 var _files: Array = []
 var _commands := ["", ""]
+var _ai_flags := [false, false]
+var _copy_tokens := [0, 0]
+var _title_font: Font
+var _body_font: Font
 
 # files: army json paths; chosen: the two in use
 func setup(files: Array, chosen: Array) -> void:
 	_files = files
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	row.offset_top = -210
-	row.offset_bottom = -20
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 60)
-	add_child(row)
-	for team in 2:
-		var col := VBoxContainer.new()
-		col.custom_minimum_size = Vector2(420, 0)
-		row.add_child(col)
-		var label := Label.new()
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(label)
-		_names.append(label)
-		var pick := OptionButton.new()
-		for f: String in files:
-			pick.add_item(f.get_file().get_basename().replace("_", " "))
-		pick.select(files.find(chosen[team]))
-		pick.item_selected.connect(func(i: int) -> void: picked.emit(team, files[i]))
-		col.add_child(pick)
-		_picks.append(pick)
-		var link := Button.new()
-		link.text = "Copy the command that lets an AI lead this side"
-		link.visible = false
-		link.pressed.connect(func() -> void: DisplayServer.clipboard_set(_commands[team]))
-		col.add_child(link)
-		_links.append(link)
-		if team == 0:
-			var go := Button.new()
-			go.text = "  FIGHT  "
-			go.add_theme_font_size_override("font_size", 40)
-			go.pressed.connect(func() -> void: fight.emit())
-			row.add_child(go)
+	_init_fonts()
+
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	_build_title(root)
+	_build_side_panel(root, 0, files, chosen)
+	_build_side_panel(root, 1, files, chosen)
+	_build_fight_button(root)
 
 # info: {"name", "says", "men", "ai"}; ai is true once an agent has sent its plan
 func show_side(team: int, info: Dictionary) -> void:
-	_names[team].text = "%s%s, %d men\n\"%s\"" % ["AI: " if info.ai else "", info.name, info.men, info.says]
+	if team < 0 or team >= 2 or team >= _names.size():
+		return
+	var commander := str(info.get("name", "Unnamed"))
+	var says := str(info.get("says", ""))
+	var count := int(info.get("men", 0))
+	var is_ai := bool(info.get("ai", false))
+	_names[team].text = commander
+	_men[team].text = "%d %s" % [count, "man" if count == 1 else "men"]
+	if says != "":
+		_quotes[team].text = "“%s”" % says
+	else:
+		_quotes[team].text = ""
+	_ai_flags[team] = is_ai
+	_refresh_status(team)
 
 # the shell command that connects an agent to each side; empty when there is no war room
 func set_links(red: String, blue: String) -> void:
 	_commands = [red, blue]
 	for team in 2:
-		_links[team].visible = _commands[team] != ""
+		if team < _links.size():
+			_links[team].visible = _commands[team] != ""
+			_refresh_status(team)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+			var focus := get_viewport().gui_get_focus_owner()
+			if focus is LineEdit or focus is TextEdit:
+				return
+			if focus is OptionButton and focus.get_popup().visible:
+				return
+			if focus is BaseButton and focus != _fight_btn:
+				return
+			fight.emit()
+			get_viewport().set_input_as_handled()
+
+func _init_fonts() -> void:
+	var serif := SystemFont.new()
+	serif.font_names = PackedStringArray([
+		"Cinzel", "EB Garamond", "Palatino", "Georgia",
+		"Liberation Serif", "DejaVu Serif", "serif",
+	])
+	serif.font_weight = 700
+	serif.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	_title_font = serif
+
+	var sans := SystemFont.new()
+	sans.font_names = PackedStringArray([
+		"Inter", "Liberation Sans", "Noto Sans", "DejaVu Sans", "sans-serif",
+	])
+	sans.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	_body_font = sans
+
+func _build_title(parent: Control) -> void:
+	var holder := PanelContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	holder.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	holder.offset_top = 18
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_theme_stylebox_override("panel", _title_plate_style())
+	parent.add_child(holder)
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 3)
+	holder.add_child(vbox)
+
+	var top_rule := _rule(GOLD_BRIGHT, 2, 180)
+	vbox.add_child(top_rule)
+
+	var title := Label.new()
+	title.text = "T O W E R S"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_font_override("font", _title_font)
+	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_color_override("font_color", GOLD_BRIGHT)
+	title.add_theme_color_override("font_outline_color", Color(0.05, 0.035, 0.02, 0.92))
+	title.add_theme_constant_override("outline_size", 6)
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.55))
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 2)
+	vbox.add_child(title)
+
+	var bot_rule := _rule(GOLD_DIM, 1, 120)
+	vbox.add_child(bot_rule)
+
+func _build_side_panel(parent: Control, team: int, files: Array, chosen: Array) -> void:
+	var team_col: Color = Unit.TEAM[team]
+	var accent: Color = team_col.lightened(0.18)
+	var is_left := team == 0
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(360, 224)
+	card.offset_bottom = -22
+	if is_left:
+		card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		card.grow_horizontal = Control.GROW_DIRECTION_END
+		card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		card.offset_left = 24
+	else:
+		card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		card.offset_right = -24
+	card.add_theme_stylebox_override("panel", _card_style(accent, is_left))
+	parent.add_child(card)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	card.add_child(col)
+
+	# Heraldic top bar in the army's real tunic color
+	var bar := ColorRect.new()
+	bar.color = accent
+	bar.custom_minimum_size = Vector2(0, 5)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(bar)
+
+	# Side eyebrow + men count badge
+	var meta_row := HBoxContainer.new()
+	meta_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meta_row.add_theme_constant_override("separation", 8)
+	col.add_child(meta_row)
+
+	var side_lbl := Label.new()
+	side_lbl.text = "RED HOST" if is_left else "BLUE HOST"
+	side_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side_lbl.add_theme_font_override("font", _body_font)
+	side_lbl.add_theme_font_size_override("font_size", 11)
+	side_lbl.add_theme_color_override("font_color", team_col.lightened(0.55))
+	meta_row.add_child(side_lbl)
+
+	var men_badge := PanelContainer.new()
+	men_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	men_badge.add_theme_stylebox_override("panel", _badge_style(team_col))
+	meta_row.add_child(men_badge)
+
+	var men_lbl := Label.new()
+	men_lbl.text = "0 men"
+	men_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	men_lbl.add_theme_font_override("font", _body_font)
+	men_lbl.add_theme_font_size_override("font_size", 12)
+	men_lbl.add_theme_color_override("font_color", INK)
+	men_badge.add_child(men_lbl)
+	_men.append(men_lbl)
+
+	# Commander name
+	var name_lbl := Label.new()
+	name_lbl.text = ""
+	name_lbl.clip_text = true
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_lbl.add_theme_font_override("font", _title_font)
+	name_lbl.add_theme_font_size_override("font_size", 24)
+	name_lbl.add_theme_color_override("font_color", INK)
+	name_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	name_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	col.add_child(name_lbl)
+	_names.append(name_lbl)
+
+	# Plan quote (plain wrapped Label, never BBCode)
+	var quote_lbl := Label.new()
+	quote_lbl.text = ""
+	quote_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quote_lbl.custom_minimum_size = Vector2(316, 40)
+	quote_lbl.max_lines_visible = 3
+	quote_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	quote_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quote_lbl.add_theme_font_override("font", _body_font)
+	quote_lbl.add_theme_font_size_override("font_size", 14)
+	quote_lbl.add_theme_color_override("font_color", INK_QUOTE)
+	quote_lbl.visible = true
+	col.add_child(quote_lbl)
+	_quotes.append(quote_lbl)
+
+	# Brass hairline divider
+	var div := ColorRect.new()
+	div.color = GOLD_DIM
+	div.custom_minimum_size = Vector2(0, 1)
+	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(div)
+
+	# Army selector row
+	var pick := OptionButton.new()
+	pick.custom_minimum_size = Vector2(0, 34)
+	pick.add_theme_font_override("font", _body_font)
+	pick.add_theme_font_size_override("font_size", 14)
+	for f: String in files:
+		pick.add_item(f.get_file().get_basename().replace("_", " ").capitalize())
+	if team < chosen.size():
+		var idx := files.find(chosen[team])
+		if idx >= 0:
+			pick.select(idx)
+	pick.item_selected.connect(func(i: int) -> void:
+		if i >= 0 and i < _files.size():
+			picked.emit(team, _files[i]))
+	_style_option_button(pick, accent)
+	col.add_child(pick)
+	_picks.append(pick)
+
+	# Status + Copy AI command row
+	var foot_row := HBoxContainer.new()
+	foot_row.add_theme_constant_override("separation", 10)
+	foot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(foot_row)
+
+	var status_row := HBoxContainer.new()
+	status_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_row.add_theme_constant_override("separation", 7)
+	status_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	foot_row.add_child(status_row)
+
+	var dot := Panel.new()
+	dot.custom_minimum_size = Vector2(9, 9)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.add_theme_stylebox_override("panel", _dot_style(STATUS_LOCAL))
+	status_row.add_child(dot)
+	_status_dots.append(dot)
+
+	var status_lbl := Label.new()
+	status_lbl.text = "Ready"
+	status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_lbl.add_theme_font_override("font", _body_font)
+	status_lbl.add_theme_font_size_override("font_size", 13)
+	status_lbl.add_theme_color_override("font_color", INK_MUTED)
+	status_row.add_child(status_lbl)
+	_status_labels.append(status_lbl)
+
+	var link := Button.new()
+	link.text = COPY_LABEL
+	link.tooltip_text = "Copy the shell command that connects an AI commander to this side"
+	link.custom_minimum_size = Vector2(138, 30)
+	link.visible = false
+	link.add_theme_font_override("font", _body_font)
+	link.add_theme_font_size_override("font_size", 12)
+	_style_copy_button(link, false)
+	link.pressed.connect(func() -> void: _on_copy_pressed(team, link))
+	foot_row.add_child(link)
+	_links.append(link)
+
+func _build_fight_button(parent: Control) -> void:
+	var wrap := VBoxContainer.new()
+	wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	wrap.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	wrap.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	wrap.offset_bottom = -22
+	wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_theme_constant_override("separation", 5)
+	parent.add_child(wrap)
+
+	_fight_btn = Button.new()
+	_fight_btn.text = "FIGHT"
+	_fight_btn.custom_minimum_size = Vector2(236, 60)
+	_fight_btn.add_theme_font_override("font", _title_font)
+	_fight_btn.add_theme_font_size_override("font_size", 32)
+	_style_fight_button(_fight_btn)
+	_fight_btn.pressed.connect(func() -> void: fight.emit())
+	wrap.add_child(_fight_btn)
+
+	var hint := Label.new()
+	hint.text = "Press Enter to begin"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_theme_font_override("font", _body_font)
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color(0.95, 0.90, 0.78, 0.80))
+	hint.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.03, 0.9))
+	hint.add_theme_constant_override("outline_size", 4)
+	wrap.add_child(hint)
+
+func _on_copy_pressed(team: int, link: Button) -> void:
+	DisplayServer.clipboard_set(_commands[team])
+	_copy_tokens[team] += 1
+	var token: int = _copy_tokens[team]
+	link.text = COPIED_LABEL
+	_style_copy_button(link, true)
+	if is_inside_tree():
+		get_tree().create_timer(COPY_RESET_SECONDS).timeout.connect(func() -> void:
+			if is_instance_valid(link) and _copy_tokens[team] == token:
+				link.text = COPY_LABEL
+				_style_copy_button(link, false))
+
+func _refresh_status(team: int) -> void:
+	if team >= _status_labels.size():
+		return
+	var lbl := _status_labels[team]
+	var dot := _status_dots[team]
+	if _ai_flags[team]:
+		lbl.text = "AI is commanding"
+		lbl.add_theme_color_override("font_color", STATUS_AI.lightened(0.25))
+		dot.add_theme_stylebox_override("panel", _dot_style(STATUS_AI))
+	elif _commands[team] != "":
+		lbl.text = "Waiting for an AI"
+		lbl.add_theme_color_override("font_color", STATUS_WAIT.lightened(0.2))
+		dot.add_theme_stylebox_override("panel", _dot_style(STATUS_WAIT))
+	else:
+		lbl.text = "Ready"
+		lbl.add_theme_color_override("font_color", INK_MUTED)
+		dot.add_theme_stylebox_override("panel", _dot_style(STATUS_LOCAL))
+
+func _rule(color: Color, height: int, width: int) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = color
+	r.custom_minimum_size = Vector2(width, height)
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+func _title_plate_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.09, 0.07, 0.05, 0.72)
+	s.border_color = GOLD_DIM
+	s.border_width_left = 1
+	s.border_width_right = 1
+	s.border_width_top = 1
+	s.border_width_bottom = 1
+	s.set_corner_radius_all(4)
+	s.content_margin_left = 34
+	s.content_margin_right = 34
+	s.content_margin_top = 10
+	s.content_margin_bottom = 10
+	s.shadow_color = Color(0, 0, 0, 0.34)
+	s.shadow_size = 6
+	s.shadow_offset = Vector2(0, 2)
+	return s
+
+func _card_style(accent: Color, is_left: bool) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = UMBER
+	s.border_color = GOLD_DIM.lerp(accent, 0.25)
+	s.border_width_top = 1
+	s.border_width_bottom = 1
+	s.border_width_left = 3 if is_left else 1
+	s.border_width_right = 1 if is_left else 3
+	s.set_corner_radius_all(5)
+	s.content_margin_left = 16
+	s.content_margin_right = 16
+	s.content_margin_top = 12
+	s.content_margin_bottom = 12
+	s.shadow_color = Color(0, 0, 0, 0.38)
+	s.shadow_size = 7
+	s.shadow_offset = Vector2(0, 3)
+	return s
+
+func _badge_style(team_col: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = team_col.darkened(0.45)
+	s.bg_color.a = 0.85
+	s.border_color = GOLD_DIM
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(10)
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 2
+	s.content_margin_bottom = 2
+	return s
+
+func _dot_style(color: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(5)
+	return s
+
+func _style_option_button(pick: OptionButton, accent: Color) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = UMBER_LIGHT
+	normal.border_color = GOLD_DIM
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(4)
+	normal.content_margin_left = 10
+	normal.content_margin_right = 10
+	normal.content_margin_top = 6
+	normal.content_margin_bottom = 6
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.24, 0.19, 0.13, 0.96)
+	hover.border_color = GOLD.lerp(accent, 0.25)
+
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = UMBER_DEEP
+	pressed.border_color = GOLD_BRIGHT
+
+	pick.add_theme_stylebox_override("normal", normal)
+	pick.add_theme_stylebox_override("hover", hover)
+	pick.add_theme_stylebox_override("pressed", pressed)
+	pick.add_theme_stylebox_override("focus", hover)
+	pick.add_theme_color_override("font_color", INK)
+	pick.add_theme_color_override("font_hover_color", GOLD_BRIGHT)
+	pick.add_theme_color_override("font_pressed_color", GOLD_BRIGHT)
+	pick.add_theme_color_override("font_focus_color", INK)
+
+	var popup := pick.get_popup()
+	var p_bg := StyleBoxFlat.new()
+	p_bg.bg_color = UMBER_DEEP
+	p_bg.border_color = GOLD_DIM
+	p_bg.set_border_width_all(1)
+	p_bg.set_corner_radius_all(4)
+	p_bg.content_margin_left = 4
+	p_bg.content_margin_right = 4
+	p_bg.content_margin_top = 4
+	p_bg.content_margin_bottom = 4
+
+	var p_hov := StyleBoxFlat.new()
+	p_hov.bg_color = Color(0.28, 0.21, 0.13, 0.95)
+	p_hov.set_corner_radius_all(3)
+
+	popup.add_theme_stylebox_override("panel", p_bg)
+	popup.add_theme_stylebox_override("hover", p_hov)
+	popup.add_theme_color_override("font_color", INK)
+	popup.add_theme_color_override("font_hover_color", GOLD_BRIGHT)
+	popup.add_theme_font_override("font", _body_font)
+	popup.add_theme_font_size_override("font_size", 14)
+
+func _style_copy_button(btn: Button, copied: bool) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.16, 0.26, 0.16, 0.92) if copied else Color(0.17, 0.13, 0.09, 0.92)
+	normal.border_color = STATUS_AI if copied else GOLD_DIM
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(4)
+	normal.content_margin_left = 10
+	normal.content_margin_right = 10
+	normal.content_margin_top = 5
+	normal.content_margin_bottom = 5
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.19, 0.31, 0.19, 0.96) if copied else Color(0.25, 0.19, 0.13, 0.96)
+	hover.border_color = STATUS_AI.lightened(0.2) if copied else GOLD
+
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = UMBER_DEEP
+	pressed.border_color = GOLD_BRIGHT
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_stylebox_override("focus", hover)
+	btn.add_theme_color_override("font_color", STATUS_AI.lightened(0.35) if copied else GOLD_BRIGHT)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE if copied else GOLD_BRIGHT)
+	btn.add_theme_color_override("font_pressed_color", INK)
+
+func _style_fight_button(btn: Button) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.36, 0.11, 0.09, 0.94)
+	normal.border_color = GOLD
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(5)
+	normal.shadow_color = Color(0, 0, 0, 0.40)
+	normal.shadow_size = 7
+	normal.shadow_offset = Vector2(0, 3)
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.48, 0.15, 0.11, 0.97)
+	hover.border_color = GOLD_BRIGHT
+	hover.shadow_color = Color(0.84, 0.68, 0.36, 0.28)
+	hover.shadow_size = 10
+
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.26, 0.08, 0.06, 0.98)
+	pressed.border_color = GOLD_BRIGHT
+	pressed.shadow_size = 6
+	pressed.shadow_offset = Vector2(0, 2)
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_stylebox_override("focus", hover)
+	btn.add_theme_color_override("font_color", GOLD_BRIGHT)
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.94, 0.76))
+	btn.add_theme_color_override("font_pressed_color", INK)
+	btn.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.03, 0.9))
+	btn.add_theme_constant_override("outline_size", 4)
