@@ -4,7 +4,7 @@
   "expects": "Their opener runs out of breath and our counter-stroke sweeps the field.",
   "rules": [
     { "who": "all", "do": "hold", "say": "Steady the ranks. Let them spend their fury first." },
-    { "when": { "enemy_within": 35 }, "who": "infantry", "do": "charge", "say": "Catch them and hold them fast!" },
+    { "when": { "enemy_within": 45 }, "who": "infantry", "do": "charge", "say": "Catch them and hold them fast!" },
     { "when": { "time": 26 }, "who": "knights", "do": "charge", "target": "horse", "say": "Knights, break their tired riders!" },
     { "when": { "time": 30 }, "who": "squires", "do": "charge", "target": "archers", "say": "Squires, roll over their back line." },
     { "when": { "losses": 0.2 }, "who": "reserve", "do": "charge", "say": "Shieldwall, reinforce the centre." },

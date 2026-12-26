@@ -4,10 +4,10 @@
   "expects": "They arrive tired and ragged against a fresh shieldwall and unbroken horse.",
   "rules": [
     { "who": "all", "do": "hold", "say": "Hold your ground. Every pace they march costs them blood." },
-    { "when": { "enemy_within": 30 }, "who": "infantry", "do": "charge", "say": "Now meet them, steel to steel." },
-    { "when": { "enemy_within": 32 }, "who": "crossbows", "do": "fall_back", "say": "Bolts, step back behind the line." },
-    { "when": { "time": 35, "enemy_within": 75 }, "who": "horse", "do": "charge", "say": "They are committed. Ride them down carefully." },
-    { "when": { "losses": 0.28 }, "who": "reserve", "do": "charge", "say": "Shieldwall, plug the gap." },
+    { "when": { "enemy_within": 45 }, "who": "infantry", "do": "charge", "say": "Now meet them, steel to steel." },
+    { "when": { "enemy_within": 95 }, "who": "horse", "do": "charge", "say": "They are committed. Ride them down carefully." },
+    { "when": { "time": 42 }, "who": "squires", "do": "charge", "target": "archers", "say": "They will not come—squires, force their hand." },
+    { "when": { "losses": 0.25 }, "who": "reserve", "do": "charge", "say": "Shieldwall, plug the gap." },
     { "when": { "enemy_wavering": true }, "who": "all", "do": "charge", "say": "Their nerve fails. Press home!" }
   ]
 }
