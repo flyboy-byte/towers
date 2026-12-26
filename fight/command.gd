@@ -3,11 +3,11 @@ extends Node
 # Generals and their men: rules agreed before the battle, orders sent by runner
 # during it, and what each general can see. team 0 is red, 1 is blue.
 
-const DO := ["advance", "hold", "charge", "fall_back"]
+const DO := ["advance", "hold", "charge", "fall_back", "move"]
 
 var game                    # fight.gd
 var rules := [[], []]
-var runners: Array = []     # [arrives, team, who, do, target]
+var runners: Array = []     # [arrives, team, who, do, target, spot]
 var heard := [[], []]       # recent news each side's general has had
 var wing := {}              # man -> "left", "centre" or "right", as his own general sees it
 
@@ -32,7 +32,7 @@ func learn(team: int, raw: Variant) -> void:
 	for r in raw.slice(0, 24):
 		if typeof(r) == TYPE_DICTIONARY and r.get("do") in DO:
 			var when = r.get("when", {})
-			rules[team].append({"who": _list(r.get("who", "all")), "do": r.do, "target": str(r.get("target", "")), "say": str(r.get("say", "")).left(160), "when": when if typeof(when) == TYPE_DICTIONARY else {}, "done": false})
+			rules[team].append({"who": _list(r.get("who", "all")), "do": r.do, "target": str(r.get("target", "")), "say": str(r.get("say", "")).left(160), "spot": spot_of(r), "when": when if typeof(when) == TYPE_DICTIONARY else {}, "done": false})
 
 static func _list(who: Variant) -> Array:
 	return who if typeof(who) == TYPE_ARRAY else [str(who)]
@@ -40,10 +40,14 @@ static func _list(who: Variant) -> Array:
 func listens(u: Unit, who: Array) -> bool:
 	return "all" in who or u.group in who or u.kind in who or wing.get(u, "") in who
 
-func send(team: int, who: Array, what: String, target: String, words: String) -> void:
+# where a "move" goes: x is to the general's right, y is past the middle of the field
+static func spot_of(r: Dictionary) -> Vector2:
+	return Vector2(clampf(float(r.get("side", 0.0)), -32.0, 32.0), clampf(float(r.get("ahead", -8.0)), -28.0, 28.0))
+
+func send(team: int, who: Array, what: String, target: String, words: String, spot := Vector2.ZERO) -> void:
 	if what not in DO:
 		return
-	runners.append([game.clock + randf_range(0.7, 2.0), team, who, what, target])
+	runners.append([game.clock + randf_range(0.7, 2.0), team, who, what, target, spot])
 	if words.strip_edges() != "":
 		game.hud.say(team, game.armies[team].name, words.left(160), "order")
 
@@ -57,15 +61,29 @@ func tick() -> void:
 		if game.clock < r[0]:
 			continue
 		runners.remove_at(i)
+		var told: Array[Unit] = []
+		var middle := Vector3.ZERO
 		for u: Unit in game.men:
-			if u.team == r[1] and listens(u, r[2]):
+			if u.team == r[1] and u.alive() and listens(u, r[2]):
 				u.order = r[3]
 				u.hunt = r[4]
+				told.append(u)
+				middle += u.position
+		if r[3] == "move" and told:
+			# the whole body shifts, each man keeping his place in it
+			middle /= told.size()
+			var by := Vector3(across(r[1], r[5].x) - middle.x, 0, ahead(r[1], r[5].y) - middle.z)
+			for u in told:
+				u.goal = u.position + by
+				u.goal.x = clampf(u.goal.x, -34.0, 34.0)
+				u.goal.z = clampf(u.goal.z, -28.0, 28.0)
 	for team in 2:
 		for rule in rules[team]:
 			if not rule.done and _now(team, rule):
 				rule.done = true
-				send(team, rule.who, rule.do, rule.target, rule.say)
+				send(team, rule.who, rule.do, rule.target, rule.say, rule.spot)
+				if game.battle_time() > 1.0:
+					news(team, "your rule acts: %s %s" % [", ".join(rule.who), rule.do])
 
 func _now(team: int, rule: Dictionary) -> bool:
 	var when: Dictionary = rule.when
@@ -114,7 +132,11 @@ func report(team: int) -> Dictionary:
 	for s in seen.values():
 		enemy.append({"kind": s.kind, "wing": s.wing, "men": s.men, "ahead": roundi(s.ahead / s.men), "side": roundi(s.side / s.men),
 			"mood": "running" if s.running > s.men * 0.6 else ("wavering" if s.running > s.men * 0.25 else "fighting on")})
-	return {"time": int(game.battle_time()), "own": own, "enemy": enemy, "news": heard[team]}
+	var coming := []
+	for r in runners:
+		if r[1] == team:
+			coming.append("%s: %s" % [", ".join(r[2]), r[3]])
+	return {"time": int(game.battle_time()), "on_the_way": coming, "own": own, "enemy": enemy, "news": heard[team]}
 
 func _company(team: int, c: Dictionary) -> Dictionary:
 	var up := 0

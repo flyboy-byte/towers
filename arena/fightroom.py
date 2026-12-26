@@ -32,13 +32,16 @@ army: list of {{"type", "group", "x", "z", "count", "gap"}}. x runs along your l
 to 30 (your right); z is how far back from the middle of the field, 3 (close) to 28. gap is metres between
 men, 0.9 to 6 (about 1.05 for a closed wall). group is a short lower-case name you invent and later order by.
 rules: what your men do without asking you, each {{"who", "do", "target"?, "when"?, "say"?}}.
-do: hold, advance, charge, fall_back. target (charge only): one of the enemy types.
+do: hold, advance, charge, fall_back, move. target (charge only): one of the enemy types.
+move needs side (-32 to 32) and ahead (-28 to 28): the group walks there in formation, then holds.
 when: time (seconds), enemy_within (metres), enemy_wavering (true), losses (0 to 1, of your whole army). No when = at the start.
 Give every group a rule, or it advances by itself at once.
 
 FIGHT: soldiers act sensibly by themselves: they answer an enemy who reaches them, tire, take fright, run,
 or make a last stand. Orders travel by runner and take a second or two. Closed walls protect; open ones die.
 Reports give `ahead` (metres past the middle of the field, negative is your own half) and `side` (your right is positive).
+Wings and sides, the enemy's too, are always as you see them. News uses the names each general gave their groups.
+`on_the_way` lists orders whose runner has not arrived; until then `order` shows the old one.
 
 PARLEY (generals only): parley(kind, message). talk changes nothing. ask_quarter: let my men walk away and the
 field is yours. demand_surrender: lay down your arms. offer_truce: both go home, nobody wins. accept / refuse
@@ -99,10 +102,20 @@ class FightRoom(Room):
 
     def _limits(self, wing, side=None):
         most, gap, who = super()._limits(wing)
-        return most, gap, who if wing or side is None else sorted(self._names(side))
+        return most, gap, who if wing or side is None else [*sorted(self._names(side)), "and any group you name in your plan"]
 
     def _rule(self, side, raw, names=None):
-        return base_rule(raw, who_names=names or self._names(side), targets=KINDS)
+        if not isinstance(raw, dict):
+            raise ValueError("a rule is an object")
+        spot = {k: raw[k] for k in ("side", "ahead") if raw.get(k) is not None}
+        out = base_rule({k: v for k, v in raw.items() if k not in ("side", "ahead")},
+                        who_names=names or self._names(side), targets=KINDS, do_names=DO | {"move"})
+        if (out["do"] == "move") != (len(spot) == 2) or (spot and out["do"] != "move"):
+            raise ValueError("move needs both side and ahead; nothing else takes them")
+        for key, most in (("side", 32), ("ahead", 28)):
+            if key in spot and not (_finite_num(spot[key]) and abs(spot[key]) <= most):
+                raise ValueError(f"{key} must be a number from -{most} to {most}")
+        return {**out, **spot}
 
     def _covered(self, side, who):
         wings = set()
@@ -161,7 +174,7 @@ class FightRoom(Room):
         return {
             "seat": seat, "side": side, "role": "general" if wing is None else "captain", "wing": wing,
             "how": HOW, "types": KINDS, "most_of_type": MUSTER, "men_max": MEN_MAX,
-            "limits": {"orders_max": most, "order_gap_seconds": gap, "allowed_who": who, "do": sorted(DO)},
+            "limits": {"orders_max": most, "order_gap_seconds": gap, "allowed_who": who, "do": sorted(DO | {"move"})},
             "example": {
                 "general": "Lady Ysolde", "says": "Shields first. Let them break on the pikes.",
                 "expects": "Their foot tires on the wall while the archers thin them.",

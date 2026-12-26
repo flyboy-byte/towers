@@ -15,7 +15,6 @@ var combat: Combat
 var clock := 0.0
 var fighting := false
 var speed := 1.0
-var labels: Array[Label3D] = []
 var hud: Hud
 var lobby: Lobby
 var command: Command
@@ -73,7 +72,6 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	armies = [{}, {}]
-	labels = [null, null]
 	for team in 2:
 		_deploy(team, _load_army(files[team]))
 		armies[team].path = files[team]
@@ -154,7 +152,7 @@ func _answer(orders: Dictionary, parley: Array) -> void:
 		if not led[team]:
 			continue
 		for o in orders.get(War.SIDE[team], []):
-			command.send(team, Command._list(o.who), str(o.do), str(o.get("target", "")), str(o.say))
+			command.send(team, Command._list(o.who), str(o.do), str(o.get("target", "")), str(o.say), Command.spot_of(o))
 			print("ORDER t=%d %s: %s %s \"%s\"" % [battle_time(), armies[team].name, o.who, o.do, o.say])
 	for p in parley:
 		var team := War.SIDE.find(p.side)
@@ -175,6 +173,27 @@ func standing(team: int) -> int:
 		if u.team == team and u.alive() and u.state != "flee":
 			n += 1
 	return n
+
+# why the losing side lost, in a line or two
+func _causes(lost: int) -> Array:
+	var out := []
+	if first_break.has(lost):
+		out.append("%s's %s gave way first, at %d seconds." % [armies[lost].name, first_break[lost][0], first_break[lost][1]])
+	var kills := {}
+	for key: String in combat.tally:
+		if key.begins_with(str(1 - lost)):
+			var kind := key.get_slice(" ", 1)
+			kills[kind] = kills.get(kind, 0) + combat.tally[key][1]
+	var best := ""
+	for kind: String in kills:
+		if best == "" or kills[kind] > kills[best]:
+			best = kind
+	if best and kills[best] > 0:
+		out.append("%s's deadliest: %s, %d killed." % [armies[1 - lost].name, PLURAL[best], kills[best]])
+	return out
+
+const PLURAL := {"shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights"}
+var first_break := {}       # team -> [company, seconds]
 
 # how: "field" (nobody left to fight), "surrender", "quarter" (let go) or "truce"
 func _finish(won: int, how: String) -> void:
@@ -206,15 +225,18 @@ func _finish(won: int, how: String) -> void:
 	var lost: String = armies[1 - maxi(won, 0)].name
 	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home"}[how]
 	var cost := "%d dead under %s, %d under %s" % [dead[0], armies[0].name, dead[1], armies[1].name]
-	hud.verdict(title, why + "\n" + cost)
-	hud.hint("R: again")
-	if won >= 0 and labels[won]:
-		labels[won].text = title
+	var causes := _causes(1 - won) if won >= 0 else []
+	var told := [why + ". " + cost + "."] + causes
+	for team in 2:
+		if armies[team].expects:
+			told.append("%s expected: “%s”" % [armies[team].name, armies[team].expects])
+	hud.verdict(title, "\n".join(told))
+	hud.hint("")
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
 	if quick:
 		print("TALLY ", combat.tally)
 	for team in 2:
-		command.news(team, "VERDICT: %s. %s. %s." % [title, why, cost])
+		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
 	if war:
 		await get_tree().create_timer(0.3).timeout
 		war.report(command.report(0), command.report(1))
@@ -247,8 +269,6 @@ func _dismiss(team: int) -> void:
 	for key in companies.keys():
 		if companies[key].team == team:
 			companies.erase(key)
-	if labels[team]:
-		labels[team].queue_free()
 	command.clear(team)
 
 func _deploy(team: int, army: Dictionary) -> void:
@@ -284,19 +304,8 @@ func _deploy(team: int, army: Dictionary) -> void:
 			companies[key].men.append(u)
 			command.wing[u] = Command.wing_of(x)
 	var name := str(army.get("commander", "Unnamed")).left(40)
-	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "men": count, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0}
+	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(160), "men": count, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0}
 	command.learn(team, army.get("rules"))
-	var tag := Label3D.new()
-	tag.text = name
-	tag.font_size = 96
-	tag.outline_size = 24
-	tag.pixel_size = 0.009
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.no_depth_test = true
-	tag.modulate = Unit.TEAM[team].lightened(0.55)
-	tag.position = Vector3(0, World.ground(0, side * 11.0) + 4.6, side * 11.0)
-	add_child(tag)
-	labels[team] = tag
 
 # ---------------------------------------------------------------- orders
 # The army file is the radio: change "orders" during the battle and the men in
@@ -356,6 +365,8 @@ func _muster() -> void:
 			c.broken = true
 			var fate: String = "%s's %s %s" % [armies[c.team].name, c.name, "cut down!" if up == 0 else "breaking!"]
 			hud.say(c.team, "", fate, "event")
+			if not first_break.has(c.team):
+				first_break[c.team] = [c.name, int(battle_time())]
 			for team in 2:
 				command.news(team, fate)
 			for u: Unit in c.men:
@@ -422,6 +433,18 @@ func _decide(u: Unit) -> void:
 		return
 	if u.order == "fall_back" and absf(u.position.z) < 26.0:
 		u.state = "back"
+		return
+	if u.order == "move" and d > maxf(5.0, u.k.reach + 0.5 if u.kind != "archer" else 6.0):
+		var way := u.goal - u.position
+		way.y = 0.0
+		if way.length() < 0.6:
+			u.order = "hold"
+			lane[u] = u.position.x
+			slide.erase(u)
+			u.state = "hold"
+		else:
+			slide[u] = way
+			u.state = "march"
 		return
 	if u.kind == "archer":
 		# shoot from the line, give ground to anyone who gets close
@@ -494,7 +517,10 @@ func _act(u: Unit, delta: float) -> void:
 	var go := Vector3.ZERO        # the velocity he is after
 	match u.state:
 		"march":
-			if has:
+			if u.order == "move" and slide.has(u):
+				go = (slide[u] as Vector3).normalized() * u.k.speed * fresh * (0.7 if u.mounted else 0.85)
+				u.face(u.position + go, delta, 4.0)
+			elif has:
 				var d := u.position.distance_to(e.position)
 				var near := 15.0 if u.mounted else 7.0
 				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.kind not in ["shield", "pike"]
@@ -644,8 +670,6 @@ func _process(delta: float) -> void:
 			hud.hint("")
 		clock += step
 	fighting = clock > 4.0
-	for team in 2:
-		labels[team].visible = over and team == winner
 	if fighting and not over:
 		_think(step)
 	orders_timer -= delta if not started else step

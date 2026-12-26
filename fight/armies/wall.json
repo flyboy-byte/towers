@@ -3,6 +3,7 @@
   "says": "Shields first. Let them break on the pikes.",
   "advance_after": 14,
   "orders": {},
+  "expects": "They tire on the shields while the pikes do the killing.",
   "units": [
     {"type": "shield", "x": 0, "z": 7, "count": 12, "gap": 1.05, "group": "wall"},
     {"type": "pike", "x": 0, "z": 8.3, "count": 13, "gap": 1.05, "group": "wall"},

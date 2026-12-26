@@ -110,6 +110,7 @@ var team := 0
 var kind := "sword"
 var group := "main"
 var order := ""
+var goal := Vector3.ZERO    # where a "move" order sends him
 var hunt := ""          # the kind of enemy he was told to go for
 var k: Dictionary
 var hp := 100.0

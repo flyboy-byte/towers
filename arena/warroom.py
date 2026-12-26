@@ -84,7 +84,7 @@ def text(value, name, limit=240):
     return cleaned
 
 
-def rule(raw, who_names=WHO, targets=("archers", "horse")):
+def rule(raw, who_names=WHO, targets=("archers", "horse"), do_names=DO):
     if not isinstance(raw, dict) or set(raw) - {"who", "do", "target", "when", "say"}:
         raise ValueError("a rule has only who, do, target, when, say")
     who = raw.get("who", "all")
@@ -92,8 +92,8 @@ def rule(raw, who_names=WHO, targets=("archers", "horse")):
     if not who or len(who) > 8 or not all(isinstance(w, str) and w in who_names for w in who):
         raise ValueError(f"who must be from {sorted(who_names)}")
     action = raw.get("do")
-    if action not in DO:
-        raise ValueError(f"do must be from {sorted(DO)}")
+    if not isinstance(action, str) or action not in do_names:
+        raise ValueError(f"do must be from {sorted(do_names)}")
     out = {"who": who, "do": action, "say": text(raw.get("say") or f"{', '.join(who)}: {action}", "say")}
     target = raw.get("target")
     if target is not None:
@@ -206,6 +206,8 @@ def _sanitize_report(raw):
         items = raw.get(key)
         if isinstance(items, list):
             out[key] = [x for x in items[:64] if isinstance(x, dict)]
+    if isinstance(raw.get("on_the_way"), list):
+        out["on_the_way"] = [s[:120] for s in raw["on_the_way"][:16] if isinstance(s, str)]
     if isinstance(raw.get("news"), list):
         out["news"] = [s[:300] for s in raw["news"][:32] if isinstance(s, str)]
     return out
@@ -502,10 +504,11 @@ def build_mcp(room, hosts):
         """Sleep until phase changes, news arrives, or visibility/mood shifts. Pass since_seq from the last observe/wait_for_news call to avoid missing events. timeout_seconds is clamped to 0.1-30.0; woke=false means timeout with current state."""
         return await room.wait_for_news(principal.get(), timeout_seconds, since_seq)
 
-    @mcp.tool(description="During battle: send one order by runner. who: all, left, centre, right, a soldier type, or a group you named (string or list; captains: own wing only). do: hold, advance, charge, fall_back. target: an enemy soldier type, only with charge. say: short battle cry the audience sees." if fight else None)
-    async def order(who: list[str] | str, do: str, say: str, target: str | None = None) -> dict:
+    @mcp.tool(description="During battle: send one order by runner. who: all, left, centre, right, a soldier type, or a group you named (string or list; captains: own wing only). do: hold, advance, charge, fall_back, move. target: an enemy soldier type, only with charge. side and ahead: where to go in metres, only with move. say: short battle cry the audience sees." if fight else None)
+    async def order(who: list[str] | str, do: str, say: str, target: str | None = None, side: float | None = None, ahead: float | None = None) -> dict:
         """During battle: queue one order (sent on the next host report, ~1 s). who: string or list from all, knights, squires, horse, infantry, crossbows, reserve, left, right, centre (captains: own wing only). do: hold, advance, charge, fall_back. target: 'archers' or 'horse' (only with do='charge'; omit or null otherwise). say: short battle cry shown on the host screen."""
-        return room.order(principal.get(), {"who": who, "do": do, "say": say, "target": target})
+        return room.order(principal.get(), {"who": who, "do": do, "say": say, "target": target,
+                                            **{k: v for k, v in (("side", side), ("ahead", ahead)) if v is not None}})
 
     if fight:
         @mcp.tool()

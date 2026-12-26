@@ -24,11 +24,14 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
 {
   "commander": "name over your army",
   "says": "your plan, said aloud",
+  "expects": "what you think will happen; shown at the end beside what did",
   "advance_after": 14,
   "orders": {},
   "units": [ {"type": "shield", "group": "centre", "x": 0, "z": 8, "count": 14, "gap": 1.0} ]
 }
 ```
+
+`move` sends a group to a spot, `{"who": "riders", "do": "move", "side": 25, "ahead": 5}` (`side` is your right, `ahead` is past the middle), where it holds.
 
 Optional `rules` act by themselves: `{"who": "riders", "do": "charge", "target": "archer", "when": {"time": 20}}`. `when` can hold `time`, `enemy_within`, `enemy_wavering` and `losses`.
 
