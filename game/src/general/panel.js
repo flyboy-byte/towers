@@ -82,6 +82,7 @@ export function attachGenerals(world, plans, { api = null, onEnd = null } = {}) 
       if (!g) return;
       for (const rule of g.update()) {
         g.last = rule.say;
+        world.emit('order', { team, kind: rule.do });
         const row = rows[team].get(rule);
         row.textContent = `✓ ${rule.say}`;
         row.style.opacity = 1;

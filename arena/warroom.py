@@ -19,7 +19,8 @@ from .security import AuthGate, digest, principal
 GAME = Path(__file__).resolve().parent.parent / "game"
 SIDES = ("red", "blue")
 WINGS = ("left", "centre", "right")
-WHO = {"all", "knights", "squires", "horse", "infantry", "crossbows", "reserve", "left", "right", "centre"}
+WHO = {"all", "knights", "squires", "horse", "infantry", "crossbows", "reserve", "left", "right", "centre",
+       "knights_left", "knights_centre", "knights_right", "squires_left", "squires_right", "infantry_left", "infantry_right"}
 DO = {"hold", "advance", "charge", "fall_back"}
 ORDER_GAP, ORDER_MAX = 8.0, 40
 CAPTAIN_ORDER_GAP, CAPTAIN_ORDER_MAX = 10.0, 12
@@ -370,7 +371,7 @@ class Room:
         if lock_wait > 0 and lock_wait >= gap_wait:
             raise ValueError(f"general overrode {wing}; wait {math.ceil(lock_wait)}s")
         if gap_wait > 0:
-            raise ValueError(f"your runner is still out; wait {math.ceil(gap_wait)}s")
+            raise ValueError(f"your runner is still out; this order was NOT sent. Resend in {math.ceil(gap_wait)}s")
         if wing is not None:
             if not new["say"].startswith(f"[{wing}]"):
                 new["say"] = text(f"[{wing}] {new['say']}", "say")

@@ -5,7 +5,13 @@ import { el, COLORS } from './dom.js';
 import { ARMIES, armyParam } from './armies.js';
 import { DATA_MAPS } from '../sim/stages/maps.js';
 
-const PRESETS = [['hammer', 'Baron Roderic — knights first'], ['anvil', 'Lady Ysolde — hold, then close the wings'], ['none', 'Built-in commander']];
+const PRESETS = [
+  ['hammer', 'Baron Roderic: knights first'], ['anvil', 'Lady Ysolde: let their horses come'], ['cautious', 'Abbot Aldwin: hold and bleed them'],
+  ['reckless', 'Countess Maren: everything forward'], ['pincer', 'Marshal Corvus: wrap both wings'], ['counter', 'Dame Beatrice: take the blow, strike back'],
+  ['skirmish', 'Captain Hal: screen and harry'], ['refused_right', 'Duke Godfrey: crush their left'], ['right_wheel', 'Lord Cassian: swing the right'],
+  ['grinder', 'Master Torin: grind on foot'], ['turtle', 'Warden Sigrid: dig in'], ['opportunist', 'Sera Vane: probe, then strike late'],
+  ['none', 'Built-in commander'],
+];
 const BUTTON = 'all:unset;cursor:pointer;background:#8a6a26;color:#fff;font-weight:700;border-radius:8px;padding:10px 18px;text-align:center';
 
 async function api(path, body) {

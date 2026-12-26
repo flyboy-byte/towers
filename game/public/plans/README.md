@@ -14,7 +14,7 @@ Pick a preset on the start screen, or send a custom plan from a friend link or a
 }
 ```
 
-- **who:** `all`, `knights`, `squires`, `horse`, `infantry`, `crossbows`, `reserve`, `left`, `right`, `centre`, or a list.
+- **who:** `all`, `knights`, `squires`, `horse`, `infantry`, `crossbows`, `reserve`, `left`, `right`, `centre`, one company (`knights_centre`, `squires_left`, `infantry_right`), or a list.
 - **do:** `hold`, `advance`, `charge` (crossbows shoot; keeps picking new targets), `fall_back`.
 - **target** (for charge): `archers` or `horse`. Default is the nearest.
 - **when** (all must be true; omit for the start): `time` in seconds, `enemy_within` in metres, `enemy_wavering: true`, `losses` as a share of your army.

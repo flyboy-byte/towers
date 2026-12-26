@@ -12,11 +12,18 @@ const GROUPS = {
   crossbows: (r) => r.type === 'eu_xbow_e',
   reserve: (r) => r.type === 'eu_shieldwall',
 };
-export const WHO = [...Object.keys(GROUPS), 'left', 'right', 'centre'];
+// a single company: knights_centre, squires_left, infantry_right ...
+const SINGLE = ['knights_left', 'knights_centre', 'knights_right', 'squires_left', 'squires_right', 'infantry_left', 'infantry_right'];
+export const WHO = [...Object.keys(GROUPS), 'left', 'right', 'centre', ...SINGLE];
 export const DO = ['hold', 'advance', 'charge', 'fall_back'];
 
 // 'left'/'right' are as the general sees the field (team 1 faces the other way).
 function inGroup(r, who, x0) {
+  if (SINGLE.includes(who)) {
+    const [kind, side] = who.split('_');
+    const x = x0 * (r.team === 0 ? 1 : -1);
+    return GROUPS[kind](r) && side === (x > 10 ? 'left' : x < -10 ? 'right' : 'centre');
+  }
   if (who === 'left') return x0 * (r.team === 0 ? 1 : -1) > 20;
   if (who === 'right') return x0 * (r.team === 0 ? 1 : -1) < -20;
   if (who === 'centre') return Math.abs(x0) <= 40;
@@ -86,10 +93,18 @@ export class General {
       const e = this.nearest(r, pref);
       const W = r.kind === K_INF ? WEAPONS[r.T.weapon] : null;
       if (e) this.w.issue(r, W && W.ranged && !W.ranged.ammo ? 'fire' : 'charge', e);
+    } else if (it.do === 'advance') {
+      // keep closing until there is someone to fight, not one short march
+      if (it.sent && r.order !== 'hold') return;
+      it.sent = true;
+      const e = this.nearest(r);
+      if (!e) return;
+      const d = Math.hypot(e.cx - r.cx, e.cz - r.cz), step = Math.min(40, d - 14);
+      if (step > 4) this.w.issue(r, 'move', r.cx + (e.cx - r.cx) / d * step, r.cz + (e.cz - r.cz) / d * step, this.team === 0 ? 0 : Math.PI);
     } else if (!it.sent) {
       it.sent = true;
       if (it.do === 'hold') this.w.issue(r, 'hold');
-      else this.w.issue(r, 'move', r.cx, r.cz + fwd * (it.do === 'advance' ? 40 : -40), this.team === 0 ? 0 : Math.PI);
+      else this.w.issue(r, 'move', r.cx, r.cz - fwd * 40, this.team === 0 ? 0 : Math.PI);
     }
   }
 }

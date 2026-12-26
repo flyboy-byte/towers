@@ -25,6 +25,7 @@ import { L, LANG, setLangPref } from './i18n.js';
 import { translateDom } from './ui/i18n-dom.js';
 import { getSeed, setSeed } from './util.js';
 import { showLobby } from './general/lobby.js';
+import { isGoreEnabled, setGoreEnabled } from './render/fx.js';
 translateDom();
 
 const $ = id => document.getElementById(id);
@@ -306,6 +307,8 @@ $('sStageTop').innerHTML = $('sStage').innerHTML; $('sStageTop').value = stageKi
 $('sStageTop').onchange = e => { $('sStage').value = e.target.value; reload(); };
 $('sStageTop').ariaLabel = $('sStageTop').title;
 $('cPerf').onchange = e => { $('perfHud').hidden = !e.target.checked; };
+$('cGore').checked = isGoreEnabled();
+$('cGore').onchange = e => setGoreEnabled(e.target.checked);
 // the drawers and cards sit between the top card and the dock, whatever height those take
 const syncEdges = () => {
   const s = document.documentElement.style;
