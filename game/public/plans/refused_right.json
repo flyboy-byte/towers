@@ -1,0 +1,15 @@
+{
+  "general": "Duke Godfrey",
+  "says": "I will not buy a fair fight. Refuse the right, pile everything into the left, and roll them up before they turn.",
+  "expects": "Our strong left shatters their flank while our right buys time.",
+  "rules": [
+    { "who": "centre", "do": "hold", "say": "Centre, keep the pivot tight." },
+    { "who": "right", "do": "fall_back", "say": "Right wing, give ground—make them chase you." },
+    { "who": "left", "do": "charge", "say": "Left wing, smash right through them!" },
+    { "who": "crossbows", "do": "charge", "target": "archers", "say": "Crossbows, pin their shooters." },
+    { "who": "reserve", "do": "hold", "say": "Shieldwall, cover the seam." },
+    { "when": { "enemy_within": 38 }, "who": "right", "do": "hold", "say": "Right wing, stop here and dig in." },
+    { "when": { "time": 20 }, "who": "reserve", "do": "advance", "say": "Shieldwall, step up to bridge the line." },
+    { "when": { "enemy_wavering": true }, "who": "all", "do": "charge", "say": "Their flank is gone! Roll the whole line forward!" }
+  ]
+}

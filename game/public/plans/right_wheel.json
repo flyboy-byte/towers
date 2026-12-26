@@ -1,0 +1,17 @@
+{
+  "general": "Lord Cassian",
+  "says": "A door turns best on a heavy hinge. Our foot marches straight to fix them while the right wing swings around their side.",
+  "expects": "Their line bends to face our right and snaps when the left closes in.",
+  "rules": [
+    { "who": "centre", "do": "hold", "say": "Centre, anchor the field." },
+    { "who": "left", "do": "hold", "say": "Left wing, guard the flank until called." },
+    { "who": "right", "do": "charge", "say": "Right wing, spur wide and swing hard!" },
+    { "who": "infantry", "do": "advance", "say": "Men-at-arms, march straight as the hinge." },
+    { "who": "crossbows", "do": "charge", "target": "archers", "say": "Crossbows, silence theirs." },
+    { "who": "reserve", "do": "hold", "say": "Shieldwall stays behind the hinge." },
+    { "when": { "enemy_within": 45 }, "who": "infantry", "do": "charge", "say": "Lock the door—pin them down!" },
+    { "when": { "time": 20 }, "who": "left", "do": "charge", "say": "Left wing, close the wheel!" },
+    { "when": { "losses": 0.2 }, "who": "reserve", "do": "charge", "say": "Shieldwall, shore up the centre." },
+    { "when": { "enemy_wavering": true }, "who": "all", "do": "charge", "say": "They buckle! Drive them off the field!" }
+  ]
+}

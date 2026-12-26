@@ -1,0 +1,14 @@
+{
+  "general": "Marshal Corvus",
+  "says": "Give them an empty middle to chase. My squires clear their bows while the foot pulls them deep, then both wings bite shut.",
+  "expects": "Their centre walks into a pocket and collapses from both flanks.",
+  "rules": [
+    { "who": ["infantry", "crossbows", "reserve", "knights"], "do": "hold", "say": "Wait for my word. Make the line look thin." },
+    { "who": "squires", "do": "charge", "target": "archers", "say": "Squires, sweep wide and take their bows." },
+    { "when": { "enemy_within": 75 }, "who": "infantry", "do": "fall_back", "say": "Foot, yield forty paces—invite them in." },
+    { "when": { "time": 12 }, "who": "knights", "do": "charge", "say": "Knights, close the flanks!" },
+    { "when": { "time": 24 }, "who": "infantry", "do": "charge", "say": "Stop giving ground! Drive back into them!" },
+    { "when": { "losses": 0.2 }, "who": "reserve", "do": "charge", "say": "Shieldwall, lock the pocket shut." },
+    { "when": { "enemy_wavering": true }, "who": "all", "do": "charge", "say": "The snare has sprung—take the field." }
+  ]
+}

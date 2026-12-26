@@ -1,0 +1,11 @@
+{
+  "general": "Warden Sigrid",
+  "says": "Give them nothing to hit and nowhere to run. Hold a tight fortress, answer their horse, and outlast their charge.",
+  "expects": "Their assault splashes off our shieldwall and leaves them open to a late break.",
+  "rules": [
+    { "who": "all", "do": "hold", "say": "Lock shields and hold the hill. Make them come to us." },
+    { "when": { "enemy_within": 70 }, "who": "horse", "do": "charge", "target": "horse", "say": "Horse, sweep away their riders before they reach the wall." },
+    { "when": { "losses": 0.25 }, "who": "reserve", "do": "charge", "say": "Shieldwall, step into the breach!" },
+    { "when": { "enemy_wavering": true }, "who": "all", "do": "charge", "say": "The fortress holds! Now march out and claim the field." }
+  ]
+}

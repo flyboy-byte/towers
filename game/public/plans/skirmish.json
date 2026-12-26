@@ -1,0 +1,15 @@
+{
+  "general": "Captain Hal",
+  "says": "Win the bow fight first and keep their riders off my bolts. Our infantry screens while the squires hunt their archers.",
+  "expects": "Their horse and crossbows are bled dry before the real clash even starts.",
+  "rules": [
+    { "who": "crossbows", "do": "charge", "target": "horse", "say": "Bolts, pick the riders first!" },
+    { "who": "squires", "do": "charge", "target": "archers", "say": "Squires, harass their crossbows!" },
+    { "who": "infantry", "do": "advance", "say": "Foot, step ahead and screen the shooters." },
+    { "who": ["knights", "reserve"], "do": "hold", "say": "Keep the heavy steel in reserve." },
+    { "when": { "enemy_within": 42 }, "who": "crossbows", "do": "hold", "say": "Bolts, keep your distance and fire at will." },
+    { "when": { "enemy_within": 38 }, "who": "infantry", "do": "charge", "say": "Hold their swordsmen off the crossbows!" },
+    { "when": { "enemy_within": 65 }, "who": "knights", "do": "charge", "target": "horse", "say": "Knights, clear their horse from the screen!" },
+    { "when": { "enemy_wavering": true }, "who": "reserve", "do": "charge", "say": "Shieldwall, finish what the bolts began." }
+  ]
+}

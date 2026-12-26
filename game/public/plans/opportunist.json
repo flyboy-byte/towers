@@ -1,0 +1,15 @@
+{
+  "general": "Sera Vane",
+  "says": "Commit half the army to find the soft spot. Keep the knights and shieldwall fresh until the fight turns ugly.",
+  "expects": "Their answers are spent on our probe while our fresh reserve decides the day.",
+  "rules": [
+    { "who": "squires", "do": "charge", "target": "archers", "say": "Squires, test their back line early." },
+    { "who": "infantry", "do": "advance", "say": "Foot, push forward and make them show their hand." },
+    { "who": "crossbows", "do": "charge", "target": "horse", "say": "Crossbows, keep their riders honest." },
+    { "who": ["knights", "reserve"], "do": "hold", "say": "Fresh steel stays behind until we see the seam." },
+    { "when": { "time": 24 }, "who": "infantry", "do": "charge", "say": "Lock their front line down!" },
+    { "when": { "losses": 0.18 }, "who": "knights", "do": "charge", "target": "archers", "say": "Now! Fresh knights into their shooters and flanks!" },
+    { "when": { "losses": 0.18 }, "who": "reserve", "do": "charge", "say": "Shieldwall, pour into the fight!" },
+    { "when": { "enemy_wavering": true }, "who": "all", "do": "charge", "say": "There's the crack. Take everything!" }
+  ]
+}

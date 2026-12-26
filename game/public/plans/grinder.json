@@ -1,0 +1,14 @@
+{
+  "general": "Master Torin",
+  "says": "Spears win the afternoon; lances only collect the bill. March the foot in together and save every knight for the break.",
+  "expects": "Our heavy foot chews through their nerve so fresh horse delivers the coup de grace.",
+  "rules": [
+    { "who": ["infantry", "reserve"], "do": "advance", "say": "Men-at-arms and shieldwall, forward in step." },
+    { "who": "crossbows", "do": "charge", "say": "Crossbows, keep the bolts flying." },
+    { "who": "horse", "do": "hold", "say": "Horse, save your lances until the foot breaks them." },
+    { "when": { "enemy_within": 40 }, "who": ["infantry", "reserve"], "do": "charge", "say": "Press in and grind them down!" },
+    { "when": { "losses": 0.22 }, "who": "knights", "do": "charge", "say": "Enough grinding—knights, strike the decisive blow!" },
+    { "when": { "enemy_wavering": true }, "who": "knights", "do": "charge", "say": "They stagger! Knights, ride through them!" },
+    { "when": { "enemy_wavering": true }, "who": "squires", "do": "charge", "target": "archers", "say": "Squires, sweep up their crossbows!" }
+  ]
+}

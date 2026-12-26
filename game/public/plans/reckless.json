@@ -1,0 +1,13 @@
+{
+  "general": "Countess Maren",
+  "says": "Hesitation loses fields. Every lance spurs now, every foot soldier runs behind them, and we break them before they settle.",
+  "expects": "Shock and speed shatter their line before their crossbows and reserves matter.",
+  "rules": [
+    { "who": "knights", "do": "charge", "say": "Lances down! Break their front!" },
+    { "who": "squires", "do": "charge", "target": "archers", "say": "Squires, silence their crossbows!" },
+    { "who": ["infantry", "reserve"], "do": "advance", "say": "Foot and shieldwall, double-time behind the horse!" },
+    { "who": "crossbows", "do": "charge", "say": "Loose fast! Keep their heads down!" },
+    { "when": { "time": 10 }, "who": ["infantry", "reserve"], "do": "charge", "say": "Into the breach—leave nothing in hand!" },
+    { "when": { "enemy_wavering": true }, "who": "all", "do": "charge", "say": "They crack! Finish them now!" }
+  ]
+}
