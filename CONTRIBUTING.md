@@ -1,6 +1,6 @@
 # Contributing to Towers
 
-A first playable build is live in `game/` (fork of Legiomachia, MIT) with a host server in `arena/warroom.py`. The owner lifted the Phase 0 no-gameplay gate on 2026-12-26; see [PLAN.md](PLAN.md), [docs/ROADMAP.md](docs/ROADMAP.md), and [docs/archive/phase0.md](docs/archive/phase0.md).
+The playable build lives in `game/` (fork of Legiomachia, MIT) with the war room host in `arena/warroom.py` and desktop installer in `game/install.sh`. The owner lifted the Phase 0 no-gameplay gate on 2026-12-26; see [PLAN.md](PLAN.md), [docs/ROADMAP.md](docs/ROADMAP.md), and [docs/archive/phase0.md](docs/archive/phase0.md).
 
 ## Agent handoff
 
@@ -18,43 +18,27 @@ infer visual quality from source. No gameplay changes or subscription calls.
 Follow the repository publication workflow and report the revision.
 ```
 
-### Code and playtest work
-
-Pick one item from [the playable backlog](docs/ROADMAP.md#playable-backlog) or coordinate directly with the maintainer. Keep diffs small and run the relevant tests before pushing.
-
 ## Evidence workflow
 
-Maintainers commit straight to main. Outside contributors use a short branch and a PR. Check the relevant report and open PRs first. If somebody already has the task, coordinate before duplicating it. If the report is partial, address only the missing evidence. If it is complete, return its link and the next open ID.
+Maintainers commit straight to `main`. Outside contributors use a short branch and a PR. Check existing reports and open PRs first so work is not duplicated.
 
-Create the path specified by the queue using [the evidence template](docs/evidence/TEMPLATE.md). Keep upstream installations outside Towers. Include short sanitized results, not dependency trees or private logs. Review local links and run `git diff --check`. Documentation-only research does not require the entire Python suite. Start the commit or PR title with the task ID. Leave the box open until the maintainer accepts the report. If you can't push, return the diff and the blocker.
+Create the path specified by the queue using [the evidence template](docs/evidence/TEMPLATE.md). Keep upstream installations outside Towers. Include short sanitized results, not dependency trees or private logs. Review local links and run `git diff --check`. Start the commit or PR title with the task ID. Leave the box open until the maintainer accepts the report.
 
-**Checking someone else's work** (a person's or an agent's): open the lines it cites, or repeat the one command behind a claim that would change the engine choice. If it's wrong, fix the report in place and say what you saw. There is no required checker, score or sign-off.
+**Checking someone else's work:** open the lines it cites, or repeat the command behind a claim that would change a decision. If it's wrong, fix the report in place and say what you saw.
 
-## What would make you want a rematch?
+## Areas you can help with
 
-You can start with a sketch. Draw a battlefield, mark where each side starts and circle the spot you expect everyone to watch. Tell us what two different commanders might do there. Or take a replay and point out the first moment you lost track of a squad. Both are useful contributions.
-
-If you enjoy finding existing projects, bring a reusable animation, camera system, terrain tool or effect. Show where it came from, what the license allows and what it would take to use it. A short comparison can save weeks of custom work.
-
-[Read the vision](docs/INTENT.md) or [start a design note](docs/DESIGN_NOTE.md).
-
-The game is still being designed. Start with [the intent and open questions](docs/INTENT.md). You can help without running an AI model, owning a GPU or knowing Python.
-
-## Choose a small contribution
-
-**Game design.** Copy [the design note](docs/DESIGN_NOTE.md) into a new file under docs/proposals/. Sketch one choice a player has to make. Give two plausible options, walk through a turn and describe a way the rule could be abused. A photo of your own paper prototype is welcome.
-
-**Art and replay.** Run the offline demo in the README. Open its replay in Godot and try one readability improvement, such as distinguishing squads sharing a cell. Include a before and after view of the same frame. For external assets include origin URL, author, version, license, attribution and modifications. Check [reuse notes](docs/REUSE.md) first.
-
-**Models and machines.** Try the [private network setup](docs/NETWORK.md) with scripted workers first. Report machine specs, model and quantization if used, deadline, observed latency and missed epochs. Remove hostnames, addresses, tokens, private prompts and account details.
-
-**Engine and code.** The [work ideas](docs/ROADMAP.md) give each experiment an ID and a way to check its result. A report showing an engine fails an important requirement can save as much work as code. Keep engine debug interfaces private.
+- **Playtesting & F-02:** run `game/play.sh`, watch a clash on a real screen, and report readability, motion, audio, camera feel, and FPS.
+- **Generals & tactics:** write a JSON plan in `game/public/plans/` (see [plans README](game/public/plans/README.md) and [SUBAGENTS.md](game/public/plans/SUBAGENTS.md)).
+- **Maps:** author a data-driven battlefield following [docs/MAPS.md](docs/MAPS.md).
+- **AI agents & MCP:** test real clients using [docs/PLAY_WITH_AGENTS.md](docs/PLAY_WITH_AGENTS.md) and report rough edges.
+- **Grid-v1 reference backend:** offline prototype, benchmarks, and optional Godot replay viewer — see [docs/GRID_ARENA.md](docs/GRID_ARENA.md).
 
 ## Open a change
 
-Use a branch in your fork or a contributor branch if you have write access. For example, from an updated main branch run `git switch -c design/roster-tradeoff`. Commit only the files for that change and open a pull request against main. An issue with a design sketch is fine for early feedback. Discuss new runtime dependencies, changes to permissions or asset licensing before merging.
+Use a branch in your fork (or a contributor branch with write access), commit only the files for that change, and open a PR against `main`. Discuss new runtime dependencies, permission changes, or asset licensing first.
 
-For code, from the repository root with Python 3.11 or newer run
+For Python changes, run from the repo root (Python 3.11+):
 
 ```sh
 python -m venv .venv
@@ -64,6 +48,6 @@ python -m unittest discover -s tests -v
 python scripts/try_swarm.py
 ```
 
-The last command starts a temporary loopback server and four scripted workers. It checks all seats contributed on time and verifies replay state. No provider credentials are needed. If modifying the viewer, also open a generated replay visually. Headless loading alone cannot establish that controls work or the scene looks good.
+For JS changes, run `node --check` on touched files and keep `game/` checks offline (`npm ci --ignore-scripts` if installing dependencies).
 
-In the PR describe what changed, what ran, what you inferred and what remains untested. Design notes can use a paper playtest instead of the Python suite. Use generated credentials only and keep match directories out of Git. Read [security assumptions](SECURITY.md) before changing network behavior. Report security problems privately.
+In the PR describe what changed, what ran, what you inferred, and what remains untested. Use generated credentials only and keep match directories out of Git. Read [SECURITY.md](SECURITY.md) before changing network behavior.

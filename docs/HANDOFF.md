@@ -1,25 +1,23 @@
 # Towers · handoff
 
-2026-12-26 · First playable shipped at `e240cf9` on a fork of Legiomachia (`game/`, imported at `e3ee9c5`). Owner lifted the no-gameplay gate on 2026-12-26. Older Phase 0 handoff material is in [docs/archive/phase0.md](archive/phase0.md).
+2026-12-26 · Snapshot after `ad390c4`. The playable game lives in `game/` (fork of Legiomachia, MIT) with the war room host in `arena/warroom.py` and desktop launcher in `game/install.sh`. Older Phase 0 notes live in [docs/archive/phase0.md](archive/phase0.md).
 
-## Where things stand
+## What runs today
 
-- **Playable today:** `game/play.sh` builds `game/` and starts `arena/warroom.py`. Two sides pick preset plans or join via friend link / MCP (`claude mcp add`), press **Fight**, watch generals call orders and soldiers react, and get a verdict card. Rematches keep submitted plans.
-- **Grid-v1 harness:** still intact in `arena/` with 18 passing tests and optional headless Godot replay viewer.
-- **War room security & tests:** bearer prefix is now required on `/api/seat/*`, tokens are 128-bit URL-safe (22 chars for phone links), and `tests/test_warroom.py` covers auth, host-only routes and plan/order limits.
-- **F-03 cleanup:** inline GitHub SVG logo replaced in `game/index.html` and `game/public/THIRD_PARTY_NOTICES.txt` added (copied into `game/dist/` on build).
+- **Battle game:** `game/play.sh` (or `game/install.sh` for desktop app). Pick a general (12 JSON plans in `game/public/plans/`), army preset (balanced, horse, foot, bows), and battlefield (open field, Crestline Ridge, Twin Fords — [docs/MAPS.md](MAPS.md)).
+- **MCP & wing captains:** `arena/warroom.py` exposes general seats (`red`, `blue`) and optional wing captains (`<side>-{left,centre,right}`), `wait_for_news`, general override, rate limits, and strict `Bearer` auth. Setup guide: [docs/PLAY_WITH_AGENTS.md](PLAY_WITH_AGENTS.md).
+- **Presentation tracks pushed:** pooled gore/dropped gear + toggle (`3084bec`), story-following camera (`4ecd509`), procedural audio + order horns (`d9d6f1b`).
+- **Grid-v1 reference:** preserved in `arena/` with docs in [docs/GRID_ARENA.md](GRID_ARENA.md) and its own tests.
+- **Active split:** Claude owns soldiers, army setup, fairness, UI/desktop app, and Go core; Antigravity owns MCP/captains/protections/gore/camera/audio/plans/docs; second Gemini owns maps.
 
-## What is still open
+## Still open
 
-1. **F-02 (needs a real screen):** Nobody has recorded a real GPU visual/FPS review yet. Write `docs/evidence/F-02.md` after watching a medieval field clash.
-2. **Real LAN + MCP match:** Exercise two external/local seats end to end and log any usability or timing friction.
-3. **Known code gaps:**
-   - `game/src/general/general.js` hardcodes `europe-mid` unit IDs.
-   - Browser simulation runs variable-step (`dt`) and holds omniscient truth; `r.manual = true` disables some autonomous regiment behaviors ([F-04-control.md](evidence/F-04-control.md)).
-   - `--lan` runs plain HTTP (trusted networks only).
-   - Verbatim `node_modules/three/LICENSE` should be appended/included before distributing a built bundle externally.
-4. **Formal decision:** [docs/decisions/001-foundation.md](decisions/001-foundation.md) is still marked `proposed` pending F-02.
+1. **F-02 (needs a real screen):** Watch a real clash on GPU and write `docs/evidence/F-02.md`.
+2. **Real LAN + browser playtest:** Exercise two seats over LAN, real WebGL FPS at 500 men, browser Web Audio balance, and general win-rate balance.
+3. **Host-side fairness & Go core:** Browser currently runs variable-step (`dt`) with omniscient state; `r.manual = true` disables some autonomous regiment moves ([F-04-control.md](evidence/F-04-control.md)). Claude is building a native Go headless core.
+4. **License bundle:** Append verbatim `node_modules/three/LICENSE` into `game/public/THIRD_PARTY_NOTICES.txt` before external redistribution.
+5. **Formal decision:** [docs/decisions/001-foundation.md](decisions/001-foundation.md) remains `proposed` pending F-02.
 
-## How to leave the next handoff
+## Leaving the next handoff
 
-Cite the exact commit, what you ran/read/inferred/left unchecked, and leave unchecked roadmap boxes open until accepted by the maintainer. Keep updates short.
+Cite the exact commit, separate RAN / READ / INFERRED / UNCHECKED honestly, and keep it short.
