@@ -650,7 +650,7 @@ func _weigh(u: Unit, c: int) -> void:
 		if o.hidden and d > 12.0:
 			continue
 		# stick with the man already chosen unless another is clearly better
-		var v := d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == now else 0.0) - (12.0 if o.kind == hunt else 0.0) + tricks.taste(u, o)
+		var v := d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == now else 0.0) - (12.0 if o.kind == hunt else 0.0) + (tricks.taste(u, o) if favour > 0.0 else 0.0)
 		if v < _pick_score or v == _pick_score and i < _pick_best:
 			_pick_score = v
 			_pick_best = i

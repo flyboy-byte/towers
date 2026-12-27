@@ -160,8 +160,8 @@ func _drummer(u: Unit, e: Unit, d: float) -> bool:
 		return true
 	var sum := Vector3.ZERO
 	var n := 0
-	for o: Unit in game.men:
-		if o.team == u.team and o.group == u.group and o.kind != "drummer" and o.alive() and o.state != "flee":
+	for o: Unit in game.companies["%d:%s" % [u.team, u.group]].men:
+		if o.kind != "drummer" and o.alive() and o.state != "flee":
 			sum += o.position
 			n += 1
 	if n == 0:
@@ -286,11 +286,11 @@ func tick(delta: float) -> void:
 		if game.clock >= fires[i][1]:
 			fires[i][3].queue_free()
 			fires.remove_at(i)
-	if game.ticks % 15 == 0 and fires.size():
+	if game.ticks % 8 == 0 and fires.size():      # quarter seconds, more or less
 		_scorch()
+	if game.ticks % 15 == 0:
+		_auras(delta * 15.0)
 	if game.ticks % 30 == 0:
-		_auras(delta * 30.0)
-	if game.ticks % 60 == 0:
 		_reliefs()
 
 func _scorch() -> void:
