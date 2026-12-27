@@ -37,8 +37,8 @@ const KINDS := {
 # R*/L* right and left arm, WP/WY where the weapon points (pitch, + is down; yaw,
 # + is his left), HIP/KNEE per leg (0 is the right), B* the whole body, EXT how far
 # the shaft has slid through the hands, RB/LB how bent each elbow is.
-const UPPER := 0.29
-const FORE := 0.31
+const UPPER := 0.254      # shoulder to elbow
+const FORE := Sinew.GRIP   # elbow to the middle of the fist
 enum { RX, RY, RZ, LX, LY, LZ, WP, WY, LEAN, TWIST, HEADX, HEADY, HIP0, KNEE0, HIP1, KNEE1, BPITCH, BROLL, DROP, LUNGE, EXT, RB, LB, SIZE }
 
 # A blow: "hit" is the seconds from the start to contact, key times are fractions
@@ -260,7 +260,6 @@ var _charging := false
 var _landed := false
 var _smear := 0.0
 var _dropped := false
-var _hand := Vector3.ZERO
 var _rider: Node3D
 var _from := PackedFloat32Array()   # how he stood when the blow that killed him came
 var _shield_at := Vector3.ZERO
@@ -270,7 +269,6 @@ var hit_how := ""          # what last landed on him, and how high (combat says)
 var hit_y := 1.1
 var mass := 1.0
 var _quirk := 0.0          # his own habits
-var _tip := -1.0           # how far the weapon reaches beyond the hand
 var _blows := 0
 var _near := true
 var _wait := 0.0           # time owed to a man too far off to pose every frame
@@ -343,7 +341,6 @@ func build(t: int, what: String, nth := 0) -> void:
 	nerve = clampf(0.55 + k.get("nerve", 0.0) + log(q / (1.0 - q)) * 0.1, 0.05, 1.0)
 	lot = fposmod(nth * GOLD, 1.0)
 	dress(t, like, what)
-	_hand = weapon.position
 	if shield_node:
 		_shield_at = shield_node.position
 	_clock = randf() * 10.0
@@ -485,27 +482,16 @@ func die(how: String, away: Vector3) -> void:
 # what comes off him as he goes down
 func _shed() -> void:
 	if shield_node and randf() < 0.4:
+		_let_go(shield_node, "s_", 4)
 		fx.toss(shield_node, knock * 0.3 + Vector3(randf_range(-1.5, 1.5), randf_range(1.0, 2.5), randf_range(-1.5, 1.5)), 0.08, Vector3(-PI / 2, 0, 0))
-	if kind in HELMED and hit_y > 1.2 and hit_how != "arrow" and randf() < 0.55:
-		var bare := _bare_head()
-		if bare:
-			(head as MeshInstance3D).mesh = bare
-			var hat := Figure.piece(head, Vector3(0, 0.17, 0), Figure.made("loosehelm%d" % (number % 3), _helm.bind(number % 3)))
-			fx.toss(hat, knock * 0.5 + Vector3(randf_range(-2.0, 2.0), randf_range(2.0, 4.0), randf_range(-2.0, 2.0)), 0.1, Vector3(randf_range(2.2, 3.6), 0, randf_range(-0.8, 0.8)))
-
-# the same face with nothing on it
-func _bare_head() -> ArrayMesh:
-	var mine := (head as MeshInstance3D).mesh
-	for key: String in Figure.cache:
-		if key.begins_with("head") and Figure.cache[key] is ArrayMesh and Figure.cache[key] == mine:
-			var face := int(key.right(1))
-			return Figure.made("barehead%d%d" % [team, face], Figure._head.bind(team, "javelin", 0, face))
-	return null
-
-static func _helm(s: Figure.Sculpt, _r: RandomNumberGenerator, lot: int) -> void:
-	var steel: Color = [IRON, DULL, IRON.darkened(0.2)][lot]
-	s.lathe([[-0.02, 0.1, 0.115], [0.04, 0.095, 0.108], [0.09, 0.06, 0.07], [0.115, 0.008, 0.01]], steel, STEEL, 10, 0.0, TAU, 2)
-	s.lathe([[-0.025, 0.16 if lot == 0 else 0.108, 0.17 if lot == 0 else 0.123], [0.0, 0.1, 0.115]], steel.darkened(0.25), STEEL, 10, 0.0, TAU, 0)
+	if kind in HELMED and hit_y > 1.2 and hit_how != "arrow" and randf() < 0.55 and kind not in LooksMen.KINDS:
+		# what is on his head flies, if it can; the dice are thrown either way
+		var hat := joint(head, Vector3.ZERO)
+		for p: String in wears:
+			if p in Wardrobe.STEEL_HATS:
+				_let_go(hat, p, 1, "head")
+				flesh.lose(6)
+		fx.toss(hat, knock * 0.5 + Vector3(randf_range(-2.0, 2.0), randf_range(2.0, 4.0), randf_range(-2.0, 2.0)), 0.1, Vector3(randf_range(2.2, 3.6), 0, randf_range(-0.8, 0.8)))
 
 # the horse goes one way and the man goes over its head
 func _unhorse() -> void:
@@ -786,7 +772,8 @@ func _walking(p: PackedFloat32Array) -> void:
 	p[RB] += run * 0.6
 	p[LB] += run * 0.6
 	p[TWIST] -= s * span * fore * 0.16
-	p[DROP] += (absf(cos(walk)) - 0.7) * span * (0.16 if mounted else 0.1)
+	if not mounted:         # how a horse goes up and down is for Steed to say
+		p[DROP] += (absf(cos(walk)) - 0.7) * span * 0.1
 	if like in ["sword", "horse", "knight"] and state == "march":
 		p[RX] += s * span * 0.35
 
@@ -1057,7 +1044,7 @@ func _seek(p: PackedFloat32Array, t: float, low: bool, other: float) -> void:
 # the weapon, or the shield in a bash, goes to the spot; the body makes up the distance
 func _strike_home() -> void:
 	var w := _aim_w
-	rig.transform = transform      # the hand is found through it
+	stand()          # the hand is found through it
 	var flat := _aim_at - position
 	flat.y = 0.0
 	var ahead := flat.normalized()
@@ -1070,17 +1057,15 @@ func _strike_home() -> void:
 		return
 	if _dropped:
 		return
-	if _tip < 0.0:
-		_tip = (weapon.get_child(0) as MeshInstance3D).mesh.get_aabb().end.z if weapon.get_child_count() > 0 else 0.0
-	if _tip <= 0.0:
+	if tip <= 0.0:
 		return
 	var hand := weapon.get_parent() as Node3D
 	var xf := hand.global_transform
 	var from := xf * weapon.position
-	var size := scale.x
-	var short := from.distance_to(_aim_at) - (_tip * size - _aim_deep)
+	var size := rig.basis.x.length()
+	var short := from.distance_to(_aim_at) - (tip * size - _aim_deep)
 	var slide := 0.0
-	if _tip > 1.3:
+	if tip > 1.3:
 		slide = clampf(short, -1.3, 0.4)     # the shaft runs through his hands
 		short -= slide
 	if not mounted:
@@ -1091,8 +1076,9 @@ func _strike_home() -> void:
 	if dir.length_squared() < 0.5:
 		return
 	var up := Vector3.RIGHT if absf(dir.y) > 0.95 else Vector3.UP
-	weapon.basis = weapon.basis.orthonormalized().slerp(Basis.looking_at(-dir, up), w)
-	weapon.position += weapon.basis.z * (slide * w / size)
+	var aim := weapon.basis.orthonormalized().slerp(Basis.looking_at(-dir, up), w)
+	weapon.basis = aim
+	weapon.position = Sinew.grip(Sinew.fist(aim.z, -1.0), -1.0) + aim.z * (_now[EXT] + slide * w / size)
 
 # elbows fold in the windup and drive straight into the blow
 func _bend(p: PackedFloat32Array, t: float, end: float) -> void:
@@ -1116,7 +1102,7 @@ func _aim(p: PackedFloat32Array, t: float) -> void:
 	var reach := 0.5 * sin(lean) + 0.62 * 0.95 + tip * 0.95
 	if move == "bash":
 		reach = 0.7
-	reach *= scale.z
+	reach *= rig.basis.z.length()
 	var want := Vector2(target.position.x - position.x, target.position.z - position.z).length() - reach
 	want -= 0.45 if expect_block else 0.12
 	var w := clampf(1.0 - absf(t - 1.0) / 0.65, 0.0, 1.0)
@@ -1248,14 +1234,38 @@ func pose(delta: float) -> void:
 	_near = far < 900.0
 	if far > 529.0:
 		_wait += delta
-		if (Engine.get_process_frames() + get_index()) % (3 if far > 2025.0 else 2) != 0:
-			rig.transform = transform     # he still has to travel every frame
+		if (Engine.get_process_frames() + get_index()) % ((3 if far > 2025.0 else 2) + (1 if mounted else 0)) != 0:
+			stand()              # he still has to travel every frame
 			return
 		delta = _wait
 	_wait = 0.0
 	_aim_w = 0.0
 	_pose(delta)
-	rig.transform = transform
+	if steed:
+		steed.follow(self)
+	if flesh:
+		flesh.follow(self)
+	stand()
+
+# ---------------------------------------------------------------- what Sinew asks
+func on_his_feet() -> bool:
+	return not mounted and _air <= 0.0 and state != "dead" and state != "down"
+
+# how high the ground is where he stands: the field, or whoever lies on it
+func footing() -> float:
+	return _lift / scale.y
+
+## a prisoner's weapon is taken from him, and given back when he goes home
+func show_arms(on: bool) -> void:
+	weapon.visible = on
+	if flesh:
+		if on:
+			flesh.keep(5)
+		else:
+			flesh.lose(5)
+
+func both_hands() -> bool:
+	return _grip > 0.5
 
 func _pose(delta: float) -> void:
 	flinch += delta
@@ -1673,10 +1683,23 @@ func _horse_down(p: PackedFloat32Array, delta: float) -> void:
 		_splash()
 
 func drop_weapon() -> Node3D:
-	if _dropped or weapon.get_child_count() == 0:
+	if _dropped or not armed:
 		return null
 	_dropped = true
+	_let_go(weapon, "w_", 5)
 	return weapon
+
+# what leaves him stops being part of his one mesh and becomes a thing by itself on its own joint
+func _let_go(from: Node3D, starts: String, part: int, joint_name := "") -> void:
+	if flesh == null:
+		return
+	for p: String in wears:
+		if p.begins_with(starts):
+			var thing := MeshInstance3D.new()
+			thing.mesh = Men.loose(p, joint_name)
+			from.add_child(thing)
+			thing.set_instance_shader_parameter("state", Vector4(flesh.state.x, 0, flesh.state.z, 0))
+	flesh.lose(part)
 
 # ---------------------------------------------------------------- onto the joints
 # how a damped spring moves in one step: [x from x, x from v, v from x, v from v]
@@ -1720,7 +1743,7 @@ func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
 			# the wrist goes slack: the weapon falls in line with the arm
 			aim = weapon.basis.orthonormalized().slerp(Basis.from_euler(Vector3(PI / 2, 0, 0)), w * 0.5)
 		weapon.basis = aim
-		weapon.position = _hand + aim.z * q[EXT]
+		weapon.position = Sinew.grip(Sinew.fist(aim.z, -1.0), -1.0) + aim.z * q[EXT]
 	if shield_node and alive():
 		# the shield stays square to the front, and only tips to cover the head
 		var held := arm_l.basis * elbow_l.basis
@@ -1746,15 +1769,15 @@ func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
 			var fold := lift + rear * 1.5 if i % 2 == 1 else -lift * 0.7 - rear * 0.4
 			hocks[i].rotation.x = lerp_angle(hocks[i].rotation.x, fold, w)
 		for i in 2:
-			legs[i].rotation = Vector3(-1.15, 0, (i * 2 - 1) * 0.3)
-			knees[i].rotation = Vector3(1.35, 0, 0)
+			# long in the stirrup, as men rode who meant to stay on
+			legs[i].rotation = Vector3(-0.77, (i * 2 - 1) * 0.647, 0)
+			knees[i].rotation = Vector3(0.554, 0, 0)
 	else:
 		legs[0].rotation = Vector3(q[HIP0], 0, step_out if alive() else 0.0)
 		legs[1].rotation = Vector3(q[HIP1], 0, -step_out if alive() else 0.0)
 		knees[0].rotation = Vector3(q[KNEE0], 0, 0)
 		knees[1].rotation = Vector3(q[KNEE1], 0, 0)
-	var rock := sin(walk * 2.0 + 0.6) * clampf(_gait - 0.6, 0.0, 1.0) * 0.09 if mounted else 0.0
-	var turn := Basis.from_euler(Vector3(q[BPITCH] + rock, 0, q[BROLL]))
+	var turn := Basis.from_euler(Vector3(q[BPITCH], 0, q[BROLL]))
 	# a horse rears about its hind feet
 	var pivot := Vector3(0, 0, -0.55) if mounted else Vector3.ZERO
 	body.basis = turn

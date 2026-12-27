@@ -222,16 +222,7 @@ func steer(u: Unit, go: Vector3) -> Vector3:
 
 # ---------------------------------------------------------------- nets, spears, fire
 func tangle(v: Unit) -> void:
-	var net := Node3D.new()
-	var mat := Unit.mat(Color(0.55, 0.48, 0.32))
-	for i in 5:
-		for flat in 2:
-			var cord := MeshInstance3D.new()
-			cord.mesh = Unit.box(1.1, 0.025, 0.025)
-			cord.material_override = mat
-			cord.position = Vector3(0, 0.45 + i * 0.3, 0.28 if flat else -0.28)
-			cord.rotation.z = 0.5 if flat else -0.5
-			net.add_child(cord)
+	var net := Missiles.over(v)
 	v.add_child(net)
 	if netted.has(v):
 		netted[v][1].queue_free()
@@ -252,17 +243,6 @@ func stick(v: Unit, spear: Node3D) -> void:
 func burn(at: Vector3, by: Unit) -> void:
 	var flames := Node3D.new()
 	flames.position = Vector3(at.x, World.ground(at.x, at.z), at.z)
-	for i in 14:
-		var tongue := MeshInstance3D.new()
-		tongue.mesh = Unit.cyl(0.0, 0.22, 0.7, 5)
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(1.0, 0.35 + 0.04 * (i % 7), 0.05)
-		tongue.material_override = m
-		var turn := i * 2.4
-		var r := FIRE_R * sqrt((i + 0.5) / 14.0)
-		tongue.position = Vector3(cos(turn) * r, 0.3, sin(turn) * r)
-		flames.add_child(tongue)
 	add_child(flames)
 	fires.append([flames.position, game.clock + 6.0, by, flames])
 	fx.sound("hit", flames.position)
@@ -275,13 +255,14 @@ func _fire_at(at: Vector3, more: float) -> Array:
 			return [f[0]]
 	return []
 
+# he fights it: a net is never still while there is a man under it
 func _process(_delta: float) -> void:
-	var t := Time.get_ticks_msec() * 0.012
-	for f: Array in fires:
-		var i := 0
-		for tongue: Node3D in f[3].get_children():
-			tongue.scale.y = 0.75 + 0.45 * absf(sin(t + i * 1.7))
-			i += 1
+	for v: Unit in netted:
+		var net: Node3D = netted[v][1]
+		var t: float = Time.get_ticks_msec() * 0.001 + v.number * 1.7
+		var tug := sin(t * 7.5)
+		net.rotation = Vector3(tug * 0.035, sin(t * 3.1) * 0.10, cos(t * 6.0) * 0.035)
+		net.scale = Vector3(1.0 + tug * 0.03, 1.0 - tug * 0.02, 1.0 + cos(t * 5.0) * 0.03)
 
 # ---------------------------------------------------------------- the clock
 func tick(delta: float) -> void:

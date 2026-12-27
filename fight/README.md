@@ -24,7 +24,7 @@ Rerun `fight/install.sh` to update the launcher or `fight/install.sh --remove` t
 
 The war room tries port 8020 and picks a free port if it is busy. Set `TOWERS_PORT` to prefer a different port.
 
-Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** speed, **Space** pause, **R** again, **Tab** hides the plans.
+Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** speed, **Space** pause, **R** again, **Tab** hides the plans, **G** picture quality.
 
 `--map=ridge --size=medium` picks the ground: `meadow`, `ridge`, `ford`, `wood`, `village`, `bridge`, `hillfort`, `sunken_road` or `keep` (siege); `small`, `medium` or `large`. Deep water and walls must be walked round, woods hide men who stand still and stop arrows, and high ground helps.
 
@@ -82,9 +82,15 @@ A man caught climbing through enemy works cannot guard himself. Works are strong
 "works": [ {"type": "stakes", "x": -9, "z": 5.5, "length": 14, "turn": 0} ]
 ```
 
-## How the land is drawn
+## How it is drawn
 
-[scenery.gd](scenery.gd) holds the ground, grass, sky, mountains, trees, water and stonework; `world.gd` keeps the rules and says what stands where. There are no picture files: textures are baked from Godot's own noise when the field is made. Grass is one patch the graphics card moves along under the camera, and a slow machine draws fewer blades. Men and horses wear the grass down to mud, so after a battle you can see where it was fought.
+Ground, stones, bark, leaves, skin and sky are photo scans that are free for any use (CC0). Men, horses, clothes, armour, trees, buildings and siege engines are shapes made for this game by scripts. [art/SOURCES.md](art/SOURCES.md) says where each picture comes from, and [art/make/](art/make/) can make them all again. Nothing extra has to be installed: the game reads the finished files, about 65 MB, from `art/`. The very first start takes about ten seconds longer, while they are squeezed for the graphics card.
+
+**G** in a battle changes the picture quality: `low`, `medium`, `high`, `ultra`. `--quality=low` starts with one of them. A computer with its own graphics card begins on high, any other on low, and your last choice is remembered. If a battle still runs slowly, the picture is drawn coarser until it keeps up. None of this touches the battle: the same seed ends the same way at every quality, and without a screen no picture is loaded at all.
+
+Godot leaves `art/` out when it exports a game, so [addons/pictures/](addons/pictures/) puts it in; a phone gets the pictures at half the width and height.
+
+`world.gd` keeps the rules and says what stands where; the files that draw it (`terrain.gd`, `trees.gd`, `buildings.gd`, `men.gd`, `steed.gd` and so on) only look. Men and horses wear the grass down to mud, and blood and ashes stay where they fell, so after a battle you can see where it was fought.
 
 ## A whole war
 
@@ -190,8 +196,6 @@ Without an agent seat, edit the army file while the fight runs. The game re-read
 Orders: `advance`, `hold`, `charge`, `fall_back`, `move`, `guard` (one of your own groups), `feign` (pretend to run, then turn), `skirmish`, `rally` (once per man), `relieve` (swap with a fresh group of yours via `target`), `withdraw` (`who` must be `all`, once per battle). Any order can carry a `form`: `line`, `wall`, `loose`, `wedge`, `ring`, `column`, `roof`, `hedge` or `checker`. For those, write `{"do": "hold", "form": "ring", "why": "..."}`; the audience sees the `why`.
 
 Name a `group` from your units, or `all`. A routing man stops listening.
-
-All art is made in code here.
 
 ## Rules of war and champions
 

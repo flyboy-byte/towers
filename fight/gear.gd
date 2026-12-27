@@ -11,6 +11,7 @@ var machine: Node3D
 var wheels: Array[Node3D] = []
 var strings: Array[Node3D] = []
 var slider: Node3D
+var pennon: Node3D                 # on the engine: it flies down the wind however the engine stands
 var _clock := randf() * 10.0
 var _wound := 1.0                  # how far the engine is wound back
 
@@ -36,9 +37,8 @@ func after(u: Unit) -> void:
 			spare[0].visible = u.shots > 0
 		"firepot":
 			flame.visible = u.shots > 0
-			var lick := 1.0 + sin(_clock * 17.0) * 0.14 + sin(_clock * 29.0) * 0.1
 			# the flame stands up however the pot is held
-			flame.global_basis = Basis.IDENTITY.scaled(Vector3(1.1, lick * 1.1, 1.1))
+			flame.global_basis = Basis.IDENTITY
 		"drummer":
 			if busy:
 				spare[0].rotation = Vector3(PI / 2, 0, 0)
@@ -67,6 +67,7 @@ func after(u: Unit) -> void:
 # ---------------------------------------------------------------- the engine
 func _engine(u: Unit, delta: float) -> void:
 	var w := 1.0 - exp(-6.0 * delta)
+	pennon.global_basis = machine.global_basis if u.state == "dead" else Basis.from_scale(machine.global_basis.get_scale())
 	for wheel in wheels:
 		wheel.rotation.x += u._ahead * delta / 0.55
 	var loosed: bool = u.move == "shoot" and u.swing >= u.move_hit

@@ -395,7 +395,7 @@ func _go() -> void:
 		if armies[team].says:
 			hud.say(team, armies[team].name, armies[team].says, "order")
 	if not reins:
-		hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans")
+		hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans · G: picture quality")
 
 # ---------------------------------------------------------------- a whole war
 func _open_map() -> void:
@@ -671,7 +671,7 @@ func _fill_out() -> void:
 # entries are {"type", "group", "x", "z", "count", "gap"}: x runs along the line, z is
 # how far back from the middle of the field.
 func _dismiss(team: int) -> void:
-	lod.forget()
+	lod.forget(men, team)
 	for u in men.duplicate():
 		if u.team == team:
 			men.erase(u)
@@ -1520,6 +1520,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not realm:
 					_after("again")
 			KEY_C: cam.manual = false
+			KEY_G: hud.say(0, "", "Picture quality: %s. G for the next." % Quality.turn(), "event")
 			KEY_TAB: intent.visible = started and not intent.visible
 			KEY_SPACE: speed = 0.0 if speed > 0.0 else 1.0
 			KEY_1: speed = 0.3
