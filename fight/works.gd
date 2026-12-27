@@ -1,13 +1,14 @@
 class_name Works
-# Field works: what a general builds before the battle out of the same credits as
-# his men. This is what they do to the fight; works_view.gd is how they look.
+# Field works and siege works: what a general builds before the battle out of the
+# same credits as his men, or the walls and gate of a keep. This is what they do
+# to the fight; works_view.gd is how they look.
 #
 # A piece is a straight strip: x, z its middle, "length" along it, "turn" in degrees
 # (0 lies along the line). Everything here is asked many times a tick: keep it cheap.
 
 # deep: metres across. tough: what it takes to break it (0: cannot be). cover: how
 # much of what is shot at a man just behind it stops in it. foot, horse: how fast
-# they cross; 0 is not at all.
+# they cross; 0 is not at all. height: top elevation (m) for walls and towers.
 const KINDS := {
 	"stakes": {"deep": 1.4, "tough": 160.0, "cover": 0.0, "foot": 0.45, "horse": 0.0},
 	"ditch": {"deep": 2.4, "tough": 0.0, "cover": 0.3, "foot": 0.35, "horse": 0.0},
@@ -15,42 +16,162 @@ const KINDS := {
 	"mantlet": {"deep": 0.6, "tough": 180.0, "cover": 0.85, "foot": 0.0, "horse": 0.0},
 	"wagons": {"deep": 2.0, "tough": 1100.0, "cover": 0.85, "foot": 0.0, "horse": 0.0},
 	"caltrops": {"deep": 3.0, "tough": 0.0, "cover": 0.0, "foot": 0.6, "horse": 0.45},
+	"wall": {"deep": 3.2, "tough": 900.0, "cover": 0.65, "foot": 0.0, "horse": 0.0, "height": 3.0, "ramp": 3.8, "breach_h": 0.65},
+	"tower": {"deep": 5.0, "tough": 1600.0, "cover": 0.72, "foot": 0.0, "horse": 0.0, "height": 3.4, "ramp": 4.2, "breach_h": 0.75},
+	"gate": {"deep": 2.8, "tough": 380.0, "cover": 0.0, "foot": 0.0, "horse": 0.0},
+	"ladder": {"deep": 4.0, "tough": 160.0, "cover": 0.0, "foot": 0.62, "horse": 0.0, "height": 3.0},
 }
 const BANK := 1.6          # behind a ditch, metres of earth thrown up
-const MOST := 12           # pieces a side
+const WALL_FACE := 0.85    # solid outer parapet face on walls and towers (m)
+const GATE_JAMB := 0.85    # solid stone pier at each end of a gate (m)
+const LADDER_W := 2.6      # wide enough for AStar clearance with 0.6 m padding
+const MOST := 12           # bought pieces a side (map keep pieces do not count)
 
-static var pieces: Array = []      # {type, team, x, z, half, deep, along, across, hp, tough, broken, found}
+static var pieces: Array = []      # {type, team, x, z, half, deep, along, across, hp, tough, broken, found, ...}
 static var version := 0            # goes up when one is built or broken
 static var _box := Rect2()         # nothing to ask about outside this
 
+# Fast subsets rebuilt in _measure() so 500 men skip irrelevant pieces
+static var _bars: Array = []
+static var _ladders: Array = []
+static var _heights: Array = []
+static var _covers: Array = []
+static var _spikes: Array = []
+
 static func clear(team := -1) -> void:
-	pieces = pieces.filter(func(p: Dictionary) -> bool: return team >= 0 and p.team != team)
+	if team < 0:
+		pieces.clear()
+	else:
+		pieces = pieces.filter(func(p: Dictionary) -> bool: return p.team != team or p.get("keep", false))
 	_measure()
+
+static func _make(raw: Dictionary, team: int, is_keep := false, world_coords := false) -> Dictionary:
+	var kind := str(raw.get("type"))
+	var k: Dictionary = KINDS[kind]
+	var side := -1.0 if team == 0 else 1.0
+	var turn := deg_to_rad(clampf(float(raw.get("turn", 0.0)), -90.0, 90.0))
+	var long := clampf(float(raw.get("length", 4.0)), 2.0, 20.0)
+	match kind:
+		"mantlet": long = 2.0
+		"ladder": long = LADDER_W
+		"gate": long = clampf(float(raw.get("length", 6.0)), 4.0, 10.0)
+		"tower": long = clampf(float(raw.get("length", 6.0)), 4.0, 10.0)
+		"wall": long = clampf(float(raw.get("length", 10.0)), 3.0, 20.0)
+	var tough: float = k.tough if kind == "ladder" else (k.tough * long / 4.0)
+	var px: float
+	var pz: float
+	var along: Vector2
+	var across: Vector2
+	if world_coords:
+		px = float(raw.get("x", 0.0))
+		pz = float(raw.get("z", 0.0))
+		along = Vector2(cos(turn), sin(turn))
+		across = Vector2(-sin(turn), cos(turn)) * side
+	else:
+		var z_raw := float(raw.get("z", 6.0))
+		# Attackers may place a ladder right against the enemy's wall across the centre line
+		var z_clamped := clampf(z_raw, -28.0, 28.0) if kind == "ladder" else clampf(z_raw, 0.0, 28.0)
+		px = clampf(float(raw.get("x", 0.0)), -World.half, World.half) * side
+		pz = (z_clamped + Land.gap()) * side
+		along = Vector2(cos(turn), sin(turn))
+		across = Vector2(-sin(turn), cos(turn)) * side
+	var p := {
+		"type": kind, "team": team, "deep": k.deep * 0.5, "half": long * 0.5,
+		"x": px, "z": pz, "along": along, "across": across,
+		"hp": tough, "tough": tough, "broken": false, "found": is_keep,
+		"keep": is_keep,
+		"height": float(k.get("height", 0.0)),
+		"ramp": float(k.get("ramp", 0.0)),
+		"breach_h": float(k.get("breach_h", 0.0)),
+		"cover": float(k.get("cover", 0.0)),
+		"foot": float(k.get("foot", 1.0)),
+		"horse": float(k.get("horse", 1.0)),
+	}
+	if kind == "ladder":
+		_snap_ladder(p)
+	return p
+
+# Snap a siege ladder flush against the nearest wall/tower face and orient across
+# uphill toward that wall's home side, no matter which team placed the ladder.
+static func _snap_ladder(l: Dictionary) -> void:
+	var best: Dictionary = {}
+	var best_d := 8.0
+	for p in pieces:
+		if p.broken or p.type not in ["wall", "tower"]:
+			continue
+		var d := Vector2(l.x - p.x, l.z - p.z)
+		var al := d.dot(p.along)
+		if absf(al) > p.half + 0.5:
+			continue
+		var ac := d.dot(p.across)
+		var front_dist := absf(ac - (-p.deep))
+		if front_dist < best_d:
+			best_d = front_dist
+			best = p
+	if best.is_empty():
+		return
+	var al_clamped := clampf(Vector2(l.x - best.x, l.z - best.z).dot(best.along), -best.half + l.half + 0.3, best.half - l.half - 0.3)
+	var top_ac: float = -best.deep + WALL_FACE + 0.12
+	var center_ac: float = top_ac - l.deep
+	var anchor: Vector2 = Vector2(best.x, best.z) + best.along * al_clamped + best.across * center_ac
+	l.x = anchor.x
+	l.z = anchor.y
+	l.along = best.along
+	l.across = best.across
+	l.height = best.height
 
 # as written in a plan, from that side's own point of view
 static func add(raw: Dictionary, team: int) -> bool:
-	if not KINDS.has(raw.get("type")) or pieces.filter(func(p: Dictionary) -> bool: return p.team == team).size() >= MOST:
+	var kind: Variant = raw.get("type")
+	if not KINDS.has(kind):
 		return false
-	var k: Dictionary = KINDS[raw.type]
-	var side := -1.0 if team == 0 else 1.0
-	var turn := deg_to_rad(clampf(float(raw.get("turn", 0.0)), -90.0, 90.0))
-	var long := 2.0 if raw.type == "mantlet" else clampf(float(raw.get("length", 4.0)), 2.0, 20.0)
-	var tough: float = k.tough * long / 4.0
-	pieces.append({"type": str(raw.type), "team": team, "deep": k.deep * 0.5, "half": long * 0.5,
-		"x": clampf(float(raw.get("x", 0.0)), -World.half, World.half) * side, "z": (clampf(float(raw.get("z", 6.0)), 0.0, 28.0) + Land.gap()) * side,
-		"along": Vector2(cos(turn), sin(turn)), "across": Vector2(-sin(turn), cos(turn)) * side,      # across points home
-		"hp": tough, "tough": tough, "broken": false, "found": false})
+	var bought := 0
+	for p in pieces:
+		if p.team == team and not p.get("keep", false):
+			bought += 1
+	if bought >= MOST:
+		return false
+	pieces.append(_make(raw, team, false, false))
 	_measure()
 	return true
+
+# Called by Land.survey() on siege maps (e.g. "keep"). Keep pieces survive
+# _deploy()'s per-team clear and do not spend credits or MOST slots.
+static func build_keep(layout: Array) -> void:
+	pieces = pieces.filter(func(p: Dictionary) -> bool: return not p.get("keep", false))
+	for item: Dictionary in layout:
+		if KINDS.has(item.get("type")):
+			pieces.append(_make(item, int(item.get("team", 0)), true, true))
+	_measure()
 
 static func _measure() -> void:
 	version += 1
 	_box = Rect2()
+	_bars.clear()
+	_ladders.clear()
+	_heights.clear()
+	_covers.clear()
+	_spikes.clear()
 	for p in pieces:
+		var t: String = p.type
+		if t == "ditch" or t == "wall" or t == "tower":
+			_heights.append(p)
+		if t == "caltrops":
+			_spikes.append(p)
 		if not p.broken:
-			var r: float = p.half + p.deep + BANK + 3.0
-			var b := Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0)
-			_box = b if _box.size == Vector2.ZERO else _box.merge(b)
+			if t == "ladder":
+				_ladders.append(p)
+			if p.foot == 0.0 or p.horse == 0.0:
+				_bars.append(p)
+			if p.cover > 0.0:
+				_covers.append(p)
+		elif t == "gate":
+			# Broken gate still has solid flanking stone piers
+			_bars.append(p)
+		var extra: float = BANK + float(p.get("ramp", 0.0)) + 3.0
+		var r: float = p.half + p.deep + extra
+		var b := Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0)
+		_box = b if _box.size == Vector2.ZERO else _box.merge(b)
 
 static func none_at(x: float, z: float) -> bool:
 	return pieces.is_empty() or not _box.has_point(Vector2(x, z))
@@ -59,38 +180,105 @@ static func _in(p: Dictionary, x: float, z: float, room := 0.0) -> bool:
 	var d := Vector2(x - p.x, z - p.z)
 	return absf(d.dot(p.along)) <= p.half + room and absf(d.dot(p.across)) <= p.deep + room
 
-# the piece a man cannot step through here, or null
-static func bar(x: float, z: float, mounted: bool, room := 0.0) -> Variant:
-	if none_at(x, z):
+static func _on_ladder(x: float, z: float, room := 0.0) -> bool:
+	for l in _ladders:
+		var d := Vector2(x - l.x, z - l.z)
+		if absf(d.dot(l.along)) <= l.half - 0.1 and absf(d.dot(l.across)) <= l.deep + room:
+			return true
+	return false
+
+# the piece a man cannot step through here, or null.
+# optional team lets a future fight.gd hook allow defenders out their own closed gate.
+static func bar(x: float, z: float, mounted: bool, room := 0.0, team := -1) -> Variant:
+	if none_at(x, z) or _bars.is_empty():
 		return null
-	for p in pieces:
-		if not p.broken and KINDS[p.type]["horse" if mounted else "foot"] == 0.0 and _in(p, x, z, room):
+	if not mounted and not _ladders.is_empty() and _on_ladder(x, z, room):
+		return null
+	for p in _bars:
+		var t: String = p.type
+		var d := Vector2(x - p.x, z - p.z)
+		var al := d.dot(p.along)
+		var ac := d.dot(p.across)
+		if t == "wall" or t == "tower":
+			if absf(al) <= p.half + room:
+				if mounted:
+					# Horses cannot climb stairs or ride along battlements
+					if ac >= -p.deep - room and ac <= p.deep + p.ramp + room:
+						return p
+				else:
+					# Only the outer stone parapet face blocks foot soldiers; the wall-walk is open
+					if ac >= -p.deep - room and ac <= -p.deep + WALL_FACE + room:
+						return p
+			continue
+		if t == "gate":
+			if absf(ac) <= p.deep + room and absf(al) <= p.half + room:
+				var in_jamb: bool = absf(al) >= p.half - GATE_JAMB - (room * 0.5 if p.broken else 0.0)
+				if in_jamb:
+					return p
+				if not p.broken and (team < 0 or team != p.team or mounted):
+					return p
+			continue
+		if (p.horse if mounted else p.foot) == 0.0 and absf(al) <= p.half + room and absf(ac) <= p.deep + room:
 			return p
 	return null
 
-# his own side left itself room to step through
+# his own side left itself room to step through; breaches are rubble
 static func pace(x: float, z: float, mounted: bool, team := -1) -> float:
 	if none_at(x, z):
 		return 1.0
+	for l in _ladders:
+		if not mounted and _in(l, x, z):
+			return 0.8 if l.team == team else 0.62
 	for p in pieces:
-		if not p.broken and _in(p, x, z):
-			return maxf(KINDS[p.type]["horse" if mounted else "foot"], 0.8 if p.team == team and not mounted else 0.3)
+		var t: String = p.type
+		if p.broken:
+			if (t == "wall" or t == "tower") and _in(p, x, z, 0.5):
+				return 0.35 if mounted else 0.65
+			continue
+		if (t == "wall" or t == "tower") and _in(p, x, z):
+			return 1.0
+		if t == "ladder":
+			continue
+		if _in(p, x, z):
+			return maxf(p.horse if mounted else p.foot, 0.8 if p.team == team and not mounted else 0.3)
 	return 1.0
 
-# down in the ditch, or up on the bank behind it
+# down in the ditch, up on the bank behind it, climbing a ladder, on a wall-walk, or over rubble
 static func height(x: float, z: float) -> float:
 	if none_at(x, z):
 		return 0.0
-	for p in pieces:
+	# Ladders override wall edge height for a smooth climb up from the ground
+	for l in _ladders:
+		var d := Vector2(x - l.x, z - l.z)
+		if absf(d.dot(l.along)) <= l.half:
+			var ac := d.dot(l.across)
+			if ac >= -l.deep and ac <= l.deep:
+				return clampf((ac + l.deep) / (l.deep * 2.0), 0.0, 1.0) * l.height
+	var best := 0.0
+	var ditch := 0.0
+	for p in _heights:
+		var d := Vector2(x - p.x, z - p.z)
+		if absf(d.dot(p.along)) > p.half + (0.4 if p.broken else 0.0):
+			continue
+		var a := d.dot(p.across)
 		if p.type == "ditch":
-			var d := Vector2(x - p.x, z - p.z)
-			if absf(d.dot(p.along)) <= p.half:
-				var a := d.dot(p.across)
-				if absf(a) <= p.deep:
-					return -0.7 * smoothstep(p.deep, p.deep * 0.4, absf(a))
-				if a > p.deep and a < p.deep + BANK:
-					return 0.8 * sin((a - p.deep) / BANK * PI)
-	return 0.0
+			if absf(a) <= p.deep:
+				ditch = -0.7 * smoothstep(p.deep, p.deep * 0.4, absf(a))
+			elif a > p.deep and a < p.deep + BANK:
+				ditch = maxf(ditch, 0.8 * sin((a - p.deep) / BANK * PI))
+			continue
+		# wall or tower
+		if p.broken:
+			var span: float = p.deep + 0.9
+			if absf(a) <= span:
+				var mound: float = p.breach_h * (1.0 - absf(a) / span)
+				best = maxf(best, mound)
+		else:
+			if a >= -p.deep and a <= p.deep:
+				best = maxf(best, p.height)
+			elif a > p.deep and a < p.deep + p.ramp:
+				best = maxf(best, p.height * (1.0 - (a - p.deep) / p.ramp))
+	return best if best > 0.0 else ditch
 
 # an enemy's works have him by the legs
 static func caught(u: Unit) -> bool:
@@ -98,21 +286,30 @@ static func caught(u: Unit) -> bool:
 
 # a strewn patch underfoot
 static func spikes(x: float, z: float) -> Variant:
-	if none_at(x, z):
+	if _spikes.is_empty() or none_at(x, z):
 		return null
-	for p in pieces:
-		if p.type == "caltrops" and _in(p, x, z):
+	for p in _spikes:
+		if _in(p, x, z):
 			return p
 	return null
 
 # the best thing a man has between himself and whoever is shooting, close in front of him
 static func cover(from: Vector3, to: Vector3) -> Variant:
-	if none_at(to.x, to.z):
+	if _covers.is_empty() or none_at(to.x, to.z):
 		return null
 	var best = null
 	var back := Vector2(from.x - to.x, from.z - to.z).limit_length(2.6)
-	for p in pieces:
-		if p.broken or KINDS[p.type].cover == 0.0 or best and KINDS[best.type].cover >= KINDS[p.type].cover:
+	for p in _covers:
+		if best and p.cover <= best.cover:
+			continue
+		if p.type == "wall" or p.type == "tower":
+			# Only protect defenders behind the outer parapet, never attackers exposed below it
+			var dt := Vector2(to.x - p.x, to.z - p.z)
+			var df := Vector2(from.x - p.x, from.z - p.z)
+			var to_ac := dt.dot(p.across)
+			var from_ac := df.dot(p.across)
+			if absf(dt.dot(p.along)) <= p.half and to_ac >= -p.deep + 0.45 and to_ac <= p.deep + 1.0 and from_ac < -p.deep + 0.45:
+				best = p
 			continue
 		if _crosses(p, Vector2(to.x, to.z), back):
 			best = p
@@ -133,7 +330,7 @@ static func between(a: Vector3, b: Vector3) -> bool:
 		return false
 	var step := Vector2(b.x - a.x, b.z - a.z)
 	for p in pieces:
-		if not p.broken and p.type != "caltrops" and _crosses(p, Vector2(a.x, a.z), step):
+		if not p.broken and p.type != "caltrops" and p.type != "ladder" and _crosses(p, Vector2(a.x, a.z), step):
 			return true
 	return false
 
@@ -145,6 +342,14 @@ static func strike(p: Dictionary, force: float) -> bool:
 	if p.hp > 0.0:
 		return false
 	p.broken = true
+	# Collapse any assault ladder leaning against a breached wall or tower
+	if p.type == "wall" or p.type == "tower":
+		for l in _ladders:
+			if l.broken:
+				continue
+			var d := Vector2(l.x - p.x, l.z - p.z)
+			if absf(d.dot(p.along)) <= p.half + 0.6 and absf(d.dot(p.across) - (-p.deep - l.deep + WALL_FACE)) < 2.2:
+				l.broken = true
 	_measure()
 	return true
 
@@ -158,6 +363,15 @@ static func told(team: int) -> Array:
 	var out := []
 	for p in pieces:
 		if p.team == team or p.found:
-			out.append({"type": p.type, "whose": "yours" if p.team == team else "enemy", "side": roundi(Command.across(team, p.x)), "ahead": roundi(Command.ahead(team, p.z)),
-				"length": roundi(p.half * 2.0), "state": "broken" if p.broken else ("damaged" if p.tough > 0.0 and p.hp < p.tough * 0.6 else "whole")})
+			var info := {
+				"type": p.type,
+				"whose": "yours" if p.team == team else "enemy",
+				"side": roundi(Command.across(team, p.x)),
+				"ahead": roundi(Command.ahead(team, p.z)),
+				"length": roundi(p.half * 2.0),
+				"state": "broken" if p.broken else ("damaged" if p.tough > 0.0 and p.hp < p.tough * 0.6 else "whole"),
+			}
+			if p.height > 0.0 and not p.broken:
+				info["height"] = roundi(p.height)
+			out.append(info)
 	return out
