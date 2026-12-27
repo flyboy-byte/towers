@@ -21,7 +21,7 @@ const KINDS := {
 	"gate": {"deep": 2.8, "tough": 380.0, "cover": 0.0, "foot": 0.0, "horse": 0.0},
 	"ladder": {"deep": 4.0, "tough": 160.0, "cover": 0.0, "foot": 0.62, "horse": 0.0, "height": 3.0},
 	# siege engines: pushed by the men, roofed against arrows, and nobody is stopped by them
-	"ram": {"deep": 4.6, "tough": 850.0, "cover": 0.8, "foot": 1.0, "horse": 1.0},
+	"ram": {"deep": 4.6, "tough": 2400.0, "cover": 0.8, "foot": 1.0, "horse": 1.0},
 	"belfry": {"deep": 3.2, "tough": 1250.0, "cover": 0.75, "foot": 1.0, "horse": 1.0},
 }
 const BANK := 1.6          # behind a ditch, metres of earth thrown up
