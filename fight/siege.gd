@@ -160,7 +160,8 @@ func slow(delta: float) -> void:
 		for i in game.grid.near(at, 3.0, DEF):
 			if game.men[i].alive() and game.men[i].state != "flee":
 				foes += 1
-		if foes and Works.strike(p, 18.0 * foes * delta):
+		# only so many can get an axe to it at once
+		if foes and Works.strike(p, 18.0 * mini(foes, 4) * delta):
 			game._down(p)
 	_court(delta)
 

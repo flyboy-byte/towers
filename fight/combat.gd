@@ -453,7 +453,9 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 	var wall = Works.cover(from, v.position if v else to)
 	var blocked_by_ground := false
 	if wall != null and by.due("works", Works.KINDS[wall.type].cover):
-		if Works.strike(wall, damage * (1.2 if is_bolt else 0.1)):
+		# a roofed engine sheds arrows, and a bolt only splinters it
+		var bite := (1.2 if is_bolt else 0.1) if wall.type not in ["ram", "belfry"] else (0.25 if is_bolt else 0.0)
+		if Works.strike(wall, damage * bite):
 			tricks.game._down(wall)
 		v = null      # into the works
 		blocked_by_ground = true

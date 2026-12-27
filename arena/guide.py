@@ -114,7 +114,7 @@ GROUND = {
 }
 
 WORKS = {
-    "ram": f"{PRICES['works']['ram']} cr. Keep attacker only. 8 foot push it (6 for full pace, 0.9 m/s); roof stops most arrows; breaks the gate in about 25 s. Tough 2400.",
+    "ram": f"{PRICES['works']['ram']} cr. Keep attacker only. 8 foot push it (6 for full pace, 0.9 m/s); roof sheds arrows and most of a ballista bolt, so kill the crew or hack it (four at once); breaks the gate in about 25 s. Tough 2400.",
     "belfry": f"{PRICES['works']['belfry']} cr. Keep attacker only. 8 foot push it (0.8 m/s); at the wall it becomes a wide way up that falls only if the wall does. Tough 1250.",
     "wall": f"{PRICES['works']['wall']} cr/m. 3 m stone wall with stairs on the builder's side, cover 0.65 for defenders. Breaks to a walkable breach; ballistae break it far faster.",
     "gate": f"{PRICES['works']['gate']} cr/m. Oak doors in a gatehouse; broken doors leave a 4.3 m way in.",
