@@ -1027,10 +1027,8 @@ func _resized() -> void:
 func _process(delta: float) -> void:
 	_tread()
 	_adapt(delta)
-	if _dug != Works.version:
-		_dig()
-	if _camps:
-		_settle()
+	if _dug != Works.version or _pitched != _camps.size():
+		_mark()
 	if _fine != Quality.version:
 		_refine()
 	# Adaptive FSR safety valve: stays at the full picture unless sustained FPS dips under 50.
@@ -1112,38 +1110,45 @@ func _tread() -> void:
 	_wear_img.set_data(_wear_nz, _wear_nx, false, Image.FORMAT_RG8, _wear_px)
 	_wear.update(_wear_img)
 
-# a camp wears the grass down before the battle does
-static var _camps := []
-static func trample(at: Vector3, wide: float, press: float) -> void:
-	_camps.append([at, wide, press])
+# Tents and works have worn the ground about them, and a ditch is a hole: the turf ends at its lip. That is kept as metres
+# inside it, 128 on the lip itself. While the armies are still being drawn up all of it can be moved or taken away again,
+# and then the marks are made anew; once somebody has set foot on the field they stay.
+static var _camps := []        # [tent, metres it has worn about it, how much]
+var _pitched := 0              # how many of them have left their mark
+var _dug := 0
+var _holes := false
+var _worn := {}                # and which works have
+var _land: MeshInstance3D
 
-func _settle() -> void:
-	for c: Array in _camps:
-		var at: Vector3 = c[0]
+static func trample(tent: Node3D, wide: float, press: float) -> void:
+	_camps.append([tent, wide, press])
+
+func _mark() -> void:
+	_dug = Works.version
+	var works := {}
+	for p: Dictionary in Works.pieces:
+		if p.type != "caltrops":
+			works["%s %.1f %.1f %.2f %.2f %.1f %s" % [p.type, p.x, p.z, p.along.x, p.along.y, p.half, p.broken]] = p
+	var stands := func(c: Array) -> bool: return is_instance_valid(c[0]) and not c[0].is_queued_for_deletion()
+	if _wear_at == 0.0 and not (works.has_all(_worn.keys()) and _camps.all(stands)):
+		_wear_px.fill(0)
+		_worn.clear()
+		_camps = _camps.filter(stands)
+		_pitched = 0
+	for c: Array in _camps.slice(_pitched):
+		var at: Vector3 = c[0].position
 		var wide: float = c[1]
 		for i in range(maxi(0, int((at.x - wide + half) / WEAR_CELL)), mini(_wear_nx, int((at.x + wide + half) / WEAR_CELL) + 1)):
 			for j in range(maxi(0, int((at.z - wide + edge) / WEAR_CELL)), mini(_wear_nz, int((at.z + wide + edge) / WEAR_CELL) + 1)):
 				var d := Vector2((i + 0.5) * WEAR_CELL - half - at.x, (j + 0.5) * WEAR_CELL - edge - at.z).length() / wide
 				var k := (i * _wear_nz + j) * 2
-				_wear_px[k] = maxi(_wear_px[k], int(255.0 * c[2] * smoothstep(1.0, 0.35, d) * _dice.randf_range(0.65, 1.0)))
-	_camps.clear()
-	_wear_img.set_data(_wear_nz, _wear_nx, false, Image.FORMAT_RG8, _wear_px)
-	_wear.update(_wear_img)
-
-# What was thrown up has worn the ground about it, and a ditch is a hole: the turf ends at its lip. That is kept as
-# metres inside it, 128 on the lip itself
-var _dug := 0
-var _holes := false
-var _worn := {}                # which works have already left their mark
-var _land: MeshInstance3D
-
-func _dig() -> void:
-	_dug = Works.version
-	for p: Dictionary in Works.pieces:
-		var key := "%s %.1f %.1f %s" % [p.type, p.x, p.z, p.broken]
-		if _worn.has(key) or p.type == "caltrops":
+				_wear_px[k] = maxi(_wear_px[k], int(255.0 * c[2] * smoothstep(1.0, 0.35, d) * (0.65 + 0.35 * _uneven(i, j))))
+	_pitched = _camps.size()
+	for key: String in works:
+		if _worn.has(key):
 			continue
 		_worn[key] = true
+		var p: Dictionary = works[key]
 		var hole: bool = p.type == "ditch"
 		if hole and not _holes:
 			_holes = true
@@ -1158,11 +1163,14 @@ func _dig() -> void:
 				var in_ := minf(p.half - absf(d.dot(p.along)), p.deep - absf(home) + (0.12 if home > 0.0 else 0.0))
 				var at := (i * _wear_nz + j) * 2
 				var worn := clampf(1.0 + in_ / near, 0.0, 1.0)
-				_wear_px[at] = maxi(_wear_px[at], int(255.0 * press * worn * (0.55 + 0.45 * fposmod(sin(i * 12.99 + j * 78.23) * 43758.5, 1.0))))
+				_wear_px[at] = maxi(_wear_px[at], int(255.0 * press * worn * (0.55 + 0.45 * _uneven(i, j))))
 				if hole:
 					_wear_px[at + 1] = maxi(_wear_px[at + 1], clampi(int(128.0 + in_ * 64.0), 0, 255))
 	_wear_img.set_data(_wear_nz, _wear_nx, false, Image.FORMAT_RG8, _wear_px)
 	_wear.update(_wear_img)
+
+static func _uneven(i: int, j: int) -> float:
+	return fposmod(sin(i * 12.99 + j * 78.23) * 43758.5, 1.0)
 
 func _build_grass() -> void:
 	_grass = Terrain.grass(_looks)

@@ -17,7 +17,7 @@ func _process(_delta: float) -> void:
 	var now := {}
 	for p: Dictionary in Works.pieces:
 		var rolls: bool = p.get("moves", false) and not p.broken
-		var key := "%s %d %s %s %.2f %.2f %.3f %.3f %.2f" % [p.type, p.team, p.broken, rolls or p.get("belfry", false), p.half, p.deep, p.along.x, p.across.y, p.height]
+		var key := "%s %d %s %s %.2f %.2f %.3f %.3f %.3f %.2f" % [p.type, p.team, p.broken, rolls or p.get("belfry", false), p.half, p.deep, p.along.x, p.along.y, p.across.y, p.height]
 		if not rolls:
 			key += " %.2f %.2f" % [p.x, p.z]
 		if p.type in ["wall", "tower"]:

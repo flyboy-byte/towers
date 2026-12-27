@@ -35,7 +35,7 @@ static func pitch(team: int, at: Vector3, reach: float) -> Node3D:
 	c.base = Transform3D(Basis.IDENTITY, b._on_grass(at + b.m.base.basis * Vector3(-RIDGE - 1.75, 0, 1.75)))
 	b._flag(c, Vector3.ZERO, 5.0, 1.55, 0.98, CANVAS, "cross", SIDE[team])
 	b._place_at(c, at)
-	World.trample(at, OUT + 1.0, 0.5)
+	World.trample(b.under, OUT + 1.0, 0.5)
 	return b.under
 
 func _on_grass(w: Vector3) -> Vector3:
