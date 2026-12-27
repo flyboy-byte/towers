@@ -5,7 +5,7 @@ extends CanvasLayer
 # events they already understand:
 #   tap                  -> left click (pick a company, press a button)
 #   one-finger drag      -> left drag (box-select, move men in the camp)
-#   hold still, then lift -> right click (order wheel, charge the man under the finger)
+#   hold still, then lift -> right click (move here, or attack the man under the finger)
 #   hold still, then drag -> right drag (draw the line companies should stand on)
 #   two fingers          -> pinch to zoom, slide to pan, twist to turn the view
 # The keys that have no button elsewhere (pause, speed, plans, camera, menu) get a small bar.

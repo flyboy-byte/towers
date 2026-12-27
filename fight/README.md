@@ -32,7 +32,7 @@ To see different strategies meet, try any two of `stakes`, `free_company`, `warb
 
 ## On an Android phone
 
-The phone build runs the battle alone, with no war room: fight the computer, or watch the computer on both sides. AI generals, wars and friends' seats still need the computer version. Tap to pick, drag a box, hold still for the order wheel, pinch to zoom, slide two fingers to pan and twist them to turn. Back opens the menu.
+The phone build runs the battle alone, with no war room: fight the computer, or watch the computer on both sides. AI generals, wars and friends' seats still need the computer version. Tap to pick, drag a box, hold still to move there or attack, pinch to zoom, slide two fingers to pan and twist them to turn. Back opens the menu.
 
 To build it, install Godot's Android export templates, set the Android SDK and a debug keystore in Editor Settings, then:
 
@@ -110,7 +110,7 @@ Each side on the start screen has a **Led by** choice: the computer (a ready-mad
 
 1. Press **Place my army**. Buy men on the left, drag them on the field, and pick below what each company does at the start. Your last army comes back by itself, or start from a ready-made one.
 2. Press **READY**, then **FIGHT**.
-3. In the battle, click a man to see his health, breath, courage and feelings, or double-click for his whole company. Then press Hold, Advance, Charge or Fall back, or right-click where to go or whom to charge. A single man has a 1.5 s per-man cooldown; companies wait for a runner, as an AI's do (one dispatch every 8 seconds, plus 0.7–2.5 s travel time, faster near a drummer).
+3. In the battle, click a man to see his health, breath, courage and feelings, or double-click for his whole company. Then press Hold, Advance, Charge or Fall back, or right-click where to go or whom to charge. **Everyone** (key 0) orders the whole army; with nothing picked no order goes out. A single man has a 1.5 s per-man cooldown; companies wait for a runner, as an AI's do (one dispatch every 8 seconds, plus 0.7–2.5 s travel time, faster near a drummer).
 
 ### Your battles are written down
 

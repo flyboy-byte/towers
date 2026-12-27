@@ -1,7 +1,7 @@
 class_name Reins
 extends CanvasLayer
-# How a player at this computer leads the battle: box-select, number keys, big
-# context-sensitive orders, right-drag line preview, and a right-click order wheel.
+# How a player at this computer leads the battle: box-select, number keys, a few
+# orders, right-click to move or attack, right-drag to draw a line.
 # Every order travels the exact same war-room road and limits as an AI general.
 
 const DO := [
@@ -68,12 +68,11 @@ const SPEEDS := [
 	["Fast  ]", 2.5, "2.5× speed (] or Alt+3)."],
 ]
 const MAX_ORDERS := 40
-const WHEEL_OUTER := 112.0
-const WHEEL_INNER := 38.0
 
 var game
 var team := 0
-var picked := {}                  # group names; none means everyone
+var picked := {}                  # group names he has picked
+var everyone := false             # the whole army; with neither this nor a pick, an order goes to no one
 var man: Unit = null              # read-only soldier bio card when you click a man
 
 var _card: PanelContainer
@@ -106,6 +105,13 @@ var _relieve_menu: PopupMenu
 var _talk_row: HBoxContainer
 var _talk_box: LineEdit
 var _speed_btns: Array[Button] = []
+var _main_btns: Array[Button] = []
+var _options: VBoxContainer      # everything behind "More"
+var _more_btn: Button
+var _hov_foe: Unit = null        # the enemy a right-click would attack
+var _riding := []                # orders whose runners are on the way
+var _arrived := {}               # group -> when his order reached it
+var _heard := ""
 
 var _wait: Array = []             # orders whose runner has not left yet
 var _free_at := 0.0               # battle time when the next runner may go
@@ -125,13 +131,6 @@ var _line_cur := Vector3.INF
 var _r_press := Vector2.INF
 var _hov_group := ""
 var _banner_rects: Array = []     # [group_name, Rect2]
-
-# Right-click order wheel
-var _wheel_open := false
-var _wheel_pos := Vector2.ZERO
-var _wheel_world := Vector3.INF
-var _wheel_items: Array = []      # [{label, verb, tip, extra}]
-var _wheel_hover := -1
 
 func _ready() -> void:
 	layer = 6
@@ -173,7 +172,7 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	col.add_child(top)
-	_sel_lbl = Camp.text("Everyone", 14, Lobby.GOLD_BRIGHT)
+	_sel_lbl = Camp.text("Pick a company", 14, Lobby.GOLD_BRIGHT)
 	top.add_child(_sel_lbl)
 	_note = Camp.text("", 13, Lobby.INK_MUTED)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -221,15 +220,17 @@ func _ready() -> void:
 	_waiting_row.add_child(_cancel_wait_btn)
 
 	# Row 1: Everyone and the companies; row 2: every man of one kind
-	_all = Camp.button("All (0)", func() -> void:
-		picked.clear()
-		man = null)
+	_all = Camp.button("Everyone", func() -> void:
+		_pick_everyone())
 	_all.toggle_mode = true
 	_all.custom_minimum_size = Vector2(68, 28)
 	_all.add_theme_font_size_override("font_size", 12)
 	_all.tooltip_text = "Order your whole army at once (key 0 or `)."
 	_chip_row = _strip(col, _all)
-	_type_row = _strip(col, _mini_label("All of a kind"))
+	_options = VBoxContainer.new()
+	_options.add_theme_constant_override("separation", 5)
+	_options.visible = false
+	_type_row = _strip(_options, _mini_label("All of a kind"))
 
 	_build_card()
 	for c in game.companies.values():
@@ -250,17 +251,28 @@ func _ready() -> void:
 	acts.add_theme_constant_override("separation", 6)
 	col.add_child(acts)
 	for d: Array in DO:
+		if d[1] == "advance":
+			continue
 		var b := Camp.button(d[0], _order.bind({"do": d[1]}), 106)
 		b.custom_minimum_size = Vector2(106, 38)
 		b.add_theme_font_size_override("font_size", 15)
 		b.tooltip_text = d[2]
 		acts.add_child(b)
+		_main_btns.append(b)
+
+	var extra := HBoxContainer.new()
+	extra.add_theme_constant_override("separation", 6)
+	_options.add_child(extra)
+	var advance := Camp.button("Advance", _order.bind({"do": "advance"}))
+	advance.custom_minimum_size = Vector2(0, 30)
+	advance.tooltip_text = DO[1][2]
+	extra.add_child(advance)
 
 	_skirmish_btn = Camp.button("Shoot & back off", _order.bind({"do": "skirmish"}))
-	_skirmish_btn.custom_minimum_size = Vector2(0, 38)
+	_skirmish_btn.custom_minimum_size = Vector2(0, 30)
 	_skirmish_btn.add_theme_font_size_override("font_size", 14)
 	_skirmish_btn.tooltip_text = "Shooters stay 11 m+ away and fire, backing off if chased."
-	acts.add_child(_skirmish_btn)
+	extra.add_child(_skirmish_btn)
 
 	_rally_btn = Camp.button("Rally!", _order.bind({"do": "rally"}))
 	_rally_btn.custom_minimum_size = Vector2(82, 38)
@@ -272,12 +284,18 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acts.add_child(spacer)
-	acts.add_child(_build_more())
+	_more_btn = Camp.button("More", func() -> void:
+		_options.visible = not _options.visible)
+	_more_btn.custom_minimum_size = Vector2(80, 38)
+	_more_btn.tooltip_text = "Formations, targets, timing, special orders and heralds."
+	acts.add_child(_more_btn)
+	extra.add_child(_build_more())
+	col.add_child(_options)
 
 	# Row 3: Context controls (Form, Target, Wing only when Target set, When, Talk)
 	var strat := HBoxContainer.new()
 	strat.add_theme_constant_override("separation", 8)
-	col.add_child(strat)
+	_options.add_child(strat)
 
 	strat.add_child(_mini_label("Form"))
 	_form_pick = _mini_choice()
@@ -371,7 +389,7 @@ func _ready() -> void:
 		b.tooltip_text = sp[2]
 		foot.add_child(b)
 		_speed_btns.append(b)
-	var keys := Camp.text("Right-click: order wheel · Right-drag: draw line · WASD/QE: cam · Wheel: zoom · C: story cam · Tab: plans", 11, Lobby.INK_MUTED)
+	var keys := Camp.text("Right-click: move or attack · Right-drag: line · WASD/QE: cam · C: story cam · Tab: plans", 11, Lobby.INK_MUTED)
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	foot.add_child(keys)
@@ -413,10 +431,10 @@ func _mini_choice() -> OptionButton:
 
 func _build_more() -> MenuButton:
 	var more := MenuButton.new()
-	more.text = "More…"
+	more.text = "Special orders…"
 	more.focus_mode = Control.FOCUS_NONE
 	more.flat = false
-	more.custom_minimum_size = Vector2(86, 38)
+	more.custom_minimum_size = Vector2(0, 30)
 	more.add_theme_font_size_override("font_size", 14)
 	more.tooltip_text = "Special orders (fake retreat, guard, swap, withdraw) and herald."
 	Camp.dress(more)
@@ -483,9 +501,19 @@ func _rebuild_type_chips() -> void:
 		_type_row.add_child(b)
 		_type_btns[kind] = b
 
+func _clear_pick() -> void:
+	picked.clear()
+	everyone = false
+	man = null
+
+func _pick_everyone() -> void:
+	_clear_pick()
+	everyone = true
+
 func _pick_by_type(kind: String, add: bool) -> void:
 	man = null
-	if not add:
+	if not add or everyone:
+		everyone = false
 		picked.clear()
 	for name: String in _group_order:
 		var key := "%d:%s" % [team, name]
@@ -513,7 +541,7 @@ func _living_in(name: String) -> int:
 
 func _selected_stats() -> Dictionary:
 	var out := {"men": 0, "companies": 0, "shooters": false, "shaken": 0, "kinds": {}}
-	var use_all := picked.is_empty()
+	var use_all := everyone
 	for name: String in _group_order:
 		if not use_all and not picked.has(name):
 			continue
@@ -729,6 +757,9 @@ func _show_man() -> void:
 	_card.reset_size()
 
 func _toggle(name: String, more: bool) -> void:
+	if everyone:
+		everyone = false
+		picked.clear()
 	if picked.has(name) and more:
 		picked.erase(name)
 	else:
@@ -737,7 +768,11 @@ func _toggle(name: String, more: bool) -> void:
 		picked[name] = true
 
 func _who() -> Array:
-	return ["all"] if picked.is_empty() else picked.keys()
+	return ["all"] if everyone else picked.keys()
+
+# does a new order to these replace a waiting one to those?
+func _covers(new: Array, old: Array) -> bool:
+	return "all" in new or ("all" not in old and old.all(func(n: String) -> bool: return n in new))
 
 func _apply_extras(o: Dictionary) -> void:
 	var verb := str(o.get("do", ""))
@@ -780,12 +815,17 @@ func _order(o: Dictionary) -> void:
 	o = o.duplicate()
 	_apply_extras(o)
 	o.who = ["all"] if o.get("do") == "withdraw" else _who()
-	_wait = _wait.filter(func(w: Dictionary) -> bool: return w.who != o.who)
+	if o.who.is_empty():
+		_said = "Pick a company first."
+		return
+	# a newer order takes the place of a waiting one, but "later" never pushes out "now"
+	var kept := _wait.filter(func(w: Dictionary) -> bool: return w.has("when") != o.has("when") or not _covers(o.who, w.who))
+	if kept.size() >= 4:
+		_said = "Four orders are already waiting. Cancel one first."
+		return
+	_wait = kept
 	_wait.append(o)
 	_said = "Queued: %s" % _fmt_order(o)
-	if _wait.size() > 4:
-		var lost: Dictionary = _wait.pop_front()
-		_said = "Too many waiting. Dropped: %s." % _fmt_order(lost)
 
 func _fmt_when(w: Dictionary) -> String:
 	var parts: Array = []
@@ -887,20 +927,24 @@ func _process(delta: float) -> void:
 
 	# Selection header & context-sensitive buttons
 	var st := _selected_stats()
-	var sel_name := "Everyone" if picked.is_empty() else (str(picked.keys()[0]) if picked.size() == 1 else "%d companies" % picked.size())
-	_sel_lbl.text = "%s · %d men" % [sel_name, st.men] + (" · %d shaken" % st.shaken if st.shaken > 0 else "")
+	var some := everyone or not picked.is_empty()
+	var sel_name := "Everyone" if everyone else (str(picked.keys()[0]) if picked.size() == 1 else "%d companies" % picked.size())
+	_sel_lbl.text = ("%s · %d men" % [sel_name, st.men] + (" · %d shaken" % st.shaken if st.shaken > 0 else "")) if some else "Pick a company"
+	for b: Button in _main_btns:
+		b.visible = some
 	_skirmish_btn.visible = st.shooters
-	_rally_btn.visible = st.shaken > 0
+	_rally_btn.visible = some and st.shaken > 0
 
 	var wait_line := _waiting_text()
 	_waiting_lbl.text = wait_line
 	_waiting_row.visible = wait_line != ""
 	_cancel_wait_btn.visible = not _wait.is_empty()
-	_note.text = _said if _said else "Drag ground: box-select · Right-click: wheel · Right-drag: draw line"
+	_watch_runners()
+	_note.text = _said if _said else "Click a company, then right-click where to go or whom to attack."
 
 	for i in SPEEDS.size():
 		_speed_btns[i].set_pressed_no_signal(absf(game.speed - float(SPEEDS[i][1])) < 0.05)
-	_all.set_pressed_no_signal(picked.is_empty())
+	_all.set_pressed_no_signal(everyone)
 
 	# Number living companies 1..9 cleanly
 	var live_idx := 0
@@ -928,6 +972,23 @@ func _process(delta: float) -> void:
 		var cnt: int = int(live_types.get(k, 0))
 		b.visible = cnt > 0
 		b.text = "%s %d" % [game.PLURAL.get(k, k).capitalize(), cnt]
+
+# what became of the orders on the road, and what the captains report
+func _watch_runners() -> void:
+	var now := []
+	for r: Array in game.command.runners:
+		if r[1] == team:
+			now.append(r[2])
+	for o: Dictionary in _riding:
+		if not now.any(func(n: Dictionary) -> bool: return is_same(n, o)):
+			for name: String in _group_order:
+				if "all" in o.who or name in o.who:
+					_arrived[name] = Time.get_ticks_msec()
+	_riding = now
+	var heard: Array = game.command.heard[team]
+	if heard and str(heard[-1]) != _heard:
+		_heard = str(heard[-1])
+		_said = _heard
 
 # ---------------------------------------------------------------- world helpers
 func _ground(mouse: Vector2) -> Vector3:
@@ -980,74 +1041,10 @@ func _line_order_preview() -> Dictionary:
 	var ahead_m := snappedf(clampf(Command.ahead(team, mid.z), 2.0 - World.edge, World.edge - 2.0), 0.1)
 	return {"mid": mid, "length": drag_len, "form": chosen_form, "side": side_m, "ahead": ahead_m, "men": n}
 
-# ---------------------------------------------------------------- right-click order wheel
-func _open_wheel(pos: Vector2) -> void:
-	var st := _selected_stats()
-	_wheel_items = [
-		{"label": "Hold", "verb": "hold", "tip": "Stand ground here"},
-		{"label": "Advance", "verb": "advance", "tip": "March forward & fight"},
-		{"label": "Move here", "verb": "move", "tip": "Walk to this spot & hold"},
-		{"label": "Charge", "verb": "charge", "tip": "Run at the enemy"},
-		{"label": "Fall back", "verb": "fall_back", "tip": "Give ground facing them"},
-		{"label": "Fake retreat", "verb": "feign", "tip": "Bait pursuers, then turn"},
-	]
-	if st.shooters:
-		_wheel_items.append({"label": "Shoot & back", "verb": "skirmish", "tip": "Keep 11 m+ and fire"})
-	if st.shaken > 0:
-		_wheel_items.append({"label": "Rally!", "verb": "rally", "tip": "Call fleeing men back"})
-	_wheel_world = _ground(pos)
-	var vp := get_viewport().get_visible_rect().size
-	_wheel_pos = Vector2(clampf(pos.x, WHEEL_OUTER + 16, vp.x - WHEEL_OUTER - 16), clampf(pos.y, WHEEL_OUTER + 16, vp.y - WHEEL_OUTER - 190))
-	_wheel_open = true
-	_wheel_hover = -1
-
-func _update_wheel_hover(pos: Vector2) -> void:
-	var off := pos - _wheel_pos
-	var d := off.length()
-	if d < WHEEL_INNER or d > WHEEL_OUTER + 36.0:
-		_wheel_hover = -1
-		return
-	var ang := fposmod(atan2(off.y, off.x) + PI / 2.0 + PI / _wheel_items.size(), TAU)
-	_wheel_hover = int(ang / (TAU / _wheel_items.size())) % _wheel_items.size()
-
-func _confirm_wheel() -> void:
-	if _wheel_hover >= 0 and _wheel_hover < _wheel_items.size():
-		var item: Dictionary = _wheel_items[_wheel_hover]
-		var verb := str(item.verb)
-		if verb == "move" and _wheel_world != Vector3.INF:
-			_order({
-				"do": "move",
-				"side": snappedf(clampf(Command.across(team, _wheel_world.x), -World.half, World.half), 0.1),
-				"ahead": snappedf(clampf(Command.ahead(team, _wheel_world.z), 2.0 - World.edge, World.edge - 2.0), 0.1),
-			})
-		else:
-			_order({"do": verb})
-	_wheel_open = false
-	_wheel_hover = -1
-
 # ---------------------------------------------------------------- input
 func _unhandled_input(event: InputEvent) -> void:
 	if game.over:
 		return
-	# Handle order wheel first if open
-	if _wheel_open:
-		if event is InputEventMouseMotion:
-			_update_wheel_hover(event.position)
-			get_viewport().set_input_as_handled()
-			return
-		if event is InputEventMouseButton and event.pressed:
-			if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-				_update_wheel_hover(event.position)
-				_confirm_wheel()
-			else:
-				_wheel_open = false
-			get_viewport().set_input_as_handled()
-			return
-		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			_wheel_open = false
-			get_viewport().set_input_as_handled()
-			return
-
 	if event is InputEventKey and event.pressed and not event.echo:
 		var focus := get_viewport().gui_get_focus_owner()
 		if focus is LineEdit or focus is TextEdit:
@@ -1069,8 +1066,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Number keys 1..9 pick living companies 1..9; 0 or ` picks Everyone
 		var kc: int = event.physical_keycode
 		if kc in [KEY_0, KEY_QUOTELEFT]:
-			picked.clear()
-			man = null
+			_pick_everyone()
 			get_viewport().set_input_as_handled()
 			return
 		if kc >= KEY_1 and kc <= KEY_9:
@@ -1097,9 +1093,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					_drag_mode = ""
 					_line_start = Vector3.INF
 					_line_cur = Vector3.INF
-				elif not picked.is_empty() or man != null:
-					picked.clear()
-					man = null
+				elif _options.visible:
+					_options.visible = false
+				elif everyone or not picked.is_empty() or man != null:
+					_clear_pick()
 				else:
 					return
 			_:
@@ -1117,6 +1114,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_line_cur = at
 			get_viewport().set_input_as_handled()
 		else:
+			var foe := _unit_at(event.position, 1 - team)
+			_hov_foe = foe if foe and not foe.hidden and (everyone or not picked.is_empty()) else null
 			var bg := _banner_at(event.position)
 			if bg != "":
 				_hov_group = bg
@@ -1148,13 +1147,12 @@ func _unhandled_input(event: InputEvent) -> void:
 							if foe and not foe.hidden:
 								man = foe
 							elif not event.shift_pressed:
-								picked.clear()
-								man = null
+								_clear_pick()
 				else:
 					var rect := Rect2(_box_start, _box_cur - _box_start).abs()
 					var cam: Camera3D = game.cam
-					if not event.shift_pressed:
-						picked.clear()
+					if not event.shift_pressed or everyone:
+						_clear_pick()
 					man = null
 					for u: Unit in game.men:
 						if u.team == team and u.alive() and u.state != "flee" and not cam.is_position_behind(u.position):
@@ -1187,8 +1185,13 @@ func _unhandled_input(event: InputEvent) -> void:
 					var foe := _unit_at(event.position, 1 - team)
 					if foe and not foe.hidden:
 						_order({"do": "charge", "target": foe.kind, "wing": Command.wing_of(Command.across(team, foe.position.x))})
-					else:
-						_open_wheel(event.position)
+					elif _ground(event.position) != Vector3.INF:
+						var to := _ground(event.position)
+						_order({
+							"do": "move",
+							"side": snappedf(clampf(Command.across(team, to.x), -World.half, World.half), 0.1),
+							"ahead": snappedf(clampf(Command.ahead(team, to.z), 2.0 - World.edge, World.edge - 2.0), 0.1),
+						})
 				get_viewport().set_input_as_handled()
 
 # ---------------------------------------------------------------- drawing
@@ -1219,6 +1222,8 @@ func _draw_over() -> void:
 		morale /= up
 		var is_sel := picked.has(name)
 		var is_hov := name == _hov_group
+		if Time.get_ticks_msec() - int(_arrived.get(name, -10000)) < 1500 and not cam.is_position_behind(mid + Vector3(0, 2.8, 0)):
+			_draw_banner(cam.unproject_position(mid + Vector3(0, 2.8, 0)) + Vector2(0, -42), "Order received", 1.0, true, false, 1.0)
 		if is_sel or is_hov:
 			for u: Unit in c.men:
 				if u.alive() and u.state != "flee" and not cam.is_position_behind(u.position):
@@ -1232,15 +1237,22 @@ func _draw_over() -> void:
 	if man and man.alive() and not cam.is_position_behind(man.position):
 		_over.draw_circle(cam.unproject_position(man.position), 9.0, Lobby.GOLD_BRIGHT, false, 2.2)
 
-	# Queued move markers
+	# where they were told to go: hollow while waiting for the runner, solid while he rides
 	for o: Dictionary in _wait:
-		if o.get("do") == "move" and o.has("side") and o.has("ahead"):
-			var wp := Vector3(Command.across(team, float(o.side)), 0.0, Command.ahead(team, float(o.ahead)))
-			wp.y = World.ground(wp.x, wp.z) + 0.3
-			if not cam.is_position_behind(wp):
-				var sp := cam.unproject_position(wp)
-				var diamond := PackedVector2Array([sp + Vector2(0, -8), sp + Vector2(8, 0), sp + Vector2(0, 8), sp + Vector2(-8, 0)])
-				_over.draw_colored_polygon(diamond, Color(Lobby.GOLD_BRIGHT, 0.8))
+		_draw_move(o, false)
+	for o: Dictionary in _riding:
+		_draw_move(o, true)
+
+	# whom a right-click would attack
+	if is_instance_valid(_hov_foe) and _hov_foe.alive():
+		var side := Command.wing_of(Command.across(team, _hov_foe.position.x))
+		var n := 0
+		for u: Unit in game.men:
+			if u.team != team and u.alive() and not u.hidden and u.kind == _hov_foe.kind and Command.wing_of(Command.across(team, u.position.x)) == side and not cam.is_position_behind(u.position):
+				_over.draw_circle(cam.unproject_position(u.position), 6.0, Color(1.0, 0.3, 0.25, 0.9), false, 1.8)
+				n += 1
+		if not cam.is_position_behind(_hov_foe.position):
+			_draw_banner(cam.unproject_position(_hov_foe.position) + Vector2(0, -44), "Attack %s %s (%d)" % [side, game.PLURAL.get(_hov_foe.kind, _hov_foe.kind), n], 1.0, false, true, 1.0)
 
 	# Box-select marquee
 	if _drag_mode == "box" and _box_start.distance_to(_box_cur) > 6.0:
@@ -1272,9 +1284,35 @@ func _draw_over() -> void:
 					var fl: String = str(FORM_INFO.get(prev.form, [prev.form, ""])[0])
 					_draw_banner(ms + Vector2(0, -18), "Move · %s" % fl, 1.0, true, false, 1.0)
 
-	# Right-click radial order wheel
-	if _wheel_open:
-		_draw_wheel()
+# a flag where a company was told to move, and the way there
+func _draw_move(o: Dictionary, sent: bool) -> void:
+	if o.get("do") != "move" or not o.has("side") or not o.has("ahead"):
+		return
+	var cam: Camera3D = game.cam
+	var to := Vector3(Command.across(team, float(o.side)), 0.0, Command.ahead(team, float(o.ahead)))
+	to.y = World.ground(to.x, to.z) + 0.3
+	if cam.is_position_behind(to):
+		return
+	var sp := cam.unproject_position(to)
+	var col := Color(Lobby.GOLD_BRIGHT, 0.95 if sent else 0.55)
+	for name: String in _group_order:
+		var key := "%d:%s" % [team, name]
+		if not ("all" in o.who or name in o.who) or not game.companies.has(key):
+			continue
+		var mid := Vector3.ZERO
+		var up := 0
+		for u: Unit in game.companies[key].men:
+			if u.alive() and u.state != "flee":
+				mid += u.position
+				up += 1
+		if up and not cam.is_position_behind(mid / up):
+			_over.draw_dashed_line(cam.unproject_position(mid / up), sp, Color(col, col.a * 0.6), 1.5, 8.0)
+	_over.draw_line(sp, sp + Vector2(0, -20), col, 2.0)
+	var flag := PackedVector2Array([sp + Vector2(0, -20), sp + Vector2(13, -16), sp + Vector2(0, -12)])
+	if sent:
+		_over.draw_colored_polygon(flag, col)
+	else:
+		_over.draw_polyline(flag, col, 1.5)
 
 func _draw_banner(p: Vector2, words: String, morale: float, sel: bool, hov: bool, alpha: float) -> Rect2:
 	var size := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
@@ -1286,37 +1324,3 @@ func _draw_banner(p: Vector2, words: String, morale: float, sel: bool, hov: bool
 		_over.draw_rect(rect, Color(Lobby.GOLD_BRIGHT if sel else Lobby.GOLD, alpha), false, 1.5)
 	_over.draw_string(_font, p + Vector2(-size.x / 2.0, 3), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(Lobby.GOLD_BRIGHT if sel else Lobby.INK, alpha))
 	return rect
-
-func _draw_wheel() -> void:
-	var n := _wheel_items.size()
-	if n == 0:
-		return
-	var step := TAU / n
-	_over.draw_circle(_wheel_pos, WHEEL_OUTER, Color(0.06, 0.05, 0.04, 0.86))
-	for i in n:
-		var ang0 := -PI / 2.0 - step / 2.0 + i * step
-		var ang1 := ang0 + step
-		var hov := i == _wheel_hover
-		var mid_a := (ang0 + ang1) / 2.0
-		if hov:
-			var pts := PackedVector2Array()
-			pts.append(_wheel_pos + Vector2(cos(ang0), sin(ang0)) * WHEEL_INNER)
-			for s in 7:
-				var a := lerpf(ang0, ang1, s / 6.0)
-				pts.append(_wheel_pos + Vector2(cos(a), sin(a)) * WHEEL_OUTER)
-			pts.append(_wheel_pos + Vector2(cos(ang1), sin(ang1)) * WHEEL_INNER)
-			_over.draw_colored_polygon(pts, Color(0.45, 0.32, 0.14, 0.92))
-		_over.draw_line(_wheel_pos + Vector2(cos(ang0), sin(ang0)) * WHEEL_INNER, _wheel_pos + Vector2(cos(ang0), sin(ang0)) * WHEEL_OUTER, Color(Lobby.GOLD_DIM, 0.8), 1.0)
-		var label_pos := _wheel_pos + Vector2(cos(mid_a), sin(mid_a)) * ((WHEEL_INNER + WHEEL_OUTER) * 0.52)
-		var lbl := str(_wheel_items[i].label)
-		var sz := _font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
-		_over.draw_string(_font, label_pos + Vector2(-sz.x / 2.0, 4), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Lobby.GOLD_BRIGHT if hov else Lobby.INK)
-	_over.draw_arc(_wheel_pos, WHEEL_OUTER, 0.0, TAU, 48, Lobby.GOLD, 2.0, true)
-	_over.draw_circle(_wheel_pos, WHEEL_INNER, Color(0.08, 0.06, 0.04, 0.96))
-	_over.draw_arc(_wheel_pos, WHEEL_INNER, 0.0, TAU, 32, Lobby.GOLD_DIM, 1.5, true)
-	var center_txt := str(_wheel_items[_wheel_hover].tip) if _wheel_hover >= 0 else "Cancel"
-	var csz := _font.get_string_size(center_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
-	if csz.x > WHEEL_INNER * 1.9:
-		center_txt = str(_wheel_items[_wheel_hover].label) if _wheel_hover >= 0 else "Cancel"
-		csz = _font.get_string_size(center_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
-	_over.draw_string(_font, _wheel_pos + Vector2(-csz.x / 2.0, 4), center_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Lobby.GOLD_BRIGHT if _wheel_hover >= 0 else Lobby.INK_MUTED)

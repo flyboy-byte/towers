@@ -4,21 +4,16 @@ Every actionable finding from the four audits in [audit/](audit/), sorted by wha
 
 ## 1. Giving orders
 
+Built 2026-12-27, not yet played: nothing / selected / everyone are separate; newer waiting orders replace older ones for the same companies, "later" never pushes out "now", a fifth is refused; right-click moves or attacks (order wheel removed), with the targets outlined first; Hold, Charge, Fall back and More, the rest behind More; flags and paths for moves, "Order received" on arrival, the captains' latest report on the panel; formation, target, timing, guard, fake retreat, swap, pause and speed; runner wait in battle time.
+
 Open:
-- Nothing selected, selected, everyone: make them three things; today nothing selected means the whole army (P)
-- A new order for the same companies, picked in any order, replaces the waiting one; never recall a sent runner; a "later" order never silently replaces a "now" one (P)
-- Test a fifth waiting order (the oldest is dropped) and an order already riding (P)
-- One gesture each: click selects, right-click ground moves, right-click enemy attacks, Escape closes; four buttons, the rest under *more*; inspecting a man keeps the selection (P)
-- Right-click must not mean two things (wheel and move); dragging for a line must not steal clicks; Shift-pan and touch stay separate (P)
-- Attacking a man means his whole kind on that wing: show that area before sending (P)
-- Destination flag and path; flag changes when the runner leaves; company marked on arrival; a dead or replaced order says why (P)
+- "Order received" also shows when an order came too late (the report line says so) (P)
+- A flag or mark for attack orders, not only moves (P)
 - Hide the rest of the interface while only watching (P)
-- Show the player the reports the AI reads: "order came too late", "3 turned back" (C)
 - One line: enemy seen by kind, and what is killing you (C)
 - A waiting offer shows a countdown until answered (C)
 - Generals keep thinking in real time while the player pauses or slows (C, W)
-
-Done: formation, target and "later" choices; guard, fake retreat and swap; pause and speed buttons; runner wait counts battle time; orders-left count; shaken companies named on the board. These were added as more controls, which is part of today's clutter: keep the ability, hide the buttons.
+- Check the panel on a real screen and the phone's hold gesture (P)
 
 ## 2. Surrender and exchange
 
