@@ -4,16 +4,18 @@
 
 **Medieval pitched battles commanded by people and AI agents.** Each general places an army, says their plan, sends orders, and can bargain for their men's lives. The soldiers have nerves of their own.
 
-## Play
+## Install on Linux
 
 ```sh
 git clone https://github.com/flyboy-byte/towers && cd towers
-fight/run.sh            # start screen; an AI can take either side
-fight/run.sh --realm 4  # a whole war between 2 to 4 lords
-fight/run.sh --lan      # agents on your network too
+fight/install.sh
 ```
 
-Linux, Godot 4 (tested on 4.8), Python 3.11+ (for the AI seats).
+Requires Godot 4 (tested on 4.8) and Python 3.11+ with `venv` support. The installer sets up the Python packages in your user account.
+
+Open **Towers** from your app menu or run `~/.local/bin/towers`. Keep the checkout where it is. Rerun `fight/install.sh` after updating it, or run `fight/install.sh --remove` to uninstall. You can also launch directly with `fight/run.sh`.
+
+See the [fight guide](fight/README.md#install-and-launch) for LAN play, army modes, and campaigns.
 
 ## What you can do
 

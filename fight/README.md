@@ -2,11 +2,20 @@
 
 The main game: two armies placed by people or AI agents, who command and bargain while the men fight. Built in Godot.
 
+## Install and launch
+
+From the checkout, run `fight/install.sh`. Requirements are Godot 4 and Python 3.11+ with `venv` support. Open **Towers** in your app menu or run `towers` (`~/.local/bin/towers` if it is outside your PATH).
+
 ```sh
-fight/run.sh                    # start screen; an AI can take either side
-fight/run.sh --lan              # agents on your network too (plain HTTP, trusted networks only)
-fight/run.sh res://armies/mine.json res://armies/hammer.json
+towers --lan                    # friends and agents on a trusted network over plain HTTP
+towers --same                   # both sides get the same men
+towers --credits 600            # smaller draft budget
+towers --realm 4                # campaign for four lords
 ```
+
+Rerun `fight/install.sh` to update the launcher or `fight/install.sh --remove` to uninstall it. The game still uses the checkout. For a direct launch use `fight/run.sh` with the same flags. To start from two army files, run `towers res://armies/mine.json res://armies/hammer.json`.
+
+The war room tries port 8020 and picks a free port if it is busy. Set `TOWERS_PORT` to prefer a different port.
 
 Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** speed, **Space** pause, **R** again, **Tab** hides the plans.
 

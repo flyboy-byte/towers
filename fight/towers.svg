@@ -1,0 +1,8 @@
+<!-- Installed by fight/install.sh (Towers) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Towers</title>
+  <path d="M12 9h104v59c0 23-19 41-52 54C31 109 12 91 12 68Z" fill="#35231c"/>
+  <path d="M18 15h92v53c0 20-16 35-46 48C34 103 18 88 18 68Z" fill="#963f34" stroke="#e6bf77" stroke-width="3"/>
+  <path d="M37 83h54v9H37zm5-32-5-7V29h11v11h10V29h12v11h10V29h11v15l-5 7v29H71V68a7 7 0 0 0-14 0v12H42Z" fill="#f2db9e"/>
+  <path d="M48 53h32" stroke="#b58948" stroke-width="3"/>
+</svg>
