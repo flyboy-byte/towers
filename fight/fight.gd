@@ -246,13 +246,13 @@ func _finish(won: int, how: String) -> void:
 		elif how == "surrender" and u.state != "flee":
 			u.state = "yield"
 			combat.disarm(u)
-		elif how == "truce":
+		elif won < 0:
 			u.state = "hold"
 		elif how == "quarter":
 			u.state = "flee"
-	var title: String = "Truce" if won < 0 else armies[won].name + " wins"
+	var title: String = ("Truce" if how == "truce" else "No battle") if won < 0 else armies[won].name + " wins"
 	var lost: String = armies[1 - maxi(won, 0)].name
-	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home"}[how]
+	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "standoff": "Neither side would come on, and both went home"}[how]
 	var cost := "%d dead under %s, %d under %s" % [dead[0], armies[0].name, dead[1], armies[1].name]
 	var causes := _causes(1 - won) if won >= 0 else []
 	var told := [why + ". " + cost + "."] + causes
@@ -382,6 +382,16 @@ func _think(delta: float) -> void:
 		if u.alive():
 			_look(u)
 			_decide(u)
+
+# two armies that will not come to blows are not a battle
+func _stare(passed: float) -> void:
+	combat.quiet += passed
+	if combat.quiet == 40.0:
+		hud.say(0, "", "Neither side will come on", "event")
+		for team in 2:
+			command.news(team, "nobody has struck a blow for 40 seconds; if nobody does for another 40, both armies go home")
+	elif combat.quiet >= 80.0:
+		_finish(-1, "standoff")
 
 # where each company's line is, and whether it still is one
 func _muster() -> void:
@@ -539,7 +549,9 @@ func _decide(u: Unit) -> void:
 	# holding is not being stupid: an enemy close by gets an answer
 	var holding := u.order in ["hold", "guard"] or (u.order == "" and since < 0.0)
 	# and horsemen never take a charge standing still
-	if holding and d > (18.0 if u.mounted else 5.0):
+	# a wall or a ring lets them come; step out and there is no wall
+	var answer := 18.0 if u.mounted else (u.reach() + 0.9 if u.form in ["wall", "ring"] or u.like in ["shield", "pike"] else 5.0)
+	if holding and d > answer:
 		u.state = "hold"
 	elif d < 8.0 and _blocked(u, e):
 		var way := _way_round(u, e)
@@ -787,6 +799,7 @@ func _process(delta: float) -> void:
 		elif fighting and not over:
 			_read_orders()
 			_muster()
+			_stare(0.5)
 			command.tick()
 			if war:
 				war.report(command.report(0), command.report(1))

@@ -49,16 +49,46 @@ static func assign(men: Array[Unit], form: String, right: float) -> Dictionary:
 		var fb: int = FRONT.get(b.kind, 2)
 		return fa < fb if fa != fb else a.position.x * right < b.position.x * right)
 	var out := {}
+	if form == "ring":
+		return _round(order, places)
 	var i := 0
 	while i < order.size():
 		# one rank at a time, left to right
 		var j := i
-		while j < order.size() and (form == "ring" or is_equal_approx(places[j].y, places[i].y)):
+		while j < order.size() and is_equal_approx(places[j].y, places[i].y):
 			j += 1
 		var rank := order.slice(i, j)
-		if form != "ring":
-			rank.sort_custom(func(a: Unit, b: Unit) -> bool: return a.position.x * right < b.position.x * right)
+		rank.sort_custom(func(a: Unit, b: Unit) -> bool: return a.position.x * right < b.position.x * right)
 		for n in rank.size():
 			out[rank[n]] = places[i + n]
 		i = j
 	return out
+
+# shields and points outside, everyone else within, each going to the side he is nearest
+static func _round(order: Array[Unit], places: Array[Vector2]) -> Dictionary:
+	var out := {}
+	var middle := Vector3.ZERO
+	for u in order:
+		middle += u.position / order.size()
+	var far := 0.0
+	for p in places:
+		far = maxf(far, p.y)
+	var hub := far / 2.0
+	var i := 0
+	while i < order.size():
+		var radius := Vector2(places[i].x, places[i].y - hub).length()
+		var j := i
+		while j < order.size() and absf(Vector2(places[j].x, places[j].y - hub).length() - radius) < 0.1:
+			j += 1
+		var here := order.slice(i, j)
+		var spots := places.slice(i, j)
+		var face := 1.0 if order[0].team == 0 else -1.0
+		here.sort_custom(func(a: Unit, b: Unit) -> bool: return _angle(a.position - middle, face) < _angle(b.position - middle, face))
+		spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return atan2(a.x, hub - a.y) < atan2(b.x, hub - b.y))
+		for n in here.size():
+			out[here[n]] = spots[n]
+		i = j
+	return out
+
+static func _angle(off: Vector3, face: float) -> float:
+	return atan2(-off.x * face, off.z * face)

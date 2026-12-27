@@ -1,15 +1,57 @@
 {
-  "commander": "Baron Roderic",
-  "says": "Three knights through the middle. Everyone follows.",
-  "advance_after": 0,
-  "orders": {},
-  "expects": "Their line cracks where the knights go in.",
-  "units": [
-    {"type": "knight", "x": 0, "z": 8, "count": 3, "gap": 1.8, "group": "knights"},
-    {"type": "halberd", "x": 0, "z": 9.6, "count": 7, "gap": 1.4, "group": "knights"},
-    {"type": "sword", "x": -8, "z": 9, "count": 12, "gap": 1.1, "group": "left"},
-    {"type": "sword", "x": 8, "z": 9, "count": 12, "gap": 1.1, "group": "right"},
-    {"type": "archer", "x": 0, "z": 13, "count": 9, "gap": 2.2, "group": "archers"},
-    {"type": "horse", "x": -17, "z": 10, "count": 7, "gap": 1.9, "group": "riders"}
-  ]
+ "commander": "Baron Roderic",
+ "says": "Three knights through the middle. Everyone follows.",
+ "advance_after": 0,
+ "orders": {},
+ "expects": "Their line cracks where the knights go in.",
+ "units": [
+  {
+   "type": "knight",
+   "x": 0,
+   "z": 8,
+   "count": 3,
+   "gap": 1.8,
+   "group": "knights"
+  },
+  {
+   "type": "halberd",
+   "x": 0,
+   "z": 9.6,
+   "count": 7,
+   "gap": 1.4,
+   "group": "knights"
+  },
+  {
+   "type": "sword",
+   "x": -8,
+   "z": 9,
+   "count": 10,
+   "gap": 1.1,
+   "group": "left"
+  },
+  {
+   "type": "sword",
+   "x": 8,
+   "z": 9,
+   "count": 10,
+   "gap": 1.1,
+   "group": "right"
+  },
+  {
+   "type": "archer",
+   "x": 0,
+   "z": 13,
+   "count": 8,
+   "gap": 2.2,
+   "group": "archers"
+  },
+  {
+   "type": "horse",
+   "x": -17,
+   "z": 10,
+   "count": 6,
+   "gap": 1.9,
+   "group": "riders"
+  }
+ ]
 }

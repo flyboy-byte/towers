@@ -12,6 +12,7 @@ signal banner_down(bearer: Unit)
 var men: Array[Unit]
 var fx: Fx
 var seen := {}              # where each man stood last tick, to lead a shot
+var quiet := 0.0            # seconds since anyone was hurt
 var tally := {}             # "team kind" -> [damage dealt, kills], for --quick
 var arrows: Array = []      # [node, from, to, t, duration, damage, victim, shooter]
 
@@ -72,7 +73,7 @@ func _in_wall(v: Unit) -> bool:
 		return false
 	var beside := 0
 	for o in men:
-		if o != v and o.team == v.team and o.kind == "shield" and o.alive() and o.state not in ["flee", "down", "waver"] and o.position.distance_squared_to(v.position) < 2.9:
+		if o != v and o.team == v.team and (o.kind == "shield" or v.form in ["wall", "ring"] and o.form == v.form and o.kind == "pike") and o.alive() and o.state not in ["flee", "down", "waver"] and o.position.distance_squared_to(v.position) < 2.9:
 			beside += 1
 	return beside >= 2 or (v.kind == "pike" and beside >= 1)
 
@@ -144,6 +145,7 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 	away = _flat(away)
 	v.fx = fx
 	var who := "%d %s" % [by.team, by.kind + (" charge" if how == "charge" else "")]
+	quiet = 0.0
 	var t: Array = tally.get_or_add(who, [0, 0])
 	t[0] += int(minf(damage, v.hp))
 	t[1] += 1 if v.hp <= damage else 0
