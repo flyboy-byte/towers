@@ -212,7 +212,7 @@ func hurt(v: Unit, damage: float, away: Vector3, by: String) -> void:
 	t[0] += int(minf(damage, v.hp))
 	t[1] += 1 if v.hp <= damage else 0
 	v.hp -= damage
-	v.morale -= damage / 600.0
+	v.morale -= damage / maxf(600.0, v.k.hp * 3.0)      # a wound frightens by how much of him it takes
 	var at := v.position + Vector3(0, 0.6, 0)
 	fx.burst(at, -_flat(away), 6, BLOOD, 2.5, 0.03)
 	if v.hp <= 0.0:

@@ -199,6 +199,7 @@ var hunt := ""          # the kind of enemy he was told to go for
 var k: Dictionary
 var hp := 100.0
 var nerve := 0.5
+var runs := 0        # how often he has run for his life
 var morale := 0.75
 var stamina := 1.0
 var state := "hold"

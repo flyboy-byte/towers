@@ -38,6 +38,7 @@ var camp: Camp              # open while the player places his men
 var reins: Reins            # his orders during the battle
 var care: Care              # hurt men, and the friends who see to them
 var lod := Lod.new()        # how much of each man is drawn
+var began := [0, 0]         # men at the start
 var up := [0, 0]            # standing() as of the end of the last tick
 var _centres := {}          # "team:group" -> centre(), good for one tick
 var _centres_at := -1
@@ -230,6 +231,7 @@ func _go() -> void:
 		men[i].number = i
 	grid.build()
 	up = [standing(0), standing(1)]
+	began = up.duplicate()
 	Luck.start(luck_seed)
 	intent.visible = not quick
 	hud.visible = true
@@ -442,6 +444,11 @@ func _finish(won: int, how: String) -> void:
 	for team in 2:
 		if armies[team].expects:
 			told.append("%s expected: “%s”" % [armies[team].name, armies[team].expects])
+	var worth := [{"name": armies[0].name, "had": 0, "lost": 0}, {"name": armies[1].name, "had": 0, "lost": 0}]
+	for u in men:
+		worth[u.team].had += price(u.kind)
+		worth[u.team].lost += price(u.kind) if u.state == "dead" else 0
+	hud.credits(worth)
 	hud.verdict(title, "\n".join(told))
 	hud.hint("")
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
@@ -455,7 +462,7 @@ func _finish(won: int, how: String) -> void:
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
-		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "story": told, "kills": combat.tally}})
+		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally}})
 		await get_tree().create_timer(1.2).timeout
 		war.phase("over")
 		if realm:
@@ -750,7 +757,16 @@ func _weigh(u: Unit, c: int) -> void:
 			_pick_score = v
 			_pick_best = i
 
+# sworn men: pressed past bearing they stand and fight where others run
+const SWORN := ["knight", "sergeant", "standard", "berserker"]
+
+# running for his life takes a reason: badly hurt, caught alone, or the day is lost
+func _has_cause(u: Unit) -> bool:
+	return u.hp < u.k.hp * 0.3 or u.allies == 0 and u.foes >= 3 or up[u.team] < began[u.team] * 0.25
+
 func _decide(u: Unit) -> void:
+	if u.state == "laststand" and u.foes == 0:
+		u.state = "march"       # he lived through it
 	tricks.temper(u)
 	if u.state in ["strike", "down", "laststand", "ride"] or tricks.held(u):
 		return
@@ -780,7 +796,8 @@ func _decide(u: Unit) -> void:
 		u.order = "charge"
 		u.morale = maxf(u.morale, 0.7)
 	if u.state == "flee":
-		if u.foes == 0 and u.morale > 0.5 and u.allies >= 3:
+		# clear of them and with his breath back, a man is ashamed and turns round; not the third time
+		if u.foes == 0 and u.runs < 3 and u.morale > 0.5 and (u.allies >= 3 or d > 9.0 and u.hp > u.k.hp * 0.35):
 			u.state = "waver"
 			u.timer = 2.0
 		return
@@ -788,8 +805,15 @@ func _decide(u: Unit) -> void:
 		if u.state != "waver":
 			u.state = "waver"
 			u.timer = u.vary(1.0, 2.5)
+		elif u.timer <= 0.0 and u.kind in SWORN:
+			u.state = "laststand"
+			u.morale = 1.0
+		elif u.timer <= 0.0 and not _has_cause(u):
+			u.state = "march"       # shaken, but it is not that bad: back to it
+			u.morale = 0.5
 		elif u.timer <= 0.0:
 			u.state = "flee"
+			u.runs += 1
 		return
 	if u.state == "waver" and u.timer > 0.0:
 		return

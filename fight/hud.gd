@@ -62,6 +62,7 @@ var _hint_label: Label
 var _verdict_card: PanelContainer
 var _verdict_title: Label
 var _verdict_detail: Label
+var _purse: VBoxContainer
 var _verdict_alpha := 0.0
 var _verdict_showing := false
 
@@ -419,6 +420,12 @@ func _build_verdict() -> void:
 	_verdict_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_verdict_title)
 
+	_purse = VBoxContainer.new()
+	_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_purse.add_theme_constant_override("separation", 5)
+	_purse.visible = false
+	col.add_child(_purse)
+
 	_verdict_detail = _label(18, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_CENTER, 4)
 	_verdict_detail.custom_minimum_size = Vector2(540.0, 0.0)
 	_verdict_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -697,6 +704,46 @@ func hint(words: String) -> void:
 	_hint_panel.visible = words.strip_edges() != ""
 
 # title: who won and how; detail: the cost
+# what each army was worth in credits, and what is left of it: [{name, had, lost}, ...]
+func credits(sides: Array) -> void:
+	for c in _purse.get_children():
+		c.queue_free()
+	_purse.visible = true
+	for team in 2:
+		var had: int = sides[team].had
+		var lost: int = sides[team].lost
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		_purse.add_child(line)
+		var name := _label(15, _team_text(team), HORIZONTAL_ALIGNMENT_LEFT, 2)
+		name.text = sides[team].name
+		name.clip_text = true
+		name.custom_minimum_size = Vector2(150, 0)
+		line.add_child(name)
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.max_value = maxi(1, maxi(sides[0].had, sides[1].had))
+		bar.step = 1
+		bar.value = had
+		bar.custom_minimum_size = Vector2(200, 14)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.add_theme_stylebox_override("fill", _style_box(_team_fill(team), BRASS, 0, 2, 0, 0, 0))
+		bar.add_theme_stylebox_override("background", _style_box(Color(1, 1, 1, 0.08), BRASS_DIM, 1, 2, 0, 0, 0))
+		line.add_child(bar)
+		var sum := _label(15, PARCHMENT, HORIZONTAL_ALIGNMENT_RIGHT, 2)
+		sum.custom_minimum_size = Vector2(190, 0)
+		line.add_child(sum)
+		var count := func(left: float) -> void:
+			bar.value = left
+			sum.text = "%d of %d credits alive" % [roundi(left), had]
+		count.call(float(had))
+		# it runs down from the whole army to what is left
+		create_tween().tween_method(count, float(had), float(had - lost), 1.6).set_delay(0.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var trade := _label(15, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	var better := 0 if sides[1].lost >= sides[0].lost else 1
+	trade.text = "An even trade: %d credits of men each" % sides[0].lost if sides[0].lost == sides[1].lost else "%s destroyed %d credits of men and lost %d" % [sides[better].name, sides[1 - better].lost, sides[better].lost]
+	_purse.add_child(trade)
+
 func verdict(title: String, detail: String) -> void:
 	_verdict_title.text = title
 	_verdict_detail.text = detail
