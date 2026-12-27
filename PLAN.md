@@ -1,86 +1,71 @@
-# Towers · where it stands
+# Towers · the plan
 
-**Working again, 2026-12-27.** Playable and pushed. [What the owner wants](docs/INTENT.md) outranks everything here.
+**2026-12-27.** It plays, it is pushed, and the owner enjoys it. The engineering holds up. **What comes next is polish: flow, clarity and finishing what is there.** [What the owner wants](docs/INTENT.md) outranks everything here; every audit finding and its status is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
-## Play it
+## The game we are polishing toward
 
-`fight/install.sh` once, then open **Towers**. After pulling changes, close it fully and open it again. Rules and controls: [fight/README.md](fight/README.md).
+Mainly AI generals against each other, which the owner can also play. Medieval, gritty, long battles. Men act on their own; generals make bold calls and keep their word or break it. **A decision should feel consequential:** you see a flank in danger, answer, and watch whether runners and men get there in time.
 
-## What works
+A part is **finished** when:
+1. you **see** it happen,
+2. you know **why**,
+3. you **had a say**, with one obvious action,
+4. and it leads smoothly into what comes next.
 
-- Fight the computer, an AI general (Sol, Sonnet, Opus, or your own over MCP), watch two AIs, or start a war of 2 to 4 lords.
-- Nine fields, one of them a keep to storm with a ram, siege towers and rolling mantlets.
-- Flanks and isolation break companies; a once-per-battle withdrawal; medic tents, quarter and prisoner exchange; Haiku champions inside single soldiers.
-- AI generals show their reasoning, write the summary when they win, and remember past battles after a restart.
-- Purses from 1000 to 5000.
+## Stages
 
-Results so far: [docs/BATTLES.md](docs/BATTLES.md).
+One stage at a time. It ends when the owner has played it and said yes.
 
-## Just merged, not yet seen (2026-12-27)
+### 1. Command feels good ← next
+- **One order you can trust:** nothing selected, selected and everyone are different things; a newer order replaces the waiting one; nothing is lost or recalled silently.
+- **One gesture per thing:** click a company, right-click ground to move or an enemy to attack, Escape to back out. Four buttons (hold, charge, fall back, more); everything else behind *more*.
+- **The order is visible:** flag and path, the runner leaving, the company acknowledging it, and a word when it fails.
+- **Less on screen:** small panels, none while only watching.
+- **Done when:** in four of five tries a flank can be moved, redirected and reinforced with no accidental army-wide order.
 
-Shelby's work is in: a near-photoreal look from CC0 scans, men sheltering behind shields under arrows, and a first Android version (touch controls, play without a war room, build preset). Nobody has judged the look or the frame rate on screen, or run it on a phone. The seat rules now exist twice (`arena/fightroom.py` and `fight/room.gd`): change both together.
+### 2. The battle can be read
+- A short feed of what your captains report, the same words the AI gets.
+- Company banners stand out against the new ground; a warning on the banner before it breaks.
+- What is killing you, and what enemy you can see, in one line.
+- For watching AI against AI: the camera finds the moment that matters, the general's reason sits beside it, the summary says what turned the fight.
+- **Done when:** after a battle the owner can say why it was won without opening a log.
 
-## The main job now: from working to fun (owner, 2026-12-27)
+### 3. Surrender and exchange are moments
+- A company is seen to be in trouble first: cause named, an answer possible (open a retreat, rally).
+- Giving up is visible and much rarer; each man judged himself, nobody far off swept up.
+- Sworn quarter is automatic, breaking it deliberate. One exchange offer at a lull, with numbers and names, then the walk home.
+- **Done when:** a watcher can explain every surrender and the loser had a fair chance to stop it.
 
-The new look is liked. The mechanics are rough, and playing by hand is a mess.
+### 4. The siege ends like a climax
+- The ring on screen: both counts, progress of 10. Knocked-down men decide nothing.
+- Attackers holding on at time-out get one unbroken try. The result shows what it cost.
+- **Done when:** the last thirty seconds are tense and nobody is surprised by who won.
 
-**What is wrong, in one line:** there are many mechanics and none feels finished. A mechanic is finished when a watcher **sees** it happen, **knows why**, and a player **had a say** in it, with one obvious action.
+### 5. The whole evening flows
+- Open, pick, place, fight, end screen, rematch: no dead ends, no hunting for buttons, placing as quick as ordering.
+- The general remembers and says so at the rematch.
+- Sound, deaths and the new graphics checked together; smooth at the army sizes actually bought.
+- Soldiers stop doing the dumb things listed in the backlog.
+- **Done when:** three battles in a row with nothing confusing or broken.
 
-| Mechanic | See it | Know why | Have a say |
-| --- | --- | --- | --- |
-| Selecting and ordering | weak: markers and panels compete | weak | **bad by hand**; fine for AIs |
-| Surrender | men slip away to a pen | no | none |
-| Exchange | men walk back | barely | one tick before battle |
-| Medic tents | labelled ring | partly | where to pitch it |
-| Flanks and being cut off | a text reason | partly | yes, but orders are slow to give |
-| Siege | engines and ring | the clock ending is unclear | placement, then little |
+### 6. Then wider
+A friend or cousin joining, the phone version on a real phone, a whole war start to finish, champions worth following, rival generals that learn. Chosen after stage 5.
 
-The "see it / know why / have a say" marks are a first judgement from the code and battle logs, for the owner to correct.
+## Running alongside (not in the way)
 
-The shape of the work comes from the [polish review](docs/audit/2026-12-27-polish.md), which is better than the first draft here. The aim: **a decision should feel consequential.** The test case is moving reserves to save a flank: spot the danger, answer fast, watch whether runners and men arrive in time.
+- **Saved wars change after a reload.** A confirmed bug; one contributor can take it.
+- Battle logs record build, rules and money, so games can be compared.
+- The same orders tried against both copies of the seat rules (`arena/fightroom.py`, `fight/room.gd`).
 
-**1. One order you can trust** (first patch, no combat or timing changes)
-- *Nothing selected*, *selected* and *everyone* are three different things. Nothing selected sends nothing; everyone has its own button. Today an empty selection means the whole army.
-- A new order to the same companies replaces the waiting one whatever order they were picked in. Today it can spend a runner on the old one.
-- A sent runner is never recalled silently, and a "later" order never quietly replaces an immediate one.
+## How we work
 
-**2. One gesture per command**
-- Click a soldier or banner: that company, with name and strength. Right-click ground: move, with a flag and path. Right-click an enemy: attack, showing how wide the target is. Escape: close or deselect.
-- Four buttons (hold, charge, fall back, more). The other orders live under *more* only, not also on a right-click wheel. Inspecting a soldier does not drop the selection.
-- The flag changes when the runner leaves; the company is marked when the order arrives.
-- Passes when, in four of five tries, the first move order works and no order goes to the whole army by accident. Clicks per minute is not the goal.
+- One active task. One person edits `fight/reins.gd`. Build it, the owner plays it, then the next.
+- Keep the abilities, hide the buttons. No new troops, maps, resources or rewrite until stage 5 is done.
+- Scripted armies for repeat runs, one match against Sol as the final check.
+- After each playtest ask: what decided it, was it clear, what do you want to try next?
 
-**3. Surrender with a warning**
-- First only show the causes, without changing numbers: the banner marked, the reason named, a possible answer offered. Then count who escaped, gave up, stayed, was hurt. Play before changing the threshold.
-- Quarter already sworn is honoured by itself; breaking it is a deliberate act. A real choice only where no terms are agreed.
-- One exchange proposal at a lull, with numbers, notable names and what accepting does. Every prisoner counted exactly once.
+## Where it is today
 
-**4. A siege climax**
-- Show both eligible counts and progress from 0 to 10; knocked-down men do not count, for either side.
-- Then one change: attackers who qualify when time ends get one unbroken attempt. No casualty victory. Show the cost beside the winner.
+Playable: computer, AI generals over MCP, AI against AI, wars of 2 to 4 lords, nine fields with a siege, medic tents, quarter and exchange, champions, purses to 5000. Shelby's near-photoreal look is in and liked; the Android version is untried on a phone. Weakest: playing by hand. Results: [docs/BATTLES.md](docs/BATTLES.md). Play: `fight/install.sh` once, then open **Towers**; reopen it after updates.
 
-**Alongside, without slowing this:** fix the saved-war divergence; run the same legal and illegal commands against `arena/fightroom.py` and `fight/room.gd`; one recorded close fight to check the new textures, banners and clicks.
-
-**Rules for this stretch:** one person owns `reins.gd`; one task is active and the owner plays it before the next; local scripted armies for repeats, one Sol match as the final check. No new troops, resources, maps or native rewrite.
-
-Seen 2026-12-27: in the owner's own battle 40 of 145 men gave up and 100 died, after the rule was already tightened.
-
-Everything else the four audits found, with what is done and what is open: [docs/BACKLOG.md](docs/BACKLOG.md).
-
-## Next, in order ([weekend audit](docs/audit/2026-12-27-weekend.md))
-
-0. **Look at the new graphics on the real screen.** If they stutter or hide what the men are doing, that comes first.
-
-1. **Saved wars change their future.** After a reload the computer lords give different orders (reproduced by the audit). Save the random generator's state with the war.
-2. **The keep needs a clear finish.** Show attackers and defenders in the ring and progress out of ten. Try overtime: if the attackers qualify when time runs out, they get one unbroken attempt. Do knocked-down men count? Decide, the same for both sides.
-3. **Records that can be compared.** Log the build, rules and seed with each battle; count seats, not models, in `arena.fairness`.
-4. **Surrender rate and command speed**, person against AI: play and judge.
-5. **Play what nobody has:** a full war, a friend on a phone, 200 a side on screen, sound.
-
-## Later, if wanted
-
-Recruiting mid-battle · fuller parley · medic banners and more terms · tired men and reserves · champion duels · taking the standard · computer armies that plan sieges · battle replays · one scarce thing in wars.
-
-## Old papers
-
-[HANDOFF](docs/HANDOFF.md) says how it fits together. [The two audits](docs/audit/) are a snapshot from 2026-12-26, much of it since fixed. `docs/ROADMAP.md` and the other design papers belong to the older browser game.
+The stages and their pass marks are proposals built from the owner's words and the [polish review](docs/audit/2026-12-27-polish.md); the owner changes them freely.
