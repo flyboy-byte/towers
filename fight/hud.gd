@@ -59,9 +59,17 @@ var _parley_bottom := PARLEY_BASE_BOTTOM
 var _hint_panel: PanelContainer
 var _hint_label: Label
 
+var _siege_panel: PanelContainer
+var _siege_head: Label
+var _siege_counts: Label
+var _siege_bar: ProgressBar
+var _siege_prog: Label
+var _siege_note := ""
+
 var _verdict_card: PanelContainer
 var _verdict_title: Label
 var _verdict_detail: Label
+var _verdict_siege: Label
 var _summary_box: PanelContainer
 var _summary_head: Label
 var _summary_body: Label
@@ -81,6 +89,7 @@ var _verdict_showing := false
 
 func _ready() -> void:
 	_build_score_bar()
+	_build_siege()
 	_build_captions()
 	_build_parley_card()
 	_build_hint()
@@ -262,6 +271,46 @@ func _build_score_bar() -> void:
 			emblem.custom_minimum_size = Vector2(28.0, 0.0)
 			center_box.add_child(emblem)
 			row.add_child(center_box)
+
+func _build_siege() -> void:
+	_siege_panel = PanelContainer.new()
+	_siege_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_siege_panel.add_theme_stylebox_override("panel", _style_box(UMBER_DARK, BRASS_DIM, 1, 4, 14, 7, 8))
+	_siege_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_siege_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_siege_panel.offset_top = 82.0
+	_siege_panel.custom_minimum_size = Vector2(340.0, 0.0)
+	_siege_panel.visible = false
+	add_child(_siege_panel)
+
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 3)
+	_siege_panel.add_child(col)
+
+	_siege_head = _label(12, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	col.add_child(_siege_head)
+	_siege_counts = _label(13, PARCHMENT, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	col.add_child(_siege_counts)
+
+	var bar_row := HBoxContainer.new()
+	bar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_row.add_theme_constant_override("separation", 8)
+	col.add_child(bar_row)
+	_siege_bar = ProgressBar.new()
+	_siege_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_siege_bar.max_value = 10.0
+	_siege_bar.value = 0.0
+	_siege_bar.show_percentage = false
+	_siege_bar.custom_minimum_size = Vector2(236.0, 10.0)
+	_siege_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_siege_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_siege_bar.add_theme_stylebox_override("fill", _style_box(_team_fill(1), BRASS, 0, 2, 0, 0, 0))
+	_siege_bar.add_theme_stylebox_override("background", _style_box(BAR_BG, BRASS_DIM, 1, 2, 0, 0, 0))
+	bar_row.add_child(_siege_bar)
+	_siege_prog = _label(12, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 2)
+	_siege_prog.custom_minimum_size = Vector2(58.0, 0.0)
+	bar_row.add_child(_siege_prog)
 
 func _build_captions() -> void:
 	_captions = VBoxContainer.new()
@@ -452,6 +501,11 @@ func _build_verdict() -> void:
 	_verdict_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_verdict_detail.add_theme_constant_override("line_spacing", 3)
 	_body.add_child(_verdict_detail)
+	_verdict_siege = _label(15, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_verdict_siege.custom_minimum_size = Vector2(540.0, 0.0)
+	_verdict_siege.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_verdict_siege.visible = false
+	_body.add_child(_verdict_siege)
 
 	_summary_box = PanelContainer.new()
 	_summary_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -804,10 +858,33 @@ func set_summary(who: String, summary: String, waiting: bool = false) -> void:
 	else:
 		_summary_box.visible = false
 
+func siege_clear() -> void:
+	_siege_panel.visible = false
+	_siege_note = ""
+
+func siege_outcome(note: String) -> void:
+	_siege_note = note
+
+func siege_ring(def_n: int, atk_n: int, need: int, held: float, goal: float, trend: String, left_s: float, overtime: bool) -> void:
+	_siege_panel.visible = true
+	var secs := ceili(maxf(0.0, left_s))
+	var arrow := "▲ rising" if trend == "rising" else ("▼ falling" if trend == "falling" else "— steady")
+	var trend_col := Color(0.55, 0.88, 0.50) if trend == "rising" else (Color(0.96, 0.66, 0.28) if trend == "falling" else PARCHMENT_DIM)
+	_siege_head.text = "OVERTIME · LAST TRY · %s" % arrow if overtime else "KEEP RING · %d:%02d left · %s" % [secs / 60, secs % 60, arrow]
+	_siege_head.add_theme_color_override("font_color", Color(1.0, 0.72, 0.30) if overtime else trend_col)
+	_siege_counts.text = "Defenders %d  ·  Attackers %d (need %d+ & more)" % [def_n, atk_n, need]
+	_siege_bar.max_value = maxf(0.1, goal)
+	_siege_bar.value = clampf(held, 0.0, goal)
+	_siege_prog.text = "%.1f / %d" % [held, int(goal)]
+
 func verdict(title: String, detail: String) -> void:
+	_siege_panel.visible = false
 	_verdict_title.text = title
 	_verdict_detail.text = detail
 	_verdict_detail.visible = detail.strip_edges() != ""
+	_verdict_siege.text = _siege_note
+	_verdict_siege.visible = _siege_note.strip_edges() != ""
+	_siege_note = ""
 	_summary_box.visible = false
 	_verdict_card.visible = true
 	_verdict_showing = true

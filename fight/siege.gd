@@ -5,11 +5,13 @@ extends RefCounted
 # blue holds the courtyard for HOLD seconds, or red holds out until LIMIT.
 
 static var on := false
+static var overtime_rule := not OS.get_cmdline_user_args().has("--old-siege") # false or --old-siege restores hard cutoff at LIMIT
 const DEF := 0
 const ATK := 1
 const LIMIT := 240.0      # seconds of battle
 const HOLD := 10.0        # seconds the courtyard must be held
 const RADIUS := 8.0
+const MIN_ATK := 3
 const PURSE := 1.0        # the attacker's credits against the defender's
 # metres a second, and how many men it takes to push at that
 const ENGINES := {"mantlet": {"speed": 1.0, "full": 2, "crew": 3}, "ram": {"speed": 0.9, "full": 6, "crew": 8}, "belfry": {"speed": 0.8, "full": 6, "crew": 8}}
@@ -19,6 +21,7 @@ var engines: Array = []     # pieces of Works still to be pushed or swung
 var crew := {}              # man -> [piece, place]
 var held := 0.0
 var inside := 0             # attackers in the courtyard
+var overtime := false       # true while attackers hold one unbroken try after LIMIT
 
 # how far back from its own line a side may stand: not mirror images
 static func zone(team: int) -> Dictionary:
@@ -37,7 +40,11 @@ static func role(team: int) -> String:
 func begin() -> void:
 	crew.clear()
 	held = 0.0
+	inside = 0
+	overtime = false
 	engines = Works.pieces.filter(func(p: Dictionary) -> bool: return p.get("moves", false))
+	if game and game.hud:
+		game.hud.siege_clear()
 
 func _gate() -> Dictionary:
 	for p in Works.pieces:
@@ -173,22 +180,63 @@ func _station(p: Dictionary, place: int) -> Vector3:
 		back -= 2.0       # under its roof
 	return Vector3(p.x + side, 0.0, p.z + back)
 
+func _eligible_in_ring(u: Unit, here: Vector3) -> bool:
+	# knocked-down, fleeing, protected, and yielded men decide nothing on either side
+	if not u.alive() or u.safe or u.state in ["flee", "down", "yield"]:
+		return false
+	return Vector2(u.position.x - here.x, u.position.z - here.z).length() < RADIUS
+
+func _cost_line(how: String) -> String:
+	var dead := [0, 0]
+	var total := [0, 0]
+	for u: Unit in game.men:
+		total[u.team] += 1
+		if not u.alive():
+			dead[u.team] += 1
+	var def_pct := roundi(100.0 * dead[DEF] / maxi(1, total[DEF]))
+	var atk_pct := roundi(100.0 * dead[ATK] / maxi(1, total[ATK]))
+	if how == "time":
+		var lead := "Held in overtime at great cost" if overtime and def_pct >= 50 else ("Broke the last try in overtime" if overtime else ("Held at great cost" if def_pct >= 50 else "Held the keep"))
+		return "%s: %d of %d defenders dead (%d%%); %d of %d attackers dead (%d%%)." % [lead, dead[DEF], total[DEF], def_pct, dead[ATK], total[ATK], atk_pct]
+	var lead := "Taken in overtime at great cost" if overtime and atk_pct >= 50 else ("Taken in overtime" if overtime else ("Taken at great cost" if atk_pct >= 50 else "Courtyard held for %ds" % int(HOLD)))
+	return "%s: %d of %d attackers dead (%d%%); %d of %d defenders dead (%d%%)." % [lead, dead[ATK], total[ATK], atk_pct, dead[DEF], total[DEF], def_pct]
+
+func _end_siege(won: int, how: String) -> void:
+	var note := _cost_line(how)
+	game.hud.siege_outcome(note)
+	for team in 2:
+		game.command.news(team, note)
+	game._finish(won, how)
+
 func _court(delta: float) -> void:
 	var here := centre()
 	var up := [0, 0]
 	for u: Unit in game.men:
-		if u.alive() and not u.safe and u.state != "flee" and Vector2(u.position.x - here.x, u.position.z - here.z).length() < RADIUS:
+		if _eligible_in_ring(u, here):
 			up[u.team] += 1
 	if up[ATK] > 0 and inside == 0:
 		_say("The attackers are in the courtyard!")
 	inside = up[ATK]
-	held = held + delta if up[ATK] >= 3 and up[ATK] > up[DEF] else maxf(0.0, held - delta)
-	var left := maxi(0, int(LIMIT - game.battle_time()))
-	game.hud.hint("KEEP: blue must hold the courtyard %d s (%d) · red wins in %d:%02d" % [int(HOLD), int(held), left / 60, left % 60])
+	var qualifying: bool = up[ATK] >= MIN_ATK and up[ATK] > up[DEF]
+	var prev := held
+	held = minf(HOLD, held + delta) if qualifying else maxf(0.0, held - delta)
+	var trend := "rising" if qualifying else ("falling" if held < prev else "steady")
+	var left := maxf(0.0, LIMIT - game.battle_time())
+	game.hud.siege_ring(up[DEF], up[ATK], MIN_ATK, held, HOLD, trend, left, overtime)
 	if held >= HOLD:
-		game._finish(ATK, "keep")
-	elif game.battle_time() >= LIMIT:
-		game._finish(DEF, "time")
+		_end_siege(ATK, "keep")
+		return
+	if game.battle_time() >= LIMIT:
+		if overtime_rule:
+			if qualifying:
+				if not overtime:
+					overtime = true
+					_say("Time is up! One unbroken try for the courtyard!")
+					game.hud.siege_ring(up[DEF], up[ATK], MIN_ATK, held, HOLD, trend, 0.0, true)
+			else:
+				_end_siege(DEF, "time")
+		else:
+			_end_siege(DEF, "time")
 
 # True if the siege has settled what he does
 func decide(u: Unit, e: Unit, d: float) -> bool:
