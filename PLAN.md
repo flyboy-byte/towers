@@ -16,14 +16,13 @@
 
 Results so far: [docs/BATTLES.md](docs/BATTLES.md).
 
-## Now: the open pull requests
+## Just merged, not yet seen (2026-12-27)
 
-1. Shelby's #7: men shelter behind shields under arrows; shooters step up.
-2. Shelby's #4, #5, #6: touch controls, play without a war room, Android build. #5 copies the seat rules into the game, so the two copies must be kept together.
-3. Shelby's #8: near-photoreal look. Check asset licences, size and frame rate first.
-4. Then look at this plan again.
+Shelby's work is in: a near-photoreal look from CC0 scans, men sheltering behind shields under arrows, and a first Android version (touch controls, play without a war room, build preset). Nobody has judged the look or the frame rate on screen, or run it on a phone. The seat rules now exist twice (`arena/fightroom.py` and `fight/room.gd`): change both together.
 
-## Next, from the [weekend audit](docs/audit/2026-12-27-weekend.md)
+## Next, in order ([weekend audit](docs/audit/2026-12-27-weekend.md))
+
+0. **Look at the new graphics on the real screen.** If they stutter or hide what the men are doing, that comes first.
 
 1. **Saved wars change their future.** After a reload the computer lords give different orders (reproduced by the audit). Save the random generator's state with the war.
 2. **The keep needs a clear finish.** Show attackers and defenders in the ring and progress out of ten. Try overtime: if the attackers qualify when time runs out, they get one unbroken attempt. Do knocked-down men count? Decide, the same for both sides.
