@@ -1,84 +1,43 @@
 # Towers · plan
 
-**2026-12-26.** The main game is the Godot fight in `fight/`. The browser game in `game/` stays playable but gets no new features. [What the owner wants](docs/INTENT.md) outranks everything here.
+**2026-12-26.** Main game: the Godot 4 fight in `fight/` with its war room in `arena/fightroom.py` (`game/` stays playable with no new features). [What the owner wants](docs/INTENT.md) outranks everything here.
 
-**Goal:** medieval battles worth watching on Linux. People and AI agents buy, place and command armies, bargain, and the soldiers have minds of their own.
+**Goal:** medieval pitched battles worth watching on Linux, where skill decides (not luck) and people and AI agents buy, place, command, and bargain while soldiers fight with minds of their own. **Limits:** medieval only (no Romans, no gladiators); people and horses only; original art; no debug/eval access for players.
 
-## Works now
+## What works
 
-- **Before a battle:** choose who leads each side (a ready-made army, me, a friend, an AI agent), buy and place men and field works.
-- **The battle:** 23 kinds of soldier, 9 formations, nine fields, one of them a keep to storm. Badly hurt men leave the line, a friend helps them, and they come back; men on the ground are pulled up; tired front men change places; men under arrows look for cover.
-- **Command:** orders now or for later ("when they arrive", "when the enemy wavers"), charges at one kind of enemy in one wing, bargaining, and reports that say what is killing your men.
-- **The lull:** once a battle a general can order the whole army to withdraw. If the enemy lets it go, both sides get up to 50 s to heal, rest and mend field works; if not, it is a fighting retreat. Surgeons heal the hurt, carpenters mend works.
-- **Purse:** 1000, 1500 or 2000 credits a side, chosen on the start screen.
-- **Wars** for 2 to 4 lords, saved at every council. Lords raise the new soldiers and dig in on their own land.
-- **Learning, first step:** a general gets its last three battles (what it expected, what happened, what killed its men) before planning the next.
+- **Play solo or with AI:** front page, camp (buy/place/opening rules), live orders, parley, rematch/swap/menu. Called generals (`codex` / `claude`) and MCP agents work; owner played 7 live battles against GPT Sol (Sol 5, owner 2).
+- **The battle:** 23 soldier types, 9 formations, 9 fields (incl. Keep siege), 10 field/siege works, fixed 30 Hz deterministic sim (`--seed`). Men leave to bind wounds, get pulled up, swap spent front ranks, dodge fire, take cover, waver, flee, or make a last stand.
+- **The lull:** once per battle, `withdraw` calls everyone back; if unchased, up to 50 s to heal, rest, and mend works.
+- **Wars (`--realm`):** 2–4 lords, letters, public pledges, pacts, spared men returning, end story, saved at every council (purse 1000/1500/2000 for single battles).
+- **Battle log & learning:** every battle saved locally under `~/.local/share/towers-saves/battles/` (`python3 -m arena.journal`). AI gets last 3 own battles and (with **Studied opponent**) last 5 of the player's.
 
-How it fits together and what was checked: [handoff](docs/HANDOFF.md).
+Details & test notes: [handoff](docs/HANDOFF.md) · [command audit](docs/audit/2026-12-26-command.md) · [troop audit](docs/audit/2026-12-26-troops.md).
 
-## Next, in this order
+## What is not proven
 
-**First: the owner plays and says whether orders now matter** (2026-12-26). Flanks, rear attacks and isolation now cost a company its heart, and the end screen says what turned the battle. If the fighting feels off, that is fixed before anything below.
+- **Visuals, FPS & sound (F-02):** real-screen review of the new looks, fields, Keep siege, war map, and audio. 500 men runs 18–45 fps on laptop graphics (GDScript tick is the limit; no native core yet).
+- **Balance & sieges:** Keep siege, works prices, all 6 sample armies, `axe`/`netman`/`lancer`/`carpenter` (0 bought in the 7 live battles), hurt-man survival, and lulls (0 triggered in 7 live battles).
+- **Multi-user & agents:** friend browser seat (`arena/seat/`) on a real phone/LAN, Opus, two called generals at once, wing captains, and a full human-played war.
+- **Missing:** battle replays, persistent learning outside a saved war, non-Arch Linux installs.
 
-1. **Me against a frontier model.** Works: pick GPT Sol, Claude Sonnet or Claude Opus on the start screen. Played once by the owner. AI against AI: pick a general for each side on the same screen; tried only with stand-ins so far, not with two real models. Grok and Gemini still join by hand.
-2. **Starting a game.** Done: a front page (fight the computer, fight an AI, watch, a whole war, set it up yourself), rematch, swap sides and main menu after a battle. The war was walked through with stand-ins only.
-3. **Skills for each side.** Done: AI generals have a `guide` tool; the player picks a fresh or a studied opponent.
-4. **Wars that remember.** Promises, spared men who return and an end story are built; no full war has been played by hand.
-5. **Building.** Walls, gates, towers, ladders and the Keep field are built, first version. Nobody has played a siege by hand, and computer armies do not plan one.
+## Next five things, in order
 
-## Gaps
+1. **Fix `ballista`, `cut off` false alarms, and `shaken` visibility.**
+   *Why:* In the 7 live battles, 5 ballistae skipped walls, woods, and shields and decided whole games (88 kills, 13.3 dmg/cr). `cut off` fired 30× (even on lone steady or all-knight companies) while `taken in the flank` fired 0×—and `Intent.MOOD` paints them white with no text.
+2. **Level the human vs AI command interface & fix Pause.**
+   *Why:* Both sides share the 8 s / 40-order cap, but the human lost key info (`intent.gd` caps at 9 companies and hides flank/breath/`news`/`your_dead_by`), lacks `form`/`guard`/`feign`/`relieve`/`when`/`talk`, and `reins.gd` clears the `Space`/`1`/`2`/`3` hint while wall-clock cooldowns keep ticking during pause.
+3. **Fix solo-company officers & broken unit promises (`drummer`, `sergeant`, `standard`, `firepot`, `heavy_spear`, `guide.py`).**
+   *Why:* `camp.gd` puts every bought unit in its own company, so solo drummers charge into melee and solo sergeants never swap ranks. Firepots discard impact dmg and refuse to throw near friends; heavy spears are blocked by rank 1; `places` is dead code; `guide.py` has stale claims (`axe` fearless, `knight` 14 m shock, "6 works").
+4. **Measure hurt men, blocking/healing, balance & FPS (100 / 250 / 500 men).**
+   *Why:* Log `blocked`, `healed`, `rested_returned`, and hurt-man outcomes before tuning prices (`shield`, `surgeon`, `levy`, `lancer`, `halberd`, `archer`) or deciding on a native core.
+5. **Playtest real sessions: F-02 visual/audio check, one Keep siege, one LAN phone rematch, one full war.**
+   *Why:* None of these have been walked through with real people on real screens yet.
 
-| Where | What is missing or weak |
-| --- | --- |
-| **500 men** | 18 to 45 fps on this laptop. The picture is cheap now (11 ms); the men's thinking and moving in Godot script is the limit. Castle sieges need that part in faster native code |
-| **Balance** | Not re-checked since the new heart and flank rules or with the six new armies |
-| **Commanding** | Archers cannot shoot while they fall back. A player can order one man; an AI only companies |
-| **Hurt men** | Before the new rules, 88 of 104 who left the line died. Judge by eye if that feels right |
-| **Learning** | Nothing is kept once the war room closes, except in a saved war |
-| **Teams** | Wing captains have seats, but no battle with several agents on a side has been tried in this game |
-| **After the battle** | No way to watch a battle again |
-| **Friends** | The page has not been tried from a real phone or a second computer. LAN traffic is not encrypted, so trusted networks only |
-| **Seeing it** | Not judged by the owner: the new looks, fields, sieges, the war map. Sound has not been checked |
-| **Install** | Tried on this Arch laptop only |
+## Owner's horizon (kept in mind)
 
-## From the audit of 2026-12-26 (commit 19929a5)
-
-Fixed the same evening: a rematch with other men kept the old plan; a knight making his stand ignored "fall back"; a fifth waiting order vanished without a word; the start screen now says when a called general has studied your last battles; two called generals were tried together with stand-ins.
-
-Still open, in order:
-
-1. Watch one real rematch, with a friend on a phone (needs people).
-2. Hurt men: count separately who left, was helped, came back and died later, before changing any numbers.
-3. Balance: the sample armies, sides swapped, with and without works.
-4. Frame rate at 100, 250 and 500 men on this laptop before any native code.
-5. A general and wing captains with orders that contradict each other.
-
-## The far goal: wars that remember
-
-From a Codex proposal the owner shared on 2026-12-26 ("something we could drive to, but not necessarily a constraint"). A lord spares a rival's cavalry; two seasons later those riders save him, and a viewer can go back to the letter where it began. It builds on the wars we have. Quick single battles stay the easy way in.
-
-| Step | What it adds | Today |
-| --- | --- | --- |
-| 1. Fair and saved | Same result whoever sends orders first; every soldier counted; stop and go on another day | Done |
-| 2. Promises that count | A public pledge that names a place and a season, so everyone can see it kept or broken | Built |
-| 3. A war you can look back on | Every letter, march, battle and mercy recorded and linked, with spared men followed home | Built |
-| 4. The story at the end | A timeline: one promise, one order, what came of it. If nothing dramatic happened, say so | Built, not seen in a real war |
-| 5. Something scarce | One thing, such as grain for long marches, if roads and recruiting do not already force hard choices | Nothing |
-| 6. A crown to fight over | An optional prize in the middle and a longer war | Nine places wins |
-| 7. Rulers and generals apart | One agent rules, another fights | One agent does both |
-
-Also from it: a cheap war where agents only rule and the computer fights, and a secret prediction from each lord, opened at the end. Not taken: four kinds of resource at once.
-
-## Ideas from the owner, not started
-
-- **More for the lull:** credits held back before the battle that buy men who arrive in it, and building new works in it (today only mending).
-
-## Later
-
-Better sieges that computer armies plan for · hundreds a side with a native core if needed · generals who learn across wars · mixed teams of models · several small models against one big one.
-
-## Reference
-
-- [Handoff](docs/HANDOFF.md): how it fits together, what was run, what was not
-- [Roadmap](docs/ROADMAP.md): the older browser game's queue, parked
-- [Foundation decision draft](docs/decisions/001-foundation.md), [Phase 0 archive](docs/archive/phase0.md)
+- **Believable, independent minds:** soldiers act sensibly on their own all battle; orders give intent, men handle the how.
+- **Tactics & scale:** 500 men smoothly on a laptop, then real castle sieges (computer armies planning them).
+- **Lull expansion:** reserve credits held back for reinforcements and building new works during a lull.
+- **Wars that remember:** add one scarce resource (e.g. grain), a central crown objective, separate ruler/general agents, and cheap watchable wars (pledges, spared men, and end story are already built, awaiting a real war).
+- **Matchups:** several small local models vs one frontier model; mixed-model teams; wing captains with conflicting orders; learning across wars.
