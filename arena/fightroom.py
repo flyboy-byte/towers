@@ -445,9 +445,9 @@ class FightRoom(Room):
         for i, side in enumerate(SIDES):
             mine, theirs = self.plans[side], self.plans[SIDES[1 - i]]
             verdict = [w for w in self.reports.get(side, {}).get("news", []) if "VERDICT" in w]
-            if mine and theirs and verdict:
+            if mine and theirs and (verdict or self.reports.get(side)):     # a battle cut short teaches too
                 self.past[side] = [*self.past[side], {
-                    "you_expected": mine["expects"], "what_happened": verdict[-1].partition("VERDICT: ")[2],
+                    "you_expected": mine["expects"], "what_happened": verdict[-1].partition("VERDICT: ")[2] if verdict else "cut short by a rematch before either side had won",
                     "your_dead_by": self.reports[side].get("your_dead_by", {}),
                     "your_men": _roll(mine["units"]), "their_men": _roll(theirs["units"]),
                     "their_works": sorted({w["type"] for w in theirs.get("works", [])}), "they_said": theirs["says"],
