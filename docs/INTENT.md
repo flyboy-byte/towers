@@ -39,7 +39,7 @@ The original spark was watching models draft and position armies for a physics s
 
 **Skill, not luck.** Who wins comes from the army, the plan and the men, never from a die. Physical causes first: angle, reach, weight, tiredness, being outnumbered.
 
-**Many kinds of soldiers.** TABS for variety and silliness of weapons, our own designs and a little more real. Roman soldiers too, meaning the army; the net fighter stays, but as a raider and not as part of Rome. Each kind needs a trick of its own and formations that suit it. People and horses only: no other animals.
+**Many kinds of soldiers.** TABS for variety and silliness of weapons, our own designs and a little more real. Medieval only, so no Romans (decided 2026-12-26); good ideas from other times come in as medieval soldiers. Each kind needs a trick of its own and formations that suit it. People and horses only: no other animals.
 
 **Two contests.** Credits: buy any army, then lead it. Same army: only command differs.
 
