@@ -2,6 +2,7 @@
 
 Shares seats, tokens, rate limits, captains and the wait/observe loop with warroom.Room.
 """
+import asyncio
 import json
 import math
 import random
@@ -74,6 +75,7 @@ WORKS_OFFER = {
     "works_price_per_metre": WORKS_PRICE,
     "works_limits": {"pieces": WORKS_MOST, "bounds": WORKS_BOUNDS, "fixed_lengths": WORKS_FIXED_LENGTH},
 }
+PACE, LOBBY_NAP = 15.0, 50.0     # seconds between a called general's turns: in battle, and waiting to begin
 PURSES = (1000, 1500, 2000)      # to choose from on the start screen
 SAME_WORKS = 80        # credits for works when both have the same men
 FORMS = {
@@ -240,6 +242,7 @@ class FightRoom(Room):
     def __init__(self, credits=CREDITS, same=False, journal=None, hired=None, wars=None):
         self.wars = wars            # warhost.WarHost: opens a whole war from the start screen
         self.journal = journal
+        self.woke = {}              # when each called general was last let in
         self.hired = hired          # hired.Hired, or None where nobody can be called
         self.known = {}              # what the game told: who leads, the field, both armies
         self.groups = {s: {} for s in SIDES}
@@ -249,6 +252,23 @@ class FightRoom(Room):
         self.past = {s: [] for s in SIDES}
         self.study = True
         super().__init__()
+
+    async def wait_for_news(self, seat, timeout_seconds=20.0, since_seq=None):
+        """Every wake of a called general is a paid turn of its model, so ours wake seldom."""
+        side = seat.partition("-")[0]
+        if not self.hired or side not in self.hired.at:
+            return await super().wait_for_news(seat, timeout_seconds, since_seq)
+        if self.phase == "lobby" and self.plans[side]:
+            until = time.monotonic() + LOBBY_NAP      # nothing to do while the other side shops
+            while self.phase == "lobby" and time.monotonic() < until:
+                await asyncio.sleep(0.5)
+            return {"woke": True, **self.observe(seat)}
+        early = self.woke.get(seat, 0.0) + PACE - time.monotonic()
+        if self.phase == "battle" and early > 0:
+            await asyncio.sleep(early)
+        out = await super().wait_for_news(seat, timeout_seconds, since_seq)
+        self.woke[seat] = time.monotonic()
+        return out
 
     def remember(self):
         """What each general can take from the battle just fought into the next plan."""
