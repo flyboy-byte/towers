@@ -384,7 +384,7 @@ func _army(raw: Variant, half: float, money: int, money_all: int, siege: bool) -
 				return []
 			clean[spec[0]] = value
 		var count = entry.get("count", 1)
-		if typeof(count) == TYPE_FLOAT and count == floorf(count):
+		if typeof(count) == TYPE_FLOAT and is_finite(count) and count == floorf(count):
 			count = int(count)       # JSON has no whole numbers of its own
 		if typeof(count) != TYPE_INT or count < 1 or count > 40:
 			_no("count must be a whole number from 1 to 40")
@@ -498,6 +498,7 @@ func order(side: String, raw: Variant) -> Dictionary:
 	return {"accepted": true, "orders_left": ORDER_MAX - sent[side], "next_order_in_seconds": ceili(ORDER_GAP)}
 
 func observe(side: String) -> Dictionary:
+	error = ""
 	var out := {"seat": side, "side": side, "role": "general", "phase": "ending" if ending and phase == "battle" else phase,
 		"plan_received": plans[side] != null, "orders_left": ORDER_MAX - sent[side]}
 	out.merge(reports.get(side, {}))

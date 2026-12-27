@@ -47,6 +47,7 @@ func seat(team: int, what: String, data: Variant, then: Callable) -> void:
 	var side: String = War.SIDE[team]
 	var raw = _wire(data) if data != null else null
 	var out := {}
+	room.error = ""
 	match what:
 		"briefing":
 			out = room.briefing(side)
