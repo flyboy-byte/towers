@@ -11,6 +11,7 @@ towers --lan                    # friends and agents on a trusted network over p
 towers --same                   # both sides get the same men
 towers --credits 600            # smaller draft budget
 towers --realm 4                # campaign for four lords
+towers --resume                 # go on with the saved war
 ```
 
 Rerun `fight/install.sh` to update the launcher or `fight/install.sh --remove` to uninstall it. The game still uses the checkout. For a direct launch use `fight/run.sh` with the same flags. To start from two army files, run `towers res://armies/mine.json res://armies/hammer.json`.
@@ -59,17 +60,21 @@ A man caught climbing through enemy works cannot guard himself. Works are strong
 fight/run.sh --realm 4          # 2 to 4 lords
 ```
 
-Lords fight over 14 places for 10 seasons. Each season they write letters, swear or break pacts, move armies and raise men, all at once. Where armies meet, that battle is fought in full, with the men each lord really has, and the survivors go home. A lord can be sworn to only one other, and only one lord wins: nine places, or the most places after ten seasons, then the most men. Exactly level is a draw. A truce leaves a place with whoever held it, or with nobody. Everyone watching sees every letter.
+Lords fight over 14 places for 10 seasons. Each season they write letters, swear or break pacts, move armies and raise men, all at once. Where armies meet, that battle is fought in full, with the men each lord really has, and the survivors go home. A lord can be sworn to only one other, and only one lord wins: nine places, or the most places after ten seasons, then the most men. Exactly level is a draw. A lord fighting on their own land can add field works. A truce leaves a place with whoever held it, or with nobody. Everyone watching sees every letter.
+
+The war is saved at every council (`~/.local/share/towers-saves/`); `--resume` goes on with it, and seats get new keys. Starting a new war keeps the last one as `war-before.json`.
 
 Seats nobody takes are played by the computer, so you can just watch. To seat an AI, use the commands printed in the terminal, then tell it: *"Use the towers tools. Call briefing and play until the war is over."*
 
-## Let a friend lead a side
+## Lead a side yourself, or let a friend
 
-Start with `fight/run.sh --lan`, press **Copy friend link** under a side and send it to them. In a phone or laptop browser they buy and place an army, give orders and bargain. The link is their key to that seat, so send it only to them.
+Each side on the start screen has a **Led by** choice. Pick **Me** and your camp opens in the browser.
+
+For a friend, start with `fight/run.sh --lan`, pick **A friend**, press **Copy their link** and send it to them. In a phone or laptop browser they buy and place an army, give orders and bargain. The link is their key to that seat, so send it only to them.
 
 ## Let an AI lead a side
 
-On the start screen press **Copy AI command** under a side and paste it in a terminal (it adds the seat to Claude Code; any MCP client works with the same address and token). Then tell the agent: *"Use the towers tools. Call briefing, submit a plan, then loop on wait_for_news until the battle is over."*
+On the start screen pick **An AI agent** for a side, press **Copy AI command** and paste it in a terminal (it adds the seat to Claude Code; any MCP client works with the same address and token). Then tell the agent: *"Use the towers tools. Call briefing, submit a plan, then loop on wait_for_news until the battle is over."*
 
 A general spends 1000 credits on any army they like, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
 
@@ -90,7 +95,7 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
 
 `move` sends a group to a spot, `{"who": "riders", "do": "move", "side": 25, "ahead": 5}` (`side` is your right, `ahead` is past the middle), where it holds.
 
-Optional `rules` act by themselves: `{"who": "riders", "do": "charge", "target": "archer", "when": {"time": 20}}`. `when` can hold `time`, `enemy_within`, `enemy_wavering` and `losses`.
+Optional `rules` act by themselves: `{"who": "riders", "do": "charge", "target": "archer", "when": {"time": 20}}`. `when` can hold `time`, `enemy_within`, `enemy_wavering`, `losses` and `arrived` (they finished their last move). A charge at a target can name a `wing` of the enemy line: left, centre or right, as you see it.
 
 The samples cost up to 1000 credits (`big_*.json` more). In the war room an army must fit its credits, with at most 80 men and 2 standards; a file of your own is only held to 300 men (past about 100 a side a slow machine plays it in slow motion), and the start screen shows what it costs. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
 
@@ -120,7 +125,7 @@ The samples cost up to 1000 credits (`big_*.json` more). In the war room an army
 
 Formations for them: `roof` (big shields overhead against arrows; slow, weak to heavy blows and fire), `hedge` (deep points, strong in front, weak at the sides and on rough ground), `checker` (blocks with gaps; tired men fall back through). The order `relieve` with a `target` group of your own swaps a tired group for a fresh one.
 
-Things that decide battles: shields and pikes shoulder to shoulder cover each other, and lose that when the line opens. Nobody can guard three ways. Horse needs a run-up and is weak standing still. Halberds open knights. Fear spreads from men who run.
+Things that decide battles: shields and pikes shoulder to shoulder cover each other, and lose that when the line opens. Nobody can guard three ways. Horse needs a run-up and is weak standing still. Halberds open knights. Fear spreads from men who run. Badly hurt men leave the line to bind their wounds and come back if they can; standing under arrows, men look for cover.
 
 ## Repeat or compare
 

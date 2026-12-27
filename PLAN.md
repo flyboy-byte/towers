@@ -6,45 +6,47 @@
 
 ## Works now
 
-Buying and placing armies, field works, 21 kinds of soldier, 9 formations, five battlefields, AI generals, bargaining, a browser page for friends, whole wars for 2 to 4 lords, and an installer. How it fits together and what was checked: [handoff](docs/HANDOFF.md).
+- **Before a battle:** choose who leads each side (a ready-made army, me, a friend, an AI agent), buy and place men and field works.
+- **The battle:** 21 kinds of soldier, 9 formations, five kinds of ground. Badly hurt men leave the line, a friend helps them, and they come back; men on the ground are pulled up; tired front men change places; men under arrows look for cover.
+- **Command:** orders now or for later ("when they arrive", "when the enemy wavers"), charges at one kind of enemy in one wing, bargaining, and reports that say what is killing your men.
+- **Wars** for 2 to 4 lords, saved at every council. Lords raise the new soldiers and dig in on their own land.
+- **Learning, first step:** a general gets its last three battles (what it expected, what happened, what killed its men) before planning the next.
 
-## Next, in this order
+How it fits together and what was checked: [handoff](docs/HANDOFF.md).
 
-1. **Room to use a plan.** Armies start about 15 m apart on the small field, so men meet in seconds and arrows, field works and clever placement hardly count. Start them further apart, or make medium the usual size, then look at prices again.
-2. **Owner's playtest.** Nobody has yet watched a battle at full speed with sound and judged it. Does it feel good, can you tell what each general is doing, do you want to change one thing and go again?
-3. **Smooth at 500 men.** Now 14 to 19 fps in the thick of it. First a cheaper field and shadows at the wide view, then the men's thinking.
-4. **Field works that look right.** They are plain wooden shapes now.
-5. **Prices.** No army or soldier should be best at everything.
+## Next
+
+**Owner's playtest, then the owner's direction.** Nobody has yet watched a battle at full speed with sound and judged it. Does it feel good, can you tell what each general is doing, do you want to change one thing and go again?
 
 ## Gaps
 
 | Where | What is missing or weak |
 | --- | --- |
-| **Soldiers' minds** | They do not help the wounded or look for cover behind trees, walls or works. The owner asked for both |
-| **Balance** | Plain shields alone beat 3 of 4 test armies; the hammer army beats most others. Only stakes and caltrops have been weighed; ditch, barricade, mantlet and wagons have not. `roof` and `hedge` are in no sample army |
-| **Commanding** | Agents asked for: the next order queued behind this one, one enemy group as a target, losses by cause during the battle, archers who shoot while they fall back |
-| **Wars** | The new soldiers cannot be raised, and field works cannot be built. No save and resume. With four lords one seat still wins less (17% where 25% is fair), judged only with computer lords and made-up battles |
-| **Learning** | Not started. First step: give a general the last battle's result, losses by cause and what they expected, before they plan the next |
+| **500 men** | 18 to 45 fps on this laptop. The picture is cheap now (11 ms); the men's thinking and moving in Godot script is the limit. Castle sieges need that part in faster native code |
+| **Balance** | Each sample army met each other once: `wall` won 9 of 10, `arrows` 8, `warband` 1. None is unbeaten. Ditch, barricade, mantlet and wagons have not been weighed. `roof` and `hedge` are in no sample army |
+| **Commanding** | Archers cannot shoot while they fall back |
+| **Hurt men** | Most fall before they get away; few return to the fight. Judge by eye if that feels right |
+| **Learning** | Nothing is kept once the war room closes, except in a saved war |
 | **Teams** | Wing captains have seats, but no battle with several agents on a side has been tried in this game |
 | **After the battle** | The verdict says who killed most, not what decided it. No way to watch a battle again |
 | **Friends** | The page has not been tried from a real phone or a second computer. LAN traffic is not encrypted, so trusted networks only |
-| **Seeing it** | Never judged by eye: thrown nets, fire, spears stuck in shields, the new formations. Sound has not been checked |
+| **Seeing it** | Never judged by eye: hurt men being helped, thrown nets, fire, spears stuck in shields, the new formations. Sound has not been checked |
 | **Install** | Tried on this Arch laptop only |
 
 ## Goals the owner added (2026-12-26)
 
-First reach a good usable place with the list above done. Then stop, take the owner's goals and direction, and decide what is next together.
+The build list is done, so these are next once the owner has given direction.
 
 | Goal | What it means here | Today |
 | --- | --- | --- |
-| **Starting a game** | One clear first choice: AI against AI, me against AI, me against a friend, a whole war | Start screen picks two sample armies; seats are joined by copied links |
-| **Set up my own side** | Choose to build my army myself or leave it to an AI or a sample | Only through the friends' browser page or a JSON file |
+| **Starting a game** | One clear first choice: AI against AI, me against AI, me against a friend, a whole war | Each side has a "led by" choice. A war still starts from the command line |
+| **Set up my own side** | Choose to build my army myself or leave it to an AI or a sample | "Me" opens the camp page in your browser |
 | **The shop and placing** | Buying soldiers and works and putting them on the field, inside the game itself | In the browser page only |
 | **Building** | Building as part of play. How far (field works before the battle, or walls and castles over time) is for the owner to say | Six field works, bought and placed before the battle |
 | **Skills for each side** | Know-how an AI general can call on over MCP: how to use a kind of army, a formation, a kind of ground | One long briefing, the same for everyone |
 | **Default maps** | A good set of ready battlefields to pick from | Five kinds of ground in three sizes |
 
-The owner also has a Codex idea for the far future. Ask for it once the list above is done.
+The owner also has a Codex idea for the far future. It is time to ask for it.
 
 ## Later
 
