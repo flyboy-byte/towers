@@ -14,6 +14,7 @@ const LEAD_A_WAR := [["The computer", "computer"], ["GPT Sol", "sol"], ["Claude 
 
 static var seen := false        # already chosen; back with "Main menu"
 static var going := false       # start by itself when everyone is ready
+static var phone := false        # the game runs alone on a phone: no war room, so no AI generals yet
 static var purse := 0           # credits asked for; 0 is whatever the war room says
 static var land := 0            # 0: a different field each time
 static var study := true        # true: AI sees your earlier battles; false: fresh opponent
@@ -92,10 +93,14 @@ func home() -> void:
 	_clear("TOWERS")
 	_at_home = true
 	_big("Fight the computer", "You buy and place an army, then lead it", func() -> void: go.emit([1, 0]))
-	_big("Fight an AI general", "Against GPT Sol or Claude; uses your own plan with them", _pick_rival)
-	_big("Watch a battle", "The computer or AI generals on both sides", _pick_two)
-	_big("A whole war", ("Go on with your war in season %d, or start a new one" % int(saved.season)) if saved else "2 to 4 lords, letters, pacts, and every battle fought out", _war)
-	_big("Set it up myself", "Friends, your own AI, armies, field, size", func() -> void: by_hand.emit())
+	if phone:
+		# AI generals, wars and friends' seats live in the computer's war room
+		_big("Watch a battle", "The computer on both sides", func() -> void: go.emit([0, 0]))
+	else:
+		_big("Fight an AI general", "Against GPT Sol or Claude; uses your own plan with them", _pick_rival)
+		_big("Watch a battle", "The computer or AI generals on both sides", _pick_two)
+		_big("A whole war", ("Go on with your war in season %d, or start a new one" % int(saved.season)) if saved else "2 to 4 lords, letters, pacts, and every battle fought out", _war)
+		_big("Set it up myself", "Friends, your own AI, armies, field, size", func() -> void: by_hand.emit())
 	var where := Camp.choice(["A different field each time"] + labels, func(i: int) -> void: land = i)
 	where.select(mini(land, labels.size()))
 	var sums := Lobby.PURSES
