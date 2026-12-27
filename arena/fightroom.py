@@ -116,7 +116,7 @@ AI_LEADS = ("agent", "sol", "sonnet", "opus")
 CHAMP_SLOTS = (1, 2)
 CHAMP_SEATS = tuple(f"{s}-champ-{i}" for s in SIDES for i in CHAMP_SLOTS)
 CHAMP_ACTIONS = ("move", "strike", "guard", "fall_back", "stay")
-CHAMP_GAP, CHAMP_WAKE_GAP, CHAMP_MAX, CHAMP_STEP_MAX = 20.0, 20.0, 20, 15.0
+CHAMP_GAP, CHAMP_WAKE_GAP, CHAMP_MAX, CHAMP_STEP_MAX = 20.0, 30.0, 20, 15.0
 CHAMP_HOLD = 55.0
 WHY_LIMIT, EXPECTS_LIMIT, THOUGHT_LIMIT, SUMMARY_LIMIT, SHOUT_LIMIT = 280, 280, 220, 600, 120
 
