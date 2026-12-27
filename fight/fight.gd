@@ -199,7 +199,7 @@ func _open_lobby() -> void:
 		war.tell("about", {"call": {"side": War.SIDE[team], "who": who}}))
 	lobby.camp.connect(_open_camp.bind(found))
 	_tell_leads()
-	if war and not Front.seen:
+	if war and not Front.seen and not auto:      # nobody is there to press its buttons
 		_open_front(found)
 
 # ---------------------------------------------------------------- the front page, and what follows a battle
