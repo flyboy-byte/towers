@@ -4,7 +4,13 @@ extends CanvasLayer
 # middle of the field stays clear. All external/agent text uses plain Label.text.
 
 signal picked(team: int, path: String)
+signal field_picked(map: String, size: String)
 signal fight
+
+const FIELD_MAPS := ["meadow", "ridge", "ford", "wood", "village"]
+const FIELD_MAP_LABELS := ["Meadow", "Ridge", "Ford", "Wood", "Village"]
+const FIELD_SIZES := ["small", "medium", "large"]
+const FIELD_SIZE_LABELS := ["Small", "Medium", "Large"]
 
 const COPY_LABEL := "Copy AI command"
 const COPIED_LABEL := "Copied"
@@ -29,6 +35,11 @@ var _men: Array[Label] = []
 var _status_dots: Array[Panel] = []
 var _status_labels: Array[Label] = []
 var _picks: Array[OptionButton] = []
+var _map_pick: OptionButton
+var _size_pick: OptionButton
+var _map := "meadow"
+var _size := "small"
+var _syncing_field := false
 var _links: Array[Button] = []
 var _fight_btn: Button
 var _files: Array = []
@@ -77,6 +88,25 @@ func set_links(red: String, blue: String) -> void:
 		if team < _links.size():
 			_links[team].visible = _commands[team] != ""
 			_refresh_status(team)
+
+# initialize battlefield map and size pickers without emitting field_picked
+func setup_field(map: String, size: String) -> void:
+	var m := map.to_lower().strip_edges()
+	var s := size.to_lower().strip_edges()
+	var map_idx := FIELD_MAPS.find(m)
+	var size_idx := FIELD_SIZES.find(s)
+	if map_idx < 0:
+		map_idx = 0
+	if size_idx < 0:
+		size_idx = 0
+	_map = FIELD_MAPS[map_idx]
+	_size = FIELD_SIZES[size_idx]
+	_syncing_field = true
+	if is_instance_valid(_map_pick):
+		_map_pick.select(map_idx)
+	if is_instance_valid(_size_pick):
+		_size_pick.select(size_idx)
+	_syncing_field = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
@@ -311,12 +341,15 @@ func _build_fight_button(parent: Control) -> void:
 	wrap.offset_bottom = -22
 	wrap.alignment = BoxContainer.ALIGNMENT_CENTER
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wrap.add_theme_constant_override("separation", 5)
+	wrap.add_theme_constant_override("separation", 8)
 	parent.add_child(wrap)
+
+	_build_field_bar(wrap)
 
 	_fight_btn = Button.new()
 	_fight_btn.text = "FIGHT"
 	_fight_btn.custom_minimum_size = Vector2(236, 60)
+	_fight_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_fight_btn.add_theme_font_override("font", _title_font)
 	_fight_btn.add_theme_font_size_override("font_size", 32)
 	_style_fight_button(_fight_btn)
@@ -333,6 +366,74 @@ func _build_fight_button(parent: Control) -> void:
 	hint.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.03, 0.9))
 	hint.add_theme_constant_override("outline_size", 4)
 	wrap.add_child(hint)
+
+func _build_field_bar(parent: Control) -> void:
+	var bar := PanelContainer.new()
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("panel", _field_bar_style())
+	parent.add_child(bar)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	bar.add_child(row)
+
+	var map_lbl := Label.new()
+	map_lbl.text = "FIELD"
+	map_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_lbl.add_theme_font_override("font", _body_font)
+	map_lbl.add_theme_font_size_override("font_size", 11)
+	map_lbl.add_theme_color_override("font_color", INK_MUTED)
+	row.add_child(map_lbl)
+
+	_map_pick = OptionButton.new()
+	_map_pick.custom_minimum_size = Vector2(118, 30)
+	_map_pick.add_theme_font_override("font", _body_font)
+	_map_pick.add_theme_font_size_override("font_size", 13)
+	for label: String in FIELD_MAP_LABELS:
+		_map_pick.add_item(label)
+	var map_idx := FIELD_MAPS.find(_map)
+	_map_pick.select(map_idx if map_idx >= 0 else 0)
+	_map_pick.item_selected.connect(func(i: int) -> void:
+		if _syncing_field or i < 0 or i >= FIELD_MAPS.size():
+			return
+		_map = FIELD_MAPS[i]
+		field_picked.emit(_map, _size))
+	_style_option_button(_map_pick, GOLD)
+	row.add_child(_map_pick)
+
+	var sep := ColorRect.new()
+	sep.color = GOLD_DIM
+	sep.custom_minimum_size = Vector2(1, 20)
+	sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(sep)
+
+	var size_lbl := Label.new()
+	size_lbl.text = "SIZE"
+	size_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	size_lbl.add_theme_font_override("font", _body_font)
+	size_lbl.add_theme_font_size_override("font_size", 11)
+	size_lbl.add_theme_color_override("font_color", INK_MUTED)
+	row.add_child(size_lbl)
+
+	_size_pick = OptionButton.new()
+	_size_pick.custom_minimum_size = Vector2(102, 30)
+	_size_pick.add_theme_font_override("font", _body_font)
+	_size_pick.add_theme_font_size_override("font_size", 13)
+	for label: String in FIELD_SIZE_LABELS:
+		_size_pick.add_item(label)
+	var size_idx := FIELD_SIZES.find(_size)
+	_size_pick.select(size_idx if size_idx >= 0 else 0)
+	_size_pick.item_selected.connect(func(i: int) -> void:
+		if _syncing_field or i < 0 or i >= FIELD_SIZES.size():
+			return
+		_size = FIELD_SIZES[i]
+		field_picked.emit(_map, _size))
+	_style_option_button(_size_pick, GOLD)
+	row.add_child(_size_pick)
 
 func _on_copy_pressed(team: int, link: Button) -> void:
 	DisplayServer.clipboard_set(_commands[team])
@@ -406,6 +507,21 @@ func _card_style(accent: Color, is_left: bool) -> StyleBoxFlat:
 	s.shadow_color = Color(0, 0, 0, 0.38)
 	s.shadow_size = 7
 	s.shadow_offset = Vector2(0, 3)
+	return s
+
+func _field_bar_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = UMBER
+	s.border_color = GOLD_DIM
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(5)
+	s.content_margin_left = 12
+	s.content_margin_right = 12
+	s.content_margin_top = 6
+	s.content_margin_bottom = 6
+	s.shadow_color = Color(0, 0, 0, 0.36)
+	s.shadow_size = 6
+	s.shadow_offset = Vector2(0, 2)
 	return s
 
 func _badge_style(team_col: Color) -> StyleBoxFlat:

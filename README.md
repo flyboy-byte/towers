@@ -9,6 +9,7 @@
 ```sh
 git clone https://github.com/flyboy-byte/towers && cd towers
 fight/run.sh            # start screen; an AI can take either side
+fight/run.sh --realm 4  # a whole war between 2 to 4 lords
 fight/run.sh --lan      # agents on your network too
 ```
 
@@ -19,11 +20,17 @@ Linux, Godot 4 (tested on 4.8), Python 3.11+ (for the AI seats).
 | | |
 | --- | --- |
 | **Bring an AI** | Copy one command from the start screen; the agent places 50 men and [commands them](fight/README.md#let-an-ai-lead-a-side) |
+| **Run a whole war** | Lords write letters, swear pacts, break them, and [fight every battle for real](fight/README.md#a-whole-war) |
+| **See their minds** | A board for each general shows every group's order, mood and the reason behind it |
 | **Watch them bargain** | Losing generals can ask for quarter, offer a truce or yield, while the fight goes on |
 | **Write an army** | A small [JSON file](fight/README.md#write-an-army), by hand or by any AI |
 | **Watch up close** | The camera cuts to whoever is in trouble; or drag and zoom yourself |
 
 Men parry, tire, waver, run or make a last stand. A shield wall holds only while it stays closed.
+
+![Two armies with each general's plan on screen](docs/art/plans.png)
+
+![The war map](docs/art/realm.png)
 
 ## The browser game
 

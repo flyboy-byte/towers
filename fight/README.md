@@ -8,7 +8,21 @@ fight/run.sh --lan              # agents on your network too (plain HTTP, truste
 fight/run.sh res://armies/mine.json res://armies/hammer.json
 ```
 
-Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** speed, **Space** pause, **R** again.
+Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** speed, **Space** pause, **R** again, **Tab** hides the plans.
+
+`--map=ridge --size=medium` picks the ground: meadow, ridge, ford, wood or village; small, medium or large. Deep water and walls must be walked round, woods hide men who stand still and stop arrows, and high ground helps.
+
+To see different strategies meet, try any two of `mongol`, `ring`, `wedge`, `horde`, `arrows`, `hidden_flank`, `wall`, `hammer`.
+
+## A whole war
+
+```sh
+fight/run.sh --realm 4          # 2 to 4 lords
+```
+
+Lords fight over 14 places for 10 seasons. Each season they write letters, swear or break pacts, move armies and raise men, all at once. Where armies meet, that battle is fought in full, with the men each lord really has, and the survivors go home. A lord can be sworn to only one other, and only one lord wins. Everyone watching sees every letter.
+
+Seats nobody takes are played by the computer, so you can just watch. To seat an AI, use the commands printed in the terminal, then tell it: *"Use the towers tools. Call briefing and play until the war is over."*
 
 ## Let an AI lead a side
 
@@ -35,10 +49,16 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
 
 Optional `rules` act by themselves: `{"who": "riders", "do": "charge", "target": "archer", "when": {"time": 20}}`. `when` can hold `time`, `enemy_within`, `enemy_wavering` and `losses`.
 
-The samples are 50 a side (`big_*.json` are larger). At most 120 men a side, and no lord has more than 10 knights, 24 horse or 24 halberds. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
+The samples are 50 a side (`big_*.json` are larger). At most 120 men a side, and no lord has more than 10 knights, 8 lancers or 24 of any other elite. In the war room an army has 50 places: a levy takes half, a horseman 1.5, a knight or lancer 2. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
 
 | type | what it is |
 |---|---|
+| crossbow | slow, goes through plate and shields |
+| javelin | six javelins that hit hard, then a sword |
+| axe | fast, fearless, almost no guard |
+| lancer | the heaviest charge, poor once stopped |
+| levy | two for the room of one, and they run |
+| standard | men near him are braver; if he falls they lose heart |
 | shield | tower shield, hard to hurt, hits weakly |
 | sword | quick, sometimes carries a buckler |
 | pike | very long reach, poor when crowded |
@@ -65,6 +85,8 @@ Without an agent seat, edit the army file while the fight runs. The game re-read
 "orders": {"knights": "charge", "left": "hold"}
 ```
 
-Orders: `advance`, `hold`, `charge`, `fall_back`. Name a `group` from your units, or `all`. A routing man stops listening.
+Orders: `advance`, `hold`, `charge`, `fall_back`, `move`, `guard` (one of your own groups), `feign` (pretend to run, then turn), `skirmish`, `rally` (once per group). Any order can carry a `form`: `line`, `wall`, `loose`, `wedge`, `ring` or `column`. For those, write `{"do": "hold", "form": "ring", "why": "..."}`; the audience sees the `why`.
+
+Name a `group` from your units, or `all`. A routing man stops listening.
 
 All art is made in code here.

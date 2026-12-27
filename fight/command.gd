@@ -10,6 +10,7 @@ const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign",
 var game                    # fight.gd
 var rules := [[], []]
 var runners: Array = []     # [arrives, team, order]
+var _said := [["", 0.0], ["", 0.0]]      # do not shout the same thing twice at once
 var heard := [[], []]       # recent news each side's general has had
 var wing := {}              # man -> "left", "centre" or "right", as his own general sees it
 
@@ -58,7 +59,8 @@ func send(team: int, o: Dictionary) -> void:
 		return
 	runners.append([game.clock + randf_range(0.7, 2.0), team, o])
 	sent.emit(team, o)
-	if o.say.strip_edges() != "":
+	if o.say.strip_edges() != "" and not (o.say == _said[team][0] and game.clock - _said[team][1] < 4.0):
+		_said[team] = [o.say, game.clock]
 		game.hud.say(team, game.armies[team].name, o.say, "order")
 
 # ---------------------------------------------------------------- the runner arrives

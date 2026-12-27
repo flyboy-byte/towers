@@ -701,7 +701,9 @@ def main():
     if args.realm:
         from .realmroom import RealmRoom
         room = RealmRoom(args.realm, size=args.size, fast=args.fast)
-        print(f"War of {args.realm} lords on port {args.port}")
+        print(f"War of {args.realm} lords. Seats nobody takes are played by the computer. To seat an AI, run one of these:")
+        for lord in room.names:
+            print(f"\n{lord}:\n  {_join_entry(join_host, args.port, lord, room.tokens[lord])['mcp']}")
     elif args.fight:
         from .fightroom import FightRoom
         room = FightRoom()

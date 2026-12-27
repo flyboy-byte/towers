@@ -106,6 +106,9 @@ class Realm:
     def pact(self, a, b):
         return self.pacts.get(tuple(sorted((a, b))), 0) >= self.season
 
+    def sworn_to(self, lord):
+        return next((n for n in self.alive() if n != lord and self.pact(lord, n)), None)
+
     def view(self, lord):
         """What one lord knows: everything of their own, rough numbers next door, owners everywhere."""
         near = set(self.holds(lord))
@@ -123,7 +126,7 @@ class Realm:
             "season": self.season, "last_season": SEASONS, "when": self.when(), "you": lord,
             "places": places,
             "lords": {n: {"places": len(self.holds(n)), "oaths_broken": d["oaths_broken"], "out": d["out"],
-                          "pact_with_you": n != lord and self.pact(lord, n)} for n, d in self.lords.items()},
+                          "sworn_to": self.sworn_to(n)} for n, d in self.lords.items()},
             "pact_offers_to_you": sorted(a for a, b in self.offers if b == lord),
             "letters": self.letters[lord][-12:],
             "chronicle": [c["words"] for c in self.chronicle[-12:]],
@@ -157,12 +160,21 @@ class Realm:
             self.tell(f"{lord} proclaims: “{words}”")
 
     def offer(self, lord, to):
-        """Both must offer; then neither may march on the other without breaking their word."""
+        """Both must offer; then neither may march on the other without breaking their word.
+
+        A lord is sworn to one other at most, so every alliance leaves somebody out.
+        """
         self._may_speak(lord)
         if to not in self.alive() or to == lord:
             raise ValueError("no such lord")
         if self.pact(lord, to):
             raise ValueError("you already have a pact")
+        if len(self.alive()) < 3:
+            raise ValueError("only two of you are left; there can be no peace")
+        for who in (lord, to):
+            friend = self.sworn_to(who)
+            if friend:
+                raise ValueError(f"{who} is sworn to {friend}; nobody can be sworn to two")
         if (to, lord) in self.offers:
             self.offers.discard((to, lord))
             self.pacts[tuple(sorted((lord, to)))] = self.season + PACT_SEASONS - 1

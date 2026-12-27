@@ -20,7 +20,7 @@ def season(realm, lord, style):
     for n in foes:
         if (n, lord) in realm.offers and not (style == "bold" and realm.rng.random() < 0.5):
             offers.append(n)
-    if strongest and style in ("careful", "sly") and len(foes) > 1 and not realm.pact(lord, strongest) and realm.season % 3 == 1:
+    if strongest and style in ("careful", "sly") and len(foes) > 1 and not realm.sworn_to(lord) and realm.season % 3 == 1:
         offers.append(strongest)
         letters.append((strongest, "Let us not waste men on each other. Peace, for three seasons?"))
     claimed = set()

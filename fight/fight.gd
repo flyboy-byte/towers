@@ -121,6 +121,7 @@ func _ready() -> void:
 		_open_lobby()
 
 func _open_lobby() -> void:
+	hud.visible = false
 	lobby = Lobby.new()
 	add_child(lobby)
 	var found := []
@@ -128,6 +129,10 @@ func _open_lobby() -> void:
 		if f.ends_with(".json"):
 			found.append("res://armies/" + f)
 	lobby.setup(found, files)
+	lobby.setup_field(field[0], field[1])
+	lobby.field_picked.connect(func(map: String, size: String) -> void:
+		field = [map, size]
+		get_tree().reload_current_scene())
 	for team in 2:
 		_tell_lobby(team)
 	lobby.picked.connect(func(team: int, path: String) -> void:
@@ -147,6 +152,7 @@ func _go() -> void:
 		return
 	started = true
 	intent.visible = not quick
+	hud.visible = true
 	if lobby:
 		lobby.queue_free()
 		lobby = null

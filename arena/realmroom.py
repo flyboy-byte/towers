@@ -19,7 +19,8 @@ last with land, or holds the most after {SEASONS} seasons.
 EACH SEASON, all lords at once, on a clock:
 1. realm() shows your places and men, rough numbers next door, letters, pact offers and what has happened.
 2. letter(to, words) writes to one lord, or to "all" for everyone to hear.
-   offer_pact(to): when both have offered, you have a pact for {PACT_SEASONS} seasons. You can still march on a partner; the whole realm
+   offer_pact(to): the moment you have both offered in the same season, you have a pact for {PACT_SEASONS} seasons. A lord can be sworn to
+   only one other, so choose, and only one lord wins in the end. You can still march on a partner; the whole realm
    then hears that you broke your oath, and your men fight a little worse for every oath you have broken.
 3. season_orders(moves, muster) sends your orders and ends your council. moves: [{{"from", "to", "men"?}}] along roads; leave men
    out to send everyone, or give {{type: count}}. muster: {{place: type}} picks what each place raises next.
@@ -115,8 +116,10 @@ class RealmRoom(Bell):
         for to, words in letters:
             self.realm.letter(lord, to, words)
         for to in offers:
-            if not self.realm.pact(lord, to):
+            try:
                 self.realm.offer(lord, to)
+            except ValueError:
+                pass        # one of them has sworn to somebody else meanwhile
         self.realm.submit(lord, moves, muster)
 
     # ---- for the game on this machine
@@ -206,7 +209,7 @@ class RealmRoom(Bell):
         self.led[lord] = True
         sworn = self.realm.offer(lord, to)
         self.bump([to])
-        return {"sworn": sworn}
+        return {"sworn": sworn, "note": "It holds from now." if sworn else f"It holds the moment {to} offers back, if they do so this season."}
 
     def season_orders(self, lord, moves, muster):
         self.led[lord] = True

@@ -12,6 +12,7 @@ var manual := false
 
 func _ready() -> void:
 	fov = 40
+	dist = 30.0 + Land.gap() * 1.5
 
 var star: Unit = null       # the man the close shot is about
 var shot_left := 0.0
@@ -136,7 +137,9 @@ func _wide(men: Array[Unit], delta: float, clock: float) -> void:
 	for u in men:
 		if u.alive() and u.state != "flee":
 			spread = maxf(spread, u.position.distance_to(want))
-	dist = lerpf(dist, clampf(spread * 0.85, 10.0, World.half * 0.7), delta * 0.5)
+	# before they meet, both lines belong in the picture
+	var far := 28.0 + Land.gap() * 1.5 if clock < 7.0 else clampf(spread * 0.85, 10.0, World.half * 0.7)
+	dist = lerpf(dist, far, delta * 0.5)
 	if clock < 9.0:
 		yaw = lerpf(yaw, 0.5, delta * 0.12)
 		pitch = lerpf(pitch, 0.4, delta * 0.2)

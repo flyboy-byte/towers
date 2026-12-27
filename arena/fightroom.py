@@ -172,6 +172,8 @@ class FightRoom(Room):
                 raise ValueError(f"guard needs target: one of your groups {sorted(own)}")
         elif target is not None and (do != "charge" or not isinstance(target, str) or target not in KINDS):
             raise ValueError(f"target goes with charge (an enemy type from {sorted(KINDS)}) or guard (your own group)")
+        if not raw.get("say"):
+            out["say"] = ""         # a silent order
         return {**out, **extra}
 
     def _covered(self, side, who):
