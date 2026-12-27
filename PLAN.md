@@ -1,6 +1,6 @@
 # Towers · where it stands
 
-**Paused 2026-12-27.** Playable and pushed. Nothing is running. [What the owner wants](docs/INTENT.md) outranks everything here.
+**Working again, 2026-12-27.** Playable and pushed. [What the owner wants](docs/INTENT.md) outranks everything here.
 
 ## Play it
 
@@ -16,17 +16,20 @@
 
 Results so far: [docs/BATTLES.md](docs/BATTLES.md).
 
-## Bothers the owner
+## Now: the open pull requests
 
-**The siege timer.** In the last siege the defenders lost 107 men to 35 and still won because time ran out. Ideas, none decided: a longer timer; let the attackers also win by far heavier losses inflicted; or count who holds more of the yard when time ends.
+1. Shelby's #7: men shelter behind shields under arrows; shooters step up.
+2. Shelby's #4, #5, #6: touch controls, play without a war room, Android build. #5 copies the seat rules into the game, so the two copies must be kept together.
+3. Shelby's #8: near-photoreal look. Check asset licences, size and frame rate first.
+4. Then look at this plan again.
 
-## Next, in this order
+## Next, from the [weekend audit](docs/audit/2026-12-27-weekend.md)
 
-1. **Siege ending and balance** (above).
-2. **Surrender rate.** One rout sent dozens into captivity; play and judge.
-3. **Command speed, person against AI.** Order buttons are all there now; judge whether pause and slow are enough.
-4. **Frame rate** with 200 or more men a side.
-5. **Play what nobody has:** a full war, a friend on a phone, two Haiku sides on screen, sound.
+1. **Saved wars change their future.** After a reload the computer lords give different orders (reproduced by the audit). Save the random generator's state with the war.
+2. **The keep needs a clear finish.** Show attackers and defenders in the ring and progress out of ten. Try overtime: if the attackers qualify when time runs out, they get one unbroken attempt. Do knocked-down men count? Decide, the same for both sides.
+3. **Records that can be compared.** Log the build, rules and seed with each battle; count seats, not models, in `arena.fairness`.
+4. **Surrender rate and command speed**, person against AI: play and judge.
+5. **Play what nobody has:** a full war, a friend on a phone, 200 a side on screen, sound.
 
 ## Later, if wanted
 
