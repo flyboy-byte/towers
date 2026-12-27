@@ -27,6 +27,8 @@ static func survey() -> void:
 				woods = true
 	_ride = null
 	_natural = rough
+	if World.map == "keep":
+		Works.build_keep(World.keep_layout())
 	works()
 
 # what the generals have built, or what is left of it; asked again when that changes

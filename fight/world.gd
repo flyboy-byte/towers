@@ -12,7 +12,7 @@ const FORD_RIVER_HW := 4.2
 const BRIDGE_HALF_W := 3.2
 const BRIDGE_HALF_LEN := 6.5
 
-const VALID_MAPS := ["meadow", "ridge", "ford", "wood", "village", "bridge", "hillfort", "sunken_road"]
+const VALID_MAPS := ["meadow", "ridge", "ford", "wood", "village", "bridge", "hillfort", "sunken_road", "keep"]
 const VALID_SIZES := {
 	"small": Vector2(30.0, 30.0),
 	"medium": Vector2(55.0, 45.0),
@@ -92,6 +92,22 @@ static var _sr_outer_z := 7.6
 static var _sr_c_gap := 3.8
 static var _sr_s_gap_x := 17.5
 static var _sr_s_gap := 3.2
+
+# Keep siege map parameters (curtain wall, gatehouse, bastion towers, assault ladders, central donjon)
+static var _keep_wall_z := -4.5
+static var _keep_hw := 21.0
+static var _keep_gate_w := 6.0
+static var _keep_donjon_z := -23.5
+static var _keep_donjon_w := 8.4
+static var _keep_donjon_d := 6.4
+static var _keep_layout: Array = []
+
+static func keep_layout() -> Array:
+	_ensure_grid()
+	var out: Array = []
+	for item: Dictionary in _keep_layout:
+		out.append(item.duplicate())
+	return out
 
 # ---------------------------------------------------------------- public API
 static func choose(name: String, size: String) -> void:
@@ -355,6 +371,11 @@ static func _configure_layout() -> void:
 	if map == "village":
 		_build_village_layout()
 
+	# Castle keep layout (walls, gatehouse, towers, assault ladders, central donjon)
+	_keep_layout.clear()
+	if map == "keep":
+		_build_keep_layout()
+
 	# Features list for AI generals
 	match map:
 		"meadow":
@@ -423,6 +444,17 @@ static func _configure_layout() -> void:
 				{"name": "north_hedge", "kind": "wood", "x": 0.0, "z": -_sr_rim_z, "w": half * 2.0, "d": 3.4},
 				{"name": "south_hedge", "kind": "wood", "x": 0.0, "z": _sr_rim_z, "w": half * 2.0, "d": 3.4},
 			]
+		"keep":
+			_features = [
+				{"name": "curtain_wall", "kind": "wall", "x": 0.0, "z": _keep_wall_z, "w": _keep_hw * 2.0, "d": 3.2},
+				{"name": "bailey_gate", "kind": "gate", "x": 0.0, "z": _keep_wall_z, "w": _keep_gate_w, "d": 2.8},
+				{"name": "courtyard", "kind": "clearing", "x": 0.0, "z": _keep_wall_z - 10.0, "w": _keep_hw * 1.85, "d": 18.0},
+				{"name": "keep", "kind": "house", "x": 0.0, "z": _keep_donjon_z, "w": _keep_donjon_w, "d": _keep_donjon_d},
+				{"name": "approach_road", "kind": "road", "x": 0.0, "z": _keep_wall_z * 0.5 + 10.0, "w": 5.2, "d": edge},
+			]
+			for item: Dictionary in _keep_layout:
+				if item.type == "tower" or item.type == "ladder":
+					_features.append({"name": str(item.get("label", item.type)), "kind": item.type, "x": item.x, "z": item.z, "w": float(item.get("length", 2.4)), "d": 4.0})
 
 static func _add_house_pair(idx_ref: Array, tag: String, x: float, z: float, w: float, d: float, variant: int) -> void:
 	for sz in [-1.0, 1.0]:
@@ -496,6 +528,68 @@ static func _build_village_layout() -> void:
 		_add_wall_pair(widx, 26.0, 22.2, 6.0, 0.7)
 		_add_wall_pair(widx, -9.0, 18.2, 0.7, 5.0)
 		_add_wall_pair(widx, 9.0, 18.2, 0.7, 5.0)
+
+static func _build_keep_layout() -> void:
+	var z_gap := (edge - 30.0) * 0.8
+	_keep_wall_z = -(4.5 + z_gap)
+	if size_name == "small":
+		_keep_hw = 21.0
+		_keep_gate_w = 6.0
+		_keep_donjon_z = -(23.5 + z_gap)
+		_keep_donjon_w = 8.4
+		_keep_donjon_d = 6.4
+		# Walls and towers FIRST so assault ladders snap cleanly onto them
+		_keep_layout = [
+			{"type": "gate", "team": 0, "x": 0.0, "z": _keep_wall_z, "length": 6.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": -9.0, "z": _keep_wall_z, "length": 12.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": 9.0, "z": _keep_wall_z, "length": 12.0, "turn": 0.0},
+			{"type": "tower", "team": 0, "x": -18.0, "z": _keep_wall_z, "length": 6.0, "turn": 0.0, "label": "west_tower"},
+			{"type": "tower", "team": 0, "x": 18.0, "z": _keep_wall_z, "length": 6.0, "turn": 0.0, "label": "east_tower"},
+			{"type": "wall", "team": 0, "x": -21.0, "z": _keep_wall_z - 13.0, "length": 12.0, "turn": 90.0},
+			{"type": "wall", "team": 0, "x": 21.0, "z": _keep_wall_z - 13.0, "length": 12.0, "turn": -90.0},
+			{"type": "ladder", "team": 1, "x": -11.6, "z": _keep_wall_z + 2.0, "label": "west_ladder"},
+			{"type": "ladder", "team": 1, "x": 11.6, "z": _keep_wall_z + 2.0, "label": "east_ladder"},
+		]
+	elif size_name == "medium":
+		_keep_hw = 36.5
+		_keep_gate_w = 7.0
+		_keep_donjon_z = -(25.0 + z_gap)
+		_keep_donjon_w = 11.0
+		_keep_donjon_d = 8.4
+		_keep_layout = [
+			{"type": "gate", "team": 0, "x": 0.0, "z": _keep_wall_z, "length": 7.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": -10.5, "z": _keep_wall_z, "length": 14.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": 10.5, "z": _keep_wall_z, "length": 14.0, "turn": 0.0},
+			{"type": "tower", "team": 0, "x": -21.0, "z": _keep_wall_z, "length": 7.0, "turn": 0.0, "label": "west_tower"},
+			{"type": "tower", "team": 0, "x": 21.0, "z": _keep_wall_z, "length": 7.0, "turn": 0.0, "label": "east_tower"},
+			{"type": "wall", "team": 0, "x": -30.5, "z": _keep_wall_z, "length": 12.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": 30.5, "z": _keep_wall_z, "length": 12.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": -36.5, "z": _keep_wall_z - 11.0, "length": 18.0, "turn": 90.0},
+			{"type": "wall", "team": 0, "x": 36.5, "z": _keep_wall_z - 11.0, "length": 18.0, "turn": -90.0},
+			{"type": "ladder", "team": 1, "x": -10.5, "z": _keep_wall_z + 2.0, "label": "west_ladder"},
+			{"type": "ladder", "team": 1, "x": 10.5, "z": _keep_wall_z + 2.0, "label": "east_ladder"},
+		]
+	else:
+		_keep_hw = 44.0
+		_keep_gate_w = 8.0
+		_keep_donjon_z = -(28.0 + z_gap)
+		_keep_donjon_w = 13.0
+		_keep_donjon_d = 10.0
+		_keep_layout = [
+			{"type": "gate", "team": 0, "x": 0.0, "z": _keep_wall_z, "length": 8.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": -12.0, "z": _keep_wall_z, "length": 16.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": 12.0, "z": _keep_wall_z, "length": 16.0, "turn": 0.0},
+			{"type": "tower", "team": 0, "x": -24.0, "z": _keep_wall_z, "length": 8.0, "turn": 0.0, "label": "west_tower"},
+			{"type": "tower", "team": 0, "x": 24.0, "z": _keep_wall_z, "length": 8.0, "turn": 0.0, "label": "east_tower"},
+			{"type": "wall", "team": 0, "x": -36.0, "z": _keep_wall_z, "length": 16.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": 36.0, "z": _keep_wall_z, "length": 16.0, "turn": 0.0},
+			{"type": "wall", "team": 0, "x": -44.0, "z": _keep_wall_z - 12.0, "length": 20.0, "turn": 90.0},
+			{"type": "wall", "team": 0, "x": 44.0, "z": _keep_wall_z - 12.0, "length": 20.0, "turn": -90.0},
+			{"type": "ladder", "team": 1, "x": -12.0, "z": _keep_wall_z + 2.0, "label": "west_ladder"},
+			{"type": "ladder", "team": 1, "x": 12.0, "z": _keep_wall_z + 2.0, "label": "east_ladder"},
+			{"type": "ladder", "team": 1, "x": -36.0, "z": _keep_wall_z + 2.0, "label": "far_west_ladder"},
+			{"type": "ladder", "team": 1, "x": 36.0, "z": _keep_wall_z + 2.0, "label": "far_east_ladder"},
+		]
 
 static func _raw_ground(x: float, z: float) -> float:
 	# Mirror noise in z on tactical maps so Team 0 (-z) and Team 1 (+z) have strictly fair ground.
@@ -628,6 +722,23 @@ static func _raw_ground(x: float, z: float) -> float:
 				var gap_t := 1.0 - _smoothstep(_sr_lane_hw - 0.5, _sr_outer_z + 0.6, az)
 				var gap_prof := -_sr_depth * gap_t
 				h += lerpf(bank_prof, gap_prof, gap)
+		"keep":
+			# Razor-flat ground across the fortress footprint so masonry, stairs & ladders seat cleanly;
+			# subtle dry outer ditch in front (skipping road & ladder approaches) and gentle knoll under keep.
+			var flat_k := 1.0 - _smoothstep(maxf(half, edge) * 0.72, maxf(half, edge) + 14.0, Vector2(x, z).length())
+			h = h * lerpf(1.0, 0.04, flat_k)
+			var d_ditch_z := z - (_keep_wall_z + 8.4)
+			if absf(x) < _keep_hw + 1.0 and absf(x) > _keep_gate_w * 0.75 and absf(d_ditch_z) < 2.6:
+				var near_ladder := absf(absf(x) - (11.6 if size_name == "small" else (10.5 if size_name == "medium" else 12.0))) < 2.4
+				if size_name == "large" and absf(absf(x) - 36.0) < 2.4:
+					near_ladder = true
+				if not near_ladder:
+					var dt := 1.0 - _smoothstep(0.9, 2.6, absf(d_ditch_z))
+					var xt := 1.0 - _smoothstep(_keep_hw - 2.0, _keep_hw + 1.0, absf(x))
+					h -= 0.42 * dt * xt
+			var dk := Vector2(x, z - _keep_donjon_z).length()
+			if dk < 11.0:
+				h += (1.0 - _smoothstep(5.0, 11.0, dk)) * 0.45
 	# Gently sink extreme far corners of the terrain square below the mountain foothills
 	var outer_r := Vector2(x, z).length()
 	var sink_start := maxf(half, edge) + 86.0
@@ -691,7 +802,7 @@ static func _raw_wood(x: float, z: float) -> float:
 			return 0.0
 		var rim_fade := _smoothstep(band_in, band_in + 0.85, az) * (1.0 - _smoothstep(band_out - 0.85, band_out, az))
 		return rim_fade * 0.92
-	if map == "ridge" or map == "hillfort":
+	if map == "ridge" or map == "hillfort" or map == "keep":
 		# Light decorative flank copses only near extreme left/right borders
 		if absf(x) > half * 0.88 and absf(z) < edge * 0.9:
 			return _smoothstep(half * 0.88, half * 1.02, absf(x)) * 0.65
@@ -712,6 +823,9 @@ static func _raw_solid(x: float, z: float) -> bool:
 		for w: Dictionary in _walls:
 			if absf(x - float(w.x)) <= float(w.w) * 0.5 + 0.25 and absf(z - float(w.z)) <= float(w.d) * 0.5 + 0.25:
 				return true
+	if map == "keep":
+		if absf(x) <= _keep_donjon_w * 0.5 + 0.35 and absf(z - _keep_donjon_z) <= _keep_donjon_d * 0.5 + 0.35:
+			return true
 	return false
 
 static func _bake_grid() -> void:
@@ -788,6 +902,8 @@ func _build_world() -> void:
 		_build_hillfort_works()
 	elif map == "sunken_road":
 		_build_sunken_road_markers()
+	elif map == "keep":
+		_build_keep_donjon()
 	_build_boundaries()
 	_build_foliage()
 	_build_mountains()
@@ -981,6 +1097,13 @@ func _land_and_fields() -> void:
 			c = c.lerp(forest_floor, hedge_c * 0.78)
 			if az_sr > _sr_lane_hw - 0.4 and az_sr < _sr_rim_z + 0.5 and gap_sr < 0.65:
 				c = c.lerp(Color(0.46, 0.39, 0.26), _smoothstep(0.22, 0.52, slope) * 0.72)
+		elif map == "keep":
+			if absf(cx) < _keep_hw - 0.5 and cz < _keep_wall_z - 0.5 and cz > _keep_donjon_z - 4.0:
+				var edge_x := 1.0 - _smoothstep(_keep_hw - 3.5, _keep_hw - 0.5, absf(cx))
+				c = c.lerp(Color(0.40, 0.37, 0.31), edge_x * 0.72)
+			elif absf(cx) < _keep_hw + 1.0 and absf(cz - (_keep_wall_z + 8.4)) < 2.8 and absf(cx) > _keep_gate_w * 0.75:
+				var dt := 1.0 - _smoothstep(0.8, 2.8, absf(cz - (_keep_wall_z + 8.4)))
+				c = c.lerp(Color(0.23, 0.19, 0.13), dt * 0.55)
 
 		var rock_t := _smoothstep(0.36 if map == "ridge" else 0.26, 0.66 if map == "ridge" else 0.58, slope)
 		var rc := rock_col.lerp(rock_warm, clampf(macro.get_noise_2d(cx, nz) * 0.5 + 0.5, 0.0, 1.0))
@@ -1071,8 +1194,16 @@ func _build_road_ribbon() -> void:
 	var segs := 280 if (map == "ridge" or map == "sunken_road") else 180
 	var offsets := [-2.35, -1.65, -0.82, 0.0, 0.82, 1.65, 2.35]
 	var base_lift := 0.055 if (map == "ridge" or map == "hillfort") else 0.0
-	var lifts := [-0.02 + base_lift, 0.05 + base_lift, 0.025 + base_lift, 0.06 + base_lift, 0.025 + base_lift, 0.05 + base_lift, -0.02 + base_lift]
+	var lifts := [0.02, 0.03, 0.03, 0.035, 0.03, 0.03, 0.02] if map == "keep" else [-0.02 + base_lift, 0.05 + base_lift, 0.025 + base_lift, 0.06 + base_lift, 0.025 + base_lift, 0.05 + base_lift, -0.02 + base_lift]
 	var cols := [
+		Color(0.32, 0.30, 0.27),
+		Color(0.45, 0.42, 0.37),
+		Color(0.38, 0.36, 0.32),
+		Color(0.50, 0.46, 0.40),
+		Color(0.38, 0.36, 0.32),
+		Color(0.45, 0.42, 0.37),
+		Color(0.32, 0.30, 0.27),
+	] if map == "keep" else [
 		Color(0.22, 0.16, 0.09),
 		Color(0.36, 0.27, 0.16),
 		Color(0.28, 0.20, 0.11),
@@ -1093,6 +1224,8 @@ func _build_road_ribbon() -> void:
 		if map == "hillfort" and absf(zm) < _hf_r - _hf_hw * 0.9:
 			continue
 		if map == "sunken_road" and absf(zm) < _sr_lane_hw - 0.55:
+			continue
+		if map == "keep" and zm < _keep_donjon_z + 1.5:
 			continue
 		var xa := road_x(za)
 		var xb := road_x(zb)
@@ -1581,6 +1714,81 @@ func _build_sunken_road_markers() -> void:
 	markers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(markers)
 
+# Heroic medieval stone keep (donjon) standing behind the bailey courtyard
+func _build_keep_donjon() -> void:
+	var cy := ground(0.0, _keep_donjon_z)
+	var root := Transform3D(Basis.IDENTITY, Vector3(0.0, cy, _keep_donjon_z))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+
+	var stone := Color(0.50, 0.47, 0.41)
+	var stone_warm := Color(0.56, 0.51, 0.43)
+	var stone_dark := Color(0.33, 0.32, 0.29)
+	var stone_moss := Color(0.32, 0.38, 0.25)
+	var slate := Color(0.22, 0.25, 0.30)
+	var oak := Color(0.25, 0.16, 0.09)
+	var iron := Color(0.24, 0.24, 0.27)
+	var slit := Color(0.09, 0.08, 0.07)
+	var crimson := Color(0.70, 0.12, 0.12)
+	var gold := Color(0.84, 0.68, 0.24)
+
+	var kw := _keep_donjon_w
+	var kd := _keep_donjon_d
+	var kh := 10.5 if size_name == "small" else (12.5 if size_name == "medium" else 14.5)
+
+	# Heavy battered stone plinth
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0)), Vector3(kw + 0.9, 2.4, kd + 0.9), stone_dark)
+	# Main ashlar donjon body
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, kh * 0.5, 0)), Vector3(kw, kh, kd), stone)
+	# Four massive corner turret buttresses
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var tx := sx * (kw * 0.5 - 0.3)
+			var tz := sz * (kd * 0.5 - 0.3)
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(tx, kh * 0.52, tz)), Vector3(1.6, kh + 0.6, 1.6), stone_dark)
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(tx, 0.65, tz)), Vector3(1.68, 1.3, 1.68), stone_moss if sz < 0 else stone_dark)
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(tx, kh + 1.25, tz)), Vector3(1.9, 1.0, 1.9), stone_warm)
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(tx, kh + 1.85, tz)), Vector3(2.05, 0.22, 2.05), stone_dark)
+	# Horizontal stone stringcourses dividing stories
+	for sy: float in [kh * 0.38, kh * 0.72, kh]:
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, sy, 0)), Vector3(kw + 0.45, 0.34, kd + 0.45), stone_dark)
+	# Deep-set arrow slits facing the courtyard (+z) and flanks
+	for fy: float in [kh * 0.48, kh * 0.80]:
+		for ax: float in [-kw * 0.28, 0.0, kw * 0.28]:
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(ax, fy, kd * 0.5 + 0.04)), Vector3(0.22, 1.15, 0.12), slit)
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(ax, fy, kd * 0.5 + 0.02)), Vector3(0.54, 0.18, 0.10), slit)
+	# Arched great hall entrance facing the bailey (+z) with stone steps
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 1.45, kd * 0.5 + 0.14)), Vector3(2.2, 2.9, 0.45), stone_dark)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 1.35, kd * 0.5 + 0.22)), Vector3(1.55, 2.55, 0.32), oak)
+	for hy: float in [0.65, 1.85]:
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, hy, kd * 0.5 + 0.38)), Vector3(1.50, 0.14, 0.08), iron)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 0.18, kd * 0.5 + 0.85)), Vector3(2.6, 0.42, 1.2), stone)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, kd * 0.5 + 1.55)), Vector3(3.0, 0.24, 0.9), stone_dark)
+	# Overhanging battlement parapet & crenellations
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, kh + 0.55, 0)), Vector3(kw + 0.6, 1.0, kd + 0.6), stone)
+	var m_cnt := 4 if size_name == "small" else 5
+	for i in m_cnt:
+		var mx := lerpf(-kw * 0.36, kw * 0.36, float(i) / float(m_cnt - 1))
+		for sz: float in [-1.0, 1.0]:
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(mx, kh + 1.38, sz * (kd * 0.5 + 0.18))), Vector3(0.95, 0.72, 0.52), stone_warm)
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(mx, kh + 1.80, sz * (kd * 0.5 + 0.18))), Vector3(1.06, 0.14, 0.62), stone_dark)
+	# Pitched slate-and-timber roof inside the battlements
+	_add_prism_roof(st, root * Transform3D(Basis.IDENTITY, Vector3(0, kh + 1.95, 0)), kw - 1.1, 2.8, kd - 0.9, slate)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, kh + 3.42, 0)), Vector3(0.32, 0.24, kd - 0.7), stone_dark)
+	# Tall royal flagstaff flying the defender's banner high over the battlefield
+	_add_cyl(st, root * Transform3D(Basis.IDENTITY, Vector3(0, kh + 5.6, 0)), 0.06, 0.10, 4.8, 6, oak)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, kh + 8.08, 0)), Vector3(0.24, 0.24, 0.24), gold)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(1.35, kh + 7.25, 0.0)), Vector3(2.6, 1.18, 0.08), crimson)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(1.35, kh + 7.25, 0.0)), Vector3(0.22, 1.18, 0.10), gold)
+
+	st.generate_normals()
+	var donjon := MeshInstance3D.new()
+	donjon.mesh = st.commit()
+	donjon.material_override = _make_vcol_mat(0.92, 0.12)
+	donjon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(donjon)
+
 # Ancient dry-stone cairn beacons framing the ends of the central ridge crest
 func _build_ridge_cairns() -> void:
 	var st := SurfaceTool.new()
@@ -1984,7 +2192,7 @@ func _build_foliage() -> void:
 				continue
 			add_tree.call(px, pz, randf_range(0.92, 1.58), 0.52)
 			placed += 1
-	elif map == "ridge" or map == "hillfort":
+	elif map == "ridge" or map == "hillfort" or map == "keep":
 		# Light decorative edge copses on far flanks
 		for _i in 120:
 			var side := -1.0 if randf() < 0.5 else 1.0
@@ -2200,6 +2408,8 @@ func _build_foliage() -> void:
 			return
 		if map == "village" and (absf(pz) < 3.6 or solid(px, pz)):
 			return
+		if map == "keep" and ((absf(px) < _keep_hw + 0.5 and pz < _keep_wall_z + 3.0 and pz > _keep_donjon_z - 5.0) or solid(px, pz)):
+			return
 		if map == "meadow" and pz > edge - 1.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 0.65:
 			return
 		if (map == "ford" or map == "bridge") and absf(pz - stream_z(px)) < _river_hw() + 0.8:
@@ -2299,6 +2509,8 @@ func _build_foliage() -> void:
 		if map == "sunken_road" and absf(cz) < _sr_lane_hw + 1.2:
 			continue
 		if map == "village" and (absf(cz) < 4.5 or solid(cx, cz)):
+			continue
+		if map == "keep" and ((absf(cx) < _keep_hw + 1.0 and cz < _keep_wall_z + 3.5 and cz > _keep_donjon_z - 5.5) or solid(cx, cz)):
 			continue
 		var patch_col: Color = flower_pal.pick_random()
 		for _j in randi_range(6, 14):
