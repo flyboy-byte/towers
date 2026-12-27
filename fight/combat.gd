@@ -86,7 +86,7 @@ func attack(u: Unit) -> void:
 
 # a shield bearer at your shoulder is worth more than your own arm; lose the line and it is gone
 func _in_wall(v: Unit) -> bool:
-	if v.kind not in Tricks.BIG and v.kind != "pike":
+	if v.kind not in Tricks.BIG and v.kind != "pike" or v.kind == "spearman" and v.form not in Form.TIGHT:
 		return false
 	var beside := 0
 	for i in grid.near(v.position, 1.71, v.team):
