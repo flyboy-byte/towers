@@ -158,9 +158,7 @@ func slow(delta: float) -> void:
 		# defenders who get to it hack at it
 		var foes := 0
 		for i in game.grid.near(at, 3.0, DEF):
-			var f: Unit = game.men[i]
-			# nobody hacks it from the top of the wall
-			if f.alive() and f.state != "flee" and Works.height(f.position.x, f.position.z) < 1.0:
+			if game.men[i].alive() and game.men[i].state != "flee":
 				foes += 1
 		if foes and Works.strike(p, 18.0 * foes * delta):
 			game._down(p)
