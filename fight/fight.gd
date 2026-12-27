@@ -837,21 +837,30 @@ func _hearts() -> void:
 		var at_them := Vector3.ZERO
 		var n := 0
 		var engaged := 0
-		var allies := 0
-		var foes := 0
+		var seen_allies := {}
+		var seen_foes := {}
 		for u: Unit in c.men:
 			if not u.alive() or u.state == "flee":
 				continue
 			n += 1
 			sum += u.position
 			look += u.basis.z
-			allies += u.allies
-			foes += u.foes
+			seen_allies[u.number] = true
+			for i: int in grid.around(u.position, 4.0):
+				var o := men[i]
+				if not o.alive() or o.state == "flee" or u.position.distance_squared_to(o.position) >= 16.0:
+					continue
+				if o.team == c.team:
+					seen_allies[o.number] = true
+				else:
+					seen_foes[o.number] = true
 			if u.state in ["duel", "strike", "laststand"] and u.target:
 				engaged += 1
 				at_them += (u.target.position - u.position).normalized()
 		c.engaged = engaged
 		c.flank *= 0.8
+		c.near_allies = seen_allies.size()
+		c.near_foes = seen_foes.size()
 		if n == 0:
 			c.aid = false
 			c.pressed = false
@@ -864,31 +873,28 @@ func _hearts() -> void:
 		way.y = 0.0
 		if way.length() > 0.1:
 			c.face = c.face.slerp(way.normalized(), 0.08 if engaged >= 2 else 0.4).normalized()
-		c.pressed = engaged >= 2 and foes > allies * 0.6
+		c.pressed = engaged >= 2 and c.near_foes > c.near_allies * 0.6
 	for c: Dictionary in companies.values():
-		var near := 0       # friends of other companies close enough to count
+		var near := 0       # friends close enough to count (own company included)
+		var other_near := 0 # friends of other companies, for shaking it off
 		var aid := false
 		for o: Dictionary in companies.values():
-			if o == c or o.team != c.team:
+			if o.team != c.team:
 				continue
-			if o.pressed or o.shaken > clock:
+			if o != c and (o.pressed or o.shaken > clock):
 				aid = aid or c.mid.distance_to(o.mid) < 15.0
 			for u: Unit in o.men:
 				if u.alive() and u.state != "flee" and u.position.distance_squared_to(c.mid) < 81.0:
 					near += 1
+					if o != c:
+						other_near += 1
 		c.aid = aid
-		var allies := 0
-		var foes := 0
-		for u: Unit in c.men:
-			if u.alive() and u.state != "flee":
-				allies += u.allies
-				foes += u.foes
 		var up_now := _up(c)
-		if c.engaged >= 1 and foes >= 4 and foes > allies and near < 4:
+		if c.engaged >= 1 and c.near_foes >= 4 and c.near_foes > c.near_allies and near < 4:
 			shake(c, "cut off")
 		elif c.flank >= maxf(3.5, up_now * 0.25):
 			shake(c, "taken in the flank")
-		elif near >= 6 and c.shaken > clock + 3.0:
+		elif other_near >= 6 and c.shaken > clock + 3.0:
 			c.shaken = clock + 3.0
 
 func _up(c: Dictionary) -> int:
@@ -900,6 +906,13 @@ func _up(c: Dictionary) -> int:
 func shake(c: Dictionary, why: String) -> void:
 	var up_now := _up(c)
 	if up_now == 0 or over:
+		return
+	var any_shakeable := false
+	for u: Unit in c.men:
+		if u.alive() and (u.state != "flee" or u.feigning()) and u.kind not in SWORN:
+			any_shakeable = true
+			break
+	if not any_shakeable:
 		return
 	var fresh: bool = c.shaken <= clock
 	c.shaken = clock + 8.0
@@ -1021,7 +1034,7 @@ func _weigh(u: Unit, c: int) -> void:
 			_pick_best = i
 
 # sworn men: pressed past bearing they stand and fight where others run
-const SWORN := ["knight", "sergeant", "standard", "berserker"]
+const SWORN := ["knight", "sergeant", "standard", "berserker", "axe"]
 
 # running for his life takes a reason: badly hurt, caught alone, or the day is lost
 func _has_cause(u: Unit) -> bool:

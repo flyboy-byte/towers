@@ -402,6 +402,27 @@ func _bolt(node: MeshInstance3D, from: Vector3, to: Vector3, damage: float, by: 
 	for i in mini(hit.size(), 7):
 		var v: Unit = hit[i][1]
 		v.fx = fx
+		care.shot_at[v] = care.game.clock
+		var front := v.basis.z.dot(from - v.position) > 0
+		var cover: float = v.k.block * 0.6 * tricks.shield(v)
+		var roof := v.form == "roof" and v.kind in Tricks.BIG and v.state not in ["flee", "down"] and _in_wall(v)
+		if roof:
+			cover = 0.65
+		if v.shield_node and (front or roof) and v.due("shield", cover):
+			v.jolt(dir, 0.25, 0.6)
+			v.morale -= 0.08 * (1.2 - v.nerve)
+			fx.sound("hit", v.position + Vector3(0, 1.2, 0))
+			left *= 0.45
+			if left < 35.0:
+				break
+			continue
+		if v.kind == "knight" and v.due("plate", 0.15):
+			fx.burst(v.position + Vector3(0, 1.2, 0), -dir, 4, SPARK, 2.5, 0.015)
+			fx.sound("clang", v.position + Vector3(0, 1.2, 0))
+			left *= 0.5
+			if left < 35.0:
+				break
+			continue
 		_wound(v, left, dir, by, "arrow")
 		if v.alive():
 			v.morale -= 0.1 * (1.2 - v.nerve)
@@ -411,11 +432,11 @@ func _bolt(node: MeshInstance3D, from: Vector3, to: Vector3, damage: float, by: 
 
 func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: float, by: Unit) -> void:
 	match by.kind:
-		"ballista":
-			_bolt(node, from, to, damage, by)
-			return
 		"firepot":
 			node.queue_free()
+			if v and v.alive():
+				v.fx = fx
+				_wound(v, damage, to - from, by, "fire")
 			tricks.burn(to, by)
 			return
 		"netman":
@@ -426,12 +447,25 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 			return
 	if v:
 		care.shot_at[v] = care.game.clock
+	var is_bolt := by.kind == "ballista"
 	var wall = Works.cover(from, v.position if v else to)
+	var blocked_by_ground := false
 	if wall != null and by.due("works", Works.KINDS[wall.type].cover):
-		Works.strike(wall, damage * (1.2 if by.kind == "ballista" else 0.1))
+		if Works.strike(wall, damage * (1.2 if is_bolt else 0.1)):
+			tricks.game._down(wall)
 		v = null      # into the works
-	if v and Land.woods and by.due("tree", World.wood(to.x, to.z) * 0.6):
+		blocked_by_ground = true
+	if not blocked_by_ground and (v or is_bolt) and Land.woods and by.due("tree", World.wood(to.x, to.z) * 0.6):
 		v = null      # into a tree
+		blocked_by_ground = true
+	if is_bolt:
+		if blocked_by_ground:
+			node.position.y = World.ground(node.position.x, node.position.z) + 0.2
+			node.rotation.x = -1.0  # stuck in the ground
+			get_tree().create_timer(8.0).timeout.connect(node.queue_free)
+		else:
+			_bolt(node, from, to, damage, by)
+		return
 	if v == null:
 		node.position.y = World.ground(node.position.x, node.position.z) + 0.2
 		node.rotation.x = -1.0  # stuck in the ground

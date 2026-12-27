@@ -5,7 +5,17 @@ extends CanvasLayer
 # field when an order goes out. Tab hides it. All words are plain text, never markup.
 
 const COLOR := [Color(1.0, 0.54, 0.49), Color(0.56, 0.71, 1.0)]
-const MOOD := {"steady": Color(0.62, 0.85, 0.5), "uneasy": Color(0.95, 0.85, 0.4), "wavering": Color(1.0, 0.6, 0.25), "running": Color(1.0, 0.35, 0.3), "destroyed": Color(0.5, 0.5, 0.5)}
+const MOOD := {
+	"steady": Color(0.62, 0.85, 0.5),
+	"uneasy": Color(0.95, 0.85, 0.4),
+	"wavering": Color(1.0, 0.6, 0.25),
+	"cut off": Color(1.0, 0.48, 0.22),
+	"taken in the flank": Color(1.0, 0.42, 0.2),
+	"charged in the flank": Color(1.0, 0.36, 0.2),
+	"running": Color(1.0, 0.35, 0.3),
+	"destroyed": Color(0.5, 0.5, 0.5),
+}
+const SHAKEN := ["cut off", "taken in the flank", "charged in the flank"]
 const DOING := {"advance": "advancing", "hold": "holding", "charge": "charging", "fall_back": "falling back", "move": "moving", "guard": "guarding", "feign": "fake retreat", "skirmish": "skirmishing", "own judgement": "own judgement"}
 
 var game                    # fight.gd
@@ -121,10 +131,18 @@ func _refresh() -> void:
 			var doing := _say(r.order, r.form, (one.hunt + one.charge_of) if one else "")
 			if r.mood in ["destroyed", "running"]:
 				doing = r.mood
-			row.text = "%s  %d/%d  %s" % [r.name, r.men, r.of, doing]
+			elif r.mood in SHAKEN:
+				doing = r.mood if doing == "own judgement" else "%s · %s" % [doing, r.mood]
+			var extra := ""
+			if r.men > 0:
+				if r.breath in ["tired", "spent"]:
+					extra += " · %s" % r.breath
+				if r.hurt_resting > 0:
+					extra += " · %d hurt" % r.hurt_resting
+			row.text = "%s  %d/%d  %s%s" % [r.name, r.men, r.of, doing, extra]
 			row.add_theme_color_override("font_color", MOOD.get(r.mood, Color.WHITE))
 			if r.men > 0:
-				_tags.append([c, "%s · %s" % [r.name, doing], COLOR[team], MOOD.get(r.mood, Color.WHITE), float(r.men) / maxi(r.of, 1)])
+				_tags.append([c, "%s · %s" % [r.name, r.mood if r.mood in SHAKEN else doing], COLOR[team], MOOD.get(r.mood, Color.WHITE), float(r.men) / maxi(r.of, 1)])
 
 func _spot(at: Vector3, up := 0.1) -> Vector3:
 	return Vector3(at.x, World.ground(at.x, at.z) + up, at.z)

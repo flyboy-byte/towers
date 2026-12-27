@@ -296,7 +296,27 @@ func _send() -> void:
 		_say("Buy some soldiers first.")
 		return
 	general = _name.text.strip_edges() if _name.text.strip_edges() else "The Captain"
-	var groups := units.map(func(u: Dictionary) -> String: return u.group)
+	var plan_units: Array = units.duplicate(true)
+	# Attach solo officers (drummer, sergeant, standard) to the nearest combat company
+	# within 14 m so rear-keeping and rank-swaps work without breaking camp dragging.
+	var types_in := {}
+	for u: Dictionary in plan_units:
+		types_in.get_or_add(u.group, {})[u.type] = true
+	for u: Dictionary in plan_units:
+		if u.type not in ["drummer", "sergeant", "standard"] or types_in[u.group].size() > 1:
+			continue
+		var best_group := ""
+		var least := 14.0
+		for o: Dictionary in plan_units:
+			if o.type in ONES or o.group == u.group:
+				continue
+			var d := Vector2(u.x - o.x, u.z - o.z).length()
+			if d < least:
+				least = d
+				best_group = o.group
+		if best_group:
+			u.group = best_group
+	var groups := plan_units.map(func(u: Dictionary) -> String: return u.group)
 	var good := []
 	for r: Dictionary in rules:
 		var o := r.duplicate(true)
@@ -305,7 +325,7 @@ func _send() -> void:
 			good.append(o)
 	_ready_btn.disabled = true
 	_say("Sending your plan…")
-	var plan := {"general": general, "says": "I placed every man myself.", "expects": "We win.", "army": units, "works": works, "rules": good}
+	var plan := {"general": general, "says": "I placed every man myself.", "expects": "We win.", "army": plan_units, "works": works, "rules": good}
 	game.war.seat(team, "plan", plan, func(ok: bool, data: Dictionary) -> void:
 		_ready_btn.disabled = false
 		if not ok:
