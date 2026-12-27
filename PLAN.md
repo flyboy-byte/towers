@@ -42,10 +42,19 @@ Details & test notes: [handoff](docs/HANDOFF.md) · [command audit](docs/audit/2
 - **Wars that remember:** add one scarce resource (e.g. grain), a central crown objective, separate ruler/general agents, and cheap watchable wars (pledges, spared men, and end story are already built, awaiting a real war).
 - **Matchups:** several small local models vs one frontier model; mixed-model teams; wing captains with conflicting orders; learning across wars.
 
+## Next big feature: the accord (owner, 2026-12-26)
+
+Both sides, AI or person, may agree terms before the battle. Only what both accept applies.
+
+1. **Medic tent:** each side places one; its badly hurt walk or flee there and are healed. Under the accord it may not be attacked.
+2. **Quarter:** a man who gives up to a side that agreed is taken behind its line and tended.
+3. **Exchange:** prisoners are traded at a lull or after the battle; in a war they go home to fight again.
+4. **Breaking it** is possible. The breaker's men lose heart, the wronged side takes heart, the audience is told, and wars remember it.
+5. **The player** gets the same choices as the AIs: offer, accept, refuse, and honour or break in battle.
+
 ## Asked next (owner, 2026-12-26), not built
 
 - **Recruiting:** hold back credits and buy men who arrive during a battle or a lull.
 - **Parley:** more than today's truce and surrender: meet under truce, trade prisoners or ground, swear terms that can be kept or broken.
-- **Medic tents and banners:** a tent the hurt are carried to; a medic banner that marks it, so both sides can see it.
-- **Rules of warfare:** agreed before battle (spare the hurt, leave medics and tents alone, no fire); breaking one costs the men's heart and is remembered in wars.
+- **Medic banners**, and more terms for the accord (spare the hurt, no fire).
 - **Other mechanics:** tired men and fresh reserves, a champion duel, taking the standard.

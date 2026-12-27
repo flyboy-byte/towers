@@ -88,3 +88,9 @@ Grid-v1 has only two objective layouts and a symmetric scripted matchup often en
 ## When to commit to an engine
 
 Use the [foundation review](STACK.md) and [working plan](../PLAN.md). The tabletop and campaign examples above are optional later strategy ideas.
+
+## 2026-12-26, late
+
+- Mainly **AI against AI, that I can also play**. My own controls still have to get much better.
+- **Rules of war agreed between the two sides.** Example: a medic tent hurt soldiers can flee to, which both agree not to attack; soldiers who surrender to a side that agreed get aid, and can later be exchanged.
+
