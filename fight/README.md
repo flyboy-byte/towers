@@ -61,7 +61,7 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
 
 Optional `rules` act by themselves: `{"who": "riders", "do": "charge", "target": "archer", "when": {"time": 20}}`. `when` can hold `time`, `enemy_within`, `enemy_wavering` and `losses`.
 
-The samples cost up to 1000 credits (`big_*.json` more). In the war room an army must fit its credits, with at most 80 men and 2 standards; a file of your own is only held to 120 men, and the start screen shows what it costs. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
+The samples cost up to 1000 credits (`big_*.json` more). In the war room an army must fit its credits, with at most 80 men and 2 standards; a file of your own is only held to 300 men (past about 100 a side a slow machine plays it in slow motion), and the start screen shows what it costs. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
 
 | type | what it is |
 |---|---|
