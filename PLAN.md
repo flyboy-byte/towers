@@ -18,7 +18,7 @@ How it fits together and what was checked: [handoff](docs/HANDOFF.md).
 
 ## Next, in this order
 
-**First, before the owner plays again (their words, 2026-12-26): the gameplay has to be much better.** Orders must visibly matter, and the end of a battle must say what turned it.
+**Gameplay (2026-12-26):** flanks, rear attacks and isolation now cost a company its heart, and the end screen says what turned the battle. Next: the owner plays and judges it.
 
 The owner's own look at a battle comes first: if the fighting feels off, that is fixed before anything below.
 
@@ -28,9 +28,9 @@ The owner's first real battle (2026-12-26): "a lot of fun". Placing men was too 
 
 1. **Me against a frontier model.** Works: pick GPT Sol, Claude Sonnet or Claude Opus on the start screen. Played once by the owner. AI against AI: pick a general for each side on the same screen; tried only with stand-ins so far, not with two real models. Grok and Gemini still join by hand.
 2. **Starting a game.** Done: a front page (fight the computer, fight an AI, watch, a whole war, set it up yourself), rematch, swap sides and main menu after a battle. The war was walked through with stand-ins only. More ready maps are being built.
-3. **Skills for each side.** Know-how an AI general can look up over MCP: an army, a formation, a kind of ground.
-4. **Wars that remember.** Promises, spared men who come back, and the story at the end. Steps are under [the far goal](#the-far-goal-wars-that-remember).
-5. **Building.** Walls and castles. Needs the men's thinking in faster code first.
+3. **Skills for each side.** Done: AI generals have a `guide` tool; the player picks a fresh or a studied opponent.
+4. **Wars that remember.** Promises, spared men who return and an end story are built; no full war has been played by hand.
+5. **Building.** Walls, gates, towers, ladders and the Keep field are built, first version. Nobody has played a siege by hand, and computer armies do not plan one.
 
 ## Gaps
 
