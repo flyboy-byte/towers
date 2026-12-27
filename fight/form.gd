@@ -5,7 +5,7 @@ const NAMES := ["line", "wall", "loose", "wedge", "ring", "column", "roof", "hed
 const TIGHT := ["wall", "ring", "roof", "hedge"]     # men who let the enemy come to them
 # who belongs in front
 const FRONT := {"shield": 0, "knight": 1, "lancer": 1, "axe": 2, "halberd": 2, "sword": 2, "horse": 2, "levy": 3, "pike": 4, "standard": 5, "javelin": 6, "crossbow": 7, "archer": 8,
-	"heavyspear": 0, "sergeant": 1, "spearman": 1, "berserker": 1, "netman": 3, "drummer": 5, "firepot": 7, "ballista": 9}
+	"heavy_spear": 0, "sergeant": 1, "spearman": 1, "berserker": 1, "netman": 3, "drummer": 5, "firepot": 7, "ballista": 9}
 
 static func slots(n: int, form: String, mounted: bool) -> Array[Vector2]:
 	var out: Array[Vector2] = []

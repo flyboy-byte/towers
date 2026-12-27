@@ -100,7 +100,7 @@ The samples cost up to 1000 credits (`big_*.json` more). In the war room an army
 | halberd | heavy blows that floor men and beat shields |
 | horse | fast, a charge floors men; dies on a braced pike line |
 | knight | armoured, very hard to kill, his fall shakes everyone near |
-| heavyspear | throws two spears before contact; one caught in a shield drags it down |
+| heavy_spear | throws two spears before contact; one caught in a shield drags it down |
 | sergeant | men near him tire slower; swaps spent front men for fresh ones |
 | spearman | strikes over the man in front; stops horses when in formation |
 | netman | one net, then a fish spear |

@@ -420,7 +420,7 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 		v.jolt(_flat(to - from), 0.04, 0.3)
 		fx.sound("hit", node.position)
 		node.reparent(v.shield_node)
-		if by.kind == "heavyspear":
+		if by.kind == "heavy_spear":
 			tricks.stick(v, node)
 		return
 	if v.kind == "knight" and v.due("plate", 0.15 if by.k.has("pierce") else 0.6):

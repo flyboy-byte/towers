@@ -341,7 +341,7 @@ func _causes(lost: int) -> Array:
 		out.append("%s's deadliest: %s, %d killed." % [armies[1 - lost].name, PLURAL.get(best, best), kills[best]])
 	return out
 
-const PLURAL := {"shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights", "crossbow": "crossbows", "javelin": "javelins", "axe": "axemen", "lancer": "lancers", "levy": "levies", "standard": "standard bearers", "heavyspear": "heavy spearmen", "sergeant": "sergeants", "spearman": "spearmen", "netman": "net fighters", "drummer": "drummers", "berserker": "berserkers", "firepot": "fire-pot throwers", "ballista": "ballistae"}
+const PLURAL := {"shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights", "crossbow": "crossbows", "javelin": "javelins", "axe": "axemen", "lancer": "lancers", "levy": "levies", "standard": "standard bearers", "heavy_spear": "heavy spearmen", "sergeant": "sergeants", "spearman": "spearmen", "netman": "net fighters", "drummer": "drummers", "berserker": "berserkers", "firepot": "fire-pot throwers", "ballista": "ballistae"}
 var first_break := {}       # team -> [company, seconds]
 
 # how: "field" (nobody left to fight), "surrender", "quarter" (let go) or "truce"

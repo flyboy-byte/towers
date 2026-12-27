@@ -28,9 +28,14 @@
     <section id="buy" hidden>
       <div class="heading">
         <div><h1 id="muster-heading">Muster your army</h1><p id="buy-note"></p></div>
-        <button class="primary" type="button" data-view="place">Place companies</button>
+        <button class="primary" type="button" data-view="place">Go to placement</button>
       </div>
       <p class="ledger" id="budget" aria-live="polite"></p>
+      <details id="works-shop" class="panel works-shop" hidden>
+        <summary id="works-shop-title">Field works</summary>
+        <p id="works-budget" aria-live="polite" hidden></p>
+        <div class="catalog" id="works-catalog"></div>
+      </details>
       <div class="catalog" id="catalog"></div>
     </section>
 
@@ -41,15 +46,16 @@
       <div class="columns">
         <section class="panel field-panel" aria-labelledby="map-title">
           <h2 id="map-title">Deployment field</h2>
-          <p>Drag a company or set its position below. The enemy is ahead.</p>
+          <p id="placement-help">Drag a company or set its position below. The enemy is ahead.</p>
           <div id="field" aria-label="Deployment field">
             <div id="ground" aria-hidden="true"></div>
             <div id="deploy"></div>
           </div>
           <div class="axis"><span>Your left</span><span>Your right</span></div>
           <div id="company-picker" class="choices" aria-label="Companies"></div>
+          <div id="works-picker" class="choices" aria-label="Field works" hidden></div>
         </section>
-        <section class="panel" aria-labelledby="company-title">
+        <section class="panel" id="company-panel" aria-labelledby="company-title">
           <h2 id="company-title">Company</h2>
           <p id="empty-company">Muster soldiers to place your first company.</p>
           <div id="company-editor" hidden>
@@ -71,6 +77,18 @@
               <label id="when-label" hidden><span id="when-unit"></span><input id="when-value" type="number" min="0" required></label>
             </div>
           </div>
+        </section>
+        <section class="panel" id="work-panel" aria-labelledby="work-title" hidden>
+          <h2 id="work-title">Field work</h2>
+          <p id="work-price"></p>
+          <div class="fields">
+            <label>Left / right (m) <input id="work-x" type="number" step="any" required></label>
+            <label>Back from line (m) <input id="work-z" type="number" step="any" required></label>
+            <label>Length (m) <input id="work-length" type="number" step="any" required></label>
+            <label>Turn (°) <input id="work-turn" type="number" step="any" required></label>
+          </div>
+          <p id="work-error" role="status" hidden></p>
+          <button id="remove-work" type="button">Remove work</button>
         </section>
       </div>
       <form id="plan-form" class="panel action-panel">
@@ -112,6 +130,10 @@
         <section class="panel" aria-labelledby="news-title">
           <h2 id="news-title">Field news</h2>
           <ul id="news" class="dispatches"></ul>
+        </section>
+        <section class="panel" id="battle-works-panel" aria-labelledby="battle-works-title" hidden>
+          <h2 id="battle-works-title">Field works</h2>
+          <div id="battle-works" class="report-list"></div>
         </section>
       </div>
     </section>

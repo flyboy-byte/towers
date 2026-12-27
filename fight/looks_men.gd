@@ -3,7 +3,7 @@ extends RefCounted
 # The men who came later, and the odd ones. All of them medieval. Same joints as anyone else
 # (see figure.gd), so every pose works on them; only the meshes differ.
 
-const KINDS := ["heavyspear", "sergeant", "spearman", "netman", "drummer", "berserker", "firepot"]
+const KINDS := ["heavy_spear", "sergeant", "spearman", "netman", "drummer", "berserker", "firepot"]
 const BRASS := Color(0.76, 0.58, 0.22)
 const CLAY := Color(0.70, 0.52, 0.30)
 const ROPE := Color(0.78, 0.66, 0.42)
@@ -30,7 +30,7 @@ static func dress(u: Figure, team: int, kind: String) -> void:
 
 	var tall := randf_range(0.97, 1.04)
 	match kind:
-		"heavyspear":
+		"heavy_spear":
 			_shield(u, Vector3(0.02, -0.5, 0.21), Figure.made("pavise%d%d" % [team, lot], _pavise.bind(team, lot)))
 			u.gear = Gear.new(kind)
 			# two throwing spears across his back, gone as he throws them
@@ -124,7 +124,7 @@ static func _arm(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: St
 	s.tube([[wrist, 0.028, 0.027], [Vector3(0, -0.585, 0.004), 0.04, 0.04], [Vector3(0, -0.625, 0.008), 0.041, 0.043], [Vector3(0, -0.655, 0.008), 0.025, 0.028]], skin, Figure.SKIN, 8)
 	s.tube([[Vector3(-side * 0.028, -0.57, 0.012), 0.018, 0.018], [Vector3(-side * 0.038, -0.605, 0.042), 0.015, 0.015], [Vector3(-side * 0.02, -0.63, 0.05), 0.01, 0.01]], skin, Figure.SKIN, 5)
 	match kind:
-		"heavyspear", "sergeant", "spearman":
+		"heavy_spear", "sergeant", "spearman":
 			# a whole sleeve: mail for the first two, quilted linen for the spearman
 			var mail := kind != "spearman"
 			var col: Color = Figure.RINGS if mail else Figure.LINEN.darkened(0.08)
@@ -163,7 +163,7 @@ static func _torso(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: 
 	var col := banner(team, r)
 	var skin: Color = Figure.SKINS[face]
 	match kind:
-		"heavyspear":
+		"heavy_spear":
 			# a long mail shirt, a short tabard over it and a mail collar
 			s.lathe(TRUNK, Figure.RINGS, Figure.MAIL, 12)
 			s.lathe([[-0.34, 0.215, 0.168], [-0.1, 0.182, 0.136], [0.04, 0.164, 0.12]], Figure.RINGS, Figure.MAIL, 14, 0.0, TAU, 0)
@@ -320,9 +320,9 @@ static func _drum(s: Figure.Sculpt, team: int, col: Color) -> void:
 static func _head(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: String, lot: int, face: int) -> void:
 	var hair: Color = Figure.pick(r, Figure.HAIR)
 	var col := banner(team, r)
-	Figure._face(s, r, "coif" if kind == "heavyspear" else "nasal", face, hair)
+	Figure._face(s, r, "coif" if kind == "heavy_spear" else "nasal", face, hair)
 	match kind:
-		"heavyspear":
+		"heavy_spear":
 			# mail coif, and an iron cap with a nose guard over it
 			Figure._hood(s, Figure.RINGS, Figure.MAIL, 0.0)
 			var metal := Figure.IRON if lot < 3 else Figure.DULL
@@ -382,7 +382,7 @@ static func _weapon(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind:
 	var haft := func(from: float, to: float, thick: float) -> void:
 		s.tube([[Vector3(0, 0, from), thick, thick], [Vector3(0, 0, to), thick, thick]], wood, Figure.HIDE, 7)
 	match kind:
-		"heavyspear":
+		"heavy_spear":
 			# an arming sword
 			s.tube([[Vector3(0, 0, -0.07), 0.018, 0.018], [Vector3(0, 0, 0.075), 0.017, 0.017]], Figure.LEATHER.darkened(0.3), Figure.HIDE, 6)
 			s.tube([[Vector3(0, 0, -0.125), 0.012, 0.012], [Vector3(0, 0, -0.095), 0.036, 0.024], [Vector3(0, 0, -0.065), 0.014, 0.012]], Figure.DULL, Figure.STEEL, 8)

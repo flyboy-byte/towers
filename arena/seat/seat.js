@@ -14,6 +14,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let briefing, report, land = {}, catalog;
 let view, groups = [], rules = [], company, reportWho = "";
+let pieces = [], work, workButtons;
 let planRevision = 0;
 let orderEditor, openingEditor, connected = false, dirty = false, planReady = false;
 let orderReadyAt = 0, parleyReadyAt = 0;
@@ -85,7 +86,13 @@ const halfWidth = () => land.half_width ?? 30;
 const halfDepth = () => land.half_depth ?? 30;
 const defaultOrder = () => Object.hasOwn(briefing.orders, "hold") ? "hold" : Object.keys(briefing.orders)[0];
 const tally = (kind) => groups.reduce((sum, unit) => sum + (!kind || unit.type === kind ? unit.count : 0), 0);
-const balance = () => army().credits - groups.reduce((sum, unit) => sum + unit.count * army().prices[unit.type], 0);
+const worksLimits = () => army().works_limits;
+const workCost = (kind, length) =>
+  Math.ceil(army().works_price_per_metre[kind] * (Object.hasOwn(worksLimits().fixed_lengths, kind) ? 1 : length));
+const worksSpent = () => pieces.reduce((sum, piece) => sum + workCost(piece.type, piece.length), 0);
+const balance = () => army().credits - groups.reduce((sum, unit) => sum + unit.count * army().prices[unit.type], 0) - worksSpent();
+const worksBalance = () => fixed() ? army().credits_for_works - worksSpent() : balance();
+const mapDepthBounds = () => worksLimits()?.bounds.z ?? [3, 28];
 const groupNames = () => [...new Set(groups.map((unit) => unit.group))];
 const isOwnTarget = (name) => !["all", "left", "centre", "right"].includes(name) && !Object.hasOwn(briefing.types, name);
 
@@ -156,6 +163,42 @@ function makeCatalog() {
   }
 }
 
+function makeWorksCatalog() {
+  $("works-shop").hidden = !worksLimits();
+  $("works-catalog").replaceChildren();
+  workButtons = new Map();
+  if (!worksLimits()) return;
+  for (const [kind, description] of Object.entries(army().works)) {
+    const fixedLength = worksLimits().fixed_lengths[kind];
+    const price = army().works_price_per_metre[kind];
+    const card = make("article");
+    const add = button(`Add ${words(kind)}`, () => addWork(kind));
+    card.append(make("h3", words(kind)),
+      make("strong", `${price} credits ${fixedLength ? "each" : "per metre"}`, "price"),
+      make("p", description), add);
+    $("works-catalog").append(card);
+    workButtons.set(kind, add);
+  }
+}
+
+function addWork(kind) {
+  const {bounds, pieces: limit, fixed_lengths: fixedLengths} = worksLimits();
+  const [minimum, , usual] = bounds.length;
+  const length = fixedLengths[kind] ?? (workCost(kind, usual) <= worksBalance() ? usual : minimum);
+  if (pieces.length >= limit || workCost(kind, length) > worksBalance()) return;
+  const column = pieces.length % 4;
+  const row = Math.floor(pieces.length / 4);
+  work = {
+    type: kind, length, turn: bounds.turn[2],
+    x: round((column - 1.5) * halfWidth() / 2),
+    z: Math.min(bounds.z[1], bounds.z[2] + row * usual),
+  };
+  pieces.push(work);
+  changed();
+  renderBuy();
+  renderPlace();
+}
+
 function renderBuy() {
   $("muster-heading").textContent = fixed() ? "Your allotted army" : "Muster your army";
   $("buy-note").textContent = fixed() ? "Both sides have the same soldiers. Split and place them on the field." : "Choose how many of each soldier to bring.";
@@ -168,6 +211,15 @@ function renderBuy() {
     more.disabled = balance() < army().prices[kind] || tally() >= army().men_max ||
       count >= (army().most_of_a_kind[kind] ?? army().men_max) ||
       (groups.length >= 24 && !groups.some((unit) => unit.type === kind && unit.count < 40));
+  }
+  if (worksLimits()) {
+    const limit = worksLimits().pieces;
+    $("works-shop-title").textContent = `Field works · ${pieces.length} / ${limit} pieces`;
+    $("works-budget").hidden = !fixed();
+    if (fixed()) $("works-budget").textContent = `${worksBalance()} credits left for field works`;
+    for (const [kind, add] of workButtons) {
+      add.disabled = pieces.length >= limit || workCost(kind, worksLimits().bounds.length[0]) > worksBalance();
+    }
   }
 }
 
@@ -300,62 +352,113 @@ function renderTerrain() {
   $("map-title").textContent = land.map ? `Deployment · ${words(land.map)}` : "Deployment field";
   const front = land.your_z_0_is_ahead ?? 0;
   const width = halfWidth() * 2;
+  const [near, far] = mapDepthBounds();
+  const depth = far - near;
+  $("deploy").style.aspectRatio = `${width} / ${depth}`;
   $("ground").replaceChildren(...(land.features ?? []).map((feature) => {
     const mark = make("span", undefined, "terrain");
     mark.dataset.kind = feature.kind;
     mark.style.left = `${(feature.side + halfWidth()) / width * 100}%`;
-    mark.style.top = `${(front - feature.ahead - 3) / 25 * 100}%`;
+    mark.style.top = `${(front - feature.ahead - near) / depth * 100}%`;
     mark.style.width = `${feature.width / width * 100}%`;
-    mark.style.height = `${feature.depth / 25 * 100}%`;
+    mark.style.height = `${feature.depth / depth * 100}%`;
     return mark;
   }));
 }
 
-function placeMarker(marker, unit) {
-  marker.style.left = `${clamp((unit.x / halfWidth() + 1) / 2, 0, 1) * 100}%`;
-  marker.style.top = `${(unit.z - 3) / 25 * 100}%`;
+function placeMarker(marker, item) {
+  const [near, far] = mapDepthBounds();
+  marker.style.left = `${clamp((item.x / halfWidth() + 1) / 2, 0, 1) * 100}%`;
+  marker.style.top = `${(item.z - near) / (far - near) * 100}%`;
+  if (item.length !== undefined) {
+    marker.style.setProperty("--work-length", `${item.length / (halfWidth() * 2) * 100}cqw`);
+    marker.style.setProperty("--work-turn", `${item.turn}deg`);
+  }
 }
 
-function pickCompany(unit) {
-  company = unit;
-  renderCompany();
-  const active = groups.indexOf(unit);
-  for (const container of [$("deploy"), $("company-picker")]) {
-    Array.from(container.children).forEach((node, index) => node.setAttribute("aria-pressed", index === active));
+function pickPlacement(item) {
+  if (pieces.includes(item)) {
+    work = item;
+  } else {
+    work = undefined;
+    company = item;
   }
+  $("company-panel").hidden = Boolean(work);
+  if (work) renderWork();
+  else renderCompany();
+  $("work-panel").hidden = !work;
+  const selected = work ?? company;
+  for (const [container, items] of [
+    [$("deploy"), [...groups, ...pieces]], [$("company-picker"), groups], [$("works-picker"), pieces],
+  ]) {
+    Array.from(container.children).forEach((node, index) => node.setAttribute("aria-pressed", items[index] === selected));
+  }
+}
+
+function renderWork() {
+  const index = pieces.indexOf(work);
+  const fixedLength = worksLimits().fixed_lengths[work.type];
+  $("work-title").textContent = `W${index + 1} · ${words(work.type)}`;
+  $("work-price").textContent = `${workCost(work.type, work.length)} credits`;
+  notice("work-error", "");
+  for (const [key, [low, high]] of Object.entries({x: [-halfWidth(), halfWidth()], ...worksLimits().bounds})) {
+    const input = $(`work-${key}`);
+    input.min = low;
+    input.max = high;
+    input.value = work[key];
+  }
+  $("work-length").disabled = fixedLength !== undefined;
+}
+
+function mapMarker(item, label, title, isWork) {
+  const select = () => pickPlacement(item);
+  const marker = button("", select);
+  marker.append(make("span", label));
+  marker.className = isWork ? "marker work-marker" : "marker";
+  marker.setAttribute("aria-label", title);
+  placeMarker(marker, item);
+  let start;
+  marker.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    select();
+    start = {x: event.clientX, y: event.clientY, side: item.x, depth: item.z};
+    marker.setPointerCapture(event.pointerId);
+  });
+  marker.addEventListener("pointermove", (event) => {
+    if (!start || !marker.hasPointerCapture(event.pointerId)) return;
+    const bounds = $("deploy").getBoundingClientRect();
+    const [near, far] = mapDepthBounds();
+    const x = round(clamp(start.side + (event.clientX - start.x) / bounds.width * halfWidth() * 2, -halfWidth(), halfWidth()));
+    const z = round(clamp(start.depth + (event.clientY - start.y) / bounds.height * (far - near), isWork ? near : 3, far));
+    if (x === item.x && z === item.z) return;
+    Object.assign(item, {x, z});
+    const prefix = isWork ? "work" : "company";
+    $(`${prefix}-x`).value = x;
+    $(`${prefix}-z`).value = z;
+    placeMarker(marker, item);
+    changed();
+  });
+  marker.addEventListener("lostpointercapture", () => { start = undefined; });
+  return marker;
 }
 
 function renderMarkers() {
   $("deploy").replaceChildren();
   $("company-picker").replaceChildren();
+  $("works-picker").replaceChildren();
+  $("works-picker").hidden = !pieces.length;
   for (const [index, unit] of groups.entries()) {
-    const mark = button(String(index + 1), () => pickCompany(unit));
-    mark.className = "marker";
-    mark.setAttribute("aria-label", `Place ${unit.group} · ${words(unit.type)}`);
-    placeMarker(mark, unit);
-    let start;
-    mark.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || !event.isPrimary) return;
-      pickCompany(unit);
-      start = {x: event.clientX, y: event.clientY, side: unit.x, depth: unit.z};
-      mark.setPointerCapture(event.pointerId);
-    });
-    mark.addEventListener("pointermove", (event) => {
-      if (!start || !mark.hasPointerCapture(event.pointerId)) return;
-      const bounds = $("deploy").getBoundingClientRect();
-      const x = round(clamp(start.side + (event.clientX - start.x) / bounds.width * halfWidth() * 2, -halfWidth(), halfWidth()));
-      const z = round(clamp(start.depth + (event.clientY - start.y) / bounds.height * 25, 3, 28));
-      if (x === unit.x && z === unit.z) return;
-      Object.assign(unit, {x, z});
-      $("company-x").value = x;
-      $("company-z").value = z;
-      placeMarker(mark, unit);
-      changed();
-    });
-    mark.addEventListener("lostpointercapture", () => { start = undefined; });
-    $("deploy").append(mark);
-    const choose = button(`${index + 1}. ${unit.group} · ${unit.count} ${words(unit.type)}`, () => pickCompany(unit));
-    $("company-picker").append(choose);
+    const label = `${index + 1}. ${unit.group} · ${unit.count} ${words(unit.type)}`;
+    $("deploy").append(mapMarker(unit, index + 1, `Place ${unit.group} · ${words(unit.type)}`, false));
+    $("company-picker").append(button(label, () => pickPlacement(unit)));
+  }
+  for (const [index, piece] of pieces.entries()) {
+    const number = `W${index + 1}`;
+    const label = `${number} · ${words(piece.type)}`;
+    $("deploy").append(mapMarker(piece, number, `Place ${label}`, true));
+    const choose = button(label, () => pickPlacement(piece));
+    choose.className = "work-choice";
+    $("works-picker").append(choose);
   }
 }
 
@@ -380,12 +483,17 @@ function renderCompany() {
 function renderPlace() {
   renderTerrain();
   renderMarkers();
-  pickCompany(company);
+  pickPlacement(work ?? company);
   updatePlanStatus();
 }
 
 function loadPlan() {
   const plan = briefing.your_plan;
+  pieces = worksLimits() ? (plan?.works ?? []).map((piece) => ({...piece})) : [];
+  work = undefined;
+  $("placement-help").textContent = worksLimits()
+    ? "Drag companies and field works. The enemy is ahead."
+    : "Drag a company or set its position below. The enemy is ahead.";
   groups = (plan?.units ?? []).map((unit) => ({...unit}));
   rules = (plan?.rules ?? []).map((rule) => ({...rule, who: [...rule.who]}));
   if (fixed() && (!groups.length || groups.some((unit) => tally(unit.type) > (army().men[unit.type] ?? 0)))) {
@@ -400,6 +508,7 @@ function loadPlan() {
     $(id).value = plan?.[key] ?? "";
   }
   makeCatalog();
+  makeWorksCatalog();
   renderBuy();
   renderPlace();
 }
@@ -460,6 +569,37 @@ function setupPlanner() {
   });
   $("when-value").addEventListener("change", () => writeOpening(true));
   for (const id of ["general", "says", "expects"]) $(id).addEventListener("input", changed);
+  for (const key of ["x", "z", "length", "turn"]) {
+    const input = $(`work-${key}`);
+    input.addEventListener("change", () => {
+      const value = input.valueAsNumber;
+      if (!input.validity.valid) {
+        input.value = work[key];
+        notice("work-error", `Enter a value from ${input.min} to ${input.max}.`, true);
+        return;
+      }
+      if (key === "length" && workCost(work.type, value) - workCost(work.type, work.length) > worksBalance()) {
+        input.value = work.length;
+        notice("work-error", "There are too few credits for that length.", true);
+        return;
+      }
+      work[key] = value;
+      placeMarker($("deploy").children[groups.length + pieces.indexOf(work)], work);
+      renderWork();
+      if (key === "length") renderBuy();
+      changed();
+    });
+  }
+  $("remove-work").addEventListener("click", () => {
+    const index = pieces.indexOf(work);
+    pieces.splice(index, 1);
+    work = pieces[index] ?? pieces[index - 1];
+    changed();
+    renderBuy();
+    renderPlace();
+    const next = $("works-picker").children[pieces.indexOf(work)] ?? $("company-picker").children[groups.indexOf(company)];
+    next?.focus();
+  });
   $("plan-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (!$("company-editor").hidden) {
@@ -479,6 +619,7 @@ function setupPlanner() {
       says: $("says").value.trim() || currentRules.map((rule) => `${rule.who.join(", ")}: ${words(rule.do)}`).join(". ").slice(0, 160),
       expects: $("expects").value.trim() || "Hold the field.",
       army: groups, rules: currentRules,
+      ...(worksLimits() ? {works: pieces} : {}),
     }, (result) => {
       dirty = false;
       planReady = true;
@@ -540,6 +681,19 @@ function renderBattle() {
       unit.wing, `${unit.men ?? "?"} seen`, unit.mood,
       Number.isFinite(unit.ahead) ? `${Math.abs(unit.ahead)} m ${unit.ahead < 0 ? "on our side" : "past the middle"}` : "",
     ].filter(Boolean).join(" · ")));
+    return row;
+  });
+  const works = report.works ?? [];
+  $("battle-works-panel").hidden = !works.length;
+  reportRows("battle-works", works, "No works reported.", (piece) => {
+    const row = make("div", undefined, "report-row");
+    const state = make("span", words(piece.state), "work-state");
+    state.dataset.state = piece.state;
+    const details = make("small");
+    const across = piece.side === 0 ? "centre" : `${Math.abs(piece.side)} m ${piece.side < 0 ? "left" : "right"}`;
+    const along = piece.ahead === 0 ? "at the middle" : `${Math.abs(piece.ahead)} m ${piece.ahead < 0 ? "on our side" : "past the middle"}`;
+    details.append(state, ` · ${piece.length} m long · ${across}, ${along}`);
+    row.append(make("strong", `${piece.whose === "yours" ? "Yours" : "Enemy"} · ${words(piece.type)}`), details);
     return row;
   });
   reportRows("news", [...(report.news ?? [])].reverse(), "No field news yet.", (line) => make("li", line));
@@ -656,12 +810,13 @@ async function consume(next) {
     if (next.land && JSON.stringify(next.land) !== JSON.stringify(land)) {
       land = next.land;
       if (briefing.role === "general") {
-        renderTerrain();
-        for (const [index, unit] of groups.entries()) {
-          unit.x = clamp(unit.x, -halfWidth(), halfWidth());
-          placeMarker($("deploy").children[index], unit);
+        for (const item of [...groups, ...pieces]) {
+          if (Math.abs(item.x) > halfWidth()) {
+            item.x = clamp(item.x, -halfWidth(), halfWidth());
+            changed();
+          }
         }
-        renderCompany();
+        renderPlace();
       }
     }
   } else {

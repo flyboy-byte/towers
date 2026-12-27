@@ -3,7 +3,7 @@ extends Node3D
 # What the particular soldiers can do: nets, drums, officers, fire, and changing tired men for fresh ones. Everything that matters happens
 # in the battle's own ticks; only the flames flicker by the wall clock.
 
-const BIG := ["shield", "heavyspear", "spearman"]     # carries a shield that can hold up a roof
+const BIG := ["shield", "heavy_spear", "spearman"]     # carries a shield that can hold up a roof
 const POINTS := ["pike", "spearman"]
 const FIRE_R := 1.8
 
@@ -89,7 +89,7 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 		u.slide = Vector3.ZERO
 		u.lane = u.position.x
 	match u.kind:
-		"heavyspear":
+		"heavy_spear":
 			if u.move == "throw":
 				u.state = "shoot"
 				return true

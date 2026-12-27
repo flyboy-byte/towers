@@ -5,8 +5,8 @@
   "orders": {},
   "expects": "Their front breaks on the second volley and we outlast what is left.",
   "units": [
-    {"type": "heavyspear", "group": "first", "x": 0, "z": 8, "count": 13, "gap": 1.2},
-    {"type": "heavyspear", "group": "second", "x": 0, "z": 10.5, "count": 6, "gap": 1.2},
+    {"type": "heavy_spear", "group": "first", "x": 0, "z": 8, "count": 13, "gap": 1.2},
+    {"type": "heavy_spear", "group": "second", "x": 0, "z": 10.5, "count": 6, "gap": 1.2},
     {"type": "sergeant", "group": "first", "x": 0, "z": 8.6, "count": 1, "gap": 2.0},
     {"type": "standard", "group": "second", "x": 0, "z": 11.5, "count": 1, "gap": 1.2},
     {"type": "javelin", "group": "darts", "x": 0, "z": 12.5, "count": 6, "gap": 1.8},

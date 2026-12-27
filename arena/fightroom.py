@@ -22,7 +22,7 @@ SAME = {
     "the raiders": {"horse": 12, "javelin": 12, "axe": 10, "archer": 6, "standard": 1},
     "the knights and their farmhands": {"knight": 5, "levy": 32, "crossbow": 8, "pike": 10, "standard": 1},
     "the hedge and the bows": {"pike": 18, "archer": 18, "shield": 8, "lancer": 4, "standard": 1},
-    "two heavy companies": {"heavyspear": 26, "sergeant": 2, "javelin": 8, "horse": 4, "ballista": 1, "standard": 1},
+    "two heavy companies": {"heavy_spear": 26, "sergeant": 2, "javelin": 8, "horse": 4, "ballista": 1, "standard": 1},
     "the fen raiders": {"netman": 10, "spearman": 16, "berserker": 8, "firepot": 4},
 }
 MOST = {"standard": 2, "sergeant": 4, "drummer": 2, "firepot": 8, "ballista": 3}      # a side, when buying
@@ -40,8 +40,8 @@ KINDS = {
     "horse": "a gallop carries him right through loose men; stopped by closed walls, other horses and pikes",
     "lancer": "the heaviest charge there is; poor once stopped",
     "knight": "very hard to kill, tires in his armour, his death shakes everyone near",
-    "heavyspear": "heavy spearman: big shield and short sword; throws two heavy spears just before contact, and one caught in an enemy shield drags it down",
-    "sergeant": "sergeant: men near him tire slower, and in his company a spent front man changes places with a fresh one behind",
+    "heavy_spear": "big shield and short sword; throws two heavy spears just before contact, and one caught in an enemy shield drags it down",
+    "sergeant": "men near him tire slower, and in his company a spent front man changes places with a fresh one behind",
     "spearman": "shield and spear; strikes over the shoulder of the man in front; shoulder to shoulder he stops horses",
     "netman": "throws one net that tangles a man or horse for a few seconds, then fights with a fish spear",
     "drummer": "keeps behind his company; friends in earshot march faster, get breath back and hear orders sooner; hardly fights",
@@ -58,7 +58,14 @@ WORKS = {
     "caltrops": "spikes strewn 3 m deep: lame horses and slow men; the enemy is not told until someone treads on them",
 }
 WORKS_MOST = 12
-SAME_WORKS = 150        # credits for works when both have the same men
+WORKS_BOUNDS = {"z": (0, 28, 6), "length": (2, 20, 4), "turn": (-90, 90, 0)}
+WORKS_FIXED_LENGTH = {"mantlet": 2}
+WORKS_OFFER = {
+    "works": WORKS,
+    "works_price_per_metre": WORKS_PRICE,
+    "works_limits": {"pieces": WORKS_MOST, "bounds": WORKS_BOUNDS, "fixed_lengths": WORKS_FIXED_LENGTH},
+}
+SAME_WORKS = 80        # credits for works when both have the same men
 FORMS = {
     "line": "two ranks; the usual",
     "wall": "shoulder to shoulder; shields and pikes cover each other; slow, never breaks into a run",
@@ -66,7 +73,7 @@ FORMS = {
     "wedge": "a point that drives in; mounted, it rides through more men",
     "ring": "faces every way, shooters inside; for when you are surrounded or caught by horses",
     "column": "three wide; quick through a gap",
-    "roof": "big shields (shield, heavyspear, spearman) held overhead stop nearly all arrows; slow; weak to heavy blows and fire",
+    "roof": "big shields (shield, heavy_spear, spearman) held overhead stop nearly all arrows; slow; weak to heavy blows and fire",
     "hedge": "pikes and spearmen deep; very strong in front; cannot turn to the sides, and falls apart on rough ground",
     "checker": "blocks with gaps like a chequerboard, so tired blocks fall back and fresh ones come through",
 }
@@ -138,14 +145,13 @@ def works(raw, half=30):
         if not isinstance(kind, str) or kind not in WORKS:
             raise ValueError(f"works are {sorted(WORKS)}")
         clean = {"type": kind}
-        for key, low, high, usual in (("x", -half, half, 0), ("z", 0, 28, 6), ("length", 2, 20, 4), ("turn", -90, 90, 0)):
+        for key, (low, high, usual) in {"x": (-half, half, 0), **WORKS_BOUNDS}.items():
             value = piece.get(key, usual)
             if not _finite_num(value) or not low <= value <= high:
                 raise ValueError(f"{key} must be a number from {low} to {high}")
             clean[key] = value
-        if kind == "mantlet":
-            clean["length"] = 2
-        spent += math.ceil(WORKS_PRICE[kind] * (1 if kind == "mantlet" else clean["length"]))
+        clean["length"] = WORKS_FIXED_LENGTH.get(kind, clean["length"])
+        spent += math.ceil(WORKS_PRICE[kind] * (1 if kind in WORKS_FIXED_LENGTH else clean["length"]))
         out.append(clean)
     return out, spent
 
@@ -317,9 +323,9 @@ class FightRoom(Room):
     def your_army(self, side):
         if self.allowed.get(side):
             return {"mode": "same army", "men": self.allowed[side],
-                    **({"works": WORKS, "works_price_per_metre": WORKS_PRICE, "credits_for_works": SAME_WORKS} if self.same else {}),
+                    **({**WORKS_OFFER, "credits_for_works": SAME_WORKS} if self.same else {}),
                     "note": "Your enemy has exactly the same men. Where you put them and how you lead them is all the difference."}
-        return {"mode": "credits", "credits": self.credits, "prices": PRICES, "works": WORKS, "works_price_per_metre": WORKS_PRICE, "men_max": MEN_MAX, "most_of_a_kind": MOST,
+        return {"mode": "credits", "credits": self.credits, "prices": PRICES, **WORKS_OFFER, "men_max": MEN_MAX, "most_of_a_kind": MOST,
                 "note": "Buy any army you like. Your enemy has the same credits and cannot see what you buy. Have an idea first, then buy the men for it."}
 
     def briefing(self, seat):
