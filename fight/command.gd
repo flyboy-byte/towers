@@ -7,8 +7,11 @@ signal sent(team: int, order: Dictionary)
 
 const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally"]
 
+const WINGS := ["left", "centre", "right"]
+
 var game                    # fight.gd
 var rules := [[], []]
+var sent_count := 0         # orders are numbered; the newest one a man has heard stands
 var runners: Array = []     # [arrives, team, order]
 var _said := [["", 0.0], ["", 0.0]]      # do not shout the same thing twice at once
 var heard := [[], []]       # recent news each side's general has had
@@ -45,7 +48,11 @@ static func _list(who: Variant) -> Array:
 	return who if typeof(who) == TYPE_ARRAY else [str(who)]
 
 func listens(u: Unit, who: Array) -> bool:
-	return "all" in who or u.group in who or u.kind in who or wing.get(u, "") in who
+	for w in who:
+		# a wing is a place in the line; no group's name can stand in for it
+		if w == "all" or (wing.get(u, "") == w if w in WINGS else (u.group == w or u.kind == w)):
+			return true
+	return false
 
 # one order as the men will hear it, from a rule, an agent or a file
 static func clean(r: Dictionary) -> Dictionary:
@@ -57,7 +64,10 @@ static func clean(r: Dictionary) -> Dictionary:
 func send(team: int, o: Dictionary) -> void:
 	if o.do not in DO:
 		return
-	runners.append([game.clock + randf_range(0.7, 2.0), team, o])
+	sent_count += 1
+	o = o.duplicate()
+	o.no = sent_count
+	runners.append([game.clock + Luck.between(0.7, 2.0), team, o])
 	sent.emit(team, o)
 	if o.say.strip_edges() != "" and not (o.say == _said[team][0] and game.clock - _said[team][1] < 4.0):
 		_said[team] = [o.say, game.clock]
@@ -65,11 +75,16 @@ func send(team: int, o: Dictionary) -> void:
 
 # ---------------------------------------------------------------- the runner arrives
 func _arrive(team: int, o: Dictionary) -> void:
+	var stale := 0
 	var told := {}          # company -> the men of it who are meant
 	for u: Unit in game.men:
 		if u.team == team and u.alive() and listens(u, o.who):
 			if o.do == "rally":
 				continue
+			if u.heard > o.no:
+				stale += 1      # a later order overtook this one on the way
+				continue
+			u.heard = o.no
 			u.order = o.do
 			u.hunt = o.target if o.do == "charge" else ""
 			u.charge_of = o.target if o.do == "guard" else ""
@@ -87,6 +102,8 @@ func _arrive(team: int, o: Dictionary) -> void:
 			all += u.position
 			n += 1
 	if n == 0:
+		if stale:
+			news(team, "%s for %s came too late; your newer order stands" % [o.do, ", ".join(o.who)])
 		return
 	all /= n
 	var right := across(team, 1.0)      # +1 or -1: which way his right is
@@ -101,7 +118,7 @@ func _arrive(team: int, o: Dictionary) -> void:
 			to = middle + Vector3(across(team, o.spot.x), 0, ahead(team, o.spot.y)) - Vector3(all.x, 0, all.z)
 		if o.do == "feign":
 			for u in men:
-				u.feign_until = game.clock + randf_range(5.0, 6.5)
+				u.feign_until = game.clock + Luck.between(5.0, 6.5)
 			continue
 		if o.do == "guard":
 			for u in men:
@@ -126,24 +143,23 @@ func _arrive(team: int, o: Dictionary) -> void:
 			for u in men:
 				u.goal = game.on_field(u.position + to - middle)
 
-# once a battle for each company: the captain stands in front of the runaways
+# once a battle for each man: the captain stands in front of the runaways
 var rallied := {}
 func _rally(team: int, who: Array) -> void:
 	var back := 0
 	var names := {}
 	for u: Unit in game.men:
-		if u.team != team or not listens(u, who) or not u.alive() or rallied.has("%d:%s" % [team, u.group]):
+		if u.team != team or not listens(u, who) or not u.alive() or rallied.has(u):
 			continue
 		names[u.group] = true
+		rallied[u] = true
 		u.morale += 0.3 if game.banner_near(u, 14.0) else 0.18
-		if u.state in ["flee", "waver"] and randf() < 0.45 + u.nerve * 0.4 + (0.2 if game.banner_near(u, 14.0) else 0.0):
+		if u.state in ["flee", "waver"] and Luck.roll() < 0.45 + u.nerve * 0.4 + (0.2 if game.banner_near(u, 14.0) else 0.0):
 			u.state = "waver"
 			u.morale = maxf(u.morale, 0.62)
 			u.timer = 1.2
 			u.order = "hold"
 			back += 1
-	for g in names:
-		rallied["%d:%s" % [team, g]] = true
 	news(team, "rally: %d turned back" % back if names else "rally: they have been rallied once already")
 
 func news(team: int, words: String) -> void:
@@ -151,11 +167,10 @@ func news(team: int, words: String) -> void:
 	heard[team] = heard[team].slice(-10)
 
 func tick() -> void:
-	for i in range(runners.size() - 1, -1, -1):
-		var r: Array = runners[i]
-		if game.clock < r[0]:
-			continue
-		runners.remove_at(i)
+	var due := runners.filter(func(r: Array) -> bool: return game.clock >= r[0])
+	runners = runners.filter(func(r: Array) -> bool: return game.clock < r[0])
+	due.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[2].no < b[2].no)
+	for r in due:
 		_arrive(r[1], r[2])
 	for team in 2:
 		for rule in rules[team]:

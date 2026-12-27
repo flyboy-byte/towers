@@ -56,7 +56,8 @@ HOW = f"""You command one side of a medieval battle that people are watching. {M
 PLAN (submit_plan, before the fight): {{"general", "says", "expects", "army", "rules"}}.
 army: list of {{"type", "group", "x", "z", "count", "gap"}}. x runs along your line, negative is
 your left (-30 to 30 on a small field); z is how far back you start, 3 (close to the enemy) to 28 (`land` says what that is on this field). gap is metres between
-men, 0.9 to 6 (about 1.05 for a closed wall). group is a short lower-case name you invent and later order by.
+men, 0.9 to 6 (about 1.05 for a closed wall). group is a short lower-case name you invent and later order by;
+not all, left, centre, right or another soldier type.
 rules: what your men do without asking you, each {{"who", "do", "form"?, "target"?, "when"?, "say"?, "why"?}}.
 do is one of the orders listed under `orders`; form (optional, any order) is one listed under `forms`.
 move needs side and ahead, in metres; `land` gives the size of the field.
@@ -97,6 +98,8 @@ def army(raw, allowed=None, half=30):
         group = entry.get("group", kind)
         if not isinstance(group, str) or not GROUP.fullmatch(group):
             raise ValueError("group is 1-16 lower-case letters, digits, spaces or _, starting with a letter")
+        if group in ("all", *WINGS) or group in KINDS and group != kind:
+            raise ValueError(f"{group!r} already means a wing or a soldier type; pick another group name")
         clean = {"type": kind, "group": group}
         for key, low, high, usual in (("x", -half, half, 0), ("z", 3, 28, 9), ("gap", 0.9, 6, 1.3)):
             value = entry.get(key, usual)

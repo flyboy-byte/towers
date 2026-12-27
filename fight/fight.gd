@@ -39,6 +39,10 @@ var turn_of := 0            # whose turn it is to think
 var think_owed := 0.0
 var companies := {}         # "team:group" -> {team, name, men, front, broken}
 var orders_timer := 0.0
+const TICK := 1.0 / 60.0    # the battle moves in steps of this, however fast it is drawn
+var ticks := 0
+var owed := 0.0
+var luck_seed := 0
 
 func _ready() -> void:
 	var url := ""
@@ -67,6 +71,7 @@ func _ready() -> void:
 			files[n] = a
 			n += 1
 	seed(chosen)
+	luck_seed = chosen
 	print("SEED ", chosen)      # same seed: same land, same men, same nerves
 	if fight:
 		field = [str(fight.map), str(fight.size)]
@@ -151,6 +156,11 @@ func _go() -> void:
 	if started:
 		return
 	started = true
+	# the same men in the same order with the same dice, whatever happened on the start screen
+	men.assign(men.filter(func(u: Unit) -> bool: return u.team == 0) + men.filter(func(u: Unit) -> bool: return u.team == 1))
+	for i in men.size():
+		men[i].number = i
+	Luck.start(luck_seed)
 	intent.visible = not quick
 	hud.visible = true
 	if lobby:
@@ -322,9 +332,9 @@ func _finish(won: int, how: String) -> void:
 			u.state = "hold"
 		elif how == "quarter":
 			u.state = "flee"
-	var title: String = ("Truce" if how == "truce" else "No battle") if won < 0 else armies[won].name + " wins"
+	var title: String = {"truce": "Truce", "draw": "Nobody wins"}.get(how, "No battle") if won < 0 else armies[won].name + " wins"
 	var lost: String = armies[1 - maxi(won, 0)].name
-	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "standoff": "Neither side would come on, and both went home"}[how]
+	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "draw": "Nobody is left standing on either side", "standoff": "Neither side would come on, and both went home"}[how]
 	var cost := "%d dead under %s, %d under %s" % [dead[0], armies[0].name, dead[1], armies[1].name]
 	var causes := _causes(1 - won) if won >= 0 else []
 	var told := [why + ". " + cost + "."] + causes
@@ -377,7 +387,9 @@ func _dismiss(team: int) -> void:
 
 func _deploy(team: int, army: Dictionary) -> void:
 	_dismiss(team)
+	Luck.start(luck_seed + 1)       # the same luck in men for both sides
 	var count := 0
+	var asked := 0
 	var had := {}
 	var side := -1.0 if team == 0 else 1.0
 	for e in army.units:
@@ -385,6 +397,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			continue
 		var many := clampi(int(e.get("count", 1)), 1, 40)
 		var gap := clampf(float(e.get("gap", 1.3)), 0.9, 6.0)
+		asked += many
 		for i in many:
 			if count >= MAX_MEN or had.get(e.type, 0) >= Unit.KINDS[e.type].get("most", MAX_MEN):
 				break
@@ -396,17 +409,23 @@ func _deploy(team: int, army: Dictionary) -> void:
 			u.group = str(e.get("group", "main")).left(16)
 			var x := clampf(float(e.get("x", 0.0)) + (i - (many - 1) / 2.0) * gap, -World.half, World.half)
 			var z := clampf(float(e.get("z", 8.0)), 3.0, 28.0)
-			u.position = Land.open_near(Vector3(x * side + randf_range(-0.08, 0.08), 0, side * (z + Land.gap()) + randf_range(-0.08, 0.08)))
+			u.position = Land.open_near(Vector3(x * side + Luck.between(-0.08, 0.08), 0, side * (z + Land.gap()) + Luck.between(-0.08, 0.08)))
 			u.position.y = World.ground(u.position.x, u.position.z)
+			u.at = u.position
+			u.old_at = u.position
 			vel[u] = Vector3.ZERO
 			lane[u] = u.position.x
 			u.rotation.y = 0.0 if team == 0 else PI
+			u.facing = u.rotation.y
+			u.old_facing = u.rotation.y
 			men.append(u)
 			var key := "%d:%s" % [team, u.group]
 			if not companies.has(key):
 				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false}
 			companies[key].men.append(u)
 			command.wing[u] = Command.wing_of(x)
+	if count < asked:
+		print("LEFT OUT %d of %d men: too many of a kind, or over %d" % [asked - count, asked, MAX_MEN])
 	for c in companies.values():
 		if c.team == team:
 			var mean := 0.0
@@ -482,6 +501,11 @@ func _find_way(u: Unit) -> void:
 
 # where each company's line is, and whether it still is one
 func _muster() -> void:
+	if quick and ticks % 600 == 0:
+		var sum := []
+		for u in men:
+			sum.append([u.position if u.alive() else Vector3.ZERO, u.hp, u.morale, u.stamina, u.state, u.order, u.heard])
+		print("CHECK ", ticks, " ", hash([sum, command.runners.size(), combat.arrows.size(), Luck.mark()]))
 	if quick and int(clock * 2.0) % 40 == 0:
 		var now := {}
 		for u in men:
@@ -581,7 +605,7 @@ func _decide(u: Unit) -> void:
 	if u.morale < 0.36 - u.nerve * 0.12 and u.foes > 0:
 		if u.state != "waver":
 			u.state = "waver"
-			u.timer = randf_range(1.0, 2.5)
+			u.timer = Luck.between(1.0, 2.5)
 		elif u.timer <= 0.0:
 			u.state = "flee"
 		return
@@ -676,7 +700,7 @@ func _blocked(u: Unit, e: Unit) -> bool:
 # look for room at either shoulder of the man in the way
 func _way_round(u: Unit, e: Unit) -> Vector3:
 	var ahead := (e.position - u.position).normalized()
-	var first := 1.0 if u.get_instance_id() % 2 else -1.0
+	var first := 1.0 if u.number % 2 else -1.0
 	for side in [first, -first]:
 		var way: Vector3 = ahead.rotated(Vector3.UP, side * 1.05)
 		var spot := u.position + way * 1.1
@@ -891,49 +915,88 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE: get_tree().quit()
 
 func _process(delta: float) -> void:
+	# a slow machine gets a slower battle, never a different one
 	var step := minf(delta, 0.05) * speed
 	if shot_dir:
 		step = 1.0 / 30.0
 	if started:
-		if clock < 14.0 and clock + step >= 14.0:
-			hud.hint("")
-		clock += step
-	fighting = clock > 4.0
-	if fighting and not over:
-		_think(step)
-	orders_timer -= delta if not started else step
-	if orders_timer <= 0.0:
-		orders_timer = 0.5
-		if not started:
+		_advance(step)
+	else:
+		orders_timer -= delta
+		if orders_timer <= 0.0:
+			orders_timer = 0.5
 			if war:
 				war.poll()
-		elif fighting and not over:
+	if step > 0.0:
+		for u in men:
+			u.pose(step)
+	cam.follow(minf(delta, 0.05) if not shot_dir else step, men, clock, not over)
+	for team in 2:
+		var up := standing(team)
+		if up != armies[team].get("shown", -1):
+			armies[team].shown = up
+			hud.score(team, armies[team].name, up, armies[team].men)
+	if shots and clock >= shots[0]:
+		shots.pop_front()
+		_shoot.call_deferred()
+
+# run whole ticks, then draw everyone part of the way to where the last one put him
+func _advance(step: float) -> void:
+	for u in men:
+		if u.alive():
+			u.position = u.at
+			u.rotation.y = u.facing
+	owed += step
+	while owed >= TICK - 1e-9:
+		owed -= TICK
+		for u in men:
+			u.old_at = u.position
+			u.old_facing = u.rotation.y
+		_tick()
+	owed = maxf(owed, 0.0)
+	var part := clampf(owed / TICK, 0.0, 1.0)
+	for u in men:
+		u.late = owed
+		if u.alive():
+			u.at = u.position
+			u.facing = u.rotation.y
+			u.position = u.old_at.lerp(u.at, part)
+			u.rotation.y = lerp_angle(u.old_facing, u.facing, part)
+		else:
+			u.position.y = World.ground(u.position.x, u.position.z)
+	combat.draw(owed)
+
+func _tick() -> void:
+	ticks += 1
+	clock = ticks * TICK
+	if ticks == 840:
+		hud.hint("")
+	fighting = clock > 4.0
+	if fighting and not over:
+		_think(TICK)
+		if ticks % 30 == 0:
 			_read_orders()
 			_muster()
 			_stare(0.5)
 			command.tick()
 			if war:
 				war.report(command.report(0), command.report(1))
-	if step > 0.0:
-		for u in men:
-			if fighting:
-				_act(u, step)
-			u.pose(step)
-		_separate(step)
-		for u in men:
+	# neither army always gets the first blow
+	var n := men.size()
+	for i in n:
+		var u := men[i if ticks % 2 else n - 1 - i]
+		if fighting:
+			_act(u, TICK)
+		u.carry(TICK)
+	_separate(TICK)
+	for u in men:
+		if u.alive():
 			u.position.y = World.ground(u.position.x, u.position.z)
-		combat.fly(step)
-	cam.follow(minf(delta, 0.05) if not shot_dir else step, men, clock, not over)
-	var up := [standing(0), standing(1)]
-	for team in 2:
-		if up[team] != armies[team].get("shown", -1):
-			armies[team].shown = up[team]
-			hud.score(team, armies[team].name, up[team], armies[team].men)
-	if not over and fighting and (up[0] == 0 or up[1] == 0):
-		_finish(0 if up[0] > 0 else 1, "field")
-	if shots and clock >= shots[0]:
-		shots.pop_front()
-		_shoot.call_deferred()
+	combat.fly(TICK)
+	if fighting and not over:
+		var up := [standing(0), standing(1)]
+		if up[0] == 0 or up[1] == 0:
+			_finish(-1 if up[0] == up[1] else (0 if up[0] > 0 else 1), "field" if up[0] != up[1] else "draw")
 
 func _shoot() -> void:
 	await RenderingServer.frame_post_draw

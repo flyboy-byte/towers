@@ -17,7 +17,7 @@ var tally := {}             # "team kind" -> [damage dealt, kills], for --quick
 var arrows: Array = []      # [node, from, to, t, duration, damage, victim, shooter]
 
 func _pick(u: Unit, e: Unit) -> String:
-	var r := randf()
+	var r := Luck.roll()
 	match u.like:
 		"shield": return "bash" if r < 0.35 else "thrust"
 		"pike": return "pike"
@@ -32,7 +32,7 @@ func attack(u: Unit) -> void:
 	u.fx = fx
 	e.fx = fx
 	var last := u.state == "laststand"
-	u.cooldown = u.k.pause * randf_range(0.8, 1.6) / (0.6 + 0.4 * u.stamina) + 0.6
+	u.cooldown = u.k.pause * Luck.between(0.8, 1.6) / (0.6 + 0.4 * u.stamina) + 0.6
 	if last:
 		u.cooldown *= 0.7
 	if u.shoots():
@@ -40,14 +40,14 @@ func attack(u: Unit) -> void:
 		return
 	# a frightened or winded man starts a blow and thinks better of it
 	var doubt := maxf(0.0, 0.55 - u.morale) * 1.4 + maxf(0.0, 0.3 - u.stamina) - u.nerve * 0.1
-	if not last and not u.mounted and randf() < doubt:
+	if not last and not u.mounted and Luck.roll() < doubt:
 		u.begin("feint", 0.45)
 		u.state = "strike"
 		u.timer = 0.65
 		u.cooldown *= 0.6
 		return
 	var what := _pick(u, e)
-	var seconds: float = Unit.MOVES[what].hit / (0.75 + 0.25 * u.stamina) * randf_range(0.92, 1.1)
+	var seconds: float = Unit.MOVES[what].hit / (0.75 + 0.25 * u.stamina) * Luck.between(0.92, 1.1)
 	if last:
 		seconds *= 0.85
 	u.stamina = maxf(0.0, u.stamina - (0.06 if u.kind == "knight" else 0.03))   # plate is hot work
@@ -62,7 +62,7 @@ func attack(u: Unit) -> void:
 		if _in_wall(e):
 			chance = minf(0.9, chance + 0.35)
 		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, e.attackers - 1))      # nobody guards three ways
-		if randf() < chance:
+		if Luck.roll() < chance:
 			e.raise_guard(GUARD[what], seconds)
 			e.cooldown = maxf(e.cooldown, seconds + 0.15)
 			u.expect_block = true
@@ -105,10 +105,10 @@ func _land(u: Unit) -> void:
 		fx.burst(at, -away, 6, SPARK, 3.0, 0.018)
 		fx.sound("clang", at)
 		# and straight back at him, if he has it in him
-		if randf() < 0.35 + v.nerve * 0.5:
-			v.cooldown = minf(v.cooldown, randf_range(0.3, 0.5))
+		if Luck.roll() < 0.35 + v.nerve * 0.5:
+			v.cooldown = minf(v.cooldown, Luck.between(0.3, 0.5))
 		return
-	var damage := randf_range(u.k.dmg[0], u.k.dmg[1]) * (1.0 if front else 1.5)
+	var damage := Luck.between(u.k.dmg[0], u.k.dmg[1]) * (1.0 if front else 1.5)
 	if u.move == "bash":
 		damage *= 0.6
 	if u.kind == "halberd" and v.kind == "knight":
@@ -136,7 +136,7 @@ func ride_down(u: Unit, v: Unit) -> bool:
 	u.begin("mslash", 0.14)
 	var walled := front and _in_wall(v)
 	var weight := pow(0.75, u.ridden.size()) * (0.45 if walled else 1.0)
-	_wound(v, randf_range(u.k.charge[0], u.k.charge[1]) * weight, away, u, "charge")
+	_wound(v, Luck.between(u.k.charge[0], u.k.charge[1]) * weight, away, u, "charge")
 	if v.alive() and not v.mounted and not walled:
 		v.knock_down(2.2)
 	# a closed wall, another horse or plate stops him; loose men do not
@@ -168,7 +168,7 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 		v.strike = -1.0
 		v.move = ""
 		v.cooldown = maxf(v.cooldown, 0.7)
-	if how != "arrow" and (heavy or by.like == "halberd") and randf() < (0.18 if v.kind != "knight" else (0.14 if by.like == "halberd" or v.attackers > 2 else 0.0)) and not v.mounted and v.state != "laststand":
+	if how != "arrow" and (heavy or by.like == "halberd") and Luck.roll() < (0.18 if v.kind != "knight" else (0.14 if by.like == "halberd" or v.attackers > 2 else 0.0)) and not v.mounted and v.state != "laststand":
 		v.knock_down(2.0)
 
 func _death_for(v: Unit, how: String, over: float, heavy: bool) -> String:
@@ -222,12 +222,12 @@ func disarm(v: Unit, away := Vector3.ZERO) -> void:
 # ---------------------------------------------------------------- arrows
 func _loose(u: Unit, e: Unit) -> void:
 	var how := "throw" if u.k.has("shots") else "shoot"
-	var draw: float = Unit.MOVES[how].hit * randf_range(0.9, 1.2)
+	var draw: float = Unit.MOVES[how].hit * Luck.between(0.9, 1.2)
 	u.begin(how, draw)
 	u.timer = draw * Unit.MOVES[how].end
 	u.shots -= 1 if u.k.has("shots") else 0
 	if how == "throw":
-		u.cooldown = randf_range(2.2, 3.4)
+		u.cooldown = Luck.between(2.2, 3.4)
 	u.stamina = maxf(0.0, u.stamina - 0.03)
 	var a := MeshInstance3D.new()
 	a.mesh = Unit.box(0.03, 0.03, 1.3 if how == "throw" else (0.45 if u.k.has("pierce") else 0.7))
@@ -236,8 +236,8 @@ func _loose(u: Unit, e: Unit) -> void:
 	add_child(a)
 	var from := u.position + Vector3(0, 1.45, 0)
 	var spread := u.position.distance_to(e.position) * 0.04
-	var to := e.position + Vector3(randf_range(-spread, spread), 1.6 if e.mounted else 1.0, randf_range(-spread, spread))
-	arrows.append([a, from, to, -draw, maxf(0.35, from.distance_to(to) / 26.0), randf_range(u.k.get("throw", u.k.dmg)[0], u.k.get("throw", u.k.dmg)[1]), e, u])
+	var to := e.position + Vector3(Luck.between(-spread, spread), 1.6 if e.mounted else 1.0, Luck.between(-spread, spread))
+	arrows.append([a, from, to, -draw, maxf(0.35, from.distance_to(to) / 26.0), Luck.between(u.k.get("throw", u.k.dmg)[0], u.k.get("throw", u.k.dmg)[1]), e, u])
 
 func fly(delta: float) -> void:
 	for i in range(arrows.size() - 1, -1, -1):
@@ -247,8 +247,8 @@ func fly(delta: float) -> void:
 		a[3] += delta
 		if waiting:
 			var shooter: Unit = a[7]
-			if not shooter.alive() or shooter.move not in ["shoot", "throw"]:
-				node.queue_free()      # he never got it off
+			if not shooter.alive() or shooter.move not in ["shoot", "throw"] or not (a[6] as Unit).alive():
+				node.queue_free()      # he never got it off, or his man is already dead
 				arrows.remove_at(i)
 				continue
 			if a[3] < 0.0:
@@ -260,23 +260,31 @@ func fly(delta: float) -> void:
 			a[4] = maxf(0.35, gap / 26.0)
 			var going: Vector3 = (mark.position - seen.get(mark, mark.position)) / maxf(delta, 0.001)
 			var stray := gap * 0.022 + going.length() * 0.12
-			a[2] = mark.position + going.limit_length(6.0) * a[4] + Vector3(randf_range(-stray, stray), 1.6 if mark.mounted else 1.0, randf_range(-stray, stray))
+			a[2] = mark.position + going.limit_length(6.0) * a[4] + Vector3(Luck.between(-stray, stray), 1.6 if mark.mounted else 1.0, Luck.between(-stray, stray))
 			node.position = a[1]
 			node.visible = true
 			fx.sound("arrow", a[1])
-		var t: float = a[3] / a[4]
-		var from: Vector3 = a[1]
-		var to: Vector3 = a[2]
-		var arc := Vector3(0, sin(minf(t, 1.0) * PI) * from.distance_to(to) * 0.09, 0)
-		var next := from.lerp(to, minf(t, 1.0)) + arc
-		if next.distance_to(node.position) > 0.01 and t < 1.0:
-			node.look_at_from_position(next, next + (next - node.position).normalized(), Vector3.UP)
-		node.position = next
-		if t >= 1.0:
-			_arrive(node, _under(a[6], to, a[7]), from, to, a[5], a[7])
+		if a[3] >= a[4]:
+			_place(a, 1.0)
+			_arrive(node, _under(a[6], a[2], a[7]), a[1], a[2], a[5], a[7])
 			arrows.remove_at(i)
 	for u in men:
 		seen[u] = u.position
+
+# draw them where they are between two ticks
+func draw(late: float) -> void:
+	for a in arrows:
+		if a[3] >= 0.0:
+			_place(a, minf((a[3] + late) / a[4], 1.0))
+
+func _place(a: Array, t: float) -> void:
+	var node: MeshInstance3D = a[0]
+	var from: Vector3 = a[1]
+	var to: Vector3 = a[2]
+	var next := from.lerp(to, t) + Vector3(0, sin(t * PI) * from.distance_to(to) * 0.09, 0)
+	if next.distance_to(node.position) > 0.01 and t < 1.0:
+		node.look_at_from_position(next, next + (next - node.position).normalized(), Vector3.UP)
+	node.position = next
 
 # whoever is standing where it comes down: a crowd is easier to hit than one man,
 # and now and then it is your own
@@ -287,13 +295,13 @@ func _under(mark: Unit, at: Vector3, from: Unit) -> Unit:
 		if o == from or not o.alive():
 			continue
 		var d := Vector2(o.position.x - at.x, o.position.z - at.z).length() - (0.45 if o.mounted else 0.0) - (0.1 if o == mark else 0.0)
-		if d < 0.5 and d < least and (o.team != from.team or randf() < 0.3):
+		if d < 0.5 and d < least and (o.team != from.team or Luck.roll() < 0.3):
 			least = d
 			best = o
 	return best
 
 func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: float, by: Unit) -> void:
-	if v and Land.woods and randf() < World.wood(to.x, to.z) * 0.6:
+	if v and Land.woods and Luck.roll() < World.wood(to.x, to.z) * 0.6:
 		v = null      # into a tree
 	if v == null:
 		node.position.y = World.ground(node.position.x, node.position.z) + 0.2
@@ -302,12 +310,12 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 		return
 	v.fx = fx
 	var front := v.basis.z.dot(from - v.position) > 0
-	if v.shield_node and front and randf() < v.k.block * (0.6 if by.k.has("pierce") else 1.0):
+	if v.shield_node and front and Luck.roll() < v.k.block * (0.6 if by.k.has("pierce") else 1.0):
 		v.jolt(_flat(to - from), 0.04, 0.3)
 		fx.sound("hit", node.position)
 		node.reparent(v.shield_node)
 		return
-	if v.kind == "knight" and randf() < (0.15 if by.k.has("pierce") else 0.6):
+	if v.kind == "knight" and Luck.roll() < (0.15 if by.k.has("pierce") else 0.6):
 		fx.burst(node.position, _flat(from - to), 4, SPARK, 2.5, 0.015)
 		fx.sound("clang", node.position)
 		node.queue_free()

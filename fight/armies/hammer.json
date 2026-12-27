@@ -27,7 +27,7 @@
    "z": 9,
    "count": 10,
    "gap": 1.1,
-   "group": "left"
+   "group": "left foot"
   },
   {
    "type": "sword",
@@ -35,7 +35,7 @@
    "z": 9,
    "count": 10,
    "gap": 1.1,
-   "group": "right"
+   "group": "right foot"
   },
   {
    "type": "archer",

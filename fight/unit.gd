@@ -128,6 +128,14 @@ var depth := 0.0        # how far behind the middle of his company he belongs
 var form_until := 0.0
 var feign_until := 0.0  # until then his flight is a trick
 var charge_of := ""     # the friends he was told to guard
+var number := 0         # his place in the roll of both armies
+var heard := 0          # number of the newest order that reached him
+# where the battle has him; between ticks he is drawn on the way there
+var at := Vector3.ZERO
+var old_at := Vector3.ZERO
+var facing := 0.0
+var old_facing := 0.0
+var late := 0.0         # seconds since the last tick, for drawing
 var ridden := []        # the men this charge has already gone over
 var group := "main"
 var order := ""
@@ -216,7 +224,7 @@ func build(t: int, what: String) -> void:
 	hp = k.hp
 	like = k.get("like", what)
 	shots = k.get("shots", 0)
-	nerve = clampf(randfn(0.55 + k.get("nerve", 0.0), 0.18), 0.05, 1.0)
+	nerve = clampf(Luck.bell(0.55 + k.get("nerve", 0.0), 0.18), 0.05, 1.0)
 	dress(t, like, what)
 	_hand = weapon.position
 	if shield_node:
@@ -443,14 +451,11 @@ static func _through(before: float, after: float) -> float:
 
 func _attack_pose(p: PackedFloat32Array) -> void:
 	var m: Dictionary = MOVES[move]
-	var t := swing / move_hit
+	var t := minf((swing + late) / move_hit, m.end)
 	if not _swung and t > 0.72 and move not in ["shoot", "feint", "throw"]:
 		_swung = true
 		if fx:
 			fx.sound("swing", position + Vector3(0, 1.3, 0))
-	if t >= m.end:
-		move = ""
-		return
 	var stopped := blocked and t > 1.0
 	if stopped:
 		# stopped dead on the guard, then thrown back off it
@@ -601,13 +606,22 @@ func _ground(delta: float) -> void:
 func _span() -> float:
 	return 0.5 * sqrt(clampf(_gait, 0.02, 1.9))
 
+# the part of his body that the battle depends on, once a tick
+func carry(delta: float) -> void:
+	swing += delta
+	if move != "" and swing / move_hit >= MOVES[move].end:
+		move = ""
+	if alive() and knock.length_squared() > 0.01:
+		position += knock * delta
+		knock *= exp(-7.0 * delta)
+
+# only how he looks
 func pose(delta: float) -> void:
 	if settled or delta <= 0.0:
 		return
-	swing += delta
 	flinch += delta
 	_clock += delta
-	if knock.length_squared() > 0.01:
+	if not alive() and knock.length_squared() > 0.01:
 		position += knock * delta
 		knock *= exp(-7.0 * delta)
 	_ground(delta)
