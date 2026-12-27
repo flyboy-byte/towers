@@ -1,0 +1,27 @@
+{
+  "commander": "Master Halward",
+  "says": "Timber across the road, fresh blades in the yard, and horse round the dark side.",
+  "expects": "The first line tires them behind the timber before the relief and riders hit.",
+  "works": [
+    {"type": "barricade", "x": -8, "z": 6.5, "length": 10, "turn": 0},
+    {"type": "barricade", "x": 8, "z": 6.5, "length": 10, "turn": 0}
+  ],
+  "units": [
+    {"type": "heavy_spear", "group": "firstwatch", "x": 0, "z": 7.4, "count": 7, "gap": 1.1},
+    {"type": "sergeant", "group": "firstwatch", "x": 0, "z": 8.6, "count": 1, "gap": 1.4},
+    {"type": "sword", "group": "secondwatch", "x": 0, "z": 11.2, "count": 6, "gap": 1.2},
+    {"type": "halberd", "group": "secondwatch", "x": 0, "z": 12.6, "count": 4, "gap": 1.3},
+    {"type": "sergeant", "group": "secondwatch", "x": 0, "z": 13.8, "count": 1, "gap": 1.4},
+    {"type": "crossbow", "group": "bolts", "x": -7.5, "z": 8.2, "count": 4, "gap": 1.4},
+    {"type": "crossbow", "group": "bolts", "x": 7.5, "z": 8.2, "count": 4, "gap": 1.4},
+    {"type": "horse", "group": "outriders", "x": -20, "z": 12, "count": 5, "gap": 1.9}
+  ],
+  "rules": [
+    {"who": "firstwatch", "do": "hold", "form": "checker", "say": "Hold the gap! Keep your breath!", "why": "Checker blocks let the sergeant swap worn fighters in the gate."},
+    {"who": "secondwatch", "do": "hold", "why": "Stay fresh behind the timber until the call comes."},
+    {"who": "bolts", "do": "hold", "why": "Fire safely from behind the barricades."},
+    {"who": "outriders", "do": "move", "side": -24, "ahead": 10, "form": "column", "why": "Slip past the barricades wide on the left before turning in."},
+    {"who": "outriders", "do": "charge", "target": "archer", "when": {"arrived": true}, "say": "Now! Round their line!", "why": "Hit their shooters once the flanking ride reaches position."},
+    {"who": "firstwatch", "do": "relieve", "target": "secondwatch", "when": {"losses": 0.22}, "say": "Change watches! Blades forward!", "why": "Put fresh halberds and swords into the worn enemy."}
+  ]
+}

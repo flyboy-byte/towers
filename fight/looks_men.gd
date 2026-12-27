@@ -3,7 +3,7 @@ extends RefCounted
 # The men who came later, and the odd ones. All of them medieval. Same joints as anyone else
 # (see figure.gd), so every pose works on them; only the meshes differ.
 
-const KINDS := ["heavy_spear", "sergeant", "spearman", "netman", "drummer", "berserker", "firepot"]
+const KINDS := ["heavy_spear", "sergeant", "spearman", "netman", "drummer", "berserker", "firepot", "surgeon", "carpenter"]
 const BRASS := Color(0.76, 0.58, 0.22)
 const CLAY := Color(0.70, 0.52, 0.30)
 const ROPE := Color(0.78, 0.66, 0.42)
@@ -59,6 +59,12 @@ static func dress(u: Figure, team: int, kind: String) -> void:
 			flame.position = Vector3(0, 0.15, 0)
 			u.weapon.add_child(flame)
 			u.gear.flame = flame
+		"surgeon":
+			# rolled white linen bandage in his left hand
+			Figure.piece(u.elbow_l, Vector3(0, -0.58, 0.03) - u.elbow_l.position, Figure.made("bandage_roll", _bandage_roll))
+		"carpenter":
+			# heavy work build
+			tall *= 1.04
 	u.scale = Vector3(tall * 1.14, tall * 1.02, tall * 1.14)
 
 static func fire() -> StandardMaterial3D:
@@ -115,12 +121,13 @@ static func _arm(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: St
 	var top := Vector3(-side * 0.035, 0.052, 0)
 	s.tube([[top, 0.025, 0.035], [Vector3(-side * 0.008, 0.02, 0), 0.075 * thick, 0.082 * thick], [Vector3(side * 0.012, -0.07, 0), 0.068 * thick, 0.072 * thick], [Vector3(side * 0.022, -0.18, -0.012), 0.058 * thick, 0.063 * thick], [elbow, 0.046 * thick, 0.05 * thick]], skin, Figure.SKIN, 9, 0.0, TAU, 1)
 	s.tube([[elbow, 0.047 * thick, 0.05 * thick], [elbow.lerp(wrist, 0.25), 0.052 * thick, 0.054 * thick], [elbow.lerp(wrist, 0.7), 0.037 * thick, 0.037 * thick], [wrist, 0.029, 0.031]], skin, Figure.SKIN, 9, 0.0, TAU, 0)
-	if kind in ["drummer", "firepot", "crew", "netman"]:
+	if kind in ["drummer", "firepot", "crew", "netman", "surgeon", "carpenter"]:
 		# a coarse sleeve to the elbow
-		var wool: Color = Figure.EARTH[1].darkened(0.1) if kind == "netman" else cloth
+		var wool: Color = Figure.EARTH[1].darkened(0.1) if kind == "netman" else (Figure.EARTH[2].darkened(0.06) if kind == "surgeon" else cloth)
 		s.tube([[top, 0.035, 0.045], [Vector3(-side * 0.006, 0.022, 0), 0.085, 0.092], [Vector3(side * 0.014, -0.08, 0), 0.08, 0.083], [Vector3(side * 0.02, -0.165, -0.01), 0.068, 0.072]], wool, Figure.CLOTH, 9, 0.0, TAU, 1, 0.1)
-		if kind == "netman":
-			s.tube([[Vector3(side * 0.019, -0.14, -0.009), 0.077, 0.081], [Vector3(side * 0.022, -0.19, -0.012), 0.073, 0.077]], wool.lightened(0.12), Figure.CLOTH, 9, 0.0, TAU, 0)
+		if kind in ["netman", "surgeon", "carpenter"]:
+			var cuff_col: Color = wool.lightened(0.12) if kind == "netman" else (WHITE if kind == "surgeon" else cloth.lightened(0.14))
+			s.tube([[Vector3(side * 0.019, -0.14, -0.009), 0.077, 0.081], [Vector3(side * 0.022, -0.19, -0.012), 0.073, 0.077]], cuff_col, Figure.CLOTH, 9, 0.0, TAU, 0)
 	s.tube([[wrist, 0.028, 0.027], [Vector3(0, -0.585, 0.004), 0.04, 0.04], [Vector3(0, -0.625, 0.008), 0.041, 0.043], [Vector3(0, -0.655, 0.008), 0.025, 0.028]], skin, Figure.SKIN, 8)
 	s.tube([[Vector3(-side * 0.028, -0.57, 0.012), 0.018, 0.018], [Vector3(-side * 0.038, -0.605, 0.042), 0.015, 0.015], [Vector3(-side * 0.02, -0.63, 0.05), 0.01, 0.01]], skin, Figure.SKIN, 5)
 	match kind:
@@ -142,6 +149,10 @@ static func _arm(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: St
 			s.tube([[elbow.lerp(wrist, 0.65), 0.052, 0.052], [wrist, 0.04, 0.041]], Figure.DEVICE[team], Figure.CLOTH, 9, 0.0, TAU, 0)
 		"firepot":
 			s.tube([[elbow.lerp(wrist, 0.1), 0.06, 0.062], [elbow.lerp(wrist, 0.95), 0.042, 0.043]], Figure.LEATHER.darkened(0.3), Figure.HIDE, 9, 0.0, TAU, 0)
+		"surgeon":
+			s.tube([[elbow.lerp(wrist, 0.62), 0.050, 0.052], [wrist, 0.038, 0.039]], WHITE, Figure.CLOTH, 9, 0.0, TAU, 0)
+		"carpenter":
+			s.tube([[elbow.lerp(wrist, 0.50), 0.054, 0.056], [wrist, 0.040, 0.042]], Figure.LEATHER.lightened(0.06), Figure.HIDE, 9, 0.0, TAU, 0)
 
 # ---------------------------------------------------------------- bodies
 const TRUNK := [[-0.09, 0.14, 0.1], [0.04, 0.158, 0.113], [0.13, 0.137, 0.102], [0.3, 0.172, 0.13, 0.008], [0.43, 0.197, 0.134, 0.004], [0.52, 0.19, 0.11], [0.585, 0.11, 0.078], [0.61, 0.06, 0.06]]
@@ -268,6 +279,58 @@ static func _torso(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: 
 				_pot(s, at, 0.095, col)
 			s.lathe([[-0.02, 0.19, 0.08, -0.21], [0.09, 0.22, 0.1, -0.21]], Figure.WOOD, Figure.HIDE, 10, 0.0, TAU, 1, 0.3)
 			s.tube([[Vector3(-0.28, -0.14, 0.07), 0.05, 0.05], [Vector3(-0.28, -0.06, -0.01), 0.075, 0.12]], Figure.WOOD, Figure.HIDE, 8, 0.0, TAU, 1, 0.3)
+		"surgeon":
+			# dark wool coat under a crisp white linen barber-surgeon apron with crimson smears
+			var coat := Figure.EARTH[2].darkened(0.08)
+			_tunic(s, coat, -0.38)
+			# white apron down the front + sash tied behind
+			s.lathe([[-0.48, 0.238, 0.192], [-0.1, 0.190, 0.148], [0.04, 0.172, 0.128], [0.13, 0.152, 0.118], [0.3, 0.188, 0.146, 0.008], [0.47, 0.192, 0.146]], WHITE, Figure.CLOTH, 10, -1.05, 1.05, 0)
+			# bright team shoulder mantle/collar so side reads instantly from battle camera
+			s.lathe([[0.46, 0.235, 0.175], [0.55, 0.205, 0.135], [0.61, 0.095, 0.09]], col, Figure.CLOTH, 14, 0.0, TAU, 0, 0.12)
+			# waist tie & white bow tails in back
+			s.lathe([[0.04, 0.184, 0.142], [0.10, 0.175, 0.135]], Figure.LEATHER, Figure.HIDE, 12, 0.0, TAU, 0)
+			s.tube([[Vector3(-0.04, 0.06, -0.145), 0.025, 0.012], [Vector3(-0.08, -0.22, -0.19), 0.020, 0.01]], WHITE, Figure.CLOTH, 5)
+			s.tube([[Vector3(0.04, 0.06, -0.145), 0.025, 0.012], [Vector3(0.09, -0.20, -0.19), 0.020, 0.01]], WHITE, Figure.CLOTH, 5)
+			# blood stains on apron front
+			var crimson := Color(0.50, 0.05, 0.04)
+			s.block(Vector3(-0.04, -0.06, 0.160), Vector3(0.10, 0.13, 0.012), crimson, Figure.CLOTH)
+			s.block(Vector3(0.06, -0.24, 0.176), Vector3(0.07, 0.08, 0.012), crimson.darkened(0.15), Figure.CLOTH)
+			# cross-body leather strap + bulging surgeon satchel with rolled bandages + brass flask
+			s.tube([[Vector3(-0.14, 0.52, 0.09), 0.024, 0.012], [Vector3(0.04, 0.28, 0.165), 0.024, 0.012], [Vector3(0.24, 0.04, 0.06), 0.024, 0.012]], Figure.LEATHER, Figure.HIDE, 5)
+			s.block(Vector3(0.24, -0.05, 0.01), Vector3(0.11, 0.20, 0.20), Figure.LEATHER.lightened(0.06), Figure.HIDE)
+			s.block(Vector3(0.285, 0.02, 0.01), Vector3(0.04, 0.09, 0.21), Figure.LEATHER.darkened(0.15), Figure.HIDE)
+			# two white linen bandage rolls peeking out of satchel top + spare roll slung on back
+			for z_off in [-0.045, 0.045]:
+				s.tube([[Vector3(0.24, 0.04, z_off), 0.034, 0.034], [Vector3(0.24, 0.13, z_off), 0.034, 0.034]], WHITE, Figure.CLOTH, 8)
+			s.tube([[Vector3(-0.12, 0.26, -0.19), 0.055, 0.055], [Vector3(0.12, 0.26, -0.19), 0.055, 0.055]], WHITE, Figure.CLOTH, 10)
+			# brass medicine flask on left hip
+			s.tube([[Vector3(-0.20, -0.06, 0.06), 0.048, 0.048], [Vector3(-0.20, 0.03, 0.06), 0.026, 0.026], [Vector3(-0.20, 0.07, 0.06), 0.032, 0.032]], BRASS, Figure.STEEL, 8)
+		"carpenter":
+			# team wool tunic under heavy russet leather work apron & tool belt
+			_tunic(s, col, -0.34)
+			var apron := Figure.LEATHER.lightened(0.18)
+			s.lathe([[-0.48, 0.236, 0.190], [-0.1, 0.189, 0.146], [0.04, 0.172, 0.128], [0.13, 0.152, 0.118], [0.3, 0.188, 0.145, 0.008], [0.46, 0.190, 0.144]], apron, Figure.HIDE, 10, -1.0, 1.0, 0)
+			# wide leather tool belt + brass buckle + pouches + handsaw & chisel
+			s.lathe([[0.03, 0.196, 0.152], [0.115, 0.184, 0.143]], Figure.LEATHER.darkened(0.2), Figure.HIDE, 12, 0.0, TAU, 0)
+			s.block(Vector3(0, 0.075, 0.152), Vector3(0.068, 0.06, 0.022), BRASS, Figure.STEEL)
+			s.block(Vector3(0.22, -0.03, 0.04), Vector3(0.09, 0.16, 0.15), Figure.LEATHER.darkened(0.1), Figure.HIDE)
+			s.block(Vector3(-0.22, -0.03, 0.05), Vector3(0.08, 0.15, 0.14), Figure.LEATHER.darkened(0.1), Figure.HIDE)
+			# hanging iron handsaw at left hip
+			s.block(Vector3(-0.25, -0.22, -0.03), Vector3(0.015, 0.34, 0.08), Figure.IRON, Figure.STEEL)
+			s.block(Vector3(-0.25, -0.02, -0.03), Vector3(0.035, 0.09, 0.06), Figure.WOOD.darkened(0.15), Figure.HIDE)
+			# spare chisel/pegs on right hip
+			for j in 2:
+				s.tube([[Vector3(0.23, 0.04, -0.02 + j * 0.05), 0.014, 0.014], [Vector3(0.23, 0.16, -0.02 + j * 0.05), 0.018, 0.018]], Figure.WOOD.lightened(0.1), Figure.HIDE, 5)
+			# THREE pale sawn timber boards lashed diagonally across his back (unmistakable from wide camera!)
+			var pine := Color(0.76, 0.60, 0.36)
+			var oak_edge := Color(0.58, 0.42, 0.24)
+			var tilt := Basis(Vector3(0, 0, 1), -0.34)
+			for i in 3:
+				var off := Vector3((i - 1) * 0.105, 0.28 + (i % 2) * 0.04, -0.195 - (i % 2) * 0.025)
+				s.block(off, Vector3(0.092, 0.96, 0.034), pine if i != 1 else oak_edge.lightened(0.15), Figure.HIDE, tilt)
+			# hemp rope lashing across boards and over shoulders
+			s.tube([[Vector3(-0.16, 0.50, 0.09), 0.022, 0.014], [Vector3(-0.08, 0.48, -0.19), 0.022, 0.014], [Vector3(0.14, 0.14, -0.22), 0.024, 0.014], [Vector3(0.14, 0.10, 0.12), 0.022, 0.014]], ROPE, Figure.CLOTH, 5)
+			s.tube([[Vector3(-0.19, 0.18, -0.21), 0.022, 0.014], [Vector3(0.19, 0.36, -0.21), 0.022, 0.014]], ROPE.darkened(0.1), Figure.CLOTH, 5)
 	s.mud(-0.5, -0.15, 0.45)
 
 # brown bear, or for one in four a grey wolf
@@ -373,6 +436,18 @@ static func _head(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: S
 			Figure._hood(s, Figure.LEATHER.darkened(0.15), Figure.HIDE, 0.012)
 			# scarf over the mouth against the smoke
 			s.lathe([[0.0, 0.07, 0.085, 0.015], [0.055, 0.086, 0.105, 0.012], [0.092, 0.092, 0.11, 0.004]], col, Figure.CLOTH, 10, -1.5, 1.5, 0)
+		"surgeon":
+			# medieval barber-surgeon's soft coif + flat scholar's cap with bright white brow fold
+			Figure._hood(s, WHITE, Figure.CLOTH, 0.006)
+			s.lathe([[0.175, 0.116, 0.130], [0.215, 0.122, 0.134], [0.275, 0.148, 0.155], [0.325, 0.095, 0.105], [0.345, 0.025, 0.028]], col.darkened(0.1), Figure.CLOTH, 14)
+			s.lathe([[0.165, 0.120, 0.134], [0.205, 0.122, 0.135]], WHITE, Figure.CLOTH, 14, 0.0, TAU, 0)
+		"carpenter":
+			# broad-brimmed brown felt craftsman's hat with team band
+			Figure._hood(s, WHITE.darkened(0.12), Figure.CLOTH, 0.004)
+			var felt := Figure.EARTH[0].darkened(0.12)
+			s.lathe([[0.165, 0.24, 0.25], [0.188, 0.118, 0.132]], felt, Figure.CLOTH, 14, 0.0, TAU, 0)
+			s.lathe([[0.185, 0.116, 0.130], [0.255, 0.110, 0.122], [0.305, 0.075, 0.082], [0.325, 0.020, 0.024]], felt, Figure.CLOTH, 12)
+			s.lathe([[0.186, 0.121, 0.135], [0.220, 0.118, 0.131]], col, Figure.CLOTH, 14, 0.0, TAU, 0)
 
 # ---------------------------------------------------------------- what they hold
 # (grip at the origin, pointing +z)
@@ -431,6 +506,23 @@ static func _weapon(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind:
 			s.tube([[Vector3(0, -0.02, 0.96), 0.04, 0.04], [Vector3(0.02, -0.14, 0.86), 0.03, 0.012], [Vector3(0.03, -0.3, 0.8), 0.015, 0.006]], Figure.TEAM[team], Figure.CLOTH, 6)
 		"firepot":
 			_pot(s, Vector3(0, 0, 0.04), 0.105, Figure.TEAM[team])
+		"surgeon":
+			# short medieval surgeon's knife / lancet
+			s.tube([[Vector3(0, 0, -0.06), 0.016, 0.016], [Vector3(0, 0, 0.07), 0.016, 0.016]], Figure.WOOD.darkened(0.2), Figure.HIDE, 6)
+			s.tube([[Vector3(0, 0, 0.07), 0.024, 0.024], [Vector3(0, 0, 0.095), 0.024, 0.024]], BRASS, Figure.STEEL, 6)
+			s.cut([Vector2(0.09, -0.018), Vector2(0.32, -0.022), Vector2(0.38, 0.005), Vector2(0.32, 0.022), Vector2(0.09, 0.018)], 0.014, steel, Figure.STEEL)
+		"carpenter":
+			# chunky oak joiner's mallet bound with iron bands
+			haft.call(-0.10, 0.56, 0.022)
+			var oak := Color(0.62, 0.44, 0.24)
+			s.tube([[Vector3(0, -0.16, 0.54), 0.066, 0.068], [Vector3(0, 0.0, 0.54), 0.072, 0.074], [Vector3(0, 0.16, 0.54), 0.066, 0.068]], oak, Figure.HIDE, 10)
+			for y_end: float in [-0.145, 0.11]:
+				s.tube([[Vector3(0, y_end, 0.54), 0.070, 0.072], [Vector3(0, y_end + 0.035, 0.54), 0.070, 0.072]], Figure.IRON, Figure.STEEL, 10, 0.0, TAU, 0)
+
+# a rolled white linen bandage held by the surgeon
+static func _bandage_roll(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	s.tube([[Vector3(-0.075, 0, 0), 0.048, 0.048], [Vector3(0.075, 0, 0), 0.048, 0.048]], WHITE, Figure.CLOTH, 10)
+	s.tube([[Vector3(-0.03, 0, 0), 0.052, 0.052], [Vector3(0.03, 0, 0), 0.052, 0.052]], Color(0.62, 0.08, 0.06), Figure.CLOTH, 10, 0.0, TAU, 0)
 
 static func _flame(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
 	var m := Vector3(0, 1, 0)

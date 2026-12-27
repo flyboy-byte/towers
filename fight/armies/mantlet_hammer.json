@@ -1,0 +1,29 @@
+{
+  "commander": "Captain Bramwell",
+  "says": "Shut their bows out with a roof of shields, burn the hinge, and drop the lances.",
+  "expects": "The roof holds the centre while firepots soften it for the lancers.",
+  "works": [
+    {"type": "mantlet", "x": -10, "z": 10.5, "length": 2, "turn": 0},
+    {"type": "mantlet", "x": -6, "z": 10.5, "length": 2, "turn": 0}
+  ],
+  "units": [
+    {"type": "shield", "group": "anvil", "x": 0, "z": 7.5, "count": 10, "gap": 1.0},
+    {"type": "sergeant", "group": "anvil", "x": 0, "z": 9.2, "count": 1, "gap": 1.4},
+    {"type": "drummer", "group": "anvil", "x": 2, "z": 11, "count": 1, "gap": 1.4},
+    {"type": "pike", "group": "braces", "x": 0, "z": 11, "count": 6, "gap": 1.05},
+    {"type": "lancer", "group": "hammer", "x": 21, "z": 12, "count": 6, "gap": 2.0},
+    {"type": "firepot", "group": "pots", "x": 6, "z": 12.5, "count": 3, "gap": 2.4},
+    {"type": "archer", "group": "bows", "x": -8, "z": 12.2, "count": 8, "gap": 1.4},
+    {"type": "halberd", "group": "ward", "x": -11, "z": 13.5, "count": 3, "gap": 1.3}
+  ],
+  "rules": [
+    {"who": "anvil", "do": "advance", "form": "roof", "say": "Close the roof! Drum beat!", "why": "Shrug off arrows while pinning their front."},
+    {"who": "braces", "do": "guard", "target": "anvil", "why": "Pikes stop riders from cracking the shield roof."},
+    {"who": "pots", "do": "advance", "why": "Fire breaks closed walls before the charge lands."},
+    {"who": "bows", "do": "hold", "why": "Shoot from behind the mantlets."},
+    {"who": "ward", "do": "guard", "target": "bows", "why": "Halberds fend off anything that reaches the bows."},
+    {"who": "hammer", "do": "move", "side": 25, "ahead": 14, "form": "wedge", "why": "Wide run-up so the lances hit at full gallop."},
+    {"who": "hammer", "do": "charge", "form": "wedge", "when": {"arrived": true}, "say": "Lances home!", "why": "Strike the pinned centre from the flank."},
+    {"who": "braces", "do": "charge", "when": {"enemy_wavering": true}, "say": "Push them under!", "why": "Finish the break once they start to run."}
+  ]
+}

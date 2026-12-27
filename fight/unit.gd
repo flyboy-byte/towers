@@ -1395,11 +1395,57 @@ func _care_pose(p: PackedFloat32Array) -> bool:
 					p[LZ] = 0.28
 					p[LB] = 0.72
 				return false
-	# helper stooping to pull a downed ally to his feet
+	# surgeon kneeling to tend hurt men; carpenter kneeling to hammer damaged field works
 	if not _near or state not in ["wait", "hold", "march", "form"]:
 		return false
 	var grid_var: Variant = game.get("grid")
 	var men_var: Variant = game.get("men")
+	if foes == 0 and state in ["wait", "hold", "form"]:
+		if kind == "surgeon" and care_var != null and grid_var != null and men_var is Array:
+			var rest_d: Dictionary = care_var.get("rest")
+			var lull_var: Variant = game.get("lull")
+			var calm: bool = lull_var != null and bool(lull_var.get("calm"))
+			var reach_s := 7.0 if calm else 4.5
+			for i in grid_var.near(position, reach_s, team):
+				var v: Unit = men_var[i]
+				if v != self and v.alive() and v.foes == 0 and v.hp < v.k.hp * 0.85 and (calm or (rest_d.has(v) and bool(rest_d[v].get("there", false)))) and v.position.distance_squared_to(position) <= reach_s * reach_s:
+					var work := sin(_clock * 4.2 + _quirk * TAU)
+					p[DROP] = -0.43
+					p[HIP1] = -1.42
+					p[KNEE1] = 1.48
+					p[HIP0] = 0.10
+					p[KNEE0] = 1.55
+					p[LEAN] = 0.44 + work * 0.04
+					p[HEADX] = 0.48
+					p[HEADY] = work * 0.10
+					p[LX] = -1.12 + work * 0.14
+					p[LY] = -0.32
+					p[LB] = 1.12 + cos(_clock * 4.2 + _quirk * TAU) * 0.14
+					p[RX] = -1.04 - work * 0.10
+					p[RY] = 0.25
+					p[RB] = 1.16
+					p[WP] = 0.55
+					return false
+		if kind == "carpenter":
+			for wk: Dictionary in Works.pieces:
+				if wk.team == team and wk.tough > 0.0 and wk.hp < wk.tough and Vector2(wk.x - position.x, wk.z - position.z).length() < wk.half + 3.2:
+					var strike := pow(maxf(0.0, sin(_clock * 5.2 + _quirk * TAU)), 0.65)
+					p[DROP] = -0.43
+					p[HIP1] = -1.42
+					p[KNEE1] = 1.48
+					p[HIP0] = 0.10
+					p[KNEE0] = 1.55
+					p[LEAN] = 0.40 + (1.0 - strike) * 0.08
+					p[HEADX] = 0.46
+					p[LX] = -1.18
+					p[LY] = -0.24
+					p[LB] = 0.92
+					p[RX] = -0.85 - strike * 1.15
+					p[RZ] = -0.10
+					p[RB] = 0.65 + strike * 0.55
+					p[WP] = 0.22 - strike * 1.05
+					return false
+	# helper stooping to pull a downed ally to his feet
 	if grid_var == null or not (men_var is Array):
 		return false
 	for i in grid_var.near(position, 1.9, team):

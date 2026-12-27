@@ -1,0 +1,23 @@
+{
+  "commander": "Lady Brida of the Heath",
+  "says": "Run fast to the drum, pull them after us, then break them with lances.",
+  "expects": "Our fake flight stretches their line wide for the flank charge.",
+  "units": [
+    {"type": "javelin", "group": "bait", "x": 0, "z": 8.5, "count": 8, "gap": 1.6},
+    {"type": "sword", "group": "bait", "x": 0, "z": 10.5, "count": 7, "gap": 1.3},
+    {"type": "drummer", "group": "bait", "x": 0, "z": 12.8, "count": 1, "gap": 1.5},
+    {"type": "spearman", "group": "anchor", "x": 0, "z": 15.5, "count": 7, "gap": 1.15},
+    {"type": "lancer", "group": "lances", "x": -20, "z": 13.5, "count": 7, "gap": 2.0},
+    {"type": "horse", "group": "hounds", "x": 20, "z": 13.5, "count": 6, "gap": 1.9}
+  ],
+  "rules": [
+    {"who": "bait", "do": "advance", "say": "Loose and pull them on!", "why": "The drummer hurries the bait forward to draw the fight out."},
+    {"who": "anchor", "do": "hold", "form": "wall", "why": "Steady spears catch anyone chasing past the bait."},
+    {"who": "lances", "do": "move", "side": -24, "ahead": 12, "form": "wedge", "why": "Clear their flank for a full-speed lance run."},
+    {"who": "hounds", "do": "move", "side": 24, "ahead": 10, "form": "column", "why": "Take the opposite wing to catch their shooters."},
+    {"who": "bait", "do": "feign", "when": {"enemy_within": 6}, "say": "Fall back! Make them chase!", "why": "A brief fake retreat pulls their centre out of formation."},
+    {"who": "lances", "do": "charge", "form": "wedge", "when": {"arrived": true}, "say": "Lances down! Ride through!", "why": "Slam into the stretched enemy side."},
+    {"who": "hounds", "do": "charge", "target": "archer", "when": {"arrived": true}, "why": "Clear the bows once in rear."},
+    {"who": "anchor", "do": "charge", "when": {"enemy_wavering": true}, "say": "Now sweep the field!", "why": "Commit the spears when their courage breaks."}
+  ]
+}

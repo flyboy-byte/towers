@@ -1,0 +1,31 @@
+{
+  "commander": "Bailiff Corwin",
+  "says": "Circle the wagons, brace the planks, and let them pay toll at the gate.",
+  "expects": "Crossbows and the engine bleed them dry while the gate holds.",
+  "works": [
+    {"type": "wagons", "x": -6, "z": 6.5, "length": 6, "turn": 16},
+    {"type": "wagons", "x": 6, "z": 6.5, "length": 6, "turn": -16},
+    {"type": "mantlet", "x": -14, "z": 7.5, "length": 2, "turn": 12},
+    {"type": "mantlet", "x": 14, "z": 7.5, "length": 2, "turn": -12}
+  ],
+  "units": [
+    {"type": "shield", "group": "gate", "x": 0, "z": 7.2, "count": 6, "gap": 1.05},
+    {"type": "halberd", "group": "gate", "x": 0, "z": 8.6, "count": 5, "gap": 1.25},
+    {"type": "sergeant", "group": "gate", "x": 0, "z": 10, "count": 1, "gap": 1.5},
+    {"type": "crossbow", "group": "bolts", "x": -6.5, "z": 8.8, "count": 5, "gap": 1.2},
+    {"type": "crossbow", "group": "bolts", "x": 6.5, "z": 8.8, "count": 5, "gap": 1.2},
+    {"type": "ballista", "group": "engine", "x": 0, "z": 13.5, "count": 1, "gap": 2.0},
+    {"type": "pike", "group": "flanks", "x": -14, "z": 9.8, "count": 3, "gap": 1.1},
+    {"type": "pike", "group": "flanks", "x": 14, "z": 9.8, "count": 3, "gap": 1.1},
+    {"type": "spearman", "group": "flanks", "x": -11.5, "z": 10, "count": 3, "gap": 1.1},
+    {"type": "spearman", "group": "flanks", "x": 11.5, "z": 10, "count": 2, "gap": 1.1},
+    {"type": "drummer", "group": "gate", "x": 0, "z": 11.5, "count": 1, "gap": 1.5}
+  ],
+  "rules": [
+    {"who": "gate", "do": "hold", "form": "wall", "say": "Hold the wagon gate!", "why": "Funnel them between the carts where our shields and halberds trade evenly."},
+    {"who": "bolts", "do": "hold", "why": "Shoot from behind timber that stops most of what comes back."},
+    {"who": "engine", "do": "hold", "why": "Line the bolt straight through the gate."},
+    {"who": "flanks", "do": "hold", "form": "wall", "why": "Guard the mantlets and stop riders from rounding the wagon ends."},
+    {"who": ["gate", "flanks"], "do": "advance", "when": {"enemy_wavering": true}, "say": "Out the gate! Finish them!", "why": "Sally only once their line begins to crack."}
+  ]
+}

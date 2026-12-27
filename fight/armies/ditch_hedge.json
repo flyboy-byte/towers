@@ -1,0 +1,26 @@
+{
+  "commander": "Stewardess Maren",
+  "says": "Dig the ditch deep and lower the hedge. No horse climbs that bank.",
+  "expects": "They slow to a crawl in the trench and meet a wall of long points.",
+  "works": [
+    {"type": "ditch", "x": -7, "z": 6, "length": 12, "turn": 0},
+    {"type": "ditch", "x": 7, "z": 6, "length": 12, "turn": 0},
+    {"type": "mantlet", "x": -14, "z": 9, "length": 2, "turn": 0},
+    {"type": "mantlet", "x": 14, "z": 9, "length": 2, "turn": 0}
+  ],
+  "units": [
+    {"type": "pike", "group": "hedge", "x": 0, "z": 10.5, "count": 16, "gap": 0.95},
+    {"type": "spearman", "group": "hedge", "x": 0, "z": 12.6, "count": 12, "gap": 0.95},
+    {"type": "archer", "group": "bows", "x": -14, "z": 11.2, "count": 4, "gap": 1.4},
+    {"type": "archer", "group": "bows", "x": 14, "z": 11.2, "count": 3, "gap": 1.4},
+    {"type": "crossbow", "group": "bolts", "x": 0, "z": 15.5, "count": 4, "gap": 1.6},
+    {"type": "halberd", "group": "ward", "x": 0, "z": 17.5, "count": 4, "gap": 1.4}
+  ],
+  "rules": [
+    {"who": "hedge", "do": "hold", "form": "hedge", "say": "Down with the points! Hold the flat!", "why": "Set the deep hedge behind the ditch bank so the ground stays level under our feet."},
+    {"who": "bows", "do": "hold", "why": "Shoot from behind the standing plank shields."},
+    {"who": "bolts", "do": "hold", "why": "Pick off knights climbing out of the ditch."},
+    {"who": "ward", "do": "guard", "target": "hedge", "why": "A hedge cannot turn sideways, so halberds cover its flanks."},
+    {"who": "hedge", "do": "advance", "form": "wall", "when": {"enemy_wavering": true}, "say": "They falter! Forward!", "why": "Drop the fixed hedge and push once they start to run."}
+  ]
+}
