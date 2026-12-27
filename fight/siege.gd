@@ -10,7 +10,7 @@ const ATK := 1
 const LIMIT := 240.0      # seconds of battle
 const HOLD := 10.0        # seconds the courtyard must be held
 const RADIUS := 8.0
-const PURSE := 1.6        # the attacker's credits against the defender's
+const PURSE := 1.0        # the attacker's credits against the defender's
 # metres a second, and how many men it takes to push at that
 const ENGINES := {"mantlet": {"speed": 1.0, "full": 2, "crew": 3}, "ram": {"speed": 0.9, "full": 6, "crew": 8}, "belfry": {"speed": 0.8, "full": 6, "crew": 8}}
 

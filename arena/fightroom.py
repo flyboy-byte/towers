@@ -784,7 +784,7 @@ class FightRoom(Room):
                     "note": "Your enemy has exactly the same men. Where you put them and how you lead them is all the difference."}
         most = _most(self.purse(side), bool(self.role(side)))
         return {"mode": "credits", "credits": self.purse(side), "prices": PRICES, **self.works_offer(side), "men_max": most[0], "most_of_a_kind": most[1],
-                "note": "Buy any army you like. Your enemy cannot see what you buy (equal credits, except on a keep, where the attacker has more). Have an idea first, then buy the men for it."}
+                "note": "Buy any army you like. Your enemy cannot see what you buy (equal credits). Have an idea first, then buy the men for it."}
 
     def briefing(self, seat):
         if parse_champion_seat(seat) is not None:
