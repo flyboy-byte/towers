@@ -1004,9 +1004,9 @@ func pose(delta: float) -> void:
 	# a man far off is posed less often and in less detail
 	var far := position.distance_squared_to(eye)
 	_near = far < 900.0
-	if far > 784.0:
+	if far > 529.0:
 		_wait += delta
-		if (Engine.get_process_frames() + get_index()) % (3 if far > 2500.0 else 2) != 0:
+		if (Engine.get_process_frames() + get_index()) % (3 if far > 2025.0 else 2) != 0:
 			rig.transform = transform     # he still has to travel every frame
 			return
 		delta = _wait
