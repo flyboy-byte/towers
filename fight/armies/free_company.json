@@ -1,0 +1,23 @@
+{
+  "commander": "Captain Aldith",
+  "says": "Javelins, then spears, then swords. Tired men back, fresh men up.",
+  "advance_after": 6,
+  "orders": {},
+  "expects": "Their front breaks on the second volley and we outlast what is left.",
+  "units": [
+    {"type": "legionary", "group": "first", "x": 0, "z": 8, "count": 14, "gap": 1.2},
+    {"type": "legionary", "group": "second", "x": 0, "z": 10.5, "count": 8, "gap": 1.2},
+    {"type": "centurion", "group": "first", "x": 0, "z": 8.6, "count": 1, "gap": 2.0},
+    {"type": "standard", "group": "second", "x": 0, "z": 11.5, "count": 1, "gap": 1.2},
+    {"type": "javelin", "group": "darts", "x": 0, "z": 12.5, "count": 6, "gap": 1.8},
+    {"type": "horse", "group": "riders", "x": 17, "z": 10, "count": 4, "gap": 1.9},
+    {"type": "ballista", "group": "engine", "x": -8, "z": 17, "count": 1, "gap": 2.0}
+  ],
+  "rules": [
+    {"who": ["first", "second"], "do": "advance", "form": "checker", "why": "Blocks let tired men fall back."},
+    {"who": "darts", "do": "advance"},
+    {"who": "riders", "do": "hold"},
+    {"who": "riders", "do": "charge", "target": "archer", "when": {"time": 14}, "say": "Ride them down!"},
+    {"who": "engine", "do": "hold"}
+  ]
+}

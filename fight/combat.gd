@@ -40,7 +40,7 @@ func attack(u: Unit) -> void:
 	if last:
 		u.cooldown *= 0.7
 	u.cooldown *= 1.0 - 0.45 * tricks.rage(u)
-	if u.form == "testudo":
+	if u.form == "roof":
 		u.cooldown *= 1.3
 	if u.shoots():
 		if not tricks.clear_shot(u, e):
@@ -50,7 +50,7 @@ func attack(u: Unit) -> void:
 		return
 	# a frightened or winded man starts a blow and thinks better of it
 	var doubt := maxf(0.0, 0.55 - u.morale) * 1.4 + maxf(0.0, 0.3 - u.stamina) - u.nerve * 0.1
-	if u.form == "phalanx" and tricks.phalanx(u) and u.basis.z.normalized().dot(_flat(e.position - u.position)) < 0.4:
+	if u.form == "hedge" and tricks.hedge(u) and u.basis.z.normalized().dot(_flat(e.position - u.position)) < 0.4:
 		u.cooldown = 0.4        # his point is the wrong way
 		return
 	if not last and not u.mounted and u.kind != "berserker" and u.due("doubt", doubt):
@@ -74,9 +74,9 @@ func attack(u: Unit) -> void:
 		var chance: float = e.k.block * (0.7 + 0.3 * e.stamina) * (0.6 if u.like == "halberd" else 1.0) * tricks.shield(e)
 		if _in_wall(e):
 			chance = minf(0.9, chance + 0.35)
-		if tricks.phalanx(e):
+		if tricks.hedge(e):
 			chance = minf(0.9, chance + 0.35)      # the points keep him off
-		if e.form == "testudo" and u.like in ["halberd", "knight"]:
+		if e.form == "roof" and u.like in ["halberd", "knight"]:
 			chance *= 0.4      # a heavy blow goes through a roof held up by tired arms
 		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, e.attackers - 1))      # nobody guards three ways
 		if e.due("guard", chance):
@@ -132,7 +132,7 @@ func _land(u: Unit) -> void:
 	damage *= 1.0 + 0.4 * tricks.rage(u)
 	if u.kind == "spearman" and v.mounted:
 		damage *= 1.4
-	if v.form == "testudo" and u.like in ["halberd", "knight"]:
+	if v.form == "roof" and u.like in ["halberd", "knight"]:
 		damage *= 1.3
 	if u.kind == "halberd" and v.kind == "knight":
 		damage *= 1.5      # what it was made for
@@ -151,7 +151,7 @@ func ride_down(u: Unit, v: Unit) -> bool:
 	var away := _flat(v.position - u.position)
 	var front := v.basis.z.normalized().dot(-away) > 0.2
 	fx.sound("charge", v.position)
-	var spears := v.kind == "spearman" and (_in_wall(v) or tricks.phalanx(v))
+	var spears := v.kind == "spearman" and (_in_wall(v) or tricks.hedge(v))
 	if (v.like == "pike" or spears) and front and v.state not in ["down", "flee"] and not tricks.netted.has(v):
 		v.begin("thrust" if spears else "pike", 0.12)
 		fx.sound("hit", u.position + Vector3(0, 1.2, 0))
@@ -386,7 +386,7 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 	v.fx = fx
 	var front := v.basis.z.dot(from - v.position) > 0
 	var cover: float = v.k.block * (0.6 if by.k.has("pierce") else 1.0) * tricks.shield(v)
-	var roof := v.form == "testudo" and v.kind in Tricks.BIG and v.state not in ["flee", "down"] and _in_wall(v)
+	var roof := v.form == "roof" and v.kind in Tricks.BIG and v.state not in ["flee", "down"] and _in_wall(v)
 	if roof:
 		cover = 0.65 if by.k.has("pierce") else 0.95      # from any side
 	if v.shield_node and (front or roof) and v.due("shield", cover):

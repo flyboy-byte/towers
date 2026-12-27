@@ -1,8 +1,8 @@
 class_name Form
 # Where each man of a company stands. x is along the line, y is how far back.
 
-const NAMES := ["line", "wall", "loose", "wedge", "ring", "column", "testudo", "phalanx", "checker"]
-const TIGHT := ["wall", "ring", "testudo", "phalanx"]     # men who let the enemy come to them
+const NAMES := ["line", "wall", "loose", "wedge", "ring", "column", "roof", "hedge", "checker"]
+const TIGHT := ["wall", "ring", "roof", "hedge"]     # men who let the enemy come to them
 # who belongs in front
 const FRONT := {"shield": 0, "knight": 1, "lancer": 1, "axe": 2, "halberd": 2, "sword": 2, "horse": 2, "levy": 3, "pike": 4, "standard": 5, "javelin": 6, "crossbow": 7, "archer": 8,
 	"legionary": 0, "centurion": 1, "spearman": 1, "berserker": 1, "netman": 3, "drummer": 5, "firepot": 7, "ballista": 9}
@@ -13,13 +13,13 @@ static func slots(n: int, form: String, mounted: bool) -> Array[Vector2]:
 	match form:
 		"wall": gap = 1.0
 		"loose": gap = 2.5
-		"testudo": gap = 0.9
-		"phalanx": gap = 0.95
+		"roof": gap = 0.9
+		"hedge": gap = 0.95
 	if mounted:
 		gap = maxf(gap * 1.6, 1.9)
-	if form == "testudo" or form == "phalanx":
-		# a square roof, or a deep block of points
-		var wide := maxi(3, ceili(sqrt(n))) if form == "testudo" else maxi(4, ceili(n / 4.0))
+	if form == "roof" or form == "hedge":
+		# a square under one roof of shields, or a deep block of points
+		var wide := maxi(3, ceili(sqrt(n))) if form == "roof" else maxi(4, ceili(n / 4.0))
 		for i in n:
 			var row := i / wide
 			var here := mini(wide, n - row * wide)

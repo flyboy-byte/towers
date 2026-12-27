@@ -12,7 +12,7 @@ Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** s
 
 `--map=ridge --size=medium` picks the ground: meadow, ridge, ford, wood or village; small, medium or large. Deep water and walls must be walked round, woods hide men who stand still and stop arrows, and high ground helps.
 
-To see different strategies meet, try any two of `legion`, `warband`, `gladiators`, `mongol`, `ring`, `wedge`, `horde`, `arrows`, `hidden_flank`, `wall`, `hammer`.
+To see different strategies meet, try any two of `free_company`, `warband`, `marsh_raiders`, `mongol`, `ring`, `wedge`, `horde`, `arrows`, `hidden_flank`, `wall`, `hammer`.
 
 ## Two kinds of contest
 
@@ -78,8 +78,8 @@ The samples cost up to 1000 credits (`big_*.json` more). In the war room an army
 | halberd | heavy blows that floor men and beat shields |
 | horse | fast, a charge floors men; dies on a braced pike line |
 | knight | armoured, very hard to kill, his fall shakes everyone near |
-| legionary | two heavy spears before contact; one caught in a shield drags it down |
-| centurion | men near him tire slower; swaps spent front men for fresh ones |
+| legionary | heavy spearman: throws two spears before contact; one caught in a shield drags it down |
+| centurion | sergeant: men near him tire slower; swaps spent front men for fresh ones |
 | spearman | strikes over the man in front; stops horses when in formation |
 | netman | one net, then a trident |
 | drummer | friends in earshot keep pace, recover breath and get orders sooner |
@@ -87,7 +87,7 @@ The samples cost up to 1000 credits (`big_*.json` more). In the war room an army
 | firepot | burning ground for a few seconds; friends burn too |
 | ballista | slow, long range, goes through a file of men; helpless if reached |
 
-Formations for them: `testudo` (a roof of big shields against arrows; slow, weak to heavy blows and fire), `phalanx` (deep points, strong in front, weak at the sides and on rough ground), `checker` (blocks with gaps; tired men fall back through). The order `relieve` with a `target` group of your own swaps a tired group for a fresh one.
+Formations for them: `roof` (big shields overhead against arrows; slow, weak to heavy blows and fire), `hedge` (deep points, strong in front, weak at the sides and on rough ground), `checker` (blocks with gaps; tired men fall back through). The order `relieve` with a `target` group of your own swaps a tired group for a fresh one.
 
 Things that decide battles: shields and pikes shoulder to shoulder cover each other, and lose that when the line opens. Nobody can guard three ways. Horse needs a run-up and is weak standing still. Halberds open knights. Fear spreads from men who run.
 

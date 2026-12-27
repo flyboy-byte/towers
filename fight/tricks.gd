@@ -3,7 +3,7 @@ extends Node3D
 # What the particular soldiers can do: nets, drums, officers, fire, and changing tired men for fresh ones. Everything that matters happens
 # in the battle's own ticks; only the flames flicker by the wall clock.
 
-const BIG := ["shield", "legionary", "spearman"]     # carries a shield that can roof a testudo
+const BIG := ["shield", "legionary", "spearman"]     # carries a shield that can hold up a roof
 const POINTS := ["pike", "spearman"]
 const FIRE_R := 1.8
 
@@ -20,16 +20,16 @@ var spent := {}             # berserker -> worn out until
 var fires: Array = []       # [at, out at, thrower, flames]
 
 # ---------------------------------------------------------------- what others ask
-# broken ground spoils a phalanx
+# broken ground spoils a hedge of points
 static func rough_at(at: Vector3) -> bool:
 	if World.wood(at.x, at.z) > 0.3 or World.water(at.x, at.z) > 0.05:
 		return true
 	return absf(World.ground(at.x + 1.5, at.z) - World.ground(at.x - 1.5, at.z)) > 0.6 \
 		or absf(World.ground(at.x, at.z + 1.5) - World.ground(at.x, at.z - 1.5)) > 0.6
 
-# a spearman or pikeman in a phalanx that still has its ground
-func phalanx(u: Unit) -> bool:
-	return u.form == "phalanx" and u.kind in POINTS and u.state not in ["flee", "down", "waver"] and not rough_at(u.position)
+# a spearman or pikeman in a hedge that still has its ground
+func hedge(u: Unit) -> bool:
+	return u.form == "hedge" and u.kind in POINTS and u.state not in ["flee", "down", "waver"] and not rough_at(u.position)
 
 func rage(u: Unit) -> float:
 	return clampf(1.0 - u.hp / u.k.hp, 0.0, 1.0) if u.kind == "berserker" else 0.0
@@ -93,7 +93,7 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 			if u.move == "throw":
 				u.state = "shoot"
 				return true
-			if u.shots > 0 and u.move == "" and u.cooldown <= 0.0 and d > 3.2 and d < 12.0 and u.order != "fall_back" and u.form != "testudo" and _clear(u, e, 6.0):
+			if u.shots > 0 and u.move == "" and u.cooldown <= 0.0 and d > 3.2 and d < 12.0 and u.order != "fall_back" and u.form != "roof" and _clear(u, e, 6.0):
 				return _hurl(u, 1.0)
 		"netman":
 			if u.move == "throw":
@@ -182,12 +182,12 @@ func steer(u: Unit, go: Vector3) -> Vector3:
 		u.cooldown = maxf(u.cooldown, 0.3)
 		u.run_up = 0.0
 		return Vector3.ZERO
-	if u.form == "testudo" and u.state != "flee":
+	if u.form == "roof" and u.state != "flee":
 		go = go.limit_length(u.k.speed * 0.55)
-	elif u.form == "phalanx" and u.state != "flee":
+	elif u.form == "hedge" and u.state != "flee":
 		go = go.limit_length(u.k.speed * 0.75)
 		# the points all face one way: he cannot turn to a man at his side
-		if u.kind in POINTS and u.state in ["duel", "strike", "wait", "hold"] and phalanx(u):
+		if u.kind in POINTS and u.state in ["duel", "strike", "wait", "hold"] and hedge(u):
 			var ahead := 0.0 if u.team == 0 else PI
 			u.rotation.y = ahead + clampf(wrapf(u.rotation.y - ahead, -PI, PI), -0.6, 0.6)
 	if beat.has(u) and not u.mounted and u.state in ["march", "form"]:
@@ -300,7 +300,7 @@ func _scorch() -> void:
 		for f: Array in fires:
 			if Vector2(v.position.x - f[0].x, v.position.z - f[0].z).length() < FIRE_R:
 				var hurt := 5.0
-				if v.form == "testudo":
+				if v.form == "roof":
 					hurt *= 1.7       # no getting out from under each other
 				v.morale -= (0.09 if v.mounted else 0.045) * (1.2 - v.nerve)
 				v.form = ""           # the ranks come apart
@@ -354,7 +354,7 @@ func swap(tired: Unit, fresh: Unit) -> void:
 	tired.depth = fresh.depth
 	fresh.depth = d
 
-# a centurion, or a chequer of blocks, sends tired men back and fresh ones forward
+# a sergeant, or a chequer of blocks, sends tired men back and fresh ones forward
 func _reliefs() -> void:
 	for c: Dictionary in game.companies.values():
 		var officer := false

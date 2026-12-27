@@ -20,8 +20,8 @@ SAME = {
     "the raiders": {"horse": 12, "javelin": 12, "axe": 10, "archer": 6, "standard": 1},
     "the knights and their farmhands": {"knight": 5, "levy": 32, "crossbow": 8, "pike": 10, "standard": 1},
     "the hedge and the bows": {"pike": 18, "archer": 18, "shield": 8, "lancer": 4, "standard": 1},
-    "two legions": {"legionary": 26, "centurion": 2, "spearman": 8, "drummer": 1, "ballista": 1},
-    "the arena school": {"netman": 10, "spearman": 16, "berserker": 8, "firepot": 4},
+    "two heavy companies": {"legionary": 26, "centurion": 2, "javelin": 8, "horse": 4, "ballista": 1, "standard": 1},
+    "the fen raiders": {"netman": 10, "spearman": 16, "berserker": 8, "firepot": 4},
 }
 MOST = {"standard": 2, "centurion": 4, "drummer": 2, "firepot": 8, "ballista": 3}      # a side, when buying
 KINDS = {
@@ -38,8 +38,8 @@ KINDS = {
     "horse": "a gallop carries him right through loose men; stopped by closed walls, other horses and pikes",
     "lancer": "the heaviest charge there is; poor once stopped",
     "knight": "very hard to kill, tires in his armour, his death shakes everyone near",
-    "legionary": "big shield and short sword; throws two heavy spears just before contact, and one caught in an enemy shield drags it down",
-    "centurion": "men near him tire slower, and in his company a spent front man changes places with a fresh one behind",
+    "legionary": "heavy spearman: big shield and short sword; throws two heavy spears just before contact, and one caught in an enemy shield drags it down",
+    "centurion": "sergeant: men near him tire slower, and in his company a spent front man changes places with a fresh one behind",
     "spearman": "shield and spear; strikes over the shoulder of the man in front; shoulder to shoulder he stops horses",
     "netman": "throws one net that tangles a man or horse for a few seconds, then fights with a trident",
     "drummer": "keeps behind his company; friends in earshot march faster, get breath back and hear orders sooner; hardly fights",
@@ -54,9 +54,9 @@ FORMS = {
     "wedge": "a point that drives in; mounted, it rides through more men",
     "ring": "faces every way, shooters inside; for when you are surrounded or caught by horses",
     "column": "three wide; quick through a gap",
-    "testudo": "shields (shield, legionary, spearman) make a roof that stops nearly all arrows; slow; weak to heavy blows and fire",
-    "phalanx": "pikes and spearmen deep; very strong in front; cannot turn to the sides, and falls apart on rough ground",
-    "checker": "Roman blocks with gaps, so tired blocks fall back and fresh ones come through",
+    "roof": "big shields (shield, legionary, spearman) held overhead stop nearly all arrows; slow; weak to heavy blows and fire",
+    "hedge": "pikes and spearmen deep; very strong in front; cannot turn to the sides, and falls apart on rough ground",
+    "checker": "blocks with gaps like a chequerboard, so tired blocks fall back and fresh ones come through",
 }
 ORDERS = {
     "advance": "go forward in formation and fight",
