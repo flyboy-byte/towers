@@ -15,7 +15,6 @@ var sent_count := 0         # orders are numbered; the newest one a man has hear
 var runners: Array = []     # [arrives, team, order]
 var _said := [["", 0.0], ["", 0.0]]      # do not shout the same thing twice at once
 var heard := [[], []]       # recent news each side's general has had
-var wing := {}              # man -> "left", "centre" or "right", as his own general sees it
 
 static func ahead(team: int, z: float) -> float:
 	return z if team == 0 else -z
@@ -50,7 +49,7 @@ static func _list(who: Variant) -> Array:
 func listens(u: Unit, who: Array) -> bool:
 	for w in who:
 		# a wing is a place in the line; no group's name can stand in for it
-		if w == "all" or (wing.get(u, "") == w if w in WINGS else (u.group == w or u.kind == w)):
+		if w == "all" or (u.wing == w if w in WINGS else (u.group == w or u.kind == w)):
 			return true
 	return false
 
@@ -153,7 +152,7 @@ func _arrive(team: int, o: Dictionary) -> void:
 				far = maxf(far, u.position.distance_to(u.goal) / u.k.speed)
 			for u in men:
 				u.form_until = 0.0 if o.do == "move" else game.clock + minf(9.0, far * 1.25 + 0.4)
-				game.lane[u] = u.goal.x
+				u.lane = u.goal.x
 		elif o.do == "move":
 			for u in men:
 				u.goal = game.on_field(u.position + to - middle)
@@ -251,10 +250,7 @@ func report(team: int) -> Dictionary:
 # what a general can know of: not far off, and closer still among trees
 func _seen(team: int, foe: Unit) -> bool:
 	var far := 12.0 if foe.hidden else 50.0
-	for u: Unit in game.men:
-		if u.team == team and u.alive() and u.position.distance_squared_to(foe.position) < far * far:
-			return true
-	return false
+	return game.grid.any_within(team, foe.position, far)
 
 func _company(team: int, c: Dictionary) -> Dictionary:
 	var up := 0
@@ -269,7 +265,7 @@ func _company(team: int, c: Dictionary) -> Dictionary:
 	var form := ""
 	for u: Unit in c.men:
 		kinds[u.kind] = kinds.get(u.kind, 0) + (1 if u.alive() else 0)
-		wings[wing.get(u, "centre")] = wings.get(wing.get(u, "centre"), 0) + 1
+		wings[u.wing] = wings.get(u.wing, 0) + 1
 		if not u.alive():
 			continue
 		if u.state == "flee" and not u.feigning():

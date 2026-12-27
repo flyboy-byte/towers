@@ -11,7 +11,7 @@ signal banner_down(bearer: Unit)
 
 var men: Array[Unit]
 var fx: Fx
-var seen := {}              # where each man stood last tick, to lead a shot
+var grid: Grid
 var quiet := 0.0            # seconds since anyone was hurt
 var tally := {}             # "team kind" -> [damage dealt, kills], for --quick
 var arrows: Array = []      # [node, from, to, t, duration, damage, victim, shooter]
@@ -72,8 +72,9 @@ func _in_wall(v: Unit) -> bool:
 	if v.kind not in ["shield", "pike"]:
 		return false
 	var beside := 0
-	for o in men:
-		if o != v and o.team == v.team and (o.kind == "shield" or v.form in ["wall", "ring"] and o.form == v.form and o.kind == "pike") and o.alive() and o.state not in ["flee", "down", "waver"] and o.position.distance_squared_to(v.position) < 2.9:
+	for i in grid.near(v.position, 1.71, v.team):
+		var o := men[i]
+		if o != v and (o.kind == "shield" or v.form in ["wall", "ring"] and o.form == v.form and o.kind == "pike") and o.alive() and o.state not in ["flee", "down", "waver"] and o.position.distance_squared_to(v.position) < 2.9:
 			beside += 1
 	return beside >= 2 or (v.kind == "pike" and beside >= 1)
 
@@ -203,7 +204,8 @@ func _kill(v: Unit, away: Vector3, at: Vector3, how: String, over: float, heavy:
 		disarm(v, away)
 	if v.kind == "standard":
 		banner_down.emit(v)
-	for o in men:
+	for i in grid.near(v.position, 14.0 if v.kind == "standard" else 5.0):
+		var o := men[i]
 		if o.alive() and o.position.distance_to(v.position) < (14.0 if v.kind == "standard" else 5.0):
 			o.morale += (-0.1 if v.kind not in ["knight", "standard"] else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
 
@@ -258,7 +260,7 @@ func fly(delta: float) -> void:
 			var mark: Unit = a[6]
 			var gap := shooter.position.distance_to(mark.position)
 			a[4] = maxf(0.35, gap / 26.0)
-			var going: Vector3 = (mark.position - seen.get(mark, mark.position)) / maxf(delta, 0.001)
+			var going: Vector3 = (mark.position - mark.was_at) / maxf(delta, 0.001)
 			var stray := gap * 0.022 + going.length() * 0.12
 			a[2] = mark.position + going.limit_length(6.0) * a[4] + Vector3(shooter.vary(-stray, stray), 1.6 if mark.mounted else 1.0, shooter.vary(-stray, stray))
 			node.position = a[1]
@@ -269,7 +271,7 @@ func fly(delta: float) -> void:
 			_arrive(node, _under(a[6], a[2], a[7]), a[1], a[2], a[5], a[7])
 			arrows.remove_at(i)
 	for u in men:
-		seen[u] = u.position
+		u.was_at = u.position
 
 # draw them where they are between two ticks
 func draw(late: float) -> void:
@@ -291,7 +293,10 @@ func _place(a: Array, t: float) -> void:
 func _under(mark: Unit, at: Vector3, from: Unit) -> Unit:
 	var best: Unit = null
 	var least := 1e9
-	for o in men:
+	var there := grid.near(at, 1.05)
+	there.sort()      # the roll decides between two equally near, and who tries to miss a friend
+	for i in there:
+		var o := men[i]
 		if o == from or not o.alive():
 			continue
 		var d := Vector2(o.position.x - at.x, o.position.z - at.z).length() - (0.45 if o.mounted else 0.0) - (0.1 if o == mark else 0.0)
