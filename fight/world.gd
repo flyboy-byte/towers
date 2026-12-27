@@ -1,90 +1,530 @@
 class_name World
 extends Node3D
-# The country: golden afternoon sky, layered terrain, dirt road, winding stream
-# with timber-and-stone bridge, farmstead, ruin watchtower, hedges, walls,
-# wildflowers, batched woods, and aerial-perspective mountains.
+# Battlefields of varying map types and sizes with fast precomputed rule grids
+# for simulation and AI generals. Preserves golden-afternoon low-poly style,
+# MultiMesh batching, 2 shadow splits, and adaptive FSR safety valve.
 
-const HALF := 30.0          # half width of the fighting ground
+const HALF := 30.0          # kept until fight.gd switches to World.half
 const STREAM_Y := -0.45
+const RIVER_Y := -0.35
 const STREAM_HALF_W := 3.6
-const FARM_POS := Vector2(-39.0, 10.0)
-const BARN_POS := Vector2(18.5, 51.0)
-const RUIN_POS := Vector2(37.5, 31.5)
+const FORD_RIVER_HW := 4.2
+const BRIDGE_HALF_W := 3.2
+const BRIDGE_HALF_LEN := 6.5
+
+const VALID_MAPS := ["meadow", "ridge", "ford", "wood", "village"]
+const VALID_SIZES := {
+	"small": Vector2(30.0, 30.0),
+	"medium": Vector2(55.0, 45.0),
+	"large": Vector2(90.0, 65.0),
+}
+
+static var half := 30.0     # x half-extent of fighting ground
+static var edge := 30.0     # z half-extent of fighting ground
+static var map := "meadow"
+static var size_name := "small"
 
 static var hills: FastNoiseLite
 static var copse: FastNoiseLite
 
-static func _ensure_noise() -> void:
-	if hills == null:
-		hills = FastNoiseLite.new()
-		hills.seed = 42
-		hills.frequency = 0.017
-		hills.fractal_octaves = 3
-	if copse == null:
-		copse = FastNoiseLite.new()
-		copse.seed = 137
-		copse.frequency = 0.036
+# Precomputed rule-grid state
+static var _grid_ready := false
+static var _explicit_choice := false
+static var _noise_seed := 42
+static var _copse_seed := 137
+
+# Height grid (covers full terrain span, bilinear interpolation)
+static var _h_span := 142.0
+static var _h_step := 2.0
+static var _h_nx := 0
+static var _h_grid := PackedFloat32Array()
+
+# Rule grids (1.0 m resolution inside fighting ground + margin)
+static var _r_half := 46.0
+static var _r_edge := 46.0
+static var _r_step := 1.0
+static var _r_nx := 0
+static var _r_nz := 0
+static var _wood_grid := PackedFloat32Array()
+static var _water_grid := PackedFloat32Array()
+static var _solid_grid := PackedByteArray()
+
+static var _features: Array = []
+
+# Per-layout cached parameters
+static var _stream_base_z := 42.0
+static var _farm_pos := Vector2(-39.0, 10.0)
+static var _barn_pos := Vector2(18.5, 51.0)
+static var _ruin_pos := Vector2(37.5, 31.5)
+static var _ford_x := 16.8
+static var _ford_hw := 4.2
+static var _ridge_h := 4.4
+static var _ridge_hd := 8.5
+static var _wood_base_x := -6.6
+static var _houses: Array = []   # [{name, x, z, w, d, yaw, variant}]
+static var _walls: Array = []    # [{name, x, z, w, d}]
+
+# ---------------------------------------------------------------- public API
+static func choose(name: String, size: String) -> void:
+	var m := name.to_lower().strip_edges()
+	var s := size.to_lower().strip_edges()
+	map = m if m in VALID_MAPS else "meadow"
+	size_name = s if VALID_SIZES.has(s) else "small"
+	var ext: Vector2 = VALID_SIZES[size_name]
+	half = ext.x
+	edge = ext.y
+	_explicit_choice = true
+	_noise_seed = 42
+	_copse_seed = 137
+	_apply_noise_seeds()
+	_configure_layout()
+	_bake_grid()
 
 static func road_x(z: float) -> float:
-	return -7.0 + sin(z * 0.055) * 9.0
+	if map == "meadow":
+		return -7.0 + sin(z * 0.055) * 9.0
+	return 0.0
 
-# winding stream safely outside the fighting ground (always z >= 34.3)
+# winding stream safely outside the fighting ground on meadow; straight z=0 on ford
 static func stream_z(x: float) -> float:
-	return 42.0 + sin(x * 0.042 + 0.45) * 4.2 + clampf(x * 0.055, -3.5, 4.5)
+	if map == "ford":
+		var out := maxf(0.0, absf(x) - (half + 4.0))
+		return sin(out * 0.05) * minf(out * 0.08, 2.8)
+	return _stream_base_z + sin(x * 0.042 + 0.45) * 4.2 + clampf(x * 0.055, -3.5, 4.5)
 
 static func _bridge_center() -> Vector2:
+	if map == "ford":
+		return Vector2.ZERO
 	var x := -1.0
 	for _i in 4:
 		x = road_x(stream_z(x))
 	return Vector2(x, stream_z(x))
 
+# O(1) bilinear terrain height lookup
+static func ground(x: float, z: float) -> float:
+	_ensure_grid()
+	var fx := clampf((x + _h_span) / _h_step, 0.0, float(_h_nx - 2) + 0.9999)
+	var fz := clampf((z + _h_span) / _h_step, 0.0, float(_h_nx - 2) + 0.9999)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - float(ix)
+	var tz := fz - float(iz)
+	var base := ix * _h_nx + iz
+	var h00 := _h_grid[base]
+	var h01 := _h_grid[base + 1]
+	var h10 := _h_grid[base + _h_nx]
+	var h11 := _h_grid[base + _h_nx + 1]
+	return lerpf(lerpf(h00, h01, tz), lerpf(h10, h11, tz), tx)
+
+# O(1) forest density lookup (0.0 open .. 1.0 deep wood)
+static func wood(x: float, z: float) -> float:
+	_ensure_grid()
+	var ix := int(floor((x + _r_half) / _r_step + 0.5))
+	var iz := int(floor((z + _r_edge) / _r_step + 0.5))
+	if ix < 0 or ix >= _r_nx or iz < 0 or iz >= _r_nz:
+		return 0.0
+	return _wood_grid[ix * _r_nz + iz]
+
+# O(1) water depth lookup (0.0 dry, 0.3 ford, 1.0 deep)
+static func water(x: float, z: float) -> float:
+	_ensure_grid()
+	var ix := int(floor((x + _r_half) / _r_step + 0.5))
+	var iz := int(floor((z + _r_edge) / _r_step + 0.5))
+	if ix < 0 or ix >= _r_nx or iz < 0 or iz >= _r_nz:
+		return 0.0
+	return _water_grid[ix * _r_nz + iz]
+
+# O(1) solid obstacle lookup (houses, stone walls)
+static func solid(x: float, z: float) -> bool:
+	_ensure_grid()
+	var ix := int(floor((x + _r_half) / _r_step + 0.5))
+	var iz := int(floor((z + _r_edge) / _r_step + 0.5))
+	if ix < 0 or ix >= _r_nx or iz < 0 or iz >= _r_nz:
+		return false
+	return _solid_grid[ix * _r_nz + iz] != 0
+
+static func features() -> Array:
+	_ensure_grid()
+	var out: Array = []
+	for f: Dictionary in _features:
+		out.append(f.duplicate())
+	return out
+
+# ---------------------------------------------------------------- grid & layout
+static func _ensure_noise() -> void:
+	if hills == null:
+		hills = FastNoiseLite.new()
+		hills.seed = _noise_seed
+		hills.frequency = 0.017
+		hills.fractal_octaves = 3
+	if copse == null:
+		copse = FastNoiseLite.new()
+		copse.seed = _copse_seed
+		copse.frequency = 0.036
+
+static func _apply_noise_seeds() -> void:
+	_ensure_noise()
+	hills.seed = _noise_seed
+	copse.seed = _copse_seed
+
+static func _ensure_grid() -> void:
+	if not _grid_ready:
+		_ensure_noise()
+		_configure_layout()
+		_bake_grid()
+
 static func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 	var t := clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
 
-# gentle under the armies, bigger further out; carved trough for the stream
-static func ground(x: float, z: float) -> float:
-	_ensure_noise()
-	var dist := Vector2(x * 0.82, z).length()
-	var far := clampf((dist - 25.0) / 52.0, 0.0, 1.0)
-	var h := hills.get_noise_2d(x, z) * (1.8 + far * 9.5)
-	# subtle broad knolls under the farmstead and ruin silhouettes
-	var farm_d := Vector2(x - FARM_POS.x, z - FARM_POS.y).length()
-	h += (1.0 - _smoothstep(5.0, 17.0, farm_d)) * 1.35
-	var ruin_d := Vector2(x - RUIN_POS.x, z - RUIN_POS.y).length()
-	h += (1.0 - _smoothstep(4.5, 16.0, ruin_d)) * 2.1
-	# keep the fighting arena completely untouched by stream valley carving
-	if z > 29.0:
-		var sd := absf(z - stream_z(x))
-		var arena_fade := _smoothstep(29.0, 34.0, z)
-		if sd < 12.5:
-			var valley := (1.0 - _smoothstep(STREAM_HALF_W + 1.0, 12.5, sd)) * arena_fade
-			h = lerpf(h, STREAM_Y + 0.55, valley * 0.88)
-			if sd < STREAM_HALF_W + 1.8:
-				var bed := 1.0 - _smoothstep(STREAM_HALF_W * 0.45, STREAM_HALF_W + 1.8, sd)
-				h = lerpf(h, STREAM_Y - 0.85, bed)
+static func _wood_edge_x(z: float) -> float:
+	var az := absf(z)
+	return _wood_base_x + sin(az * 0.12) * 2.1 + sin(az * 0.27) * 0.85
+
+static func _configure_layout() -> void:
+	_houses.clear()
+	_walls.clear()
+	_features.clear()
+
+	# Meadow landmark positions scale with arena extents (exact original values on small)
+	_stream_base_z = 42.0 if size_name == "small" else (edge + 12.0)
+	_farm_pos = Vector2(-half - 9.0, 10.0)
+	_barn_pos = Vector2(18.5, _stream_base_z + 9.0)
+	_ruin_pos = Vector2(half + 7.5, edge + 1.5)
+
+	# Ridge parameters
+	if size_name == "small":
+		_ridge_h = 4.4
+		_ridge_hd = 8.5
+	elif size_name == "medium":
+		_ridge_h = 5.6
+		_ridge_hd = 11.5
+	else:
+		_ridge_h = 6.8
+		_ridge_hd = 15.5
+
+	# Ford parameters
+	_ford_x = half * 0.56
+	if size_name == "small":
+		_ford_hw = 4.2
+	elif size_name == "medium":
+		_ford_hw = 6.0
+	else:
+		_ford_hw = 7.5
+
+	# Wood flank edge
+	_wood_base_x = -maxf(6.6, half * 0.22)
+
+	# Village cottages & garden walls (strictly symmetric around z = 0)
+	if map == "village":
+		_build_village_layout()
+
+	# Features list for AI generals
+	match map:
+		"meadow":
+			var bc := _bridge_center()
+			_features = [
+				{"name": "road", "kind": "road", "x": -7.0, "z": 0.0, "w": 4.8, "d": edge * 2.0},
+				{"name": "stream", "kind": "river", "x": 0.0, "z": _stream_base_z, "w": half * 2.0, "d": STREAM_HALF_W * 2.0},
+				{"name": "bridge", "kind": "bridge", "x": bc.x, "z": bc.y, "w": 4.4, "d": 13.2},
+				{"name": "farmstead", "kind": "house", "x": _farm_pos.x, "z": _farm_pos.y, "w": 11.0, "d": 12.0},
+				{"name": "ruin", "kind": "ruin", "x": _ruin_pos.x, "z": _ruin_pos.y, "w": 9.0, "d": 9.0},
+			]
+		"ridge":
+			_features = [
+				{"name": "ridge", "kind": "hill", "x": 0.0, "z": 0.0, "w": half * 1.65, "d": _ridge_hd * 1.8},
+				{"name": "road", "kind": "road", "x": 0.0, "z": 0.0, "w": 4.8, "d": edge * 2.0},
+				{"name": "west_flank", "kind": "flank", "x": -half * 0.88, "z": 0.0, "w": half * 0.24, "d": edge * 0.9},
+				{"name": "east_flank", "kind": "flank", "x": half * 0.88, "z": 0.0, "w": half * 0.24, "d": edge * 0.9},
+			]
+		"ford":
+			_features = [
+				{"name": "river", "kind": "river", "x": 0.0, "z": 0.0, "w": half * 2.0, "d": FORD_RIVER_HW * 2.0},
+				{"name": "bridge", "kind": "bridge", "x": 0.0, "z": 0.0, "w": BRIDGE_HALF_W * 2.0, "d": BRIDGE_HALF_LEN * 2.0},
+				{"name": "west_ford", "kind": "ford", "x": -_ford_x, "z": 0.0, "w": _ford_hw * 2.0, "d": FORD_RIVER_HW * 2.0},
+				{"name": "east_ford", "kind": "ford", "x": _ford_x, "z": 0.0, "w": _ford_hw * 2.0, "d": FORD_RIVER_HW * 2.0},
+				{"name": "road", "kind": "road", "x": 0.0, "z": 0.0, "w": 4.8, "d": edge * 2.0},
+			]
+		"wood":
+			var wood_w := half + _wood_base_x
+			var clear_w := half - _wood_base_x
+			_features = [
+				{"name": "west_wood", "kind": "wood", "x": -half + wood_w * 0.5, "z": 0.0, "w": wood_w, "d": edge * 2.0},
+				{"name": "clearing", "kind": "clearing", "x": _wood_base_x + clear_w * 0.5, "z": 0.0, "w": clear_w, "d": edge * 2.0},
+				{"name": "road", "kind": "road", "x": 0.0, "z": 0.0, "w": 4.8, "d": edge * 2.0},
+			]
+		"village":
+			_features = [
+				{"name": "main_street", "kind": "road", "x": 0.0, "z": 0.0, "w": 9.0, "d": edge * 2.0},
+				{"name": "cross_lane", "kind": "road", "x": 0.0, "z": 0.0, "w": half * 2.0, "d": 8.4},
+			]
+			for h: Dictionary in _houses:
+				_features.append({"name": h.name, "kind": "house", "x": h.x, "z": h.z, "w": h.w, "d": h.d})
+			for w: Dictionary in _walls:
+				_features.append({"name": w.name, "kind": "wall", "x": w.x, "z": w.z, "w": w.w, "d": w.d})
+
+static func _add_house_pair(idx_ref: Array, tag: String, x: float, z: float, w: float, d: float, variant: int) -> void:
+	for sz in [-1.0, 1.0]:
+		var side := "n" if sz < 0.0 else "s"
+		idx_ref[0] += 1
+		_houses.append({
+			"name": "house_%s_%s_%d" % [tag, side, idx_ref[0]],
+			"x": x,
+			"z": z * sz,
+			"w": w,
+			"d": d,
+			"yaw": (0.0 if sz < 0.0 else PI) + (PI * 0.5 if variant % 2 == 1 else 0.0),
+			"variant": variant,
+		})
+
+static func _add_wall_pair(idx_ref: Array, x: float, z: float, w: float, d: float) -> void:
+	for sz in [-1.0, 1.0]:
+		idx_ref[0] += 1
+		_walls.append({
+			"name": "wall_%d" % idx_ref[0],
+			"x": x,
+			"z": z * sz,
+			"w": w,
+			"d": d,
+		})
+
+static func _build_village_layout() -> void:
+	var idx := [0]
+	var widx := [0]
+	if size_name == "small":
+		# Keeps default wall.json / hammer.json army spawn areas completely unobstructed
+		# while framing both wide N-S street and E-W cross lane symmetrically.
+		_add_house_pair(idx, "wf", -19.5, 5.5, 5.0, 4.0, 0)
+		_add_house_pair(idx, "ef", 19.5, 5.5, 5.0, 4.0, 0)
+		_add_house_pair(idx, "wb", -13.0, 19.5, 5.4, 5.6, 0)
+		_add_house_pair(idx, "eb", 13.0, 19.5, 5.4, 5.6, 0)
+		# Low garden walls beside outer cottage yards (well clear of lanes & spawns)
+		_add_wall_pair(widx, -24.2, 5.8, 0.7, 4.6)
+		_add_wall_pair(widx, 24.2, 5.8, 0.7, 4.6)
+		_add_wall_pair(widx, -19.5, 20.0, 5.6, 0.7)
+		_add_wall_pair(widx, 19.5, 20.0, 5.6, 0.7)
+	elif size_name == "medium":
+		# Classic crossroads hamlet centered on z=0 with wide 10m+ N-S street & E-W cross lane.
+		_add_house_pair(idx, "wi", -8.8, 8.2, 5.6, 6.4, 0)
+		_add_house_pair(idx, "ei", 8.8, 8.2, 5.6, 6.4, 0)
+		_add_house_pair(idx, "wo", -24.5, 8.4, 6.2, 6.4, 1)
+		_add_house_pair(idx, "eo", 24.5, 8.4, 6.2, 6.4, 1)
+		# Low dry-stone yard walls with generous flanking openings (>= 7m)
+		_add_wall_pair(widx, -14.2, 4.9, 4.4, 0.7)
+		_add_wall_pair(widx, 14.2, 4.9, 4.4, 0.7)
+		_add_wall_pair(widx, -30.2, 5.0, 4.4, 0.7)
+		_add_wall_pair(widx, 30.2, 5.0, 4.4, 0.7)
+		_add_wall_pair(widx, -16.8, 12.2, 0.7, 4.8)
+		_add_wall_pair(widx, 16.8, 12.2, 0.7, 4.8)
+	else:
+		# Full medieval market village with two tiers of symmetric cottages and wide lanes.
+		_add_house_pair(idx, "wi", -9.0, 8.6, 5.8, 6.8, 0)
+		_add_house_pair(idx, "ei", 9.0, 8.6, 5.8, 6.8, 0)
+		_add_house_pair(idx, "wm", -26.0, 8.8, 6.4, 6.4, 1)
+		_add_house_pair(idx, "em", 26.0, 8.8, 6.4, 6.4, 1)
+		_add_house_pair(idx, "wo", -44.0, 8.8, 6.2, 6.8, 0)
+		_add_house_pair(idx, "eo", 44.0, 8.8, 6.2, 6.8, 0)
+		_add_house_pair(idx, "wb", -17.5, 22.0, 6.0, 6.4, 1)
+		_add_house_pair(idx, "eb", 17.5, 22.0, 6.0, 6.4, 1)
+		# Garden walls along the market lane and back yards
+		_add_wall_pair(widx, -15.0, 5.0, 5.2, 0.7)
+		_add_wall_pair(widx, 15.0, 5.0, 5.2, 0.7)
+		_add_wall_pair(widx, -34.5, 5.0, 6.0, 0.7)
+		_add_wall_pair(widx, 34.5, 5.0, 6.0, 0.7)
+		_add_wall_pair(widx, -26.0, 22.2, 6.0, 0.7)
+		_add_wall_pair(widx, 26.0, 22.2, 6.0, 0.7)
+		_add_wall_pair(widx, -9.0, 18.2, 0.7, 5.0)
+		_add_wall_pair(widx, 9.0, 18.2, 0.7, 5.0)
+
+static func _raw_ground(x: float, z: float) -> float:
+	# Mirror noise in z on tactical maps so Team 0 (-z) and Team 1 (+z) have strictly fair ground.
+	var nz := z if map == "meadow" else absf(z)
+	var dist := Vector2(x * 0.82, nz).length()
+	var arena_r := maxf(half, edge)
+	var far := clampf((dist - (arena_r - 5.0)) / 52.0, 0.0, 1.0)
+	var h := hills.get_noise_2d(x, nz) * ((1.8 if map == "meadow" else 1.1) + far * 9.5)
+
+	match map:
+		"meadow":
+			var farm_d := Vector2(x - _farm_pos.x, z - _farm_pos.y).length()
+			h += (1.0 - _smoothstep(5.0, 17.0, farm_d)) * 1.35
+			var ruin_d := Vector2(x - _ruin_pos.x, z - _ruin_pos.y).length()
+			h += (1.0 - _smoothstep(4.5, 16.0, ruin_d)) * 2.1
+			var stream_fade_start := edge - 1.0
+			if z > stream_fade_start:
+				var sd := absf(z - stream_z(x))
+				var arena_fade := _smoothstep(stream_fade_start, stream_fade_start + 5.0, z)
+				if sd < 12.5:
+					var valley := (1.0 - _smoothstep(STREAM_HALF_W + 1.0, 12.5, sd)) * arena_fade
+					h = lerpf(h, STREAM_Y + 0.55, valley * 0.88)
+					if sd < STREAM_HALF_W + 1.8:
+						var bed := 1.0 - _smoothstep(STREAM_HALF_W * 0.45, STREAM_HALF_W + 1.8, sd)
+						h = lerpf(h, STREAM_Y - 0.85, bed)
+		"ridge":
+			# Broad flat-crowned tactical ridge running east-west along z = 0, gentle fair slopes both sides.
+			var z_prof := 1.0 - _smoothstep(_ridge_hd * 0.28, _ridge_hd * 1.95, absf(z))
+			var x_taper := 1.0 - _smoothstep(half * 0.64, half * 1.12, absf(x))
+			h = h * 0.55 + z_prof * x_taper * _ridge_h
+			# Subtle low saddle along the road so the central approach reads carved & worn
+			var road_dip := (1.0 - _smoothstep(1.8, 5.2, absf(x))) * z_prof * x_taper
+			h -= road_dip * 0.45
+		"ford":
+			# Flat-ish meadow approaches leading to carved river channel along z = 0
+			h = h * 0.52 + (0.65 if far > 0.0 else 0.0) * far
+			var rz := stream_z(x)
+			var sd := absf(z - rz)
+			if sd < 14.0:
+				var bank := 1.0 - _smoothstep(FORD_RIVER_HW + 1.2, 14.0, sd)
+				h = lerpf(h, RIVER_Y + 0.72, bank * 0.86)
+			if sd < FORD_RIVER_HW + 2.4:
+				var bed := 1.0 - _smoothstep(FORD_RIVER_HW * 0.45, FORD_RIVER_HW + 2.4, sd)
+				h = lerpf(h, RIVER_Y - 1.25, bed)
+			# Raise shallow gravel ramps across the two flanking fords
+			var fd := minf(absf(x + _ford_x), absf(x - _ford_x))
+			if fd < _ford_hw + 3.2 and sd < FORD_RIVER_HW + 5.2:
+				var fx_t := 1.0 - _smoothstep(_ford_hw - 0.8, _ford_hw + 3.2, fd)
+				var fz_t := 1.0 - _smoothstep(FORD_RIVER_HW + 0.6, FORD_RIVER_HW + 5.2, sd)
+				h = lerpf(h, RIVER_Y - 0.14, fx_t * fz_t * 0.94)
+			# Smooth bridge deck elevation so soldiers walk cleanly ON the central bridge planks
+			if absf(x) <= BRIDGE_HALF_W and sd <= BRIDGE_HALF_LEN:
+				var t := clampf(z / (BRIDGE_HALF_LEN - 0.5), -1.0, 1.0)
+				var arch := (1.0 - t * t) * 1.15
+				var deck_y := RIVER_Y + 0.78 + arch
+				var edge_blend := 1.0 - _smoothstep(BRIDGE_HALF_W - 0.35, BRIDGE_HALF_W + 0.1, absf(x))
+				h = lerpf(h, deck_y, edge_blend)
+		"wood":
+			# Gentle forest rise under the west woods, open flat pasture on east clearing
+			var wx := _wood_edge_x(z)
+			var in_wood := _smoothstep(wx + 4.0, wx - 16.0, x)
+			h = h * 0.62 + in_wood * 0.85
+		"village":
+			# Nearly flat drained crossroads plateau inside the hamlet so houses & walls seat cleanly
+			var flat := 1.0 - _smoothstep(maxf(half, edge) * 0.62, maxf(half, edge) + 12.0, Vector2(x, nz).length())
+			h = h * lerpf(1.0, 0.20, flat)
+	# Gently sink extreme far corners of the terrain square below the mountain foothills
+	var outer_r := Vector2(x, z).length()
+	var sink_start := maxf(half, edge) + 86.0
+	if outer_r > sink_start:
+		var st := _smoothstep(sink_start, sink_start + 55.0, outer_r)
+		h = lerpf(h, -3.5, st * 0.85)
 	return h
 
+static func _raw_water(x: float, z: float) -> float:
+	if map == "ford":
+		var rz := stream_z(x)
+		var sd := absf(z - rz)
+		if sd > FORD_RIVER_HW + 0.35:
+			return 0.0
+		# Central bridge is dry
+		if absf(x) <= BRIDGE_HALF_W:
+			return 0.0
+		# Two wide shallow gravel fords
+		if absf(x + _ford_x) <= _ford_hw or absf(x - _ford_x) <= _ford_hw:
+			return 0.3
+		return 1.0
+	if map == "meadow":
+		if z > edge - 0.5 and absf(z - stream_z(x)) < STREAM_HALF_W:
+			var bc := _bridge_center()
+			if absf(x - bc.x) < 2.6 and absf(z - bc.y) < 7.0:
+				return 0.0
+			return 1.0
+	return 0.0
+
+static func _raw_wood(x: float, z: float) -> float:
+	if map == "wood":
+		# Keep the fighting-line road edge clear; dense woods across -x flank (symmetric in z)
+		if absf(x - road_x(z)) < 2.8:
+			return 0.0
+		var wx := _wood_edge_x(z)
+		return _smoothstep(wx + 2.0, wx - 4.8, x)
+	if map == "ridge":
+		# Light decorative flank copses only near extreme left/right borders
+		if absf(x) > half * 0.88 and absf(z) < edge * 0.9:
+			return _smoothstep(half * 0.88, half * 1.02, absf(x)) * 0.65
+		return 0.0
+	return 0.0
+
+static func _raw_solid(x: float, z: float) -> bool:
+	if map == "village":
+		for h: Dictionary in _houses:
+			var hw := float(h.w) * 0.5
+			var hd := float(h.d) * 0.5
+			# Account for rotated houses (yaw ~= PI/2 swaps w and d)
+			var rot_swap := absf(sin(float(h.yaw))) > 0.7
+			var rx := hd if rot_swap else hw
+			var rz := hw if rot_swap else hd
+			if absf(x - float(h.x)) <= rx and absf(z - float(h.z)) <= rz:
+				return true
+		for w: Dictionary in _walls:
+			if absf(x - float(w.x)) <= float(w.w) * 0.5 + 0.25 and absf(z - float(w.z)) <= float(w.d) * 0.5 + 0.25:
+				return true
+	return false
+
+static func _bake_grid() -> void:
+	# Height grid covering the whole world mesh span
+	_h_span = maxf(half, edge) + 114.0
+	_h_step = 2.0 if size_name == "small" else (2.2 if size_name == "medium" else 2.5)
+	_h_nx = int(ceil(_h_span * 2.0 / _h_step)) + 1
+	_h_span = float(_h_nx - 1) * _h_step * 0.5
+	_h_grid.resize(_h_nx * _h_nx)
+	for i in _h_nx:
+		var x := -_h_span + float(i) * _h_step
+		var col := i * _h_nx
+		for j in _h_nx:
+			var z := -_h_span + float(j) * _h_step
+			_h_grid[col + j] = _raw_ground(x, z)
+
+	# Crisp 1.0 m rule grids inside arena + margin
+	_r_half = half + 16.0
+	_r_edge = edge + 16.0
+	_r_step = 1.0
+	_r_nx = int(round(_r_half * 2.0 / _r_step)) + 1
+	_r_nz = int(round(_r_edge * 2.0 / _r_step)) + 1
+	var total := _r_nx * _r_nz
+	_wood_grid.resize(total)
+	_water_grid.resize(total)
+	_solid_grid.resize(total)
+	for i in _r_nx:
+		var x := -_r_half + float(i) * _r_step
+		var col := i * _r_nz
+		for j in _r_nz:
+			var z := -_r_edge + float(j) * _r_step
+			_wood_grid[col + j] = _raw_wood(x, z)
+			_water_grid[col + j] = _raw_water(x, z)
+			_solid_grid[col + j] = 1 if _raw_solid(x, z) else 0
+
+	_grid_ready = true
+
+# ---------------------------------------------------------------- lifecycle
 func _ready() -> void:
 	_build_world()
 
 func _build_world() -> void:
-	hills = FastNoiseLite.new()
-	hills.seed = randi()
-	hills.frequency = 0.017
-	hills.fractal_octaves = 3
-	copse = FastNoiseLite.new()
-	copse.seed = randi()
-	copse.frequency = 0.036
+	if not _explicit_choice:
+		_noise_seed = randi()
+		_copse_seed = randi()
+	_apply_noise_seeds()
+	_configure_layout()
+	_bake_grid()
 
 	_setup_environment()
 	_land_and_fields()
 	_build_road_ribbon()
-	_build_stream()
-	_build_bridge()
-	_build_farmstead(FARM_POS)
-	_build_hay_outpost(BARN_POS)
-	_build_ruin(RUIN_POS)
+	if map == "village":
+		_build_cross_road()
+	if map == "meadow" or map == "ford":
+		_build_stream()
+		_build_bridge()
+	if map == "ford":
+		_build_ford_markers()
+	if map == "meadow":
+		_build_farmstead(_farm_pos)
+		_build_hay_outpost(_barn_pos)
+		_build_ruin(_ruin_pos)
+	elif map == "ridge":
+		_build_ridge_cairns()
+	elif map == "village":
+		_build_village()
 	_build_boundaries()
 	_build_foliage()
 	_build_mountains()
@@ -121,8 +561,8 @@ func _setup_environment() -> void:
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color(0.68, 0.74, 0.82)
-	env.fog_depth_begin = 42.0
-	env.fog_depth_end = 240.0
+	env.fog_depth_begin = 48.0 if size_name == "small" else (62.0 if size_name == "medium" else 78.0)
+	env.fog_depth_end = 240.0 if size_name == "small" else (275.0 if size_name == "medium" else 315.0)
 	env.fog_depth_curve = 1.35
 	env.fog_sky_affect = 0.18
 	env.fog_sun_scatter = 0.22
@@ -140,7 +580,7 @@ func _setup_environment() -> void:
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 55.0
+	sun.directional_shadow_max_distance = 55.0 if size_name == "small" else (68.0 if size_name == "medium" else 82.0)
 	sun.directional_shadow_blend_splits = false
 	add_child(sun)
 
@@ -179,22 +619,22 @@ func _make_vcol_mat(roughness := 0.96, specular := 0.15) -> StandardMaterial3D:
 	m.metallic_specular = specular
 	return m
 
+# ---------------------------------------------------------------- terrain
 func _land_and_fields() -> void:
 	var patch := FastNoiseLite.new()
-	patch.seed = randi()
+	patch.seed = _noise_seed + 17
 	patch.noise_type = FastNoiseLite.TYPE_CELLULAR
 	patch.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
 	patch.frequency = 0.032
 
 	var macro := FastNoiseLite.new()
-	macro.seed = randi()
+	macro.seed = _noise_seed + 31
 	macro.frequency = 0.015
 
 	var grain := FastNoiseLite.new()
-	grain.seed = randi()
+	grain.seed = _noise_seed + 53
 	grain.frequency = 0.22
 
-	# painterly medieval palette: moss, clover, pasture, wheat, barley, turned loam
 	var palette := [
 		Color(0.14, 0.24, 0.08),
 		Color(0.19, 0.31, 0.09),
@@ -206,19 +646,23 @@ func _land_and_fields() -> void:
 	var rock_col := Color(0.36, 0.35, 0.32)
 	var rock_warm := Color(0.43, 0.39, 0.31)
 	var heather_col := Color(0.24, 0.28, 0.14)
+	var ridge_grass := Color(0.38, 0.37, 0.16)
 	var bank_grass := Color(0.14, 0.27, 0.10)
 	var mud_col := Color(0.24, 0.19, 0.13)
 	var bed_col := Color(0.20, 0.18, 0.14)
+	var ford_gravel := Color(0.54, 0.48, 0.34)
+	var forest_floor := Color(0.12, 0.19, 0.08)
+	var plaza_col := Color(0.35, 0.28, 0.19)
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
 
-	var cells := 130
-	var size := 2.2
-	var half_span := cells * size * 0.5
-	# pre-sample height grid so we only call noise once per grid vertex
+	var cells := 130 if size_name == "small" else (140 if size_name == "medium" else 150)
+	var half_span := maxf(half, edge) + 112.0
+	var size := half_span * 2.0 / float(cells)
 	var stride := cells + 1
+
 	var heights := PackedFloat32Array()
 	heights.resize(stride * stride)
 	for i in stride:
@@ -228,23 +672,39 @@ func _land_and_fields() -> void:
 			heights[i * stride + j] = ground(x, z)
 
 	var _cell_color := func(cx: float, cz: float, ch: float, slope: float) -> Color:
-		var pidx := clampi(int((patch.get_noise_2d(cx, cz) + 1.0) * 3.0), 0, 5)
+		var nz := cz if map == "meadow" else absf(cz)
+		var pidx := clampi(int((patch.get_noise_2d(cx, nz) + 1.0) * 3.0), 0, 5)
 		var c: Color = palette[pidx]
 		if pidx == 3 or pidx == 5:
-			var angle := float(pidx) * 0.8 + macro.get_noise_2d(cx * 0.3, cz * 0.3) * 0.5
-			var furrow := sin((cx * cos(angle) + cz * sin(angle)) * 1.45)
+			var angle := float(pidx) * 0.8 + macro.get_noise_2d(cx * 0.3, nz * 0.3) * 0.5
+			var furrow := sin((cx * cos(angle) + nz * sin(angle)) * 1.45)
 			c = c.darkened(maxf(0.0, -furrow) * 0.14).lightened(maxf(0.0, furrow) * 0.06)
-		var arena_d := maxf(absf(cx) / (HALF + 4.0), absf(cz) / 31.0)
+		var arena_d := maxf(absf(cx) / (half + 4.0), absf(cz) / (edge + 1.0))
 		if arena_d < 1.0 and (pidx == 5 or pidx == 3):
 			c = c.lerp(Color(0.22, 0.33, 0.10), 0.62)
-		var g := grain.get_noise_2d(cx, cz)
+		var g := grain.get_noise_2d(cx, nz)
 		c = c.lightened(g * 0.05) if g > 0.0 else c.darkened(-g * 0.06)
-		var rock_t := _smoothstep(0.26, 0.58, slope)
-		var rc := rock_col.lerp(rock_warm, clampf(macro.get_noise_2d(cx, cz) * 0.5 + 0.5, 0.0, 1.0))
+
+		# Map-specific ground coloring cues so tactics read immediately from the sky
+		if map == "ridge":
+			var ridge_t := (1.0 - _smoothstep(_ridge_hd * 0.25, _ridge_hd * 1.2, absf(cz))) * (1.0 - _smoothstep(half * 0.65, half * 1.02, absf(cx)))
+			c = c.lerp(ridge_grass, ridge_t * 0.58)
+		elif map == "wood":
+			var wt := _smoothstep(_wood_edge_x(cz) + 2.5, _wood_edge_x(cz) - 5.0, cx)
+			c = c.lerp(forest_floor, wt * 0.84)
+		elif map == "village":
+			var ns := 1.0 - _smoothstep(2.8, 5.2, absf(cx))
+			var ew := 1.0 - _smoothstep(2.6, 5.0, absf(cz))
+			var plaza := 1.0 - _smoothstep(5.5, 9.5, Vector2(cx, cz).length())
+			c = c.lerp(plaza_col, maxf(maxf(ns, ew), plaza) * 0.52)
+
+		var rock_t := _smoothstep(0.36 if map == "ridge" else 0.26, 0.66 if map == "ridge" else 0.58, slope)
+		var rc := rock_col.lerp(rock_warm, clampf(macro.get_noise_2d(cx, nz) * 0.5 + 0.5, 0.0, 1.0))
 		c = c.lerp(rc, rock_t * 0.88)
 		c = c.lerp(heather_col, _smoothstep(3.0, 8.5, ch) * 0.48)
 		c = c.lerp(rock_col, _smoothstep(7.5, 11.5, ch) * 0.55)
-		if cz > 29.0:
+
+		if map == "meadow" and cz > edge - 1.0:
 			var sd := absf(cz - stream_z(cx))
 			if sd < 9.5:
 				c = c.lerp(bank_grass, (1.0 - _smoothstep(STREAM_HALF_W + 1.0, 9.5, sd)) * 0.65)
@@ -252,6 +712,19 @@ func _land_and_fields() -> void:
 				c = c.lerp(mud_col, (1.0 - _smoothstep(STREAM_HALF_W - 0.3, STREAM_HALF_W + 2.2, sd)) * 0.92)
 			if sd < STREAM_HALF_W:
 				c = c.lerp(bed_col, (1.0 - _smoothstep(0.0, STREAM_HALF_W, sd)) * 0.75)
+		elif map == "ford":
+			var sd := absf(cz - stream_z(cx))
+			if sd < 11.0:
+				c = c.lerp(bank_grass, (1.0 - _smoothstep(FORD_RIVER_HW + 1.0, 11.0, sd)) * 0.68)
+			if sd < FORD_RIVER_HW + 2.6:
+				c = c.lerp(mud_col, (1.0 - _smoothstep(FORD_RIVER_HW - 0.3, FORD_RIVER_HW + 2.6, sd)) * 0.9)
+			if sd < FORD_RIVER_HW:
+				c = c.lerp(bed_col, (1.0 - _smoothstep(0.0, FORD_RIVER_HW, sd)) * 0.78)
+			var fd := minf(absf(cx + _ford_x), absf(cx - _ford_x))
+			if fd < _ford_hw + 2.6 and sd < FORD_RIVER_HW + 4.0:
+				var ft := (1.0 - _smoothstep(_ford_hw - 0.6, _ford_hw + 2.6, fd)) * (1.0 - _smoothstep(FORD_RIVER_HW + 0.5, FORD_RIVER_HW + 4.0, sd))
+				c = c.lerp(ford_gravel, ft * 0.92)
+
 		var rd := absf(cx - road_x(cz))
 		if rd < 3.1:
 			c = c.lerp(Color(0.23, 0.17, 0.10), (1.0 - _smoothstep(1.7, 3.1, rd)) * 0.6)
@@ -302,17 +775,17 @@ func _land_and_fields() -> void:
 	land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(land)
 
-# Dedicated smooth ribbon mesh for the dirt road with wheel ruts and dark mud edges
+# ---------------------------------------------------------------- roads & water
 func _build_road_ribbon() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_bridge := (map == "meadow" or map == "ford")
 	var bc := _bridge_center()
-	var segs := 180
-	var z_min := -138.0
-	var z_max := 138.0
-	# cross-section offsets and colors: shoulder -> rut -> crown -> rut -> shoulder
+	var z_span := edge + 108.0
+	var segs := 280 if map == "ridge" else 180
 	var offsets := [-2.35, -1.65, -0.82, 0.0, 0.82, 1.65, 2.35]
-	var lifts := [-0.02, 0.05, 0.025, 0.06, 0.025, 0.05, -0.02]
+	var base_lift := 0.055 if map == "ridge" else 0.0
+	var lifts := [-0.02 + base_lift, 0.05 + base_lift, 0.025 + base_lift, 0.06 + base_lift, 0.025 + base_lift, 0.05 + base_lift, -0.02 + base_lift]
 	var cols := [
 		Color(0.22, 0.16, 0.09),
 		Color(0.36, 0.27, 0.16),
@@ -324,20 +797,20 @@ func _build_road_ribbon() -> void:
 	]
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.18
+	var w_scale := 1.45 if map == "village" else 1.0
 	for s in segs:
-		var za := lerpf(z_min, z_max, float(s) / segs)
-		var zb := lerpf(z_min, z_max, float(s + 1) / segs)
+		var za := lerpf(-z_span, z_span, float(s) / segs)
+		var zb := lerpf(-z_span, z_span, float(s + 1) / segs)
 		var zm := (za + zb) * 0.5
-		# let the timber bridge deck take over across the water channel
-		if absf(zm - bc.y) < 5.1:
+		if has_bridge and absf(zm - bc.y) < (BRIDGE_HALF_LEN - 0.8 if map == "ford" else 5.1):
 			continue
 		var xa := road_x(za)
 		var xb := road_x(zb)
 		var dir := Vector2(xb - xa, zb - za).normalized()
 		var side := Vector2(dir.y, -dir.x)
 		for k in offsets.size() - 1:
-			var o0: float = offsets[k]
-			var o1: float = offsets[k + 1]
+			var o0: float = offsets[k] * w_scale
+			var o1: float = offsets[k + 1] * w_scale
 			var l0: float = lifts[k]
 			var l1: float = lifts[k + 1]
 			var tint := noise.get_noise_2d(xa, za) * 0.07
@@ -347,22 +820,12 @@ func _build_road_ribbon() -> void:
 			var p10 := Vector2(xa, za) + side * o1
 			var p01 := Vector2(xb, zb) + side * o0
 			var p11 := Vector2(xb, zb) + side * o1
-			var v00 := Vector3(p00.x, ground(p00.x, p00.y) + l0, p00.y)
-			var v10 := Vector3(p10.x, ground(p10.x, p10.y) + l1, p10.y)
-			var v01 := Vector3(p01.x, ground(p01.x, p01.y) + l0, p01.y)
-			var v11 := Vector3(p11.x, ground(p11.x, p11.y) + l1, p11.y)
-			st.set_color(c0)
-			st.add_vertex(v00)
-			st.set_color(c1)
-			st.add_vertex(v10)
-			st.set_color(c0)
-			st.add_vertex(v01)
-			st.set_color(c1)
-			st.add_vertex(v10)
-			st.set_color(c1)
-			st.add_vertex(v11)
-			st.set_color(c0)
-			st.add_vertex(v01)
+			st.set_color(c0); st.add_vertex(Vector3(p00.x, ground(p00.x, p00.y) + l0, p00.y))
+			st.set_color(c1); st.add_vertex(Vector3(p10.x, ground(p10.x, p10.y) + l1, p10.y))
+			st.set_color(c0); st.add_vertex(Vector3(p01.x, ground(p01.x, p01.y) + l0, p01.y))
+			st.set_color(c1); st.add_vertex(Vector3(p10.x, ground(p10.x, p10.y) + l1, p10.y))
+			st.set_color(c1); st.add_vertex(Vector3(p11.x, ground(p11.x, p11.y) + l1, p11.y))
+			st.set_color(c0); st.add_vertex(Vector3(p01.x, ground(p01.x, p01.y) + l0, p01.y))
 	st.generate_normals()
 	var road := MeshInstance3D.new()
 	road.mesh = st.commit()
@@ -370,37 +833,104 @@ func _build_road_ribbon() -> void:
 	road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(road)
 
-# Winding translucent shimmering stream ribbon along z >= 34.3
+# East-west market lane across the center of the village
+func _build_cross_road() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x_span := half + 95.0
+	var segs := 140
+	var offsets := [-3.2, -2.0, -0.9, 0.0, 0.9, 2.0, 3.2]
+	var lifts := [-0.015, 0.045, 0.025, 0.055, 0.025, 0.045, -0.015]
+	var cols := [
+		Color(0.22, 0.16, 0.09),
+		Color(0.36, 0.27, 0.16),
+		Color(0.28, 0.20, 0.11),
+		Color(0.45, 0.35, 0.21),
+		Color(0.28, 0.20, 0.11),
+		Color(0.36, 0.27, 0.16),
+		Color(0.22, 0.16, 0.09),
+	]
+	for s in segs:
+		var xa := lerpf(-x_span, x_span, float(s) / segs)
+		var xb := lerpf(-x_span, x_span, float(s + 1) / segs)
+		for k in offsets.size() - 1:
+			var o0: float = offsets[k]
+			var o1: float = offsets[k + 1]
+			var l0: float = lifts[k]
+			var l1: float = lifts[k + 1]
+			var c0: Color = cols[k]
+			var c1: Color = cols[k + 1]
+			st.set_color(c0); st.add_vertex(Vector3(xa, ground(xa, o0) + l0, o0))
+			st.set_color(c0); st.add_vertex(Vector3(xb, ground(xb, o0) + l0, o0))
+			st.set_color(c1); st.add_vertex(Vector3(xa, ground(xa, o1) + l1, o1))
+			st.set_color(c0); st.add_vertex(Vector3(xb, ground(xb, o0) + l0, o0))
+			st.set_color(c1); st.add_vertex(Vector3(xb, ground(xb, o1) + l1, o1))
+			st.set_color(c1); st.add_vertex(Vector3(xa, ground(xa, o1) + l1, o1))
+	st.generate_normals()
+	var lane := MeshInstance3D.new()
+	lane.mesh = st.commit()
+	lane.material_override = _make_vcol_mat(0.95, 0.08)
+	lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lane)
+
 func _build_stream() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 140
-	var x_min := -142.0
-	var x_max := 142.0
-	var hw := STREAM_HALF_W + 1.15
+	var segs := 140 if size_name == "small" else 160
+	var x_span := half + 112.0
+	var river_hw := FORD_RIVER_HW if map == "ford" else STREAM_HALF_W
+	var water_y := RIVER_Y if map == "ford" else STREAM_Y
+	var hw := river_hw + 1.15
 	for i in segs:
-		var xa := lerpf(x_min, x_max, float(i) / segs)
-		var xb := lerpf(x_min, x_max, float(i + 1) / segs)
+		var xa := lerpf(-x_span, x_span, float(i) / segs)
+		var xb := lerpf(-x_span, x_span, float(i + 1) / segs)
 		var za := stream_z(xa)
 		var zb := stream_z(xb)
 		var u0 := float(i) / segs * 24.0
 		var u1 := float(i + 1) / segs * 24.0
 		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(u0, 0.0))
-		st.add_vertex(Vector3(xa, STREAM_Y, za - hw))
-		st.set_uv(Vector2(u1, 0.0))
-		st.add_vertex(Vector3(xb, STREAM_Y, zb - hw))
-		st.set_uv(Vector2(u0, 1.0))
-		st.add_vertex(Vector3(xa, STREAM_Y, za + hw))
-		st.set_uv(Vector2(u1, 0.0))
-		st.add_vertex(Vector3(xb, STREAM_Y, zb - hw))
-		st.set_uv(Vector2(u1, 1.0))
-		st.add_vertex(Vector3(xb, STREAM_Y, zb + hw))
-		st.set_uv(Vector2(u0, 1.0))
-		st.add_vertex(Vector3(xa, STREAM_Y, za + hw))
+		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(Vector3(xa, water_y, za - hw))
+		st.set_uv(Vector2(u1, 0.0)); st.add_vertex(Vector3(xb, water_y, zb - hw))
+		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(Vector3(xa, water_y, za + hw))
+		st.set_uv(Vector2(u1, 0.0)); st.add_vertex(Vector3(xb, water_y, zb - hw))
+		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(Vector3(xb, water_y, zb + hw))
+		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(Vector3(xa, water_y, za + hw))
 
 	var sh := Shader.new()
-	sh.code = """
+	if map == "ford":
+		sh.code = """
+shader_type spatial;
+render_mode blend_mix, specular_schlick_ggx, cull_back;
+
+uniform vec3 shallow_col : source_color = vec3(0.32, 0.50, 0.44);
+uniform vec3 deep_col : source_color = vec3(0.07, 0.21, 0.31);
+uniform vec3 sky_tint : source_color = vec3(0.55, 0.72, 0.88);
+uniform float ford_x = 16.8;
+uniform float ford_hw = 4.2;
+uniform float x_span = 142.0;
+
+void fragment() {
+	float wx = (UV.x / 24.0 * 2.0 - 1.0) * x_span;
+	float edge = abs(UV.y - 0.5) * 2.0;
+	float fd = min(abs(wx + ford_x), abs(wx - ford_x));
+	float is_ford = 1.0 - smoothstep(ford_hw - 1.0, ford_hw + 1.0, fd);
+	float w1 = sin(UV.x * 5.2 + UV.y * 9.0 + TIME * 2.1);
+	float w2 = cos(UV.x * 8.4 - UV.y * 6.5 + TIME * 1.65);
+	float ripple = (w1 + w2) * 0.5;
+	vec3 col = mix(deep_col, shallow_col, max(smoothstep(0.2, 0.92, edge), is_ford * 0.88));
+	float foam = (smoothstep(0.76, 0.96, edge) + is_ford * 0.38) * smoothstep(0.18, 0.82, ripple + 0.35);
+	col = mix(col, vec3(0.80, 0.84, 0.82), clamp(foam * 0.38, 0.0, 0.5));
+	float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
+	col = mix(col, sky_tint, fresnel * 0.42);
+	ALBEDO = col;
+	NORMAL = normalize(vec3(w1 * 0.09, 1.0, w2 * 0.09));
+	ROUGHNESS = 0.09 + foam * 0.25;
+	SPECULAR = 0.75;
+	ALPHA = smoothstep(1.0, 0.68, edge) * mix(0.88, 0.54, is_ford);
+}
+"""
+	else:
+		sh.code = """
 shader_type spatial;
 render_mode blend_mix, specular_schlick_ggx, cull_back;
 
@@ -414,7 +944,6 @@ void fragment() {
 	float w2 = cos(UV.x * 8.4 - UV.y * 6.5 + TIME * 1.65);
 	float ripple = (w1 + w2) * 0.5;
 	vec3 col = mix(deep_col, shallow_col, smoothstep(0.2, 0.92, edge));
-	// foam wisps near banks
 	float foam = smoothstep(0.76, 0.96, edge) * smoothstep(0.25, 0.85, ripple + 0.35);
 	col = mix(col, vec3(0.78, 0.84, 0.84), foam * 0.35);
 	float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
@@ -428,20 +957,24 @@ void fragment() {
 """
 	var wm := ShaderMaterial.new()
 	wm.shader = sh
-	var water := MeshInstance3D.new()
-	water.mesh = st.commit()
-	water.material_override = wm
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
+	if map == "ford":
+		wm.set_shader_parameter("ford_x", _ford_x)
+		wm.set_shader_parameter("ford_hw", _ford_hw)
+		wm.set_shader_parameter("x_span", x_span)
+	var water_mesh := MeshInstance3D.new()
+	water_mesh.mesh = st.commit()
+	water_mesh.material_override = wm
+	water_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water_mesh)
 
-# Timber-and-stone arch bridge spanning the stream where the road crosses
 func _build_bridge() -> void:
 	var bc := _bridge_center()
 	var z0 := bc.y - 1.5
 	var z1 := bc.y + 1.5
 	var dir := Vector3(road_x(z1) - road_x(z0), 0.0, 3.0).normalized()
 	var yaw := atan2(dir.x, dir.z)
-	var root := Transform3D(Basis(Vector3.UP, yaw), Vector3(bc.x, STREAM_Y, bc.y))
+	var base_y := RIVER_Y if map == "ford" else STREAM_Y
+	var root := Transform3D(Basis(Vector3.UP, yaw), Vector3(bc.x, base_y, bc.y))
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -452,48 +985,43 @@ func _build_bridge() -> void:
 	var stone_moss := Color(0.31, 0.36, 0.26)
 	var oak := Color(0.34, 0.23, 0.13)
 	var oak_light := Color(0.43, 0.30, 0.17)
-	var width := 4.4
-	var half_len := 6.6
+	var width := (BRIDGE_HALF_W * 2.0) if map == "ford" else 4.4
+	var half_len := BRIDGE_HALF_LEN if map == "ford" else 6.6
 
-	# stone abutments sunk deep into banks
 	for s in [-1.0, 1.0]:
 		var az: float = s * (half_len - 1.2)
 		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 0.05, az)), Vector3(width + 0.9, 2.3, 2.8), stone_dark)
 		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 1.15, az + s * 0.4)), Vector3(width + 0.7, 0.35, 2.2), stone)
-		# angled cutwater piers on the stream sides
 		for side in [-1.0, 1.0]:
 			_add_box(st, root * Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(side * (width * 0.5 + 0.35), 0.25, az - s * 1.15)), Vector3(1.1, 1.9, 1.1), stone_moss)
 
-	# arched masonry side ribs & timber deck planks
 	var planks := 18
+	var arch_h := 1.15 if map == "ford" else 1.22
 	for i in planks:
 		var t := (float(i) + 0.5) / planks * 2.0 - 1.0
 		var z := t * (half_len - 0.5)
-		var arch := (1.0 - t * t) * 1.22
-		var slope := -2.0 * t * 1.22 / (half_len - 0.5)
+		var arch := (1.0 - t * t) * arch_h
+		var slope := -2.0 * t * arch_h / (half_len - 0.5)
 		var tilt := Basis(Vector3.RIGHT, -atan(slope))
 		var plank_col := oak_light if i % 2 == 0 else oak
-		_add_box(st, root * Transform3D(tilt, Vector3(0, 0.72 + arch, z)), Vector3(width, 0.16, 0.56), plank_col)
-		# heavy arch beams under the deck
+		_add_box(st, root * Transform3D(tilt, Vector3(0, 0.72 + arch, z)), Vector3(width, 0.16, 0.62), plank_col)
 		for side in [-1.0, 1.0]:
-			_add_box(st, root * Transform3D(tilt, Vector3(side * (width * 0.5 - 0.18), 0.42 + arch, z)), Vector3(0.42, 0.52, 0.72), stone if i % 3 == 0 else stone_dark)
-			# curb timbers
-			_add_box(st, root * Transform3D(tilt, Vector3(side * (width * 0.5 - 0.22), 0.90 + arch, z)), Vector3(0.28, 0.20, 0.64), stone_moss if i % 4 == 0 else oak)
+			_add_box(st, root * Transform3D(tilt, Vector3(side * (width * 0.5 - 0.18), 0.42 + arch, z)), Vector3(0.42, 0.52, 0.76), stone if i % 3 == 0 else stone_dark)
+			_add_box(st, root * Transform3D(tilt, Vector3(side * (width * 0.5 - 0.22), 0.90 + arch, z)), Vector3(0.28, 0.20, 0.68), stone_moss if i % 4 == 0 else oak)
 
-	# wooden railing posts & top rails on both sides
 	var posts := 7
 	for side in [-1.0, 1.0]:
 		var sx: float = side * (width * 0.5 - 0.18)
 		for i in posts:
 			var t := float(i) / (posts - 1) * 2.0 - 1.0
 			var z := t * (half_len - 0.55)
-			var arch := (1.0 - t * t) * 1.22
+			var arch := (1.0 - t * t) * arch_h
 			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(sx, 1.38 + arch, z)), Vector3(0.22, 1.15, 0.22), oak)
 			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(sx, 1.98 + arch, z)), Vector3(0.28, 0.12, 0.28), stone)
 			if i < posts - 1:
 				var tn := float(i + 1) / (posts - 1) * 2.0 - 1.0
 				var zn := tn * (half_len - 0.55)
-				var an := (1.0 - tn * tn) * 1.22
+				var an := (1.0 - tn * tn) * arch_h
 				var dz := zn - z
 				var dy := an - arch
 				var seg_len := Vector2(dz, dy).length()
@@ -508,10 +1036,133 @@ func _build_bridge() -> void:
 	bridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(bridge)
 
-# Medieval stone farmstead overlooking the battlefield from the -X ridge
+# Weathered timber guide posts & pale gravel stepping boulders framing both shallow fords
+func _build_ford_markers() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var oak := Color(0.36, 0.25, 0.14)
+	var cap := Color(0.76, 0.68, 0.48)
+	var stone := Color(0.56, 0.52, 0.43)
+	for fx in [-_ford_x, _ford_x]:
+		for sx in [-1.0, 1.0]:
+			var px: float = fx + sx * (_ford_hw + 0.35)
+			for sz in [-1.0, 1.0]:
+				var pz: float = sz * (FORD_RIVER_HW + 1.05)
+				var py := ground(px, pz)
+				_add_box(st, Transform3D(Basis.IDENTITY, Vector3(px, py + 0.72, pz)), Vector3(0.26, 2.0, 0.26), oak)
+				_add_box(st, Transform3D(Basis.IDENTITY, Vector3(px, py + 1.62, pz)), Vector3(0.36, 0.22, 0.36), cap)
+				# Low boulder anchoring each ford stake
+				_add_box(st, Transform3D(Basis(Vector3.UP, 0.6), Vector3(px + sx * 0.55, py + 0.12, pz)), Vector3(0.75, 0.55, 0.65), stone)
+	st.generate_normals()
+	var markers := MeshInstance3D.new()
+	markers.mesh = st.commit()
+	markers.material_override = _make_vcol_mat(0.93, 0.10)
+	markers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(markers)
+
+# Ancient dry-stone cairn beacons framing the ends of the central ridge crest
+func _build_ridge_cairns() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var stone := Color(0.47, 0.45, 0.40)
+	var stone_dark := Color(0.32, 0.31, 0.28)
+	var stone_moss := Color(0.30, 0.36, 0.23)
+	for sx in [-1.0, 1.0]:
+		var cx: float = sx * (half + 4.8)
+		var cz := 0.0
+		var cy := ground(cx, cz)
+		var root := Transform3D(Basis(Vector3.UP, 0.4 * sx), Vector3(cx, cy, cz))
+		_add_cyl(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 0.35, 0)), 1.9, 2.5, 1.6, 7, stone_dark)
+		_add_cyl(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 1.55, 0)), 1.15, 1.65, 1.3, 7, stone)
+		_add_cyl(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 2.75, 0)), 0.35, 0.95, 1.5, 6, stone_moss)
+		_add_box(st, root * Transform3D(Basis(Vector3.UP, 0.25), Vector3(sx * -2.8, 0.45, 1.2)), Vector3(2.4, 1.2, 0.75), stone_dark)
+		_add_box(st, root * Transform3D(Basis(Vector3.UP, -0.35), Vector3(sx * -2.6, 0.45, -1.4)), Vector3(2.1, 1.1, 0.7), stone)
+	st.generate_normals()
+	var cairns := MeshInstance3D.new()
+	cairns.mesh = st.commit()
+	cairns.material_override = _make_vcol_mat(0.95, 0.08)
+	cairns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(cairns)
+
+# ---------------------------------------------------------------- buildings
+func _add_cottage(st: SurfaceTool, root: Transform3D, w: float, d: float, variant: int) -> void:
+	var stone := Color(0.45, 0.43, 0.39)
+	var stone_dark := Color(0.30, 0.29, 0.26)
+	var plaster := Color(0.76, 0.69, 0.56) if variant == 0 else Color(0.70, 0.64, 0.52)
+	var timber := Color(0.28, 0.18, 0.10)
+	var thatch := Color(0.56, 0.44, 0.22) if variant == 0 else Color(0.47, 0.36, 0.18)
+	var thatch_dark := Color(0.40, 0.31, 0.15)
+	var door_col := Color(0.24, 0.14, 0.08)
+	var win_col := Color(0.16, 0.14, 0.12)
+
+	# Sunk stone plinth so cottages stay grounded on subtle slopes
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, -0.1, 0)), Vector3(w + 0.25, 2.2, d + 0.25), stone_dark)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 1.35, 0)), Vector3(w, 1.25, d), stone)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 2.75, 0)), Vector3(w + 0.14, 1.65, d + 0.14), plaster)
+	# Timber framing posts & beams
+	var hx := w * 0.5 + 0.08
+	var hz := d * 0.5 + 0.08
+	for sx in [-1.0, 1.0]:
+		for sz_t in [-1.0, 0.0, 1.0]:
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(sx * hx, 2.75, sz_t * hz * 0.96)), Vector3(0.20, 1.75, 0.20), timber)
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(sx * hx, 1.98, 0)), Vector3(0.20, 0.18, d + 0.22), timber)
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(sx * hx, 3.55, 0)), Vector3(0.20, 0.18, d + 0.22), timber)
+	# Pitched thatch roof with overhanging eaves
+	_add_prism_roof(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 4.72, 0)), w + 1.25, 2.35, d + 1.1, thatch)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 5.92, 0)), Vector3(0.42, 0.26, d + 1.15), thatch_dark)
+	for sz in [-1.0, 1.0]:
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 4.02, sz * (d * 0.5 + 0.04))), Vector3(w * 0.72, 0.76, 0.18), plaster)
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 4.72, sz * (d * 0.5 + 0.04))), Vector3(w * 0.40, 0.76, 0.18), plaster)
+	# Stone chimney
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(-w * 0.36, 3.65, -d * 0.36)), Vector3(0.95, 5.8, 1.05), stone)
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(-w * 0.36, 6.62, -d * 0.36)), Vector3(1.18, 0.24, 1.28), stone_dark)
+	# Front doorway & shuttered windows facing street
+	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(hx + 0.02, 1.25, 0.0)), Vector3(0.16, 1.75, 0.95), door_col)
+	for wz in [-d * 0.26, d * 0.26]:
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(hx + 0.03, 2.75, wz)), Vector3(0.14, 0.78, 0.78), win_col)
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(hx + 0.05, 2.32, wz)), Vector3(0.22, 0.12, 0.96), timber)
+
+func _build_village() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var stone := Color(0.42, 0.40, 0.36)
+	var stone_dark := Color(0.31, 0.30, 0.27)
+	var stone_moss := Color(0.31, 0.36, 0.24)
+	var hay := Color(0.66, 0.53, 0.19)
+
+	for h: Dictionary in _houses:
+		var hx := float(h.x)
+		var hz := float(h.z)
+		var hy := ground(hx, hz)
+		var root := Transform3D(Basis(Vector3.UP, float(h.yaw)), Vector3(hx, hy, hz))
+		_add_cottage(st, root, float(h.w), float(h.d), int(h.variant))
+		# Small hay bale tucked flush against gable end (inside footprint)
+		_add_cyl(st, root * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-float(h.w) * 0.32, 0.48, float(h.d) * 0.42)), 0.44, 0.44, 0.85, 7, hay)
+
+	# Solid low dry-stone garden walls matching the rule grid
+	for w: Dictionary in _walls:
+		var wx := float(w.x)
+		var wz := float(w.z)
+		var ww := float(w.w)
+		var wd := float(w.d)
+		var wy := ground(wx, wz)
+		var col := stone if int(absf(wx + wz)) % 3 == 0 else (stone_dark if int(absf(wx)) % 2 == 0 else stone_moss)
+		_add_box(st, Transform3D(Basis.IDENTITY, Vector3(wx, wy + 0.38, wz)), Vector3(ww, 1.38, wd), col)
+		_add_box(st, Transform3D(Basis.IDENTITY, Vector3(wx, wy + 1.10, wz)), Vector3(ww + 0.12, 0.14, wd + 0.12), stone_dark)
+
+	st.generate_normals()
+	var vil := MeshInstance3D.new()
+	vil.mesh = st.commit()
+	vil.material_override = _make_vcol_mat(0.93, 0.10)
+	vil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(vil)
+
+# Medieval stone farmstead overlooking the meadow from the -X ridge
 func _build_farmstead(pos: Vector2) -> void:
 	var y := ground(pos.x, pos.y)
-	# face slightly toward the road & fighting ground
 	var root := Transform3D(Basis(Vector3.UP, 1.32), Vector3(pos.x, y, pos.y))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -527,40 +1178,30 @@ func _build_farmstead(pos: Vector2) -> void:
 	var door_col := Color(0.24, 0.14, 0.08)
 	var win_col := Color(0.16, 0.14, 0.12)
 
-	# cottage foundation plinth sunk deep into hill slope
 	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 0)), Vector3(5.6, 2.5, 8.6), stone_dark)
-	# lower stone walls & upper wattle-and-daub plaster story
 	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 1.55, 0)), Vector3(5.3, 1.35, 8.2), stone)
 	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 3.05, 0)), Vector3(5.45, 1.85, 8.35), plaster)
-	# timber corner posts and cross beams (Tudor/medieval silhouette)
 	for sx in [-1.0, 1.0]:
 		for sz in [-4.18, -1.4, 1.4, 4.18]:
 			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(sx * 2.74, 3.05, sz)), Vector3(0.22, 1.95, 0.22), timber)
 		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(sx * 2.74, 2.18, 0)), Vector3(0.22, 0.22, 8.55), timber)
 		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(sx * 2.74, 3.92, 0)), Vector3(0.22, 0.22, 8.55), timber)
-	# heavy pitched thatched roof with overhanging eaves
 	_add_prism_roof(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 5.15, 0)), 6.7, 2.7, 9.4, thatch)
 	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 6.52, 0)), Vector3(0.45, 0.30, 9.5), thatch_dark)
-	# gable plaster triangles tucked under roof (approximated with stepped boxes)
 	for sz in [-4.12, 4.12]:
 		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 4.35, sz)), Vector3(4.1, 0.85, 0.22), plaster)
 		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 5.15, sz)), Vector3(2.2, 0.85, 0.22), plaster)
-	# stone chimney stack & cap
 	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(-2.1, 4.2, -3.5)), Vector3(1.15, 6.5, 1.25), stone)
 	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(-2.1, 7.55, -3.5)), Vector3(1.42, 0.28, 1.52), stone_dark)
-	# front doorway & shuttered windows
 	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(2.74, 1.55, 0.6)), Vector3(0.18, 1.9, 1.1), door_col)
 	for wz in [-2.3, 2.4]:
 		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(2.76, 3.05, wz)), Vector3(0.16, 0.85, 0.85), win_col)
 		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(2.76, 2.58, wz)), Vector3(0.26, 0.14, 1.05), timber)
-	# attached wooden lean-to shed
 	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(-0.3, 0.25, 5.6)), Vector3(3.6, 2.1, 2.9), stone_dark)
 	_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(-0.3, 1.95, 5.6)), Vector3(3.4, 1.65, 2.7), timber)
 	_add_box(st, root * Transform3D(Basis(Vector3.RIGHT, 0.28), Vector3(-0.3, 2.95, 5.65)), Vector3(4.0, 0.22, 3.4), thatch_dark)
-	# stacked golden hay bales beside shed
 	for hb in [Vector3(2.8, 0.65, 5.3), Vector3(2.8, 0.65, 6.5), Vector3(2.6, 1.48, 5.9), Vector3(4.0, 0.65, 5.8)]:
 		_add_cyl(st, root * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), hb), 0.55, 0.55, 1.05, 8, hay)
-	# wooden farm cart parked in the yard
 	var cart := root * Transform3D(Basis(Vector3.UP, 0.45), Vector3(5.6, 0.72, -1.8))
 	_add_box(st, cart * Transform3D(Basis.IDENTITY, Vector3(0, 0.2, 0)), Vector3(1.5, 0.18, 2.6), timber)
 	for sx in [-0.7, 0.7]:
@@ -569,14 +1210,13 @@ func _build_farmstead(pos: Vector2) -> void:
 	_add_box(st, cart * Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 1.85)), Vector3(0.14, 0.12, 1.5), timber)
 	_add_box(st, cart * Transform3D(Basis.IDENTITY, Vector3(0, 0.56, -0.1)), Vector3(1.22, 0.52, 2.1), hay)
 
-	# low yard stone wall & wood fence posts around farmstead
 	var yard_pts := [
 		Vector2(6.8, -5.5), Vector2(8.5, -2.5), Vector2(8.5, 4.5), Vector2(5.5, 8.2),
 		Vector2(-3.5, 8.2), Vector2(-5.5, 4.0), Vector2(-5.2, -5.8), Vector2(2.5, -6.2),
 	]
 	for i in yard_pts.size():
 		if i == 1:
-			continue # yard gate opening facing road
+			continue
 		var a: Vector2 = yard_pts[i]
 		var b: Vector2 = yard_pts[(i + 1) % yard_pts.size()]
 		var mid := (a + b) * 0.5
@@ -591,7 +1231,6 @@ func _build_farmstead(pos: Vector2) -> void:
 	farm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(farm)
 
-# Small barn-shed and haystacks on the far side of the stream for depth in the opening shot
 func _build_hay_outpost(pos: Vector2) -> void:
 	var y := ground(pos.x, pos.y)
 	var root := Transform3D(Basis(Vector3.UP, -0.42), Vector3(pos.x, y, pos.y))
@@ -615,7 +1254,6 @@ func _build_hay_outpost(pos: Vector2) -> void:
 	barn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(barn)
 
-# Ancient ruined stone watchtower stump with jagged battlements, mossy pillars & rubble
 func _build_ruin(pos: Vector2) -> void:
 	var y := ground(pos.x, pos.y)
 	var root := Transform3D(Basis(Vector3.UP, 0.55), Vector3(pos.x, y, pos.y))
@@ -627,9 +1265,7 @@ func _build_ruin(pos: Vector2) -> void:
 	var stone_dark := Color(0.31, 0.30, 0.27)
 	var stone_moss := Color(0.28, 0.35, 0.22)
 
-	# heavy buried base plinth
 	_add_cyl(st, root * Transform3D(Basis.IDENTITY, Vector3(0, -0.35, 0)), 3.2, 3.7, 2.6, 8, stone_dark)
-	# broken cylindrical wall segments rising to uneven jagged heights
 	var segs := 8
 	var heights := [7.4, 8.2, 6.1, 3.4, 1.9, 4.3, 6.8, 7.9]
 	for i in segs:
@@ -639,18 +1275,14 @@ func _build_ruin(pos: Vector2) -> void:
 		var p := Vector3(cos(a) * 2.55, h * 0.5 + 0.35, sin(a) * 2.55)
 		var col := stone_moss if i in [2, 3, 5] else (stone if i % 2 == 0 else stone_dark)
 		_add_box(st, root * Transform3D(b, p), Vector3(1.15, h, 2.15), col)
-		# jagged crenellation tooth on taller sections
 		if h > 6.5:
 			_add_box(st, root * Transform3D(b, Vector3(cos(a) * 2.55, h + 0.9, sin(a) * 2.55)), Vector3(1.15, 1.15, 0.95), stone)
-	# interior broken stone floor ledge
 	_add_cyl(st, root * Transform3D(Basis.IDENTITY, Vector3(0, 2.8, 0)), 2.2, 2.2, 0.45, 8, stone_dark)
-	# mossy standing pillar & low ruined perimeter wall outside tower
 	_add_box(st, root * Transform3D(Basis(Vector3.UP, 0.2), Vector3(-5.2, 1.8, 2.0)), Vector3(0.95, 4.6, 0.95), stone_moss)
 	_add_box(st, root * Transform3D(Basis(Vector3.UP, 0.2), Vector3(-5.2, 4.1, 2.0)), Vector3(1.2, 0.3, 1.2), stone)
 	_add_box(st, root * Transform3D(Basis(Vector3.UP, 0.65), Vector3(4.5, 0.9, -2.5)), Vector3(3.8, 2.5, 0.85), stone_dark)
 	_add_box(st, root * Transform3D(Basis(Vector3.UP, -0.35), Vector3(-3.2, 0.7, -4.8)), Vector3(3.4, 2.1, 0.8), stone)
 
-	# fallen masonry rubble blocks scattered around the breach
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 909
 	for i in 18:
@@ -669,7 +1301,7 @@ func _build_ruin(pos: Vector2) -> void:
 	ruin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(ruin)
 
-# Dry-stone walls, split-rail fences, and a wayside stone cross marker framing the field
+# ---------------------------------------------------------------- boundaries & foliage
 func _build_boundaries() -> void:
 	var post_xf: Array[Transform3D] = []
 	var post_col: Array[Color] = []
@@ -681,17 +1313,21 @@ func _build_boundaries() -> void:
 	var wood_pal := [Color(0.32, 0.22, 0.12), Color(0.28, 0.19, 0.11), Color(0.37, 0.26, 0.15)]
 	var stone_pal := [Color(0.42, 0.40, 0.36), Color(0.35, 0.34, 0.31), Color(0.32, 0.36, 0.24)]
 
-	# split-rail fences along the east and south margins (with road & flank gaps)
+	var bx := half + 3.5
+	var bz := edge + 1.8
+
 	var add_fence := func(a: Vector2, b: Vector2) -> void:
 		var seg_len := a.distance_to(b)
 		var count := maxi(2, int(seg_len / 2.6))
 		for i in count:
-			var t0 := float(i) / count
-			var t1 := float(i + 1) / count
-			var p0 := a.lerp(b, t0)
-			var p1 := a.lerp(b, t1)
+			var p0 := a.lerp(b, float(i) / count)
+			var p1 := a.lerp(b, float(i + 1) / count)
 			var mid := (p0 + p1) * 0.5
-			if absf(mid.x - road_x(mid.y)) < 3.4:
+			if absf(mid.x - road_x(mid.y)) < 3.8:
+				continue
+			if map == "ford" and absf(mid.y) < FORD_RIVER_HW + 2.5:
+				continue
+			if map == "village" and absf(mid.y) < 5.0:
 				continue
 			var y0 := ground(p0.x, p0.y)
 			var y1 := ground(p1.x, p1.y)
@@ -706,7 +1342,6 @@ func _build_boundaries() -> void:
 				rail_xf.append(Transform3D(rb.scaled_local(Vector3(1.0, 1.0, d.length())), Vector3(mid.x, (y0 + y1) * 0.5 + rh, mid.y)))
 				rail_col.append(wood_pal.pick_random())
 
-	# dry-stone low walls framing the north & west edges of the field
 	var add_stone_wall := func(a: Vector2, b: Vector2) -> void:
 		var seg_len := a.distance_to(b)
 		var count := maxi(2, int(seg_len / 2.3))
@@ -714,9 +1349,13 @@ func _build_boundaries() -> void:
 			var p0 := a.lerp(b, float(i) / count)
 			var p1 := a.lerp(b, float(i + 1) / count)
 			var mid := (p0 + p1) * 0.5
-			if absf(mid.x - road_x(mid.y)) < 3.6:
+			if absf(mid.x - road_x(mid.y)) < 3.8:
 				continue
-			if mid.distance_to(FARM_POS) < 9.5:
+			if map == "meadow" and mid.distance_to(_farm_pos) < 9.5:
+				continue
+			if map == "ford" and absf(mid.y) < FORD_RIVER_HW + 2.5:
+				continue
+			if map == "village" and absf(mid.y) < 5.0:
 				continue
 			var y := ground(mid.x, mid.y)
 			var d := p1 - p0
@@ -725,10 +1364,10 @@ func _build_boundaries() -> void:
 			wall_xf.append(Transform3D(b3, Vector3(mid.x, y + 0.30, mid.y)))
 			wall_col.append(stone_pal.pick_random())
 
-	add_stone_wall.call(Vector2(-33.5, -31.5), Vector2(-33.5, 31.0))
-	add_stone_wall.call(Vector2(-33.5, 31.8), Vector2(32.0, 31.8))
-	add_fence.call(Vector2(33.5, -31.5), Vector2(33.5, 27.5))
-	add_fence.call(Vector2(-33.5, -32.2), Vector2(33.5, -32.2))
+	add_stone_wall.call(Vector2(-bx, -bz), Vector2(-bx, bz))
+	add_stone_wall.call(Vector2(-bx, bz), Vector2(bx, bz))
+	add_fence.call(Vector2(bx, -bz), Vector2(bx, bz - (4.0 if map == "meadow" else 0.0)))
+	add_fence.call(Vector2(-bx, -bz - 0.4), Vector2(bx, -bz - 0.4))
 
 	var mat := _make_vcol_mat(0.95, 0.08)
 	var post_m := BoxMesh.new()
@@ -741,33 +1380,31 @@ func _build_boundaries() -> void:
 
 	var wall_m := BoxMesh.new()
 	wall_m.size = Vector3(1.0, 1.0, 1.0)
-	_make_multimesh(wall_m, wall_xf, wall_col, mat, true)
+	_make_multimesh(wall_m, wall_xf, wall_col, mat, false)
 
-	# wayside stone cross / milestone beside the road approaching the bridge
-	var mx := road_x(34.2) - 3.6
-	var mz := 34.2
-	var mst := SurfaceTool.new()
-	mst.begin(Mesh.PRIMITIVE_TRIANGLES)
-	mst.set_smooth_group(-1)
-	var mroot := Transform3D(Basis(Vector3.UP, 0.25), Vector3(mx, ground(mx, mz), mz))
-	_add_box(mst, mroot * Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 0)), Vector3(1.1, 0.9, 1.1), Color(0.35, 0.34, 0.31))
-	_add_box(mst, mroot * Transform3D(Basis.IDENTITY, Vector3(0, 1.25, 0)), Vector3(0.34, 1.85, 0.28), Color(0.47, 0.45, 0.41))
-	_add_box(mst, mroot * Transform3D(Basis.IDENTITY, Vector3(0, 1.72, 0)), Vector3(1.05, 0.28, 0.26), Color(0.47, 0.45, 0.41))
-	mst.generate_normals()
-	var marker := MeshInstance3D.new()
-	marker.mesh = mst.commit()
-	marker.material_override = mat
-	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(marker)
+	if map == "meadow":
+		var mx := road_x(edge + 4.2) - 3.6
+		var mz := edge + 4.2
+		var mst := SurfaceTool.new()
+		mst.begin(Mesh.PRIMITIVE_TRIANGLES)
+		mst.set_smooth_group(-1)
+		var mroot := Transform3D(Basis(Vector3.UP, 0.25), Vector3(mx, ground(mx, mz), mz))
+		_add_box(mst, mroot * Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 0)), Vector3(1.1, 0.9, 1.1), Color(0.35, 0.34, 0.31))
+		_add_box(mst, mroot * Transform3D(Basis.IDENTITY, Vector3(0, 1.25, 0)), Vector3(0.34, 1.85, 0.28), Color(0.47, 0.45, 0.41))
+		_add_box(mst, mroot * Transform3D(Basis.IDENTITY, Vector3(0, 1.72, 0)), Vector3(1.05, 0.28, 0.26), Color(0.47, 0.45, 0.41))
+		mst.generate_normals()
+		var marker := MeshInstance3D.new()
+		marker.mesh = mst.commit()
+		marker.material_override = mat
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(marker)
 
-# Batched MultiMeshInstance3D foliage: woods, hedgerows, rocks, reeds, grass, wildflowers
 func _build_foliage() -> void:
 	var foliage_mat := _make_vcol_mat(0.92, 0.10)
 	var grass_mat := _make_vcol_mat(0.90, 0.08)
 	grass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var tuft_mat := _make_grass_material()
 
-	# Build shared compound low-poly meshes once
 	var pine_trunk := _build_trunk_mesh(0.16, 0.26, 2.2)
 	var pine_crown := _build_pine_crown_mesh()
 	var oak_trunk := _build_oak_trunk_mesh()
@@ -801,160 +1438,225 @@ func _build_foliage() -> void:
 	var pine_pal := [Color(0.11, 0.23, 0.13), Color(0.14, 0.27, 0.14), Color(0.17, 0.30, 0.15), Color(0.13, 0.21, 0.12)]
 	var oak_pal := [Color(0.16, 0.30, 0.11), Color(0.23, 0.35, 0.12), Color(0.33, 0.37, 0.12), Color(0.50, 0.35, 0.10), Color(0.55, 0.28, 0.10)]
 
-	# Rich woods framing the entire valley outside combat, road, stream & landmarks
-	for _i in 1900:
-		var px := randf_range(-132.0, 132.0)
-		var pz := randf_range(-132.0, 132.0)
-		if absf(px) < HALF + 6.0 and pz > -34.0 and pz < 33.5:
+	var add_tree := func(px: float, pz: float, sc: float, pine_prob: float) -> void:
+		var py := ground(px, pz)
+		var yaw := randf() * TAU
+		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc * randf_range(0.92, 1.2), sc)), Vector3(px, py - 0.15, pz))
+		if randf() < pine_prob:
+			pt_xf.append(xf); pt_col.append(bark_pal.pick_random())
+			pc_xf.append(xf); pc_col.append(pine_pal.pick_random())
+		else:
+			ot_xf.append(xf); ot_col.append(bark_pal.pick_random())
+			oc_xf.append(xf); oc_col.append(oak_pal.pick_random())
+
+	# Map-specific interior woods (fair, symmetric in z, matching wood(x, z) rule grid)
+	if map == "wood":
+		var cap := 520 if size_name == "small" else (720 if size_name == "medium" else 900)
+		var placed := 0
+		var tries := cap * 4
+		for _i in tries:
+			if placed >= cap:
+				break
+			var px := randf_range(-half - 1.5, _wood_base_x + 2.0)
+			var pz := randf_range(-edge - 1.0, edge + 1.0)
+			var wv := wood(px, pz)
+			if wv < 0.25 or randf() > wv:
+				continue
+			add_tree.call(px, pz, randf_range(0.92, 1.58), 0.52)
+			placed += 1
+	elif map == "ridge":
+		# Light decorative edge copses on far flanks
+		for _i in 120:
+			var side := -1.0 if randf() < 0.5 else 1.0
+			var px := side * randf_range(half * 0.89, half + 2.0)
+			var pz := randf_range(-edge + 2.0, edge - 2.0)
+			if wood(px, pz) > 0.15:
+				add_tree.call(px, pz, randf_range(0.78, 1.25), 0.62)
+
+	# Outer framing woods around the battlefield perimeter
+	var outer_span := maxf(half, edge) + 102.0
+	var tree_tries := 1900 if size_name == "small" else (2100 if size_name == "medium" else 2250)
+	for _i in tree_tries:
+		var px := randf_range(-outer_span, outer_span)
+		var pz := randf_range(-outer_span, outer_span)
+		if absf(px) < half + 6.0 and absf(pz) < edge + 4.0:
 			continue
 		if absf(px - road_x(pz)) < 4.2:
 			continue
-		if pz > 29.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 3.2:
+		if map == "village" and absf(pz) < 5.5:
 			continue
-		if Vector2(px, pz).distance_to(FARM_POS) < 11.5:
+		if map == "meadow" and pz > edge - 1.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 3.2:
 			continue
-		if Vector2(px, pz).distance_to(BARN_POS) < 8.5:
+		if map == "ford" and absf(pz - stream_z(px)) < FORD_RIVER_HW + 3.4:
 			continue
-		if Vector2(px, pz).distance_to(RUIN_POS) < 8.5:
-			continue
+		if map == "meadow":
+			if Vector2(px, pz).distance_to(_farm_pos) < 11.5:
+				continue
+			if Vector2(px, pz).distance_to(_barn_pos) < 8.5:
+				continue
+			if Vector2(px, pz).distance_to(_ruin_pos) < 8.5:
+				continue
 		if copse.get_noise_2d(px, pz) < 0.02 and randf() < 0.88:
 			continue
-		var py := ground(px, pz)
-		var sc := randf_range(0.8, 1.85)
-		var yaw := randf() * TAU
-		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc * randf_range(0.92, 1.2), sc)), Vector3(px, py - 0.15, pz))
-		if randf() < 0.56:
-			pt_xf.append(xf)
-			pt_col.append(bark_pal.pick_random())
-			pc_xf.append(xf)
-			pc_col.append(pine_pal.pick_random())
-		else:
-			ot_xf.append(xf)
-			ot_col.append(bark_pal.pick_random())
-			oc_xf.append(xf)
-			oc_col.append(oak_pal.pick_random())
+		add_tree.call(px, pz, randf_range(0.8, 1.85), 0.56)
 
-	_make_multimesh(pine_trunk, pt_xf, pt_col, foliage_mat, true)
-	_make_multimesh(pine_crown, pc_xf, pc_col, foliage_mat, true)
-	_make_multimesh(oak_trunk, ot_xf, ot_col, foliage_mat, true)
-	_make_multimesh(oak_crown, oc_xf, oc_col, foliage_mat, true)
+	var tree_shadows := size_name != "large"
+	_make_multimesh(pine_trunk, pt_xf, pt_col, foliage_mat, tree_shadows)
+	_make_multimesh(pine_crown, pc_xf, pc_col, foliage_mat, tree_shadows)
+	_make_multimesh(oak_trunk, ot_xf, ot_col, foliage_mat, tree_shadows)
+	_make_multimesh(oak_crown, oc_xf, oc_col, foliage_mat, tree_shadows)
 
-	# Hedgerows lining the dry-stone walls, stream edges, and scattered copses
+	# Hedgerows lining boundaries and forest verge
 	var bush_xf: Array[Transform3D] = []
 	var bush_col: Array[Color] = []
 	var bush_pal := [Color(0.15, 0.28, 0.10), Color(0.20, 0.34, 0.11), Color(0.27, 0.36, 0.12), Color(0.42, 0.34, 0.12)]
+	var bx := half + 4.8
+	var bz := edge + 2.8
 	for line in [
-		[Vector2(-34.8, -30.0), Vector2(-34.8, 30.0), 26],
-		[Vector2(-32.0, 32.8), Vector2(31.0, 32.8), 28],
-		[Vector2(34.6, -29.0), Vector2(34.6, 26.0), 22],
+		[Vector2(-bx, -edge), Vector2(-bx, edge), 24],
+		[Vector2(-half - 2.0, bz), Vector2(half + 1.0, bz), 26],
+		[Vector2(bx, -edge + 1.0), Vector2(bx, edge - 4.0), 22],
 	]:
 		var a: Vector2 = line[0]
 		var b: Vector2 = line[1]
 		var n: int = line[2]
 		for i in n:
 			var p := a.lerp(b, (float(i) + randf_range(-0.3, 0.3)) / n)
-			if absf(p.x - road_x(p.y)) < 4.5 or p.distance_to(FARM_POS) < 10.5 or p.distance_to(RUIN_POS) < 7.0:
+			if absf(p.x - road_x(p.y)) < 4.5:
+				continue
+			if map == "ford" and absf(p.y) < FORD_RIVER_HW + 2.5:
+				continue
+			if map == "village" and absf(p.y) < 5.5:
+				continue
+			if map == "meadow" and (p.distance_to(_farm_pos) < 10.5 or p.distance_to(_ruin_pos) < 7.0):
 				continue
 			var sc := randf_range(0.75, 1.45)
-			var xf := Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(sc * 1.15, sc * randf_range(0.75, 1.15), sc)), Vector3(p.x + randf_range(-0.6, 0.6), ground(p.x, p.y) - 0.08, p.y + randf_range(-0.6, 0.6)))
-			bush_xf.append(xf)
+			bush_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(sc * 1.15, sc * randf_range(0.75, 1.15), sc)), Vector3(p.x + randf_range(-0.6, 0.6), ground(p.x, p.y) - 0.08, p.y + randf_range(-0.6, 0.6))))
 			bush_col.append(bush_pal.pick_random())
-	for _i in 220:
-		var px := randf_range(-92.0, 92.0)
-		var pz := randf_range(-88.0, 92.0)
-		if absf(px) < HALF + 4.0 and pz > -32.5 and pz < 32.0:
+	if map == "wood":
+		for i in 65:
+			var pz := lerpf(-edge, edge, float(i) / 64.0)
+			var px := _wood_edge_x(pz) + randf_range(-1.8, 0.6)
+			if absf(px - road_x(pz)) < 3.0:
+				continue
+			var sc := randf_range(0.65, 1.15)
+			bush_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) - 0.08, pz)))
+			bush_col.append(bush_pal.pick_random())
+	for _i in 200:
+		var px := randf_range(-(half + 62.0), half + 62.0)
+		var pz := randf_range(-(edge + 58.0), edge + 62.0)
+		if absf(px) < half + 4.0 and absf(pz) < edge + 2.5:
 			continue
 		if absf(px - road_x(pz)) < 3.8:
 			continue
-		if pz > 29.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 1.8:
+		if (map == "meadow" or map == "ford") and absf(pz - stream_z(px)) < (FORD_RIVER_HW if map == "ford" else STREAM_HALF_W) + 1.8:
 			continue
 		var sc := randf_range(0.7, 1.6)
 		bush_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) - 0.1, pz)))
 		bush_col.append(bush_pal.pick_random())
-	_make_multimesh(bush_mesh, bush_xf, bush_col, foliage_mat, false)
+	_make_multimesh(bush_mesh, bush_xf, bush_col, foliage_mat, false, 130.0 if size_name == "large" else 0.0)
 
-	# Rocks, boulders & stream-bank river pebbles
+	# Rocks, ridge outcrops & river pebbles
 	var rock_xf: Array[Transform3D] = []
 	var rock_col: Array[Color] = []
 	var rock_pal := [Color(0.45, 0.44, 0.41), Color(0.36, 0.36, 0.34), Color(0.48, 0.44, 0.37), Color(0.33, 0.38, 0.27)]
 	for _i in 190:
-		var px := randf_range(-65.0, 65.0)
-		var pz := randf_range(-52.0, 62.0)
+		var px := randf_range(-(half + 35.0), half + 35.0)
+		var pz := randf_range(-(edge + 24.0), edge + 32.0)
 		if absf(px - road_x(pz)) < 3.0:
 			continue
-		var in_arena := absf(px) < HALF and absf(pz) < 29.0
+		if map == "village" and solid(px, pz):
+			continue
+		if map == "ford" and absf(pz) < FORD_RIVER_HW + 1.0:
+			continue
+		var in_arena := absf(px) < half and absf(pz) < edge - 1.0
 		var sc := randf_range(0.10, 0.26) if in_arena else randf_range(0.35, 1.35)
 		var b := Basis.from_euler(Vector3(randf() * 0.6, randf() * TAU, randf() * 0.6)).scaled(Vector3(sc * randf_range(0.8, 1.4), sc * randf_range(0.55, 0.9), sc * randf_range(0.8, 1.3)))
 		rock_xf.append(Transform3D(b, Vector3(px, ground(px, pz) + sc * 0.12, pz)))
 		rock_col.append(rock_pal.pick_random())
-	# pebbles tightly hugging both stream banks
-	for _i in 180:
-		var px := randf_range(-78.0, 78.0)
-		var side := -1.0 if randf() < 0.5 else 1.0
-		var pz := stream_z(px) + side * randf_range(STREAM_HALF_W - 0.6, STREAM_HALF_W + 2.4)
-		var sc := randf_range(0.18, 0.55)
-		var b := Basis.from_euler(Vector3(randf() * 0.4, randf() * TAU, randf() * 0.4)).scaled(Vector3(sc * 1.25, sc * 0.55, sc))
-		rock_xf.append(Transform3D(b, Vector3(px, ground(px, pz) + 0.02, pz)))
-		rock_col.append(rock_pal.pick_random())
-	_make_multimesh(rock_mesh, rock_xf, rock_col, foliage_mat, false)
+	if map == "ridge":
+		# Dramatic low rocky shoulder stones highlighting the crest slopes (non-blocking)
+		for _i in 85:
+			var px := randf_range(-half * 0.92, half * 0.92)
+			if absf(px) < 4.0:
+				continue
+			var sz := -1.0 if randf() < 0.5 else 1.0
+			var pz := sz * randf_range(_ridge_hd * 0.55, _ridge_hd * 1.12)
+			var sc := randf_range(0.28, 0.68)
+			var b := Basis.from_euler(Vector3(randf() * 0.4, randf() * TAU, randf() * 0.4)).scaled(Vector3(sc * 1.4, sc * 0.5, sc * 1.1))
+			rock_xf.append(Transform3D(b, Vector3(px, ground(px, pz) + 0.04, pz)))
+			rock_col.append(rock_pal.pick_random())
+	if map == "meadow" or map == "ford":
+		var rhw := FORD_RIVER_HW if map == "ford" else STREAM_HALF_W
+		var rspan := half + 48.0
+		for _i in 180:
+			var px := randf_range(-rspan, rspan)
+			if map == "ford" and absf(px) < BRIDGE_HALF_W + 0.8:
+				continue
+			var side := -1.0 if randf() < 0.5 else 1.0
+			var pz := stream_z(px) + side * randf_range(rhw - 0.6, rhw + 2.4)
+			var sc := randf_range(0.18, 0.55)
+			var b := Basis.from_euler(Vector3(randf() * 0.4, randf() * TAU, randf() * 0.4)).scaled(Vector3(sc * 1.25, sc * 0.55, sc))
+			rock_xf.append(Transform3D(b, Vector3(px, ground(px, pz) + 0.02, pz)))
+			rock_col.append(rock_pal.pick_random())
+	_make_multimesh(rock_mesh, rock_xf, rock_col, foliage_mat, false, 115.0 if size_name == "large" else 0.0)
 
-	# Stream reeds & cattails hugging both banks
-	var reed_xf: Array[Transform3D] = []
-	var reed_col: Array[Color] = []
-	var reed_pal := [Color(0.24, 0.34, 0.13), Color(0.33, 0.38, 0.15), Color(0.45, 0.39, 0.17)]
-	for _i in 260:
-		var px := randf_range(-76.0, 76.0)
-		if absf(px - road_x(stream_z(px))) < 3.4:
-			continue
-		var side := -1.0 if randf() < 0.5 else 1.0
-		var pz := stream_z(px) + side * randf_range(STREAM_HALF_W - 0.4, STREAM_HALF_W + 1.5)
-		var sc := randf_range(0.75, 1.45)
-		reed_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(sc * 0.9, sc * 1.35, sc * 0.9)), Vector3(px, ground(px, pz) - 0.06, pz)))
-		reed_col.append(reed_pal.pick_random())
-	_make_multimesh(_build_grass_clump_mesh(0.28, 0.95), reed_xf, reed_col, grass_mat, false)
+	# Stream / river reeds & cattails (with clear openings at bridge & fords)
+	if map == "meadow" or map == "ford":
+		var reed_xf: Array[Transform3D] = []
+		var reed_col: Array[Color] = []
+		var reed_pal := [Color(0.24, 0.34, 0.13), Color(0.33, 0.38, 0.15), Color(0.45, 0.39, 0.17)]
+		var rhw := FORD_RIVER_HW if map == "ford" else STREAM_HALF_W
+		var rspan := half + 46.0
+		for _i in 260:
+			var px := randf_range(-rspan, rspan)
+			if map == "meadow" and absf(px - road_x(stream_z(px))) < 3.4:
+				continue
+			if map == "ford":
+				if absf(px) < BRIDGE_HALF_W + 1.4:
+					continue
+				if absf(px + _ford_x) < _ford_hw + 0.8 or absf(px - _ford_x) < _ford_hw + 0.8:
+					continue
+			var side := -1.0 if randf() < 0.5 else 1.0
+			var pz := stream_z(px) + side * randf_range(rhw - 0.4, rhw + 1.5)
+			var sc := randf_range(0.75, 1.45)
+			reed_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(sc * 0.9, sc * 1.35, sc * 0.9)), Vector3(px, ground(px, pz) - 0.06, pz)))
+			reed_col.append(reed_pal.pick_random())
+		_make_multimesh(_build_grass_clump_mesh(0.28, 0.95), reed_xf, reed_col, grass_mat, false, 95.0 if size_name == "large" else 0.0)
 
-	# Multi-blade arched grass tufts in noise-driven organic drifts (thin & worn in combat center)
+	# Multi-blade arched grass tufts in noise-driven drifts
 	var drift_noise := FastNoiseLite.new()
-	drift_noise.seed = randi()
+	drift_noise.seed = _noise_seed + 71
 	drift_noise.frequency = 0.068
 	drift_noise.fractal_octaves = 2
 
 	var clump_noise := FastNoiseLite.new()
-	clump_noise.seed = randi()
+	clump_noise.seed = _noise_seed + 97
 	clump_noise.frequency = 0.23
 	clump_noise.fractal_octaves = 2
 
 	var grass_xf: Array[Transform3D] = []
 	var grass_col: Array[Color] = []
-	var grass_meadow_pal := [
-		Color(0.22, 0.34, 0.11), # deep moss-olive
-		Color(0.27, 0.38, 0.12), # clover meadow
-		Color(0.32, 0.41, 0.14), # warm pasture
-		Color(0.41, 0.42, 0.16), # olive-straw
-	]
-	var grass_dry_pal := [
-		Color(0.37, 0.40, 0.15), # fescue
-		Color(0.46, 0.42, 0.18), # dry straw
-		Color(0.50, 0.43, 0.19), # warm golden edge
-		Color(0.30, 0.36, 0.13), # muted olive
-	]
-	var grass_bank_pal := [
-		Color(0.19, 0.33, 0.12), # lush bank green
-		Color(0.23, 0.36, 0.13), # moist sage
-		Color(0.29, 0.39, 0.14), # sunlit bank
-	]
-	var max_tufts := 2300
+	var grass_meadow_pal := [Color(0.22, 0.34, 0.11), Color(0.27, 0.38, 0.12), Color(0.32, 0.41, 0.14), Color(0.41, 0.42, 0.16)]
+	var grass_dry_pal := [Color(0.37, 0.40, 0.15), Color(0.46, 0.42, 0.18), Color(0.50, 0.43, 0.19), Color(0.30, 0.36, 0.13)]
+	var grass_bank_pal := [Color(0.19, 0.33, 0.12), Color(0.23, 0.36, 0.13), Color(0.29, 0.39, 0.14)]
+	var max_tufts := 2300 if size_name == "small" else (2600 if size_name == "medium" else 2800)
 
 	var add_tuft := func(px: float, pz: float, sc: float, h_mult: float, pal: Array) -> void:
 		if grass_xf.size() >= max_tufts:
 			return
 		if absf(px - road_x(pz)) < 2.75:
 			return
-		if pz > 29.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 0.65:
+		if map == "village" and (absf(pz) < 3.6 or solid(px, pz)):
 			return
-		var pos2 := Vector2(px, pz)
-		if pos2.distance_to(FARM_POS) < 6.0 or pos2.distance_to(BARN_POS) < 4.2 or pos2.distance_to(RUIN_POS) < 4.0:
+		if map == "meadow" and pz > edge - 1.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 0.65:
 			return
+		if map == "ford" and absf(pz - stream_z(px)) < FORD_RIVER_HW + 0.8:
+			return
+		if map == "meadow":
+			var pos2 := Vector2(px, pz)
+			if pos2.distance_to(_farm_pos) < 6.0 or pos2.distance_to(_barn_pos) < 4.2 or pos2.distance_to(_ruin_pos) < 4.0:
+				return
 		var py := ground(px, pz)
 		var b := Basis.from_euler(Vector3(randf_range(-0.05, 0.05), randf() * TAU, randf_range(-0.05, 0.05))).scaled(Vector3(sc, sc * h_mult, sc))
 		grass_xf.append(Transform3D(b, Vector3(px, py - 0.015, pz)))
@@ -962,12 +1664,12 @@ func _build_foliage() -> void:
 		var jitter := randf_range(-0.035, 0.035)
 		grass_col.append(base_col.lightened(jitter) if jitter > 0.0 else base_col.darkened(-jitter))
 
-	# 1) Dense drifts hugging dry-stone walls, split-rail fences, and hedgerows
+	# 1) Dense drifts hugging perimeter walls & fences
 	for line in [
-		[Vector2(-33.5, -31.5), Vector2(-33.5, 31.0), 110, Vector2(1.0, 0.0)],
-		[Vector2(-33.5, 31.8), Vector2(32.0, 31.8), 105, Vector2(0.0, 1.0)],
-		[Vector2(33.5, -31.5), Vector2(33.5, 27.5), 95, Vector2(1.0, 0.0)],
-		[Vector2(-33.5, -32.2), Vector2(33.5, -32.2), 95, Vector2(0.0, 1.0)],
+		[Vector2(-bx + 1.3, -bz + 1.0), Vector2(-bx + 1.3, bz - 1.0), 100, Vector2(1.0, 0.0)],
+		[Vector2(-half - 2.0, bz - 1.0), Vector2(half + 2.0, bz - 1.0), 100, Vector2(0.0, 1.0)],
+		[Vector2(bx - 1.3, -bz + 1.0), Vector2(bx - 1.3, bz - 1.0), 90, Vector2(1.0, 0.0)],
+		[Vector2(-half - 2.0, -bz + 1.0), Vector2(half + 2.0, -bz + 1.0), 90, Vector2(0.0, 1.0)],
 	]:
 		var a: Vector2 = line[0]
 		var b: Vector2 = line[1]
@@ -979,83 +1681,69 @@ func _build_foliage() -> void:
 			if clump_noise.get_noise_2d(p.x, p.y) < -0.32:
 				continue
 			var side := -1.0 if randf() < 0.5 else 1.0
-			var off := side * randf_range(0.45, 2.35)
-			var gp := p + perp * off + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
-			var pal := grass_dry_pal if randf() < 0.32 else grass_meadow_pal
-			add_tuft.call(gp.x, gp.y, randf_range(0.95, 1.45), randf_range(0.9, 1.25), pal)
+			var gp := p + perp * (side * randf_range(0.45, 2.35)) + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
+			add_tuft.call(gp.x, gp.y, randf_range(0.95, 1.45), randf_range(0.9, 1.25), grass_dry_pal if randf() < 0.32 else grass_meadow_pal)
 
-	# 2) Lush taller grass drifts lining both stream banks
-	for _i in 320:
-		var px := randf_range(-72.0, 72.0)
-		var side := -1.0 if randf() < 0.5 else 1.0
-		var pz := stream_z(px) + side * randf_range(STREAM_HALF_W + 0.75, STREAM_HALF_W + 4.8)
-		if drift_noise.get_noise_2d(px, pz) < -0.38 and randf() < 0.65:
-			continue
-		add_tuft.call(px, pz, randf_range(1.0, 1.50), randf_range(0.95, 1.32), grass_bank_pal)
+	# 2) Lush taller grass drifts lining water banks
+	if map == "meadow" or map == "ford":
+		var rhw := FORD_RIVER_HW if map == "ford" else STREAM_HALF_W
+		var rspan := half + 42.0
+		for _i in 320:
+			var px := randf_range(-rspan, rspan)
+			var side := -1.0 if randf() < 0.5 else 1.0
+			var pz := stream_z(px) + side * randf_range(rhw + 0.75, rhw + 4.8)
+			if drift_noise.get_noise_2d(px, pz) < -0.38 and randf() < 0.65:
+				continue
+			add_tuft.call(px, pz, randf_range(1.0, 1.50), randf_range(0.95, 1.32), grass_bank_pal)
 
-	# 3) Grass skirts nestled tightly around larger boulders so rocks feel rooted in turf
+	# 3) Grass skirts nestled around larger boulders
 	for rxf in rock_xf:
 		var r_scale := rxf.basis.x.length()
 		if r_scale < 0.34:
 			continue
 		var r_pos := rxf.origin
 		var r_rad := r_scale * 0.72
-		var n_skirt := 2 if r_scale < 0.75 else 3
-		for _j in n_skirt:
+		for _j in (2 if r_scale < 0.75 else 3):
 			var ang := randf() * TAU
 			var dist := r_rad + randf_range(0.12, 0.58)
-			var pal := grass_bank_pal if (r_pos.z > 29.0 and absf(r_pos.z - stream_z(r_pos.x)) < 8.0) else (grass_dry_pal if randf() < 0.35 else grass_meadow_pal)
-			add_tuft.call(r_pos.x + cos(ang) * dist, r_pos.z + sin(ang) * dist, randf_range(0.88, 1.38), randf_range(0.9, 1.25), pal)
+			add_tuft.call(r_pos.x + cos(ang) * dist, r_pos.z + sin(ang) * dist, randf_range(0.88, 1.38), randf_range(0.9, 1.25), grass_dry_pal if randf() < 0.35 else grass_meadow_pal)
 
-	# 4) Organic noise-driven meadow drifts (explicitly sparse & worn in the central fight zone)
-	for _i in 4200:
+	# 4) Organic meadow drifts across the battlefield (sparse in combat center)
+	var gx_span := half + 26.0
+	var gz_span := edge + 24.0
+	for _i in 4400:
 		if grass_xf.size() >= max_tufts:
 			break
-		var px := randf_range(-56.0, 56.0)
-		var pz := randf_range(-44.0, 58.0)
-		var center_d := Vector2(px / 22.0, pz / 19.0).length()
+		var px := randf_range(-gx_span, gx_span)
+		var pz := randf_range(-gz_span, gz_span)
+		var center_d := Vector2(px / (half * 0.72), pz / (edge * 0.65)).length()
 		var wear := _smoothstep(0.32, 1.15, center_d)
 		var drift := clampf((drift_noise.get_noise_2d(px, pz) + 0.22) * 1.15, 0.0, 1.0)
 		var clump := clampf((clump_noise.get_noise_2d(px, pz) + 0.15) * 1.25, 0.0, 1.0)
 		var density := drift * 0.62 + clump * 0.38
-		if density < 0.34:
-			continue
-		# Thin & trampled in the center where the armies march and clash
-		var keep_prob := lerpf(0.14, 1.0, wear) * density
-		if randf() > keep_prob:
+		if density < 0.34 or randf() > lerpf(0.14, 1.0, wear) * density:
 			continue
 		var py := ground(px, pz)
-		var pal := grass_meadow_pal
-		if pz > 29.0 and absf(pz - stream_z(px)) < 8.5:
-			pal = grass_bank_pal
-		elif drift_noise.get_noise_2d(px + 37.0, pz - 19.0) > 0.18 or py > 2.2:
-			pal = grass_dry_pal
+		var pal := grass_dry_pal if (drift_noise.get_noise_2d(px + 37.0, pz - 19.0) > 0.18 or py > 2.2) else grass_meadow_pal
 		var sc := lerpf(randf_range(0.60, 0.88), randf_range(0.86, 1.34), wear)
 		var h_mult := lerpf(randf_range(0.68, 0.88), randf_range(0.85, 1.22), wear)
 		add_tuft.call(px, pz, sc, h_mult, pal)
-		# Cohesive sub-clump neighbor inside richer outer drifts
-		if drift > 0.58 and wear > 0.55 and randf() < 0.55:
-			var ang := randf() * TAU
-			var dist := randf_range(0.24, 0.62)
-			add_tuft.call(px + cos(ang) * dist, pz + sin(ang) * dist, sc * randf_range(0.82, 1.12), h_mult * randf_range(0.85, 1.15), pal)
 
-	_make_multimesh(_build_grass_tuft_mesh(), grass_xf, grass_col, tuft_mat, false)
+	var grass_vis_end := 78.0 if size_name == "small" else (88.0 if size_name == "medium" else 96.0)
+	_make_multimesh(_build_grass_tuft_mesh(), grass_xf, grass_col, tuft_mat, false, grass_vis_end)
 
-	# Wildflower clusters in buttercup, chamomile, poppy & cornflower patches
+	# Wildflower clusters
 	var flower_xf: Array[Transform3D] = []
 	var flower_col: Array[Color] = []
-	var flower_pal := [
-		Color(0.92, 0.78, 0.16), # buttercup
-		Color(0.92, 0.90, 0.80), # chamomile
-		Color(0.84, 0.24, 0.18), # poppy
-		Color(0.34, 0.48, 0.84), # cornflower
-	]
+	var flower_pal := [Color(0.92, 0.78, 0.16), Color(0.92, 0.90, 0.80), Color(0.84, 0.24, 0.18), Color(0.34, 0.48, 0.84)]
 	for _i in 65:
-		var cx := randf_range(-48.0, 48.0)
-		var cz := randf_range(-38.0, 54.0)
+		var cx := randf_range(-(half + 18.0), half + 18.0)
+		var cz := randf_range(-(edge + 10.0), edge + 18.0)
 		if absf(cx - road_x(cz)) < 3.0:
 			continue
-		if cz > 29.0 and absf(cz - stream_z(cx)) < STREAM_HALF_W + 1.0:
+		if (map == "meadow" or map == "ford") and absf(cz - stream_z(cx)) < (FORD_RIVER_HW if map == "ford" else STREAM_HALF_W) + 1.0:
+			continue
+		if map == "village" and (absf(cz) < 4.5 or solid(cx, cz)):
 			continue
 		var patch_col: Color = flower_pal.pick_random()
 		for _j in randi_range(6, 14):
@@ -1066,32 +1754,29 @@ func _build_foliage() -> void:
 			var sc := randf_range(0.55, 0.95)
 			flower_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) + 0.04, pz)))
 			flower_col.append(patch_col.lightened(randf_range(-0.06, 0.08)))
-	var flower_mesh := _build_grass_clump_mesh(0.11, 0.14)
-	_make_multimesh(flower_mesh, flower_xf, flower_col, grass_mat, false)
+	_make_multimesh(_build_grass_clump_mesh(0.11, 0.14), flower_xf, flower_col, grass_mat, false, 68.0 if size_name == "large" else 0.0)
 
-# Layered rolling foothills + distant alpine peak ring merged into 2 crisp draw calls
 func _build_mountains() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
-	# inner rolling foothills (warm blue-green)
+	var extra_r := maxf(half, edge) - 30.0
 	for i in 26:
 		var ang := float(i) / 26.0 * TAU + randf_range(-0.08, 0.08)
-		var rad := randf_range(138.0, 165.0)
-		var h := randf_range(16.0, 30.0)
-		var w := h * randf_range(1.6, 2.3)
+		var rad := randf_range(138.0, 165.0) + extra_r
+		var h := randf_range(18.0, 32.0)
+		var w := h * randf_range(1.9, 2.6)
 		var col := Color(0.24, 0.34, 0.27).lerp(Color(0.30, 0.39, 0.36), randf())
-		var xf := Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(cos(ang) * rad, h * 0.28 - 4.0, sin(ang) * rad))
+		var xf := Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(cos(ang) * rad, h * 0.28 - 5.0, sin(ang) * rad))
 		_add_cyl(st, xf, 0.0, w, h, 7, col)
-	# outer jagged alpine peaks (cool aerial-perspective slate-blue with pale ridge caps)
 	for i in 30:
 		var ang := float(i) / 30.0 * TAU + randf_range(-0.07, 0.07)
-		var rad := randf_range(185.0, 232.0)
-		var h := randf_range(38.0, 74.0)
-		var w := h * randf_range(1.15, 1.75)
+		var rad := randf_range(185.0, 232.0) + extra_r
+		var h := randf_range(40.0, 74.0)
+		var w := h * randf_range(1.4, 2.05)
 		var base_col := Color(0.30, 0.38, 0.48).lerp(Color(0.38, 0.45, 0.54), randf())
 		var peak_col := base_col.lerp(Color(0.76, 0.80, 0.86), 0.55 if h > 54.0 else 0.18)
-		var at := Vector3(cos(ang) * rad, h * 0.32 - 6.0, sin(ang) * rad)
+		var at := Vector3(cos(ang) * rad, h * 0.28 - 9.0, sin(ang) * rad)
 		var xf := Transform3D(Basis(Vector3.UP, randf() * TAU), at)
 		_add_cyl(st, xf, w * 0.28, w, h * 0.68, 7, base_col)
 		_add_cyl(st, Transform3D(xf.basis, at + Vector3(0, h * 0.50, 0)), 0.0, w * 0.31, h * 0.38, 7, peak_col)
@@ -1103,7 +1788,7 @@ func _build_mountains() -> void:
 	add_child(mtns)
 
 # ---------------------------------------------------------------- mesh helpers
-func _make_multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], mat: Material, cast_shadow: bool) -> void:
+func _make_multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], mat: Material, cast_shadow: bool, vis_end := 0.0) -> void:
 	if xforms.is_empty():
 		return
 	var mm := MultiMesh.new()
@@ -1118,6 +1803,9 @@ func _make_multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color
 	inst.multimesh = mm
 	inst.material_override = mat
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if vis_end > 0.0:
+		inst.visibility_range_end = vis_end
+		inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	add_child(inst)
 
 func _build_trunk_mesh(r_top: float, r_bot: float, height: float) -> ArrayMesh:
@@ -1208,7 +1896,6 @@ void fragment() {
 	m.shader = sh
 	return m
 
-# 7 slender arching blades fanning outward with root-to-tip vertex color gradient and upward foliage normals
 func _build_grass_tuft_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1217,7 +1904,6 @@ func _build_grass_tuft_mesh() -> ArrayMesh:
 	var col_mid := Color(0.84, 0.86, 0.75)
 	var col_tip := Color(1.0, 0.99, 0.84)
 
-	# [angle_rad, base_offset, height, width, lean, twist_deg, mid_lift]
 	var blades := [
 		[0.10, 0.015, 0.34, 0.040, 0.065, 9.0, 0.56],
 		[1.02, 0.048, 0.29, 0.036, 0.145, -15.0, 0.58],
@@ -1260,16 +1946,12 @@ func _build_grass_tuft_mesh() -> ArrayMesh:
 		var n_mid := (out * 0.22 + Vector3.UP * 0.975).normalized()
 		var n_tip := (out * 0.14 + Vector3.UP * 0.99).normalized()
 
-		# lower quad (2 tris)
 		emit.call(r_l, n_root, col_root, 0.0)
 		emit.call(m_l, n_mid, col_mid, 0.55)
 		emit.call(r_r, n_root, col_root, 0.0)
-
 		emit.call(r_r, n_root, col_root, 0.0)
 		emit.call(m_l, n_mid, col_mid, 0.55)
 		emit.call(m_r, n_mid, col_mid, 0.55)
-
-		# upper tapered point (1 tri)
 		emit.call(m_l, n_mid, col_mid, 0.55)
 		emit.call(tip, n_tip, col_tip, 1.0)
 		emit.call(m_r, n_mid, col_mid, 0.55)
@@ -1299,14 +1981,13 @@ func _add_box(st: SurfaceTool, xf: Transform3D, sz: Vector3, col: Color) -> void
 		Vector3(-hx, -hy, -hz), Vector3(hx, -hy, -hz), Vector3(hx, hy, -hz), Vector3(-hx, hy, -hz),
 		Vector3(-hx, -hy, hz), Vector3(hx, -hy, hz), Vector3(hx, hy, hz), Vector3(-hx, hy, hz),
 	]
-	# Godot front faces are clockwise when viewed from outside.
 	var faces := [
-		[4, 6, 5, 4, 7, 6], # +Z
-		[1, 3, 0, 1, 2, 3], # -Z
-		[5, 2, 1, 5, 6, 2], # +X
-		[0, 7, 4, 0, 3, 7], # -X
-		[7, 2, 6, 7, 3, 2], # +Y
-		[0, 5, 1, 0, 4, 5], # -Y
+		[4, 6, 5, 4, 7, 6],
+		[1, 3, 0, 1, 2, 3],
+		[5, 2, 1, 5, 6, 2],
+		[0, 7, 4, 0, 3, 7],
+		[7, 2, 6, 7, 3, 2],
+		[0, 5, 1, 0, 4, 5],
 	]
 	st.set_color(col)
 	for f in faces:
@@ -1323,19 +2004,11 @@ func _add_cyl(st: SurfaceTool, xf: Transform3D, r_top: float, r_bot: float, heig
 		var b1 := xf * Vector3(cos(a1) * r_bot, -hh, sin(a1) * r_bot)
 		var t0 := xf * Vector3(cos(a0) * r_top, hh, sin(a0) * r_top)
 		var t1 := xf * Vector3(cos(a1) * r_top, hh, sin(a1) * r_top)
-		st.add_vertex(b0)
-		st.add_vertex(t0)
-		st.add_vertex(b1)
+		st.add_vertex(b0); st.add_vertex(t0); st.add_vertex(b1)
 		if r_top > 0.001:
-			st.add_vertex(b1)
-			st.add_vertex(t0)
-			st.add_vertex(t1)
-			st.add_vertex(xf * Vector3(0, hh, 0))
-			st.add_vertex(t0)
-			st.add_vertex(t1)
-		st.add_vertex(xf * Vector3(0, -hh, 0))
-		st.add_vertex(b1)
-		st.add_vertex(b0)
+			st.add_vertex(b1); st.add_vertex(t0); st.add_vertex(t1)
+			st.add_vertex(xf * Vector3(0, hh, 0)); st.add_vertex(t0); st.add_vertex(t1)
+		st.add_vertex(xf * Vector3(0, -hh, 0)); st.add_vertex(b1); st.add_vertex(b0)
 
 func _add_prism_roof(st: SurfaceTool, xf: Transform3D, width: float, height: float, length: float, col: Color) -> void:
 	var hw := width * 0.5
@@ -1348,14 +2021,11 @@ func _add_prism_roof(st: SurfaceTool, xf: Transform3D, width: float, height: flo
 	var br := xf * Vector3(hw, -hh, -hl)
 	var bt := xf * Vector3(0, hh, -hl)
 	st.set_color(col)
-	# gables (clockwise from outside)
 	st.add_vertex(fl); st.add_vertex(ft); st.add_vertex(fr)
 	st.add_vertex(br); st.add_vertex(bt); st.add_vertex(bl)
-	# left & right slopes
 	st.add_vertex(bl); st.add_vertex(ft); st.add_vertex(fl)
 	st.add_vertex(bl); st.add_vertex(bt); st.add_vertex(ft)
 	st.add_vertex(fr); st.add_vertex(bt); st.add_vertex(br)
 	st.add_vertex(fr); st.add_vertex(ft); st.add_vertex(bt)
-	# underside
 	st.add_vertex(fl); st.add_vertex(br); st.add_vertex(bl)
 	st.add_vertex(fl); st.add_vertex(fr); st.add_vertex(br)
