@@ -21,6 +21,10 @@ var _shade: MultiMesh      # a soft dark patch under each man who casts no shado
 var _shaded := 0
 
 func forget() -> void:
+	for u: Unit in _far:
+		if is_instance_valid(u):
+			_restore(u)        # whoever stays on the field gets his own parts back
+			_far[u].free()
 	near.clear()
 	_far.clear()
 	_meshes.clear()
