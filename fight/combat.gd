@@ -41,6 +41,8 @@ func attack(u: Unit) -> void:
 	if last:
 		u.cooldown *= 0.7
 	u.cooldown *= 1.0 - 0.45 * tricks.rage(u)
+	if tricks.game.shaken(u):
+		u.cooldown *= 1.35      # men who have lost heart hang back
 	if u.form == "roof":
 		u.cooldown *= 1.3
 	if u.shoots():
@@ -80,6 +82,8 @@ func attack(u: Unit) -> void:
 		if e.form == "roof" and u.like in ["halberd", "knight"]:
 			chance *= 0.4      # a heavy blow goes through a roof held up by tired arms
 		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, e.attackers - 1))      # nobody guards three ways
+		if tricks.game.shaken(e):
+			chance *= 0.6
 		if e.due("guard", chance):
 			e.raise_guard(GUARD[what], seconds)
 			e.cooldown = maxf(e.cooldown, seconds + 0.15)
@@ -115,6 +119,8 @@ func _land(u: Unit) -> void:
 	var away := _flat(v.position - u.position)
 	var front := v.basis.z.normalized().dot(-away) > 0.2
 	var height := 1.6 if u.move in ["overhead", "chop", "mslash"] else 1.15
+	if tricks.game.flanked(v, u):
+		tricks.game.of[v].flank += 1.0
 	if u.expect_block and v.strike < 0.0 and v.state != "down":
 		var at := v.position + Vector3(0, height * v.scale.y, 0) - away * 0.45
 		u.blocked = true
@@ -156,18 +162,35 @@ func ride_down(u: Unit, v: Unit) -> bool:
 	var away := _flat(v.position - u.position)
 	var front := v.basis.z.normalized().dot(-away) > 0.2
 	fx.sound("charge", v.position)
+	# into the side or back of a company nobody has a point lowered or a shield up
+	var side: bool = tricks.game.flanked(v, u)
+	var steady: bool = not side and front and not v.mounted and v.state not in ["down", "flee", "waver"] and not tricks.netted.has(v) and not tricks.game.shaken(v)
 	var spears := v.kind == "spearman" and (_in_wall(v) or tricks.hedge(v))
-	if (v.like == "pike" or spears) and front and v.state not in ["down", "flee"] and not tricks.netted.has(v):
+	if steady and (v.like == "pike" or spears):
 		v.begin("thrust" if spears else "pike", 0.12)
 		fx.sound("hit", u.position + Vector3(0, 1.2, 0))
 		_wound(u, 200.0 if spears else 270.0, -away, v, "pike")
 		return false
 	u.begin("mslash", 0.14)
-	var walled := front and _in_wall(v)
-	var weight := pow(0.75, u.ridden.size()) * (0.45 if walled else 1.0)
+	var walled := steady and _in_wall(v)
+	var weight := pow(0.75, u.ridden.size()) * (0.45 if walled else 1.0) * (1.6 if side else 1.0)
+	if side:
+		if u.ridden.size() == 1 and tricks.game.of.has(v):
+			var c: Dictionary = tricks.game.of[v]
+			c.flank += c.men.size() * 0.3
+			tricks.game.shake(c, "charged in the flank")
+		for i in grid.near(v.position, 5.0, v.team):
+			var o := men[i]
+			if o != v and o.alive():
+				o.morale -= 0.12 * (1.2 - o.nerve)
 	_wound(v, u.vary(u.k.charge[0], u.k.charge[1]) * weight, away, u, "charge")
 	if v.alive() and not v.mounted and not walled:
 		v.knock_down(2.2)
+	# men who stand and meet him make him pay for it
+	if steady:
+		_wound(u, 90.0 if walled else (60.0 if v.like in ["shield", "halberd", "knight"] else 20.0), -away, v, "thrust")
+		if not u.alive():
+			return false
 	# a closed wall, another horse or plate stops him; loose men do not
 	return not (walled or v.mounted or v.like == "knight") and u.ridden.size() < (5 if u.form == "wedge" else 3)
 

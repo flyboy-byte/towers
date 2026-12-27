@@ -50,7 +50,8 @@ var _centres := {}          # "team:group" -> centre(), good for one tick
 var _centres_at := -1
 var _pick_best := -1        # scratch for _choose
 var _pick_score := 1e9
-var companies := {}         # "team:group" -> {team, name, men, front, broken}
+var companies := {}         # "team:group" -> {team, name, men, front, broken, and how its heart is}
+var of := {}                # man -> his company
 var orders_timer := 0.0
 const TICK := 1.0 / 30.0    # the battle moves in steps of this, however fast it is drawn
 var ticks := 0
@@ -513,6 +514,16 @@ func standing(team: int) -> int:
 # why the losing side lost, in a line or two
 func _causes(lost: int) -> Array:
 	var out := []
+	# the company that lost the most men after it was first taken at a disadvantage
+	var worst := {}
+	var most := 2
+	for c: Dictionary in companies.values():
+		if c.team == lost and not c.turn.is_empty() and c.turn.up - _up(c) > most:
+			most = c.turn.up - _up(c)
+			worst = c
+	if not worst.is_empty():
+		var end := "none were left standing by %d seconds" % maxi(worst.gone if worst.gone >= 0 else int(battle_time()), worst.turn.t) if _up(worst) == 0 else "%d of its %d were dead or fled after that" % [most, worst.turn.men]
+		out.append("%s's %s company was %s at %d seconds; %s." % [armies[lost].name, worst.name, worst.turn.why, worst.turn.t, end])
 	if first_break.has(lost):
 		out.append("%s's %s gave way first, at %d seconds." % [armies[lost].name, first_break[lost][0], first_break[lost][1]])
 	var kills := {}
@@ -524,7 +535,7 @@ func _causes(lost: int) -> Array:
 	for kind: String in kills:
 		if best == "" or kills[kind] > kills[best]:
 			best = kind
-	if best and kills[best] > 0:
+	if best and kills[best] > 0 and out.size() < 2:
 		out.append("%s's deadliest: %s, %d killed." % [armies[1 - lost].name, PLURAL.get(best, best), kills[best]])
 	return out
 
@@ -576,6 +587,7 @@ func _finish(won: int, how: String) -> void:
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
 	if quick:
 		print("TALLY ", combat.tally)
+		print("STORY ", " | ".join(told))
 	for team in 2:
 		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
 	if war:
@@ -635,6 +647,7 @@ func _dismiss(team: int) -> void:
 	for u in men.duplicate():
 		if u.team == team:
 			men.erase(u)
+			of.erase(u)
 			u.queue_free()
 	for u in men:
 		u.target = null
@@ -692,8 +705,10 @@ func _deploy(team: int, army: Dictionary) -> void:
 			men.append(u)
 			var key := "%d:%s" % [team, u.group]
 			if not companies.has(key):
-				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false}
+				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false,
+					"face": Vector3(0, 0, 1.0 if team == 0 else -1.0), "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "turn": {}, "gone": -1}
 			companies[key].men.append(u)
+			of[u] = companies[key]
 			u.wing = Command.wing_of(x)
 	if count < asked:
 		print("LEFT OUT %d of %d men: at most %d a side" % [asked - count, asked, MAX_MEN])
@@ -811,6 +826,104 @@ func _muster() -> void:
 				command.news(team, fate)
 			for u: Unit in c.men:
 				u.morale -= 0.12 * (1.2 - u.nerve)
+	_hearts()
+
+# A company loses heart together when it is taken in flank or rear, or is cut off
+# among more enemies than friends; with friends fighting beside it, it finds it again.
+func _hearts() -> void:
+	for c: Dictionary in companies.values():
+		var sum := Vector3.ZERO
+		var look := Vector3.ZERO
+		var at_them := Vector3.ZERO
+		var n := 0
+		var engaged := 0
+		var allies := 0
+		var foes := 0
+		for u: Unit in c.men:
+			if not u.alive() or u.state == "flee":
+				continue
+			n += 1
+			sum += u.position
+			look += u.basis.z
+			allies += u.allies
+			foes += u.foes
+			if u.state in ["duel", "strike", "laststand"] and u.target:
+				engaged += 1
+				at_them += (u.target.position - u.position).normalized()
+		c.engaged = engaged
+		c.flank *= 0.8
+		if n == 0:
+			c.aid = false
+			c.pressed = false
+			if c.gone < 0 and not c.turn.is_empty():
+				c.gone = int(battle_time())
+			continue
+		c.mid = sum / n
+		# its front turns towards whom it is fighting, but not all at once
+		var way: Vector3 = at_them if engaged >= 2 else look
+		way.y = 0.0
+		if way.length() > 0.1:
+			c.face = c.face.slerp(way.normalized(), 0.08 if engaged >= 2 else 0.4).normalized()
+		c.pressed = engaged >= 2 and foes > allies * 0.6
+	for c: Dictionary in companies.values():
+		var near := 0       # friends of other companies close enough to count
+		var aid := false
+		for o: Dictionary in companies.values():
+			if o == c or o.team != c.team:
+				continue
+			if o.pressed or o.shaken > clock:
+				aid = aid or c.mid.distance_to(o.mid) < 15.0
+			for u: Unit in o.men:
+				if u.alive() and u.state != "flee" and u.position.distance_squared_to(c.mid) < 81.0:
+					near += 1
+		c.aid = aid
+		var allies := 0
+		var foes := 0
+		for u: Unit in c.men:
+			if u.alive() and u.state != "flee":
+				allies += u.allies
+				foes += u.foes
+		var up_now := _up(c)
+		if c.engaged >= 1 and foes >= 4 and foes > allies and near < 4:
+			shake(c, "cut off")
+		elif c.flank >= maxf(3.5, up_now * 0.25):
+			shake(c, "taken in the flank")
+		elif near >= 6 and c.shaken > clock + 3.0:
+			c.shaken = clock + 3.0
+
+func _up(c: Dictionary) -> int:
+	var n := 0
+	for u: Unit in c.men:
+		n += 1 if u.alive() and (u.state != "flee" or u.feigning()) else 0
+	return n
+
+func shake(c: Dictionary, why: String) -> void:
+	var up_now := _up(c)
+	if up_now == 0 or over:
+		return
+	var fresh: bool = c.shaken <= clock
+	c.shaken = clock + 8.0
+	c.why = why
+	if c.turn.is_empty():
+		c.turn = {"t": int(battle_time()), "why": why, "up": up_now, "men": c.men.size()}
+	if fresh and clock > c.get("told", -99.0) + 20.0:
+		c.told = clock
+		var fate := "%s's %s %s!" % [armies[c.team].name, c.name, why]
+		hud.say(c.team, "", fate, "event")
+		for team in 2:
+			command.news(team, fate)
+
+# sworn men keep their heart whatever happens to the others
+func shaken(u: Unit) -> bool:
+	return of.has(u) and of[u].shaken > clock and u.kind not in SWORN
+
+# does `by` come at him round the side or the back of his company? A ring has neither.
+func flanked(v: Unit, by: Unit) -> bool:
+	if not of.has(v) or v.form == "ring":
+		return false
+	var way := by.position - v.position
+	way.y = 0.0
+	return way.normalized().dot(of[v].face) < 0.0
 
 func _look(u: Unit) -> void:
 	var allies := 0
@@ -842,6 +955,8 @@ func _look(u: Unit) -> void:
 	if banner_near(u, 9.0):
 		goal += 0.12
 	goal -= minf(0.18, running * 0.045) * (1.3 - u.nerve)      # fear is catching
+	if shaken(u):
+		goal -= 0.25
 	u.morale = lerpf(u.morale, goal, 1.0 - pow(0.88, u.every / 7.5))
 
 # The enemy worth going for: close, not already crowded, not running. Squares of
@@ -910,7 +1025,7 @@ const SWORN := ["knight", "sergeant", "standard", "berserker"]
 
 # running for his life takes a reason: badly hurt, caught alone, or the day is lost
 func _has_cause(u: Unit) -> bool:
-	return u.hp < u.k.hp * 0.3 or u.allies == 0 and u.foes >= 3 or up[u.team] < began[u.team] * 0.25
+	return u.hp < u.k.hp * 0.3 or shaken(u) and _up(of[u]) <= of[u].men.size() * 0.5 or u.allies == 0 and u.foes >= 3 or up[u.team] < began[u.team] * 0.25
 
 func _decide(u: Unit) -> void:
 	if u.state == "laststand" and (u.foes == 0 or u.order == "fall_back" or tricks.shift.has(u)):
@@ -1028,6 +1143,9 @@ func _decide(u: Unit) -> void:
 	# and horsemen never take a charge standing still
 	# a wall or a ring lets them come; step out and there is no wall
 	var behind := Works.between(u.position, e.position)
+	# men standing by while friends are hard pressed go to them
+	if holding and not behind and d < 16.0 and of.has(u) and of[u].aid and u.order != "guard" and u.form not in ["ring", "hedge", "roof"]:
+		holding = false
 	var answer := (u.reach() + 0.2 if holding and behind else 18.0) if u.mounted else (u.reach() + 0.9 if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)
 	if behind:
 		answer = minf(answer, u.reach() + 0.2)      # he built it to stand behind

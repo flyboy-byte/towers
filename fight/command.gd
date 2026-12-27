@@ -357,6 +357,8 @@ func _company(team: int, c: Dictionary) -> Dictionary:
 	nerve /= n
 	wind /= n
 	var mood := "destroyed" if up + running == 0 else ("running" if running > up else ("wavering" if nerve < 0.42 else ("uneasy" if nerve < 0.55 else "steady")))
+	if up > 0 and c.shaken > game.clock:
+		mood = c.why
 	return {"name": c.name, "wing": most, "kinds": kinds, "men": up, "of": c.men.size(), "running": running, "mood": mood,
 		"breath": "spent" if wind < 0.35 else ("tired" if wind < 0.65 else "fresh"), "order": order if order else "own judgement", "form": form if form else "as placed",
 		"hurt_resting": game.care.resting(team, c.name), "fighting": busy > up * 0.3, "ahead": roundi(ahead(team, at.z / n)), "side": roundi(across(team, at.x / n))}

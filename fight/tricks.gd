@@ -88,6 +88,13 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 		shift.erase(u)
 		u.slide = Vector3.ZERO
 		u.lane = u.position.x
+	# a rider stopped among more foes than friends wheels out to come again
+	if u.mounted and u.foes >= 3 and u.foes > u.allies and u.order not in ["hold", "guard"] and u.state in ["duel", "wait", "march"]:
+		var home: Vector3 = game.on_field(u.position + Vector3(0, 0, -13.0 if u.team == 0 else 13.0))
+		shift[u] = [home, game.clock + 4.0]
+		u.slide = home - u.position
+		u.state = "form"
+		return true
 	match u.kind:
 		"heavy_spear":
 			if u.move == "throw":
@@ -179,6 +186,8 @@ func _drummer(u: Unit, e: Unit, d: float) -> bool:
 
 # the velocity he is after, once nets, drums, rage, formation and fire have had their say
 func steer(u: Unit, go: Vector3) -> Vector3:
+	if u.mounted and u.state == "form" and (shift.has(u) or u.order == "move"):
+		go *= 1.8      # a trot: riders get round a flank while it still matters
 	if netted.has(u):
 		u.strike = -1.0
 		u.cooldown = maxf(u.cooldown, 0.3)
