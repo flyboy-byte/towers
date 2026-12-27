@@ -558,7 +558,7 @@ def build_mcp(room, hosts):
 
         @mcp.tool()
         async def season_orders(moves: list[dict], muster: dict[str, str] | None = None) -> dict:
-            """End your council. moves: [{"from", "to", "men"?: {type: count}}]; muster: {place: type to raise}. You may send it again until everyone is ready."""
+            """Your orders for the season. moves: [{"from", "to", "men"?: {type: count}}], without men everyone goes; muster: {place: type to raise}. Sending again replaces them all, until every lord has sent theirs."""
             return room.season_orders(principal.get(), moves, muster or {})
 
     if fight:

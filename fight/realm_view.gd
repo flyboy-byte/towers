@@ -562,6 +562,10 @@ func _update_header() -> void:
 		_winner_banner.visible = true
 		_winner_dot.color = _color_for_lord(wname)
 		_winner_label.text = "%s rules the realm" % wname
+	elif _data.get("draw", []):
+		_winner_banner.visible = true
+		_winner_dot.color = BRASS
+		_winner_label.text = "%s end level" % " and ".join(_data.draw)
 	else:
 		_winner_banner.visible = false
 

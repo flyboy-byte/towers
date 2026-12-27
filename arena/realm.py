@@ -37,8 +37,17 @@ ROADS = [
     ("Thornfield", "Stonebarrow"), ("Greywater", "Winterhold"), ("Greywater", "Redmoor"), ("Stonebarrow", "Redmoor"),
     ("Stonebarrow", "Eastmere"), ("Winterhold", "Redmoor"), ("Redmoor", "Eastmere"),
 ]
-HOMES = ("Harrowgate", "Eastmere", "Winterhold", "Crowmere")
+# Each lord's home, then any place they hold besides. Chosen by playing computer lords against each other from
+# every likely start: a lord with a side of the map to themselves won nearly nine wars in ten before this.
+STARTS = {
+    2: (("Harrowgate",), ("Eastmere",)),
+    3: (("Harrowgate",), ("Eastmere", "Stonebarrow"), ("High Cross", "Elderwood", "Millford")),
+    4: (("Harrowgate",), ("Eastmere", "Stonebarrow"), ("Winterhold", "Redmoor"), ("Crowmere",)),
+}
+OUTPOST = 6         # men in a place that is not a home, at the start
 START = {"shield": 8, "sword": 8, "pike": 6, "archer": 7, "horse": 4}
+
+ORDER = {p: i for i, p in enumerate(PLACES)}      # the map's own order, so nothing hangs on whose orders came in first
 
 LINKS = {p: sorted({b if a == p else a for a, b in ROADS if p in (a, b)}) for p in PLACES}
 
@@ -65,10 +74,11 @@ def merged(a, b):
 
 class Realm:
     def __init__(self, lords, seed=0):
-        if not 2 <= len(lords) <= len(HOMES):
-            raise ValueError(f"2 to {len(HOMES)} lords")
+        if len(lords) not in STARTS:
+            raise ValueError(f"{min(STARTS)} to {max(STARTS)} lords")
+        starts = STARTS[len(lords)]
         self.rng = random.Random(seed)
-        self.lords = {name: {"home": HOMES[i], "oaths_broken": 0, "out": False} for i, name in enumerate(lords)}
+        self.lords = {name: {"home": starts[i][0], "oaths_broken": 0, "out": False} for i, name in enumerate(lords)}
         self.owner = dict.fromkeys(PLACES)
         self.men = {p: {} for p in PLACES}
         for name, lord in self.lords.items():
@@ -77,6 +87,7 @@ class Realm:
         self.season = 1
         self.phase = "council"          # council, war, over
         self.winner = None
+        self.draw = []                  # lords who ended exactly level
         self.orders = {}
         self.pacts = {}                 # (a, b) sorted -> last season it holds
         self.offers = set()             # (from, to)
@@ -88,6 +99,9 @@ class Realm:
         self.retreats = []
         self.battle = None
         self._raise_men({})
+        for name, places in zip(self.lords, starts):
+            for p in places[1:]:
+                self.owner[p], self.men[p] = name, {PLACES[p][3][0]: OUTPOST}
         self.tell(f"{', '.join(self.lords)} each claim the whole realm.")
 
     # ---- reading
@@ -136,7 +150,7 @@ class Realm:
         """Everything, for the people watching. Never sent to a lord."""
         b = self.battle
         return {
-            "season": self.season, "seasons": SEASONS, "when": self.when(), "phase": self.phase, "winner": self.winner,
+            "season": self.season, "seasons": SEASONS, "when": self.when(), "phase": self.phase, "winner": self.winner, "draw": self.draw,
             "places": {p: {"x": x, "y": y, "ground": g, "lord": self.owner[p], "men": self.men[p]} for p, (x, y, g, _) in PLACES.items()},
             "roads": ROADS,
             "lords": {n: {"places": len(self.holds(n)), "men": sum(heads(self.men[p]) for p in self.holds(n)),
@@ -203,13 +217,14 @@ class Realm:
                 raise ValueError(f"you do not hold {a}")
             if b not in LINKS[a]:
                 raise ValueError(f"no road from {a} to {b}; roads go to {LINKS[a]}")
-            men = m.get("men") or left[a]
-            if not isinstance(men, dict):
-                raise ValueError("men is {type: count}")
-            men = {k: n for k, n in men.items() if n}
+            men = {k: n for k, n in left[a].items() if n}
+            if "men" in m:
+                men = m["men"]
+                if not isinstance(men, dict) or not men:
+                    raise ValueError("men is {type: count}; leave men out altogether to send everyone")
             for kind, n in men.items():
-                if isinstance(n, bool) or not isinstance(n, int) or n < 0 or n > left[a].get(kind, 0):
-                    raise ValueError(f"{a} has only {left[a].get(kind, 0)} {kind} left to send")
+                if isinstance(n, bool) or not isinstance(n, int) or n < 1 or n > left[a].get(kind, 0):
+                    raise ValueError(f"send 1 to {left[a].get(kind, 0)} {kind} from {a}, or leave {kind} out")
             if not men:
                 raise ValueError(f"nobody left in {a} to send")
             for kind, n in men.items():
@@ -220,7 +235,9 @@ class Realm:
         for p, kind in muster.items():
             if self.owner.get(p) != lord or kind not in PLACES[p][3]:
                 raise ValueError(f"cannot raise {kind} at {p}")
+        changed = lord in self.orders
         self.orders[lord] = {"moves": clean, "muster": dict(muster)}
+        return changed
 
     def ready(self):
         return all(n in self.orders for n in self.alive())
@@ -230,9 +247,10 @@ class Realm:
         """End the council: everyone moves at once."""
         self.phase = "war"
         self.muster_next = {p: k for o in self.orders.values() for p, k in o["muster"].items()}
-        moves = [m for o in self.orders.values() for m in o["moves"]]
+        moves = sorted((m for o in self.orders.values() for m in o["moves"]), key=lambda m: (ORDER[m["from"]], ORDER[m["to"]]))
         self.orders = {}
         self.marched = [{"lord": m["lord"], "from": m["from"], "to": m["to"], "men": heads(m["men"])} for m in moves]
+        broken = {}
         for m in moves:
             here = self.men[m["from"]]
             for kind, n in m["men"].items():
@@ -240,9 +258,12 @@ class Realm:
             self.men[m["from"]] = {k: n for k, n in here.items() if n}
             other = self.owner[m["to"]]
             if other and other != m["lord"] and self.pact(m["lord"], other):
-                self.pacts.pop(tuple(sorted((m["lord"], other))))
-                self.lords[m["lord"]]["oaths_broken"] += 1
-                self.tell(f"{m['lord']} breaks their oath and marches on {other} at {m['to']}!")
+                broken.setdefault((m["lord"], other), m["to"])
+        # both may break it in the same season, and then both have
+        for (lord, other), place in broken.items():
+            self.pacts.pop(tuple(sorted((lord, other))), None)
+            self.lords[lord]["oaths_broken"] += 1
+            self.tell(f"{lord} breaks their oath and marches on {other} at {place}!")
         self.contests = {}
         arrivals = {}
         for m in moves:
@@ -257,7 +278,7 @@ class Realm:
                         and (to, lord) in arrivals and not self.pact(lord, m["lord"]):
                     foe = arrivals.pop((m["to"], m["lord"]))
                     arrivals.pop((to, lord))
-                    self.contests[f"the road from {party['from']} to {to}"] = [foe, party]
+                    self.contests[f"the road from {party['from']} to {to}"] = sorted((foe, party), key=self._weight)
         for (to, lord), party in arrivals.items():
             field = self.contests.setdefault(to, self._garrison(to))
             if self.owner[to] == lord and field and field[0]["lord"] == lord:
@@ -268,9 +289,15 @@ class Realm:
                 field.insert(0, party)
             else:
                 field.append(party)
-        for field in self.contests.values():
-            field[1:] = sorted(field[1:], key=lambda p: -heads(p["men"]))
+        # whoever holds the place meets the biggest army first; on open ground the two biggest meet first
+        for place, field in self.contests.items():
+            field.sort(key=lambda p: (self.owner.get(place) != p["lord"], *self._weight(p)))
         return self.next_battle()
+
+    def _weight(self, party):
+        """Biggest first; between equals the first turn passes to the next lord every season."""
+        turn = (list(self.lords).index(party["lord"]) + self.season) % len(self.lords)
+        return -heads(party["men"]), turn
 
     def _garrison(self, place):
         return [{"lord": self.owner[place], "men": self.men[place], "from": place}] if self.men[place] else []
@@ -303,8 +330,13 @@ class Realm:
         red, blue = b["red"], b["blue"]
         ends = {"field": "drives {l} from the field", "surrender": "takes the surrender of {l}", "quarter": "lets {l} walk away"}
         if winner is None:
-            self.tell(f"{red['lord']} and {blue['lord']} part without a victor at {b['place']}.")
+            # only a lord on their own land keeps the ground; otherwise nobody has won it
+            held = self.owner.get(b["place"]) == red["lord"]
+            self.tell(f"{red['lord']} and {blue['lord']} part without a victor at {b['place']}" + (f"; {red['lord']} still holds it." if held else "."))
             loser = blue
+            if not held:
+                field.remove(red)
+                self.retreats.append(red)
         else:
             loser = blue if winner == "red" else red
             self.tell(f"At {b['place']}, {b[winner]['lord']} {ends.get(how, 'beats {l}').format(l=loser['lord'])}.")
@@ -332,9 +364,7 @@ class Realm:
         for r in self.retreats:
             if not r["men"]:
                 continue
-            safe = [p for p in [r["from"], *LINKS.get(r["from"], [])] if self.owner.get(p) == r["lord"]]
-            if safe:
-                self.men[safe[0]], _ = merged(self.men[safe[0]], r["men"])
+            self._bring_home(r)
         self.retreats = []
         for name in self.alive():
             if not self.holds(name):
@@ -342,6 +372,11 @@ class Realm:
                 self.tell(f"{name} has no land left, and is out of the war.")
         counts = {n: (len(self.holds(n)), sum(heads(self.men[p]) for p in self.holds(n))) for n in self.alive()}
         best = max(counts, key=counts.get)
+        level = [n for n in counts if counts[n] == counts[best]]
+        if len(level) > 1 and self.season >= SEASONS:
+            self.phase, self.draw = "over", level
+            self.tell(f"{' and '.join(level)} end level, with {counts[best][0]} places and {counts[best][1]} men each. Nobody is master of the realm.")
+            return
         if len(counts) == 1 or counts[best][0] >= 9 or self.season >= SEASONS:
             self.phase, self.winner = "over", best
             self.tell(f"{best} is master of the realm with {counts[best][0]} places.")
@@ -350,6 +385,24 @@ class Realm:
         self.phase = "council"
         self.offers.clear()
         self._raise_men(self.muster_next)
+
+    def _bring_home(self, party):
+        """To the nearest of their lord's places with room, and on to the next; every man is accounted for."""
+        lord, left = party["lord"], party["men"]
+        road, seen = [party["from"]], {party["from"]}
+        for place in road:
+            if left and self.owner[place] == lord:
+                self.men[place], spare = merged(self.men[place], left)
+                came = heads(left) - heads(spare)
+                if came and place != party["from"]:
+                    self.tell(f"{came} of {lord}'s men fall back to {place}.")
+                left = spare
+            for p in LINKS[place]:
+                if p not in seen:
+                    seen.add(p)
+                    road.append(p)
+        if left:
+            self.tell(f"{heads(left)} of {lord}'s men have no place left to go, and leave the war.")
 
     def _raise_men(self, choice):
         for place, lord in self.owner.items():

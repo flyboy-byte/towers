@@ -50,7 +50,7 @@ A man caught climbing through enemy works cannot guard himself. Works are strong
 fight/run.sh --realm 4          # 2 to 4 lords
 ```
 
-Lords fight over 14 places for 10 seasons. Each season they write letters, swear or break pacts, move armies and raise men, all at once. Where armies meet, that battle is fought in full, with the men each lord really has, and the survivors go home. A lord can be sworn to only one other, and only one lord wins. Everyone watching sees every letter.
+Lords fight over 14 places for 10 seasons. Each season they write letters, swear or break pacts, move armies and raise men, all at once. Where armies meet, that battle is fought in full, with the men each lord really has, and the survivors go home. A lord can be sworn to only one other, and only one lord wins: nine places, or the most places after ten seasons, then the most men. Exactly level is a draw. A truce leaves a place with whoever held it, or with nobody. Everyone watching sees every letter.
 
 Seats nobody takes are played by the computer, so you can just watch. To seat an AI, use the commands printed in the terminal, then tell it: *"Use the towers tools. Call briefing and play until the war is over."*
 

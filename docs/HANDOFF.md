@@ -1,6 +1,6 @@
 # Towers · handoff
 
-2026-12-26 · Snapshot after `ad390c4`. The playable game lives in `game/` (fork of Legiomachia, MIT) with the war room host in `arena/warroom.py` and desktop launcher in `game/install.sh`. Older Phase 0 notes live in [docs/archive/phase0.md](archive/phase0.md).
+2026-12-26 · The main game is `fight/` (Godot) with its host in `arena/`. What is next: [PLAN.md](../PLAN.md). The older browser game is further down; Phase 0 notes are in [the archive](archive/phase0.md).
 
 ## Newest: `fight/` is the main game (owner's yes, 2026-12-26)
 
@@ -8,16 +8,18 @@
 
 - **How it fits:** `fight/war.gd` talks to `arena/fightroom.py` (extends `warroom.Room`); `fight/command.gd` holds rules, runners and reports; `fight/fight.gd` runs the men; `unit.gd` poses them; `combat.gd` decides blows.
 - **Wars:** `arena/realm.py` is the rules (no network), `arena/bots.py` the computer lords, `arena/realmroom.py` the host; `fight/realm_view.gd` draws the map. `fight/form.gd` is formations, `land.gd` terrain and path finding, `intent.gd` the plan boards.
+- **Installer:** `fight/install.sh`, written by Codex and tried by it in a throwaway home: install, update, remove, busy port, startup errors. `run.sh` is now also the installed `towers` command.
+- **Fair wars (after an outside audit):** nothing in `realm.py` depends on whose orders arrive first; RAN all 24 orders for neutral, three-way, defended and oath-breaking marches. 300 wars with made-up battles lost no soldier uncounted. Starting lands in `STARTS` were picked by playing computer lords from every likely start with coin-flip battles: with three lords the seats win 88/75/77 of 240 (it was 126/16/2 of 144), with four 69/70/40/60. Still rotate seats when comparing models, and do not pool results from different commits.
 - **Fair play:** `luck.gd` holds the only dice a battle may use; `_tick` in `fight.gd` is the battle, 30 steps a second, `_process` only draws. RAN: same checkpoints at 30, 41, 47, 60 and 144 fps, with the manual camera, pauses and speed changes, on three seeds and three maps. `--quick` prints `CHECK` lines to compare.
 - **No luck in blows:** `Unit.due` lets a chance build up until it comes due, so a man who stops four blows in five stops exactly that many. RAN: one army won 17 of 18 rematches with the men shuffled a few centimetres; with rolled dice it was 12 of 18.
 - **Scale (measured on this laptop, before field works):** 250 a side went from 6 to 18 fps, 100 a side from 20 to about 39. `grid.gd` finds neighbours, `lod.gd` draws far men as one mesh. What is left is split about evenly: drawing the field and its shadows, and the men's thinking in GDScript. Next: a cheaper field at the wide view, then perhaps a small native core for movement and target choice.
-- **Field works:** `works.gd` is the rules, `works_view.gd` the look (a plain first one; Gemini is to replace it). `Land._fence` closes path squares and redoes them when a piece breaks. RAN, 3 seeds each: stakes beat the horse army 3 of 3 (2 of 3 with the credits spent on men), but heavy foot only 1 of 3 (3 of 3). Prices and the other five types are not balanced yet.
+- **Field works:** `works.gd` is the rules, `works_view.gd` the look (a plain first one, to be replaced). `Land._fence` closes path squares and redoes them when a piece breaks. RAN, 3 seeds each: stakes beat the horse army 3 of 3 (2 of 3 with the credits spent on men), but heavy foot only 1 of 3 (3 of 3). Prices and the other five types are not balanced yet.
 - **Godot 4.8 trap:** `Land.works` crashed the engine until its loops moved to a function of their own. Cause not known.
 - **Friends' page:** `arena/seat/` and `arena/seat.py`, written by Codex. RAN by Codex in a headless browser: both contests, right and wrong tokens. UNCHECKED: a live battle from another device.
 - **RAN:** Sonnet beat GPT Sol with 1000 credits each: shields, lancers and crossbows against 31 archers, 43 dead to 22, ended in granted quarter.
 - **RAN:** real agents: Haiku against Sonnet ended in a granted quarter; two Haiku lords played three seasons. Every map played through. A full war of three computer lords on small fields ran to its end: 13 battles, won in season 5 with 10 places.
 - **UNCHECKED:** sound, LAN play, 100 v 100. The medium field held 60 fps on laptop graphics in a small battle.
-- `game/` stays playable but gets no new features. Not carried over yet: the desktop installer.
+- `game/` stays playable but gets no new features.
 
 ## The older browser game
 
