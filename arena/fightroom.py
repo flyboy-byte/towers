@@ -78,6 +78,7 @@ WORKS_OFFER = {
     "works_limits": {"pieces": WORKS_MOST, "bounds": WORKS_BOUNDS, "fixed_lengths": WORKS_FIXED_LENGTH},
 }
 PACE, LOBBY_NAP = 15.0, 50.0     # seconds between a called general's turns: in battle, and waiting to begin
+GENERAL_HOLD = 45.0     # longest a called general is held waiting for news
 PURSES = (1000, 1500, 2000, 3000, 4000)      # to choose from on the start screen
 MOST_ENTRIES = 96     # companies or rules in one plan; a purse of 4000 buys a few hundred men
 SAME_WORKS = 80        # credits for works when both have the same men
@@ -343,6 +344,10 @@ class FightRoom(Room):
             return {"woke": True, **self.observe(seat)}
         if not self.hired or side not in self.hired.at:
             out = await super().wait_for_news(seat, timeout_seconds, since_seq)
+            # an empty return is a paid turn that learns nothing: hold on until there is news
+            hold = time.monotonic() + GENERAL_HOLD
+            while self.phase == "battle" and not out.get("woke") and time.monotonic() < hold:
+                out = await super().wait_for_news(seat, timeout_seconds, since_seq)
             if out.get("woke"):
                 self._count_wake(seat)
             return out

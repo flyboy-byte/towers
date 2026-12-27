@@ -27,6 +27,8 @@ var taken := [0, 0]        # prisoners each side has taken
 var freed := [0, 0]        # of each side's men, how many came home
 var tended := [0, 0]
 var _heard := 0
+var pens := [null, null]    # where each side keeps the men it has taken
+var _signs := {}
 
 func _ready() -> void:
 	if not game.quick:
@@ -125,7 +127,7 @@ func decide(u: Unit) -> bool:
 	var e := u.target
 	var d := u.position.distance_to(e.position) if e and e.alive() else 1e9
 	# a beaten man with an enemy on him gives up, if that enemy has sworn to spare him
-	if holds("quarter") and u.state in ["flee", "waver"] and u.foes > 0 and not u.mounted and not u.feigning() and u.kind not in game.SWORN and (u.hp < u.k.hp * 0.45 or u.allies == 0):
+	if holds("quarter") and u.state in ["flee", "waver"] and u.foes > 0 and not u.mounted and not u.feigning() and u.kind not in game.SWORN and (u.hp < u.k.hp * 0.3 or u.allies == 0 and u.foes > 1):
 		_take(u)
 		return true
 	if not walking.has(u):
@@ -177,11 +179,11 @@ func _take(u: Unit) -> void:
 	game.care.rest.erase(u)
 	game.care.helps.erase(u)
 	game.tricks.shift.erase(u)
-	var at: Vector3
-	if tents[by]:
-		at = _bed(by, u, 2.5)
-	else:
-		at = Land.open_near(Vector3(clampf(u.position.x, -World.half, World.half), 0, back(by) * minf(World.edge - 3.0, Land.gap() + 24.0)))
+	# a pen of their own behind the captor's line, well apart from any tent
+	if pens[by] == null:
+		pens[by] = Land.open_near(Vector3(-back(by) * (World.half - 6.0), 0, back(by) * minf(World.edge - 4.0, Land.gap() + 24.0)))
+	var n: int = taken[by]
+	var at: Vector3 = Land.open_near(pens[by] + Vector3((n % 8) * 1.1 - 4.0, 0, back(by) * (n / 8) * 1.1))
 	held[u] = {"by": by, "at": at}
 	_safe(u, true)
 	u.state = "yield"
@@ -221,8 +223,39 @@ func act(u: Unit, delta: float) -> void:
 		u.lane = u.position.x
 		u.morale = maxf(u.morale, 0.6)
 
+func _sign(key: String, at: Variant, words: String) -> void:
+	if game.quick:
+		return
+	if not _signs.has(key):
+		var l := Label3D.new()
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.fixed_size = true
+		l.pixel_size = 0.0011
+		l.font_size = 22
+		l.outline_size = 8
+		add_child(l)
+		_signs[key] = l
+	_signs[key].visible = at != null and words != ""
+	if _signs[key].visible:
+		_signs[key].position = Vector3(at.x, World.ground(at.x, at.z) + 3.8, at.z)
+		_signs[key].text = words
+		_signs[key].modulate = Color(1.0, 0.55, 0.45) if key.ends_with("0") else Color(0.6, 0.75, 1.0)
+
+func _signs_up() -> void:
+	for team in 2:
+		var lying := 0
+		for u: Unit in inside:
+			lying += 1 if u.team == team else 0
+		_sign("tent%d" % team, tents[team].position if tents[team] else null, "Medic tent: %d healing" % lying)
+		var kept_here := 0
+		for u: Unit in held:
+			kept_here += 1 if held[u].by == team else 0
+		_sign("pen%d" % team, pens[team], "%d prisoners" % kept_here if kept_here else "")
+
 # twice a second
 func tick(passed: float) -> void:
+	_signs_up()
 	for book: Dictionary in [walking, inside, held, going]:
 		for u: Unit in book.keys():
 			if not u.alive():

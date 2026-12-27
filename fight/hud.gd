@@ -68,6 +68,8 @@ var _summary_body: Label
 var _purse: VBoxContainer
 var _next: HBoxContainer
 
+var _scroll: ScrollContainer
+var _body: VBoxContainer
 signal after(what: String)      # the battle is over: "again", "swap" or "menu"
 
 # in a war the map decides what comes next
@@ -431,23 +433,31 @@ func _build_verdict() -> void:
 	_verdict_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_verdict_title)
 
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(_scroll)
+	_body = VBoxContainer.new()
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.add_theme_constant_override("separation", 10)
+	_scroll.add_child(_body)
+
 	_purse = VBoxContainer.new()
 	_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_purse.add_theme_constant_override("separation", 5)
 	_purse.visible = false
-	col.add_child(_purse)
+	_body.add_child(_purse)
 
 	_verdict_detail = _label(18, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_CENTER, 4)
 	_verdict_detail.custom_minimum_size = Vector2(540.0, 0.0)
 	_verdict_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_verdict_detail.add_theme_constant_override("line_spacing", 3)
-	col.add_child(_verdict_detail)
+	_body.add_child(_verdict_detail)
 
 	_summary_box = PanelContainer.new()
 	_summary_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_summary_box.add_theme_stylebox_override("panel", _style_box(Color(0.05, 0.038, 0.026, 0.72), BRASS_DIM, 1, 4, 16, 10, 0))
 	_summary_box.visible = false
-	col.add_child(_summary_box)
+	_body.add_child(_summary_box)
 	var sum_col := VBoxContainer.new()
 	sum_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sum_col.add_theme_constant_override("separation", 4)
@@ -494,6 +504,10 @@ func _apply_bar_ratios(team: int) -> void:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
+	if _verdict_showing:
+		var room := get_viewport().get_visible_rect().size.y - 340.0
+		_scroll.custom_minimum_size.y = clampf(_body.get_combined_minimum_size().y, 0.0, maxf(80.0, room))
+		_verdict_card.reset_size()
 
 	# Smooth strength bars + trailing damage indicator.
 	for team in 2:
