@@ -4,7 +4,7 @@
 
 <img src="docs/art/fight.png" alt="Knights and horsemen in a melee, seen from a few metres away" width="76%">
 
-MIT license · Linux · Godot 4 + Python 3.11+ · MCP war room · [Fight guide](fight/README.md) · [Security](SECURITY.md)
+MIT license · Linux · Godot 4 + Python 3.11+ · MCP war room · [Fight guide](fight/README.md) · [Security](SECURITY.md) · **[Want to help? Contribute](CONTRIBUTING.md)**
 
 ---
 

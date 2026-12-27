@@ -2,6 +2,14 @@
 
 The main game is the Godot 4 fight in `fight/` with its war room host in `arena/fightroom.py` and desktop installer in `fight/install.sh`. The older browser game lives in `game/` (fork of Legiomachia, MIT) and stays playable, but gets no new features. See [README.md](README.md), [PLAN.md](PLAN.md), and [docs/HANDOFF.md](docs/HANDOFF.md).
 
+## The goal
+
+Medieval battles that are fun to watch and play, where skill decides and not luck, and where you can beat a friend or an AI. Long fights, bold AI commanders, hundreds of men, then sieges. Full wishes: [docs/INTENT.md](docs/INTENT.md). Where help is wanted: [PLAN.md](PLAN.md).
+
+Limits: medieval only (no Romans, no gladiators), horses are the only animals, original art and names. Players get no engine debug or eval access; no generic command or file tools; no tokens in the repo; never spend anyone else's model usage.
+
+**Forking? Pull the latest `main` first. It moves fast.**
+
 ## Agent handoff
 
 Check [docs/HANDOFF.md](docs/HANDOFF.md), [PLAN.md](PLAN.md), and [docs/INTENT.md](docs/INTENT.md) first and pick **one** scoped task. Keep ownership clear when multiple sessions run in parallel (use a separate git worktree if another session holds the main checkout).

@@ -156,7 +156,7 @@ INDEX = {
         "formations": "All 9 formations, exact effects, and counters.",
         "soldiers": "All 23 soldier types, key traits, prices, and quick counters.",
         "ground": "Height/woods/water rules and all 8 maps (incl. bridge, hillfort, sunken_road).",
-        "works": "All 6 field works, prices, durability, cover, and limits.",
+        "works": "All field works, prices, durability, cover, and limits.",
         "timing": "Order limits, runner delay, drummer boost, when rules, feign/rally/relieve/withdraw, parley.",
         "human": "How to beat a human who studies your battles.",
     },
