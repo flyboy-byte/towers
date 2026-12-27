@@ -77,6 +77,7 @@ WORKS_OFFER = {
 }
 PACE, LOBBY_NAP = 15.0, 50.0     # seconds between a called general's turns: in battle, and waiting to begin
 PURSES = (1000, 1500, 2000, 3000, 4000)      # to choose from on the start screen
+MOST_ENTRIES = 96     # companies or rules in one plan; a purse of 4000 buys a few hundred men
 SAME_WORKS = 80        # credits for works when both have the same men
 FORMS = {
     "line": "two ranks; the usual",
@@ -188,8 +189,8 @@ def _most(credits):
 
 
 def army(raw, allowed=None, half=30, credits=CREDITS, credits_all=None):
-    if not isinstance(raw, list) or not 1 <= len(raw) <= 24:
-        raise ValueError("army needs 1-24 entries")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MOST_ENTRIES:
+        raise ValueError(f"army needs 1-{MOST_ENTRIES} entries")
     out, by_kind = [], {}
     for entry in raw:
         if not isinstance(entry, dict) or set(entry) - {"type", "group", "x", "z", "count", "gap"}:
@@ -449,8 +450,8 @@ class FightRoom(Room):
             for x in (u["x"] - half, u["x"], u["x"] + half):
                 groups.setdefault(u["group"], set()).add("left" if x < -6 else "right" if x > 6 else "centre")
         rules = raw.get("rules", [])
-        if not isinstance(rules, list) or len(rules) > 24:
-            raise ValueError("rules is a list of at most 24")
+        if not isinstance(rules, list) or len(rules) > MOST_ENTRIES:
+            raise ValueError(f"rules is a list of at most {MOST_ENTRIES}")
         names = {"all", *WINGS, *KINDS, *groups}
         self.plans[side] = {
             "commander": text(raw.get("general"), "general", 40),
