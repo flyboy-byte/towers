@@ -21,7 +21,7 @@ Open **Towers** from your app menu or run `~/.local/bin/towers`. Keep the checko
 
 ```sh
 towers --same          # both sides get identical men; only placing and command differ
-towers --credits 1500  # start with a bigger purse (200 to 2000)
+towers --credits 1500  # start with a bigger purse (200 to 4000)
 towers --lan           # friends/agents on a trusted private network (plain HTTP)
 towers --realm 4       # 2- to 4-lord campaign with letters, pacts and real battles
 towers --resume        # continue the saved campaign

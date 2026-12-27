@@ -76,7 +76,7 @@ WORKS_OFFER = {
     "works_limits": {"pieces": WORKS_MOST, "bounds": WORKS_BOUNDS, "fixed_lengths": WORKS_FIXED_LENGTH},
 }
 PACE, LOBBY_NAP = 15.0, 50.0     # seconds between a called general's turns: in battle, and waiting to begin
-PURSES = (1000, 1500, 2000)      # to choose from on the start screen
+PURSES = (1000, 1500, 2000, 3000, 4000)      # to choose from on the start screen
 SAME_WORKS = 80        # credits for works when both have the same men
 FORMS = {
     "line": "two ranks; the usual",

@@ -36,12 +36,17 @@ def _codex(url, ask):
 
 def _claude(url, ask, model="sonnet"):
     seat = {"mcpServers": {"towers": {"type": "http", "url": url, "headers": {"Authorization": "Bearer ${TOWERS_SEAT}"}}}}
-    return ["claude", "-p", ask, "--model", model, "--mcp-config", json.dumps(seat), "--strict-mcp-config", "--tools", "",
+    return ["claude", "-p", ask, "--model", model, "--mcp-config", json.dumps(seat), "--strict-mcp-config", "--tools", "", "--setting-sources", "",      # none of the owner's own notes or hooks
             "--allowedTools", ",".join(f"mcp__towers__{t}" for t in TOOLS), "--no-session-persistence"]
 
 
 WHO = {"sol": ("GPT Sol", "codex", _codex), "sonnet": ("Claude Sonnet", "claude", _claude),
        "opus": ("Claude Opus", "claude", lambda url, ask: _claude(url, ask, "opus"))}
+
+
+def _find(tool):
+    """A game started from the app menu has a short PATH; Claude installs itself in ~/.local/bin."""
+    return shutil.which(tool) or shutil.which(tool, path=str(Path.home() / ".local" / "bin"))
 
 
 class Hired:
@@ -58,12 +63,13 @@ class Hired:
             return              # already here
         self.dismiss(side)
         self.at[side] = {"who": who, "run": None, "home": None}
-        if not shutil.which(tool):
+        exe = _find(tool)
+        if not exe:
             return
         home = Path(tempfile.mkdtemp(prefix="towers-general-"))
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")} | {"TOWERS_SEAT": token}
         with open(home / "said", "w") as said:
-            run = subprocess.Popen(line(self.url, self.ask), cwd=home, env=env, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
+            run = subprocess.Popen([exe, *line(self.url, self.ask)[1:]], cwd=home, env=env, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
         self.at[side].update(run=run, home=home)
 
     def note(self, side, planned):

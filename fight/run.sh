@@ -100,8 +100,8 @@ while (( $# )); do
         --lan) lan=true; room_args+=(--lan) ;;
         --same) room_args+=(--same) ;;
         --credits)
-            if [[ ! ${2-} =~ ^[0-9]{3,4}$ ]] || (( 10#$2 < 200 || 10#$2 > 2000 )); then
-                fail 'Use --credits with a whole number from 200 to 2000.'
+            if [[ ! ${2-} =~ ^[0-9]{3,4}$ ]] || (( 10#$2 < 200 || 10#$2 > 4000 )); then
+                fail 'Use --credits with a whole number from 200 to 4000.'
             fi
             room_args+=(--credits "$2")
             shift ;;
