@@ -148,6 +148,10 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.after.connect(_after)
+	if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args():
+		var touch := Touch.new()      # fingers become the mouse the rest of the game expects
+		touch.game = self
+		add_child(touch)
 	if realm:
 		hud.no_choice()
 	armies = [{}, {}]
@@ -1519,8 +1523,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_2: speed = 1.0
 			KEY_3: speed = 2.5
 			KEY_ESCAPE:
-				if war and not realm:
-					_after("menu")
+				if (war and not realm) or OS.has_feature("mobile"):
+					_after("menu")      # a phone's back gesture should never close the game
 				else:
 					get_tree().quit()
 
