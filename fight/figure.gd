@@ -30,6 +30,7 @@ const COATS := [Color(0.34, 0.18, 0.09), Color(0.13, 0.10, 0.09), Color(0.52, 0.
 
 static var cache := {}
 
+var rig: Node3D          # carries the body; moved once a frame, not with every step of the battle
 var body: Node3D
 var torso: Node3D
 var head: Node3D
@@ -367,7 +368,9 @@ func dress(team_id: int, what: String, calling := "") -> void:
 	var k := "%d%s" % [team_id, role]
 	var outfit := randi() % 6
 	var legwear := randi() % 6
-	body = joint(self, Vector3.ZERO)
+	rig = joint(self, Vector3.ZERO)
+	rig.top_level = true
+	body = joint(rig, Vector3.ZERO)
 	for i in 2:
 		var side := i * 2 - 1
 		var at := Vector3(0.27 * side, seat, -0.05) if mounted else Vector3(0.11 * side, 0.94, 0)

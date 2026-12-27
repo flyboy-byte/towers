@@ -331,7 +331,7 @@ func die(how: String, away: Vector3) -> void:
 
 # the horse goes one way and the man goes over its head
 func _unhorse() -> void:
-	_rider = joint(self, Vector3(0, seat, 0))
+	_rider = joint(rig, Vector3(0, seat, 0))
 	var parts: Array = [torso, legs[0], legs[1]]
 	for n: Node3D in parts:
 		n.reparent(_rider)
@@ -650,6 +650,10 @@ func carry(delta: float) -> void:
 func pose(delta: float) -> void:
 	if settled or delta <= 0.0:
 		return
+	_pose(delta)
+	rig.transform = transform
+
+func _pose(delta: float) -> void:
 	flinch += delta
 	_clock += delta
 	if not alive() and knock.length_squared() > 0.01:

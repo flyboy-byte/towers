@@ -559,7 +559,7 @@ func _look(u: Unit) -> void:
 	var foes := 0
 	var running := 0
 	var at := u.position
-	for i in grid.near(at, 6.0):
+	for i in grid.around(at, 6.0):
 		var o := men[i]
 		if o == u or not o.alive():
 			continue
@@ -589,37 +589,51 @@ func _look(u: Unit) -> void:
 # The enemy worth going for: close, not already crowded, not running. Squares of
 # men too far off to beat the best so far are passed over whole.
 func _choose(u: Unit) -> Unit:
-	var cells := grid.occupied[1 - u.team]
-	var n := cells.size()
+	var found := grid.blocks[1 - u.team]
+	var n := found.size()
+	if n == 0:
+		return null
 	var x := u.position.x
 	var z := u.position.z
+	var lo := grid.block_lo
+	var hi := grid.block_hi
 	var gaps := PackedFloat32Array()
 	gaps.resize(n)
-	var first := -1
+	var first := 0
 	var least := 1e9
 	for j in n:
-		var g := grid.gap(cells[j], x, z)
+		var b := found[j]
+		var a := lo[b]
+		var z1 := hi[b]
+		var dx := maxf(maxf(a.x - x, x - z1.x), 0.0)
+		var dz := maxf(maxf(a.y - z, z - z1.y), 0.0)
+		var g := sqrt(dx * dx + dz * dz) - Grid.SLACK
 		gaps[j] = g
 		if g < least:
 			least = g
 			first = j
 	_pick_best = -1
 	_pick_score = 1e9
-	if first < 0:
-		return null
 	# the most a man's worth can come out under his distance
 	var favour := 1.5 + (12.0 if u.hunt != "" else 0.0)
-	_weigh(u, cells[first])
+	_search(u, found[first], favour)
 	for j in n:
 		if j != first and gaps[j] - favour <= _pick_score:
-			_weigh(u, cells[j])
+			_search(u, found[j], favour)
 	return men[_pick_best] if _pick_best >= 0 else null
+
+func _search(u: Unit, b: int, favour: float) -> void:
+	var x := u.position.x
+	var z := u.position.z
+	for c in grid.within[b]:
+		if grid.gap(c, x, z) - favour <= _pick_score:
+			_weigh(u, c)
 
 func _weigh(u: Unit, c: int) -> void:
 	var at := u.position
 	var now := u.target
 	var hunt := u.hunt
-	for i in grid.members(c):
+	for i in grid.close(c, at.x, at.z, _pick_score + (1.5 if hunt == "" else 13.5)):
 		var o := men[i]
 		if not o.alive():
 			continue
