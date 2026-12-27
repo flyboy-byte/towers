@@ -6,6 +6,7 @@ extends RefCounted
 
 const HURT := 0.35         # of his strength: time to go
 const MENDED := 0.5        # as good as a bandage and a rest will make him
+const TENDED := 0.85       # with a surgeon at him
 const AWAY := 9.0          # metres back from where he stood
 
 var game                    # fight.gd
@@ -14,6 +15,7 @@ var been := {}              # once a battle each
 var helps := {}             # man -> the hurt friend he walks with
 var from := {}              # helper -> where he stood
 var shot_at := {}           # man -> when an arrow last came his way
+var tended := {}            # man -> when a surgeon last had his hands on him
 var hid := {}               # man -> not before then again
 
 static func back(team: int) -> float:
@@ -26,7 +28,7 @@ func _idle(u: Unit) -> bool:
 func decide(u: Unit, e: Unit, d: float) -> bool:
 	if rest.has(u):
 		var r: Dictionary = rest[u]
-		if d < 2.2 or game.clock > r.until or u.hp >= u.k.hp * MENDED or u.state in ["flee", "waver"]:
+		if d < 2.2 or game.clock > r.until or u.hp >= u.k.hp * (TENDED if tended.get(u, -9.0) > game.clock - 2.0 else MENDED) or u.state in ["flee", "waver"]:
 			_return(u)
 			return false
 		var way: Vector3 = r.spot - u.position
@@ -45,7 +47,7 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 		u.slide = by
 		u.state = "form" if by.length() > 0.25 else "hold"
 		return true
-	if u.hp < u.k.hp * HURT and d > 2.2 and u.foes <= 2 and u.allies > 0 and not been.has(u) and not u.mounted and u.kind not in ["berserker", "ballista"] \
+	if u.hp < u.k.hp * HURT and d > 2.2 and u.foes <= 2 and u.allies > 0 and not been.has(u) and not u.mounted and u.kind not in ["berserker", "ballista", "surgeon", "carpenter"] \
 			and u.state not in ["flee", "waver"] and u.order != "charge" and game.up[u.team] > 5:
 		_go(u)
 		return true
@@ -67,7 +69,7 @@ func _go(u: Unit) -> void:
 	for i in game.grid.near(u.position, least, u.team):
 		var o: Unit = game.men[i]
 		var far := o.position.distance_to(u.position)
-		if o != u and far < least and _idle(o) and o.hp > o.k.hp * 0.6 and o.form == "" and o.order != "charge" and o.kind not in ["standard", "drummer", "ballista", "berserker"]:
+		if o != u and far < least and _idle(o) and o.hp > o.k.hp * 0.6 and o.form == "" and o.order != "charge" and o.kind not in ["standard", "drummer", "ballista", "berserker", "surgeon", "carpenter"]:
 			least = far
 			best = o
 	# not half the army
@@ -118,12 +120,75 @@ func tick(passed: float) -> void:
 			helps.erase(u)
 			from.erase(u)
 	for u: Unit in game.men:
+		if u.kind in ["surgeon", "carpenter"] and u.alive():
+			_tend(u, passed)
 		if u.state == "down" and u.timer > 0.3:
 			for i in game.grid.near(u.position, 1.7, u.team):
 				var o: Unit = game.men[i]
 				if o != u and o.alive() and o.state in ["wait", "hold", "march"] and o.position.distance_squared_to(u.position) < 3.0:
 					u.timer = maxf(0.3, u.timer - passed)      # twice as quick with a hand up
 					break
+
+# the surgeon goes to whoever is lying behind the line, the carpenter to what is broken;
+# with nothing to do they keep behind their own company, and out of everyone's reach
+func serve(u: Unit, e: Unit, d: float) -> bool:
+	if d <= u.k.reach + 0.5 or u.order in ["move", "fall_back"]:
+		return false
+	if d < 7.0:
+		u.state = "back" if absf(u.position.z) < World.edge - 3.0 else "hold"
+		return true
+	var to := Vector3.INF
+	var least := 32.0
+	if u.kind == "surgeon":
+		for v: Unit in rest:
+			var far := v.position.distance_to(u.position)
+			if v.team == u.team and v.alive() and far < least and v.hp < v.k.hp * TENDED:
+				least = far
+				to = v.position
+	else:
+		for p in Works.pieces:
+			var at: Vector3 = Vector3(p.x, 0, p.z) + Vector3(p.across.x, 0, p.across.y) * (p.deep + 1.0)
+			var far: float = at.distance_to(u.position)
+			if p.team == u.team and p.tough > 0.0 and p.hp < p.tough and far < least and not game.grid.any_within(1 - u.team, at, 8.0):
+				least = far
+				to = at
+	var near := 1.2
+	if to == Vector3.INF:
+		var sum := Vector3.ZERO
+		var n := 0
+		for o: Unit in game.men:
+			if o.team == u.team and o.alive() and o.state != "flee" and o.kind not in ["surgeon", "carpenter", "drummer"] and (o.group == u.group or game.companies["%d:%s" % [u.team, u.group]].men.size() <= 2):
+				sum += o.position
+				n += 1
+		if n == 0:
+			return false
+		to = sum / n + Vector3(0, 0, back(u.team) * 7.0)
+		near = 2.5
+	var way: Vector3 = game.on_field(to) - u.position
+	way.y = 0.0
+	u.slide = way if way.length() > near else Vector3.ZERO
+	u.state = "form" if way.length() > near else "hold"
+	return true
+
+# four men at a time; in a lull he goes round everyone
+func _tend(u: Unit, passed: float) -> void:
+	if u.state in ["flee", "waver", "down"] or u.foes > 0:
+		return
+	if u.kind == "carpenter":
+		for p in Works.pieces:
+			if p.team == u.team and p.tough > 0.0 and p.hp < p.tough and Vector2(p.x - u.position.x, p.z - u.position.z).length() < p.half + 3.0:
+				p.hp = minf(p.tough, maxf(p.hp, 0.0) + p.tough * 0.05 * passed)
+				if p.broken and p.hp >= p.tough * 0.6:
+					Works.mend(p)
+				return
+		return
+	var many := 0
+	for i in game.grid.near(u.position, 7.0, u.team):
+		var v: Unit = game.men[i]
+		if many < 4 and v != u and v.alive() and v.foes == 0 and v.hp < v.k.hp * TENDED and (game.lull.calm or rest.has(v) and rest[v].there) and v.position.distance_to(u.position) < (7.0 if game.lull.calm else 4.0):
+			many += 1
+			tended[v] = game.clock
+			v.hp = minf(v.k.hp * TENDED, v.hp + v.k.hp * 0.035 * passed)
 
 # somewhere near that will stop an arrow
 func _shelter(u: Unit, e: Unit) -> Vector3:

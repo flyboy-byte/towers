@@ -26,7 +26,7 @@ SAME = {
     "two heavy companies": {"heavy_spear": 26, "sergeant": 2, "javelin": 8, "horse": 4, "ballista": 1, "standard": 1},
     "the fen raiders": {"netman": 10, "spearman": 16, "berserker": 8, "firepot": 4},
 }
-MOST = {"standard": 2, "sergeant": 4, "drummer": 2, "firepot": 8, "ballista": 3}      # a side, when buying
+MOST = {"standard": 2, "sergeant": 4, "drummer": 2, "firepot": 8, "ballista": 3, "surgeon": 2, "carpenter": 2}      # a side, for every 1000 credits
 KINDS = {
     "shield": "tower shield; hard to hurt; covers the men beside him in a closed line",
     "sword": "quick; good at getting round a flank",
@@ -46,6 +46,8 @@ KINDS = {
     "spearman": "shield and spear; strikes over the shoulder of the man in front; shoulder to shoulder he stops horses",
     "netman": "throws one net that tangles a man or horse for a few seconds, then fights with a fish spear",
     "drummer": "keeps behind his company; friends in earshot march faster, get breath back and hear orders sooner; hardly fights",
+    "surgeon": "goes to the badly hurt resting behind the line and gets them fit to fight again, four at a time; best of all in a lull; hardly fights",
+    "carpenter": "mends your damaged and broken field works whenever the enemy is not close; hardly fights",
     "berserker": "never runs, faster and wilder the more he is hurt, worn out once the fighting round him stops; almost no guard",
     "firepot": "throws pots that leave ground burning for a few seconds; it hurts anyone, friends too, and breaks formations",
     "ballista": "very long range, very slow to load, barely moves; the bolt goes through a whole file of men; helpless if reached",
@@ -66,6 +68,7 @@ WORKS_OFFER = {
     "works_price_per_metre": WORKS_PRICE,
     "works_limits": {"pieces": WORKS_MOST, "bounds": WORKS_BOUNDS, "fixed_lengths": WORKS_FIXED_LENGTH},
 }
+PURSES = (1000, 1500, 2000)      # to choose from on the start screen
 SAME_WORKS = 80        # credits for works when both have the same men
 FORMS = {
     "line": "two ranks; the usual",
@@ -89,6 +92,7 @@ ORDERS = {
     "skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed",
     "rally": "once per group: call runaways back; works best near your standard",
     "relieve": "who is your tired group, target a fresh one of yours; they change places in good order",
+    "withdraw": "who must be all; once a battle. Everyone goes back to where they began. If the enemy lets them, there is a lull of up to 50 s in which both sides heal, rest and mend field works; if he chases, you fight while retreating",
 }
 MOMENTS = ("time", "enemy_within", "enemy_wavering", "losses", "arrived")
 GROUP = re.compile(r"[a-z][a-z0-9_ ]{0,15}")
@@ -165,7 +169,13 @@ def cost(men):
     return sum(PRICES[kind] * n for kind, n in men.items())
 
 
-def army(raw, allowed=None, half=30, credits=CREDITS):
+def _most(credits):
+    """Bigger purse, bigger army: how many men, and how many of the rare ones."""
+    k = max(1.0, credits / 1000)
+    return int(MEN_MAX * k), {kind: math.ceil(n * k) for kind, n in MOST.items()}
+
+
+def army(raw, allowed=None, half=30, credits=CREDITS, credits_all=None):
     if not isinstance(raw, list) or not 1 <= len(raw) <= 24:
         raise ValueError("army needs 1-24 entries")
     out, by_kind = [], {}
@@ -200,9 +210,10 @@ def army(raw, allowed=None, half=30, credits=CREDITS):
     spent = cost(by_kind)
     if spent > credits:
         raise ValueError(f"that army costs {spent} credits; you have {credits}")
-    if sum(by_kind.values()) > MEN_MAX:
-        raise ValueError(f"at most {MEN_MAX} men")
-    for kind, most in MOST.items():
+    men_max, rare = _most(credits_all or credits)
+    if sum(by_kind.values()) > men_max:
+        raise ValueError(f"at most {men_max} men")
+    for kind, most in rare.items():
         if by_kind.get(kind, 0) > most:
             raise ValueError(f"at most {most} of {kind}")
     return out
@@ -243,14 +254,23 @@ class FightRoom(Room):
     def about(self, data):
         """From the game on this computer only: who leads, the field, both armies, and how it ended."""
         self.known.update({k: data[k] for k in ("leads", "seed", "map", "size", "armies") if k in data})
+        purse = data.get("credits")
+        if self.hired and purse in PURSES and purse != self.credits and self.phase == "lobby":
+            # what was planned with the old purse no longer holds, and whoever was called plans anew
+            self.credits = purse
+            for side in SIDES:
+                self.hired.dismiss(side)
+                self.plans[side] = None
+                self.groups[side] = {}
         call = data.get("call")
         if self.hired and isinstance(call, dict) and call.get("side") in SIDES and self.phase == "lobby":
             side = call["side"]
             if call.get("who"):
                 self.plans[side] = self.plans[side] if side in self.hired.at else None
                 self.hired.call(side, call["who"], self.tokens[side])
-            else:
+            elif side in self.hired.at:
                 self.hired.dismiss(side)
+                self.plans[side] = None      # their plan goes with them
         if self.journal and isinstance(data.get("one_man"), dict):
             self.journal.event(data["one_man"].get("side"), "order", data["one_man"].get("order"))
         if self.journal and isinstance(data.get("result"), dict):
@@ -271,7 +291,9 @@ class FightRoom(Room):
     def setup(self, join):
         out = super().setup(join)
         if self.hired:
+            out["credits"] = None if self.same else self.credits
             out["hired"] = {s: self.hired.note(s, bool(self.plans[s])) for s in SIDES}
+            out["studied"] = {s: len(self._player(s, None).get("your_enemy_before", {}).get("battles", [])) for s in SIDES if s in self.hired.at}
         return out
 
     def new_battle(self):
@@ -290,6 +312,8 @@ class FightRoom(Room):
             self.host = random.choice([name for name in SAME if name != getattr(self, "_last_host", "")])
             self._last_host = self.host
             self.allowed = {s: dict(SAME[self.host]) for s in SIDES}
+            # other men this time: a plan for the last ones cannot stand
+            forget += [s for s in SIDES if self.plans.get(s) and any(n > self.allowed[s].get(k, 0) for k, n in _roll(self.plans[s]["units"]).items())]
         self.offer = None            # {"side", "kind", "at"}
         self.words = {s: [] for s in SIDES}
         self.parley_out = []
@@ -298,6 +322,7 @@ class FightRoom(Room):
         self.parley_last = dict.fromkeys(SIDES, None)
         for side in forget:
             self.plans[side] = None
+            self.groups[side] = {}
         super().new_battle()
 
     # ---- names a general may order by: all, wings, soldier types, and the groups they made
@@ -329,6 +354,8 @@ class FightRoom(Room):
         if "why" in extra:
             extra["why"] = text(extra["why"], "why", 160)
         target = extra.get("target")
+        if do == "withdraw" and list(out["who"]) != ["all"]:
+            raise ValueError("withdraw is for the whole army: who must be all")
         if do in ("guard", "relieve"):
             own = set(names or self._names(side)) - {"all", *WINGS, *KINDS}
             if not isinstance(target, str) or target not in own:
@@ -373,7 +400,7 @@ class FightRoom(Room):
             raise ValueError("no time for field works: only a lord on their own land can dig in")
         if side_men and spent > have:
             raise ValueError(f"those works cost {spent} credits; you have {have} for works")
-        units = army(raw.get("army"), side_men, self._reach()[0] - 2, self.credits - spent)
+        units = army(raw.get("army"), side_men, self._reach()[0] - 2, self.credits - spent, self.credits)
         groups = {}
         for u in units:
             half = (u["count"] - 1) / 2 * u["gap"]
@@ -408,7 +435,7 @@ class FightRoom(Room):
             return {"mode": "same army", "men": self.allowed[side],
                     **({**WORKS_OFFER, "credits_for_works": self.works_credits(side)} if self.works_credits(side) else {}),
                     "note": "Your enemy has exactly the same men. Where you put them and how you lead them is all the difference."}
-        return {"mode": "credits", "credits": self.credits, "prices": PRICES, **WORKS_OFFER, "men_max": MEN_MAX, "most_of_a_kind": MOST,
+        return {"mode": "credits", "credits": self.credits, "prices": PRICES, **WORKS_OFFER, "men_max": _most(self.credits)[0], "most_of_a_kind": _most(self.credits)[1],
                 "note": "Buy any army you like. Your enemy has the same credits and cannot see what you buy. Have an idea first, then buy the men for it."}
 
     def briefing(self, seat):

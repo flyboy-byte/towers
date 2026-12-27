@@ -5,7 +5,7 @@ extends Node
 
 signal sent(team: int, order: Dictionary)
 
-const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally", "relieve"]
+const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally", "relieve", "withdraw"]
 
 const WINGS := ["left", "centre", "right"]
 
@@ -141,6 +141,9 @@ func _arrive(team: int, o: Dictionary) -> void:
 	if o.do == "relieve":
 		_relieve(team, o)
 		return
+	if o.do == "withdraw":
+		game.lull.call_back(team)
+		return
 	var stale := 0
 	var told := {}          # company -> the men of it who are meant
 	for u: Unit in game.men:
@@ -240,6 +243,8 @@ func tick() -> void:
 	for r in due:
 		_arrive(r[1], r[2])
 	for team in 2:
+		if game.lull.back[team]:
+			continue
 		for rule in rules[team]:
 			if not rule.done and _now(team, rule):
 				rule.done = true

@@ -7,8 +7,10 @@
 ## Works now
 
 - **Before a battle:** choose who leads each side (a ready-made army, me, a friend, an AI agent), buy and place men and field works.
-- **The battle:** 21 kinds of soldier, 9 formations, five kinds of ground. Badly hurt men leave the line, a friend helps them, and they come back; men on the ground are pulled up; tired front men change places; men under arrows look for cover.
+- **The battle:** 23 kinds of soldier, 9 formations, five kinds of ground. Badly hurt men leave the line, a friend helps them, and they come back; men on the ground are pulled up; tired front men change places; men under arrows look for cover.
 - **Command:** orders now or for later ("when they arrive", "when the enemy wavers"), charges at one kind of enemy in one wing, bargaining, and reports that say what is killing your men.
+- **The lull:** once a battle a general can order the whole army to withdraw. If the enemy lets it go, both sides get up to 50 s to heal, rest and mend field works; if not, it is a fighting retreat. Surgeons heal the hurt, carpenters mend works.
+- **Purse:** 1000, 1500 or 2000 credits a side, chosen on the start screen.
 - **Wars** for 2 to 4 lords, saved at every council. Lords raise the new soldiers and dig in on their own land.
 - **Learning, first step:** a general gets its last three battles (what it expected, what happened, what killed its men) before planning the next.
 
@@ -22,7 +24,7 @@ The owner then played GPT Sol and lost, 29 dead to 17, in 169 s. All four of the
 
 The owner's first real battle (2026-12-26): "a lot of fun". Placing men was too hard and commanding from a browser too complex, so both now happen on the field with the mouse, and every battle is written down.
 
-1. **Me against a frontier model.** Works: pick GPT Sol, Claude Sonnet or Claude Opus on the start screen. Played once by the owner. Next: AI against AI from the same screen. Grok and Gemini still join by hand.
+1. **Me against a frontier model.** Works: pick GPT Sol, Claude Sonnet or Claude Opus on the start screen. Played once by the owner. AI against AI: pick a general for each side on the same screen; tried only with stand-ins so far, not with two real models. Grok and Gemini still join by hand.
 2. **Starting a game.** A whole war from the start screen (today only from the command line), and a set of ready maps.
 3. **Skills for each side.** Know-how an AI general can look up over MCP: an army, a formation, a kind of ground.
 4. **Wars that remember.** Promises, spared men who come back, and the story at the end. Steps are under [the far goal](#the-far-goal-wars-that-remember).
@@ -43,6 +45,20 @@ The owner's first real battle (2026-12-26): "a lot of fun". Placing men was too 
 | **Seeing it** | Never judged by eye: hurt men being helped, thrown nets, fire, spears stuck in shields, the new formations. Sound has not been checked |
 | **Install** | Tried on this Arch laptop only |
 
+## From the audit of 2026-12-26 (commit 19929a5)
+
+Fixed the same evening: a rematch with other men kept the old plan; a knight making his stand ignored "fall back"; a fifth waiting order vanished without a word; the start screen now says when a called general has studied your last battles; two called generals were tried together with stand-ins.
+
+Still open, in order:
+
+1. Watch one real rematch, with a friend on a phone (needs people).
+2. A choice between a fresh opponent and one that has studied you, marked in the result.
+3. The end screen names one order and what followed it.
+4. Hurt men: count separately who left, was helped, came back and died later, before changing any numbers.
+5. Balance: `wall` against `warband` and `arrows`, sides swapped, with and without works.
+6. Frame rate at 100, 250 and 500 men on this laptop before any native code.
+7. A general and wing captains with orders that contradict each other.
+
 ## The far goal: wars that remember
 
 From a Codex proposal the owner shared on 2026-12-26 ("something we could drive to, but not necessarily a constraint"). A lord spares a rival's cavalry; two seasons later those riders save him, and a viewer can go back to the letter where it began. It builds on the wars we have. Quick single battles stay the easy way in.
@@ -61,7 +77,7 @@ Also from it: a cheap war where agents only rule and the computer fights, and a 
 
 ## Ideas from the owner, not started
 
-- **The lull** (2026-12-26): in a large battle a side can decide to pull back, let medics heal, build more works, and maybe bring in new men. Proposed shape (Claude): a general sounds the horn and the men fall back to their own line. If the enemy lets them go, both sides get a minute or so to bind wounds, repair and build; if the enemy chases, it is a fighting retreat. In place of recruiting: credits held back before the battle buy men who arrive in the lull, so it is a choice and not a gift. Already there: falling back, hurt men resting, field works, bargaining. Missing: a surgeon, building during a battle, men who arrive later.
+- **More for the lull:** credits held back before the battle that buy men who arrive in it, and building new works in it (today only mending).
 
 ## Later
 

@@ -132,8 +132,10 @@ The samples cost up to 1000 credits (`big_*.json` more). In the war room an army
 | berserker | never runs, wilder as he is hurt, worn out afterwards |
 | firepot | burning ground for a few seconds; friends burn too |
 | ballista | slow, long range, goes through a file of men; helpless if reached |
+| surgeon | goes to the badly hurt behind the line and gets them fit to fight, four at a time; hardly fights |
+| carpenter | mends your broken field works when the enemy is not close; hardly fights |
 
-Formations for them: `roof` (big shields overhead against arrows; slow, weak to heavy blows and fire), `hedge` (deep points, strong in front, weak at the sides and on rough ground), `checker` (blocks with gaps; tired men fall back through). The order `relieve` with a `target` group of your own swaps a tired group for a fresh one.
+Formations for them: `roof` (big shields overhead against arrows; slow, weak to heavy blows and fire), `hedge` (deep points, strong in front, weak at the sides and on rough ground), `checker` (blocks with gaps; tired men fall back through). The order `relieve` with a `target` group of your own swaps a tired group for a fresh one. The order `withdraw` (whole army, once) calls everyone back to the start line: if the enemy lets them go, both sides get up to 50 s to heal, rest and mend works.
 
 Things that decide battles: shields and pikes shoulder to shoulder cover each other, and lose that when the line opens. Nobody can guard three ways. Horse needs a run-up and is weak standing still. Halberds open knights. Fear spreads from men who run. Badly hurt men leave the line to bind their wounds and come back if they can; standing under arrows, men look for cover.
 

@@ -8,6 +8,7 @@ signal field_picked(map: String, size: String)
 signal fight
 signal camp(team: int)              # the player wants to place this army
 signal led_by(who: Array)
+signal purse_picked(credits: int)
 signal summon(team: int, who: String)      # an AI general to be brought in, or "" to send it away
 
 const FIELD_MAPS := ["meadow", "ridge", "ford", "wood", "village"]
@@ -56,6 +57,10 @@ var _who: Array[OptionButton] = []
 static var leads := [1, 0]      # you against the computer; kept when another field is picked
 var _sure := false               # asked once whether to fight without a general
 var hired := ["", ""]             # what the war room says about a called general
+const PURSES := [1000, 1500, 2000]
+static var purse := 1000
+var _purse_box: HBoxContainer
+var _purse_pick: OptionButton
 var _called := [false, false]
 var _ai_flags := [false, false]
 var _copy_tokens := [0, 0]
@@ -477,6 +482,33 @@ func _build_field_bar(parent: Control) -> void:
 	_style_option_button(_size_pick, GOLD)
 	row.add_child(_size_pick)
 
+	_purse_box = HBoxContainer.new()
+	_purse_box.add_theme_constant_override("separation", 8)
+	_purse_box.visible = false
+	row.add_child(_purse_box)
+	_purse_box.add_child(sep.duplicate())
+	var purse_lbl: Label = size_lbl.duplicate()
+	purse_lbl.text = "CREDITS"
+	_purse_box.add_child(purse_lbl)
+	_purse_pick = OptionButton.new()
+	_purse_pick.custom_minimum_size = Vector2(84, 30)
+	_purse_pick.add_theme_font_override("font", _body_font)
+	_purse_pick.add_theme_font_size_override("font_size", 13)
+	for n: int in PURSES:
+		_purse_pick.add_item(str(n))
+	_purse_pick.item_selected.connect(func(i: int) -> void:
+		_called = [false, false]
+		_ai_flags = [false, false]
+		purse_picked.emit(PURSES[i]))
+	_style_option_button(_purse_pick, GOLD)
+	_purse_box.add_child(_purse_pick)
+
+# what the war room gives each side to spend; 0 or an odd sum: not chosen here
+func set_purse(n: int) -> void:
+	_purse_box.visible = n in PURSES
+	if n in PURSES:
+		_purse_pick.select(PURSES.find(n))
+
 # open the camp, or copy what the friend or the agent needs
 func _act_on(team: int) -> void:
 	var link := _links[team]
@@ -549,7 +581,7 @@ func _refresh_status(team: int) -> void:
 	var look := [STATUS_LOCAL, INK_MUTED]
 	lbl.text = WAITING[lead]
 	if _ai_flags[team]:
-		lbl.text = "Your army is ready" if leads[team] == 1 else "The general is ready"
+		lbl.text = "Your army is ready" if leads[team] == 1 else (hired[team] if hired[team] else "The general is ready")
 		look = [STATUS_AI, STATUS_AI.lightened(0.25)]
 	elif hired[team] and CALLED.has(lead):
 		lbl.text = hired[team]

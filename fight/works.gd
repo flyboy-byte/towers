@@ -148,6 +148,11 @@ static func strike(p: Dictionary, force: float) -> bool:
 	_measure()
 	return true
 
+# put up again by the men around it
+static func mend(p: Dictionary) -> void:
+	p.broken = false
+	_measure()
+
 # as a general sees them: his own, and those of the enemy he has found
 static func told(team: int) -> Array:
 	var out := []

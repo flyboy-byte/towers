@@ -7,7 +7,7 @@ signal done(ready: bool)
 
 const KEPT := "user://camp.json"          # the last army, for next time
 const ENTRIES := 24
-const ONES := ["ballista", "standard", "drummer", "sergeant"]      # bought one by one
+const ONES := ["ballista", "standard", "drummer", "sergeant", "surgeon", "carpenter"]      # bought one by one
 # what a company does by itself; the player can still order it about later
 const OPENINGS := [
 	["Hold, charge when they come close", [{"do": "hold"}, {"do": "charge", "when": {"enemy_within": 12}}]],
@@ -166,7 +166,7 @@ func _everyone() -> void:
 func _usual(kind: String) -> int:
 	if kind in ["archer", "crossbow", "javelin", "firepot"]:
 		return 4
-	if kind in ["ballista", "standard", "drummer", "sergeant"]:
+	if kind in ["ballista", "standard", "drummer", "sergeant", "surgeon", "carpenter"]:
 		return 1
 	return 7 if kind in ["horse", "lancer"] else 0
 
@@ -180,7 +180,7 @@ func _hire(kind: String, many: int) -> void:
 	while units.any(func(u: Dictionary) -> bool: return u.group == "%s %d" % [label, n]):
 		n += 1
 	# shooters and riders behind, foot in front, each in the first free place
-	var row := 14.0 if kind in ["archer", "crossbow", "firepot", "ballista"] else (12.0 if kind in ["horse", "lancer", "drummer"] else 8.0)
+	var row := 14.0 if kind in ["archer", "crossbow", "firepot", "ballista", "surgeon", "carpenter"] else (12.0 if kind in ["horse", "lancer", "drummer"] else 8.0)
 	var gap := 1.9 if kind in ["horse", "lancer"] else (6.0 if kind == "ballista" else 1.3)
 	var wide := (many - 1) * gap / 2.0 + 1.0
 	var spot := Vector2(0, row)
@@ -632,7 +632,7 @@ func _refresh() -> void:
 	_work_row.visible = _work >= 0
 	if _unit >= 0:
 		var u: Dictionary = units[_unit]
-		_title.text = "%d %s%s" % [u.count, plural(u.type), "" if _fixed() else " · %d credits" % (u.count * _price(u.type))]
+		_title.text = "%d %s%s" % [u.count, plural(u.type) if u.count > 1 else u.type.replace("_", " "), "" if _fixed() else " · %d credits" % (u.count * _price(u.type))]
 		var opening := _opening_of(u.group)
 		_open_pick.select(opening if opening >= 0 else OPENINGS.size())
 		_gap_pick.select(0 if u.gap < 1.2 else (1 if u.gap < 2.0 else 2))
@@ -668,7 +668,7 @@ func _draw_over() -> void:
 			if i == _unit and not cam.is_position_behind(u.position):
 				_over.draw_circle(cam.unproject_position(u.position), 5.0, Color(Lobby.GOLD_BRIGHT, 0.9), false, 2.0)
 		if not cam.is_position_behind(mid):
-			_tag(cam.unproject_position(mid + Vector3(0, 2.9, 0)), "%d %s" % [units[i].count, plural(units[i].type)], i == _unit)
+			_tag(cam.unproject_position(mid + Vector3(0, 2.9, 0)), "%d %s" % [units[i].count, plural(units[i].type) if units[i].count > 1 else units[i].type.replace("_", " ")], i == _unit)
 	for i in works.size():
 		var w: Dictionary = works[i]
 		var mid := _world(w.x, w.z)

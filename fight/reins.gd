@@ -4,7 +4,7 @@ extends CanvasLayer
 # right-click where they should go. Orders take the same road as an agent's.
 
 const DO := [["Hold", "hold"], ["Advance", "advance"], ["Charge", "charge"], ["Fall back", "fall_back"]]
-const MORE := [["Shoot, keep away", "skirmish"], ["Rally the runaways", "rally"]]
+const MORE := [["Shoot, keep away", "skirmish"], ["Rally the runaways", "rally"], ["Withdraw and mend (once)", "withdraw"]]
 const HERALD := [["Accept their offer", "accept"], ["Refuse it", "refuse"], ["Let my men walk away", "ask_quarter"], ["Lay down your arms!", "demand_surrender"], ["Truce?", "offer_truce"], ["We yield", "yield"]]
 
 var game
@@ -212,16 +212,17 @@ func _who() -> Array:
 
 func _order(o: Dictionary) -> void:
 	o = o.duplicate()
-	if man:
+	if man and o.get("do") != "withdraw":
 		_tell_man(o)
 		return
-	o.who = _who()
+	o.who = ["all"] if o.get("do") == "withdraw" else _who()
 	# a newer word to the same men replaces one that has not left
 	_wait = _wait.filter(func(w: Dictionary) -> bool: return w.who != o.who)
 	_wait.append(o)
-	while _wait.size() > 4:
-		_wait.pop_front()
 	_said = ""
+	if _wait.size() > 4:
+		var lost: Dictionary = _wait.pop_front()
+		_said = "Too many waiting. Dropped: %s, %s." % [" and ".join(lost.who), str(lost.do).replace("_", " ")]
 
 # one man is told by word of mouth; the general's runners are for companies
 func _tell_man(o: Dictionary) -> void:
@@ -238,7 +239,11 @@ func _tell_man(o: Dictionary) -> void:
 	_calm_at = now + 1.5
 	o.who = ["#%d" % man.number]
 	game.command.send(team, Command.clean(o))
-	game.war.tell("about", {"one_man": {"side": War.SIDE[team], "order": {"who": [name_of(man)], "do": o.do}}})
+	var told := {"who": [name_of(man), "#%d" % man.number], "do": o.do}
+	for key: String in ["side", "ahead", "target"]:
+		if o.has(key):
+			told[key] = o[key]
+	game.war.tell("about", {"one_man": {"side": War.SIDE[team], "order": told}})
 	_said = "%s: %s." % [name_of(man), str(o.do).replace("_", " ")]
 
 func _process(_delta: float) -> void:

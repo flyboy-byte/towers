@@ -37,6 +37,7 @@ var grid: Grid              # who is where, rebuilt every tick
 var camp: Camp              # open while the player places his men
 var reins: Reins            # his orders during the battle
 var care: Care              # hurt men, and the friends who see to them
+var lull: Lull
 var lod := Lod.new()        # how much of each man is drawn
 var began := [0, 0]         # men at the start
 var up := [0, 0]            # standing() as of the end of the last tick
@@ -101,6 +102,8 @@ func _ready() -> void:
 	tricks.fx = fx
 	combat.tricks = tricks
 	add_child(tricks)
+	lull = Lull.new()
+	lull.game = self
 	care = Care.new()
 	care.game = self
 	combat.care = care
@@ -163,12 +166,17 @@ func _open_lobby() -> void:
 	lobby.picked.connect(func(team: int, path: String) -> void:
 		files[team] = path
 		led[team] = false
-		_deploy(team, _load_army(path))
+		_deploy(team, _grown(_load_army(path)))
 		armies[team].path = path
 		armies[team].stamp = FileAccess.get_modified_time(path)
 		_tell_lobby(team))
 	lobby.fight.connect(_go)
 	lobby.led_by.connect(func(_who: Array) -> void: _tell_leads())
+	lobby.purse_picked.connect(func(n: int) -> void:
+		war.tell("about", {"credits": n})
+		for team in 2:
+			led[team] = false
+			plan_seen[team] = "")
 	lobby.summon.connect(func(team: int, who: String) -> void:
 		if who == "":
 			led[team] = false
@@ -203,7 +211,7 @@ func _open_camp(team: int, found: Array) -> void:
 			plan_seen[team] = ""        # what the war room holds is what fights
 			war.poll()
 		elif not led[team]:
-			_deploy(team, _load_army(files[team]))
+			_deploy(team, _grown(_load_army(files[team])))
 			_tell_lobby(team)
 		else:
 			plan_seen[team] = "")
@@ -232,6 +240,7 @@ func _go() -> void:
 	grid.build()
 	up = [standing(0), standing(1)]
 	began = up.duplicate()
+	lull.begin()
 	Luck.start(luck_seed)
 	intent.visible = not quick
 	hud.visible = true
@@ -321,6 +330,10 @@ func _plans(red: Variant, blue: Variant) -> void:
 	lobby.set_links(war.links[0], war.links[1])
 	lobby.set_pages(war.pages)
 	lobby.set_hired(war.hired)
+	lobby.set_purse(war.purse)
+	if war.purse > 0 and war.purse != Lobby.purse:
+		Lobby.purse = war.purse
+		_fill_out()
 	if auto and led[0] and led[1]:
 		_go()
 
@@ -406,7 +419,7 @@ func _causes(lost: int) -> Array:
 		out.append("%s's deadliest: %s, %d killed." % [armies[1 - lost].name, PLURAL.get(best, best), kills[best]])
 	return out
 
-const PLURAL := {"shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights", "crossbow": "crossbows", "javelin": "javelins", "axe": "axemen", "lancer": "lancers", "levy": "levies", "standard": "standard bearers", "heavy_spear": "heavy spearmen", "sergeant": "sergeants", "spearman": "spearmen", "netman": "net fighters", "drummer": "drummers", "berserker": "berserkers", "firepot": "fire-pot throwers", "ballista": "ballistae"}
+const PLURAL := {"surgeon": "surgeons", "carpenter": "carpenters", "shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights", "crossbow": "crossbows", "javelin": "javelins", "axe": "axemen", "lancer": "lancers", "levy": "levies", "standard": "standard bearers", "heavy_spear": "heavy spearmen", "sergeant": "sergeants", "spearman": "spearmen", "netman": "net fighters", "drummer": "drummers", "berserker": "berserkers", "firepot": "fire-pot throwers", "ballista": "ballistae"}
 var first_break := {}       # team -> [company, seconds]
 
 # how: "field" (nobody left to fight), "surrender", "quarter" (let go) or "truce"
@@ -479,6 +492,32 @@ func _load_army(path: String) -> Dictionary:
 		push_error("not an army file: " + path)
 		return {"commander": "Nobody", "units": []}
 	return data
+
+# the ready armies are written for 1000 credits; with more to spend a second line stands behind the first
+func _grown(army: Dictionary) -> Dictionary:
+	var worth := 0
+	for e in army.units:
+		worth += price(str(e.get("type"))) * int(e.get("count", 1))
+	if Lobby.purse <= 1000 or worth > 1050 or not lobby:
+		return army
+	var out := army.duplicate(true)
+	for e in army.units:
+		var more := int(int(e.get("count", 1)) * (Lobby.purse / 1000.0 - 1.0))
+		if more > 0:
+			var second: Dictionary = e.duplicate()
+			second.count = more
+			second.z = minf(28.0, float(e.get("z", 8.0)) + 7.0)
+			out.units.append(second)
+	return out
+
+# another purse: the armies nobody leads change with it
+func _fill_out() -> void:
+	for team in 2:
+		if not led[team]:
+			_deploy(team, _grown(_load_army(files[team])))
+			armies[team].path = files[team]
+			armies[team].stamp = FileAccess.get_modified_time(files[team])
+			_tell_lobby(team)
 
 # entries are {"type", "group", "x", "z", "count", "gap"}: x runs along the line, z is
 # how far back from the middle of the field.
@@ -765,8 +804,8 @@ func _has_cause(u: Unit) -> bool:
 	return u.hp < u.k.hp * 0.3 or u.allies == 0 and u.foes >= 3 or up[u.team] < began[u.team] * 0.25
 
 func _decide(u: Unit) -> void:
-	if u.state == "laststand" and u.foes == 0:
-		u.state = "march"       # he lived through it
+	if u.state == "laststand" and (u.foes == 0 or u.order == "fall_back" or tricks.shift.has(u)):
+		u.state = "march"       # he lived through it, or was called back: he fears nothing, but he obeys
 	tricks.temper(u)
 	if u.state in ["strike", "down", "laststand", "ride"] or tricks.held(u):
 		return
@@ -782,7 +821,7 @@ func _decide(u: Unit) -> void:
 			u.state = "form"
 		return
 	var d := u.position.distance_to(e.position)
-	if u.foes >= 3 and u.allies == 0 and u.kind not in ["drummer", "ballista"] and u.nerve > 0.6 and u.hp < u.k.hp * 0.6:
+	if u.order != "fall_back" and not tricks.shift.has(u) and u.foes >= 3 and u.allies == 0 and u.kind not in ["drummer", "ballista", "surgeon", "carpenter"] and u.nerve > 0.6 and u.hp < u.k.hp * 0.6:
 		u.state = "laststand"
 		u.morale = 1.0
 		return
@@ -1252,6 +1291,7 @@ func _tick() -> void:
 			_muster()
 			_stare(0.5)
 			care.tick(0.5)
+			lull.tick(0.5)
 			command.tick()
 			if war:
 				war.report(command.report(0), command.report(1))

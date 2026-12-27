@@ -103,6 +103,8 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 				return _hurl(u, 0.6)
 		"drummer":
 			return _drummer(u, e, d)
+		"surgeon", "carpenter":
+			return game.care.serve(u, e, d)
 		"ballista":
 			if u.order == "move" and u.position.distance_to(u.goal) > 1.0:
 				return false

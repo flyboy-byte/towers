@@ -735,7 +735,7 @@ func credits(sides: Array) -> void:
 		line.add_child(sum)
 		var count := func(left: float) -> void:
 			bar.value = left
-			sum.text = "%d of %d credits alive" % [roundi(left), had]
+			sum.text = "%d of %d in men alive" % [roundi(left), had]
 		count.call(float(had))
 		# it runs down from the whole army to what is left
 		create_tween().tween_method(count, float(had), float(had - lost), 1.6).set_delay(0.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
