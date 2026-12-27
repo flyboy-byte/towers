@@ -305,6 +305,7 @@ func _scorch() -> void:
 				v.morale -= (0.09 if v.mounted else 0.045) * (1.2 - v.nerve)
 				v.form = ""           # the ranks come apart
 				v.form_until = 0.0
+				v.every = 8           # he looks about him at once
 				combat._wound(v, hurt, Vector3.ZERO, f[2], "fire")
 				break
 
