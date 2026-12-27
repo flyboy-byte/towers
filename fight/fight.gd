@@ -388,7 +388,7 @@ func _go() -> void:
 		if armies[team].says:
 			hud.say(team, armies[team].name, armies[team].says, "order")
 	if not reins:
-		hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans")
+		hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans · G: picture quality")
 
 # ---------------------------------------------------------------- a whole war
 func _open_map() -> void:
@@ -1513,6 +1513,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not realm:
 					_after("again")
 			KEY_C: cam.manual = false
+			KEY_G: hud.say(0, "", "Picture quality: %s. G for the next." % Quality.turn(), "event")
 			KEY_TAB: intent.visible = started and not intent.visible
 			KEY_SPACE: speed = 0.0 if speed > 0.0 else 1.0
 			KEY_1: speed = 0.3

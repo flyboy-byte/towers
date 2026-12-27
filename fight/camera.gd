@@ -42,9 +42,10 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 				if star.target and star.target.alive() and star.position.distance_to(star.target.position) < 5.0:
 					want = star.position.lerp(star.target.position, 0.5)
 			yaw += turn * delta * 0.07
-			# someone has stepped in front of the lens: rise over him
+			# someone has stepped in front of the lens, or a house has: rise over him
+			var over := 1.0 if _walled(yaw, low) else 0.75
 			var clear := _clutter(men, yaw, low) < 2.0
-			pitch = lerpf(pitch, low if clear else 0.75, 1.0 - exp(-delta * (0.8 if clear else 2.5)))
+			pitch = lerpf(pitch, low if clear else over, 1.0 - exp(-delta * (0.8 if clear else 2.5)))
 		else:
 			_wide(men, delta, clock)
 	# the camera has weight: it eases off and eases in
@@ -58,6 +59,8 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 	position = focus + back * dist
 	position.y = maxf(position.y, World.ground(position.x, position.z) + Works.height(position.x, position.z) + 0.9)
 	look_at(focus + Vector3(0, 0.95 if close else 0.7, 0))
+	Trees.look_at(focus)
+	World.gaze = focus
 
 func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
 	var was := close
@@ -125,7 +128,17 @@ func _clutter(men: Array[Unit], y: float, p: float) -> float:
 			var along := clampf((at - Vector3(lens.x, 0, lens.z)).dot(-back) / back.length_squared(), 0.0, 1.0)
 			if at.distance_to(Vector3(lens.x, 0, lens.z) - back * along) < wide:
 				mess += 1.5 * (1.0 - along)
-	return mess
+	return mess + (9.0 if _walled(y, p) else 0.0)
+
+# does a house or a castle wall stand between the lens and what it is looking at, or right behind the lens
+func _walled(y: float, p: float) -> bool:
+	for k in range(1, 10):
+		var out := dist * k / 8.0
+		var x := focus.x + sin(y) * cos(p) * out
+		var z := focus.z - cos(y) * cos(p) * out
+		if World.ground(x, z) + World.built(x, z) > focus.y + 0.95 + sin(p) * out:
+			return true
+	return false
 
 func _middle(men: Array[Unit]) -> Vector3:
 	var sum := Vector3.ZERO
@@ -151,6 +164,10 @@ func _wide(men: Array[Unit], delta: float, clock: float) -> void:
 		pitch = lerpf(pitch, 0.4, delta * 0.2)
 	else:
 		yaw += turn * delta * 0.04
+		if _walled(yaw, 0.46):
+			pitch = lerpf(pitch, 0.9, 1.0 - exp(-delta))
+		else:
+			pitch = lerpf(pitch, minf(pitch, 0.46), 1.0 - exp(-delta * 0.5))
 
 func _keyboard_move(delta: float) -> void:
 	var focus_ctrl := get_viewport().gui_get_focus_owner()
