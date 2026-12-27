@@ -41,6 +41,8 @@ The original spark was watching models draft and position armies for a physics s
 
 **Many kinds of soldiers.** TABS for variety and silliness of weapons, our own designs and a little more real. Medieval only, so no Romans (decided 2026-12-26); good ideas from other times come in as medieval soldiers. Each kind needs a trick of its own and formations that suit it. People and horses only: no other animals.
 
+**Shape the ground.** Not only lines meeting lines: generals buy and place medieval field works (stakes, ditches, barricades, plank shields, wagon forts, caltrops) from the same credits as their men. Planned, not built.
+
 **Two contests.** Credits: buy any army, then lead it. Same army: only command differs.
 
 **Scale.** 500 soldiers on a normal laptop, then an engine that can besiege a castle.
