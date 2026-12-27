@@ -37,15 +37,33 @@ The new look is liked. The mechanics are rough, and playing by hand is a mess.
 
 The "see it / know why / have a say" marks are a first judgement from the code and battle logs, for the owner to correct.
 
-**Order:** controls first, because every other mechanic is judged through them. Then surrender and exchange together. Then the siege ending. Each is finished and played before the next starts. No new mechanics until then.
+The shape of the work comes from the [polish review](docs/audit/2026-12-27-polish.md), which is better than the first draft here. The aim: **a decision should feel consequential.** The test case is moving reserves to save a flank: spot the danger, answer fast, watch whether runners and men arrive in time.
 
-Proposed shape of the first three:
+**1. One order you can trust** (first patch, no combat or timing changes)
+- *Nothing selected*, *selected* and *everyone* are three different things. Nothing selected sends nothing; everyone has its own button. Today an empty selection means the whole army.
+- A new order to the same companies replaces the waiting one whatever order they were picked in. Today it can spend a runner on the old one.
+- A sent runner is never recalled silently, and a "later" order never quietly replaces an immediate one.
 
-1. **Far simpler controls for the player.** One way to do things: click a company, right-click where to go or whom to fight. A small bar with four buttons (hold, charge, fall back, more) that appears only when something is selected; everything else in one right-click wheel. Smaller panels, a clear marker showing where the men will go and what they were told. Remove the second rows of buttons. AI play is unaffected.
-2. **Surrender you can read.** A company gives up together, only when beaten and cut off: weapons dropped, kneeling, a banner lowered. The captor chooses: take them or not. Much rarer than now.
-   Seen 2026-12-27: in the owner's own battle 40 of 145 men gave up and 100 died, after the rule was already tightened. The owner's first order came at 58 s and six were sent in 164 s, against about 150 men.
-3. **Exchange as a moment.** An offer with names and numbers, accepted or refused, then the men walk home where you can see them. Not automatic at every lull.
-4. **One thing at a time:** build one, the owner plays it, then the next.
+**2. One gesture per command**
+- Click a soldier or banner: that company, with name and strength. Right-click ground: move, with a flag and path. Right-click an enemy: attack, showing how wide the target is. Escape: close or deselect.
+- Four buttons (hold, charge, fall back, more). The other orders live under *more* only, not also on a right-click wheel. Inspecting a soldier does not drop the selection.
+- The flag changes when the runner leaves; the company is marked when the order arrives.
+- Passes when, in four of five tries, the first move order works and no order goes to the whole army by accident. Clicks per minute is not the goal.
+
+**3. Surrender with a warning**
+- First only show the causes, without changing numbers: the banner marked, the reason named, a possible answer offered. Then count who escaped, gave up, stayed, was hurt. Play before changing the threshold.
+- Quarter already sworn is honoured by itself; breaking it is a deliberate act. A real choice only where no terms are agreed.
+- One exchange proposal at a lull, with numbers, notable names and what accepting does. Every prisoner counted exactly once.
+
+**4. A siege climax**
+- Show both eligible counts and progress from 0 to 10; knocked-down men do not count, for either side.
+- Then one change: attackers who qualify when time ends get one unbroken attempt. No casualty victory. Show the cost beside the winner.
+
+**Alongside, without slowing this:** fix the saved-war divergence; run the same legal and illegal commands against `arena/fightroom.py` and `fight/room.gd`; one recorded close fight to check the new textures, banners and clicks.
+
+**Rules for this stretch:** one person owns `reins.gd`; one task is active and the owner plays it before the next; local scripted armies for repeats, one Sol match as the final check. No new troops, resources, maps or native rewrite.
+
+Seen 2026-12-27: in the owner's own battle 40 of 145 men gave up and 100 died, after the rule was already tightened.
 
 ## Next, in order ([weekend audit](docs/audit/2026-12-27-weekend.md))
 
