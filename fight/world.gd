@@ -139,9 +139,37 @@ func _setup_environment() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 55.0
 	sun.directional_shadow_blend_splits = false
 	add_child(sun)
+
+var _perf_acc := 0.0
+var _perf_frames := 0
+var _perf_scale := 1.0
+
+func _process(delta: float) -> void:
+	# Adaptive FSR safety valve: stays at native 1.0 unless sustained FPS dips under 50.
+	if delta <= 0.0 or delta > 0.25:
+		return
+	_perf_acc += delta
+	_perf_frames += 1
+	if _perf_acc < 1.5:
+		return
+	var fps := float(_perf_frames) / _perf_acc
+	_perf_acc = 0.0
+	_perf_frames = 0
+	var next := _perf_scale
+	if fps < 50.0:
+		next = maxf(0.75, _perf_scale - 0.1)
+	elif fps > 58.0:
+		next = minf(1.0, _perf_scale + 0.05)
+	if absf(next - _perf_scale) > 0.001:
+		_perf_scale = next
+		var vp := get_viewport()
+		if vp != null:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if _perf_scale < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
+			vp.scaling_3d_scale = _perf_scale
 
 func _make_vcol_mat(roughness := 0.96, specular := 0.15) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -271,6 +299,7 @@ func _land_and_fields() -> void:
 	var land := MeshInstance3D.new()
 	land.mesh = st.commit()
 	land.material_override = _make_vcol_mat(0.96, 0.14)
+	land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(land)
 
 # Dedicated smooth ribbon mesh for the dirt road with wheel ruts and dark mud edges
@@ -704,11 +733,11 @@ func _build_boundaries() -> void:
 	var mat := _make_vcol_mat(0.95, 0.08)
 	var post_m := BoxMesh.new()
 	post_m.size = Vector3(0.16, 1.15, 0.16)
-	_make_multimesh(post_m, post_xf, post_col, mat, true)
+	_make_multimesh(post_m, post_xf, post_col, mat, false)
 
 	var rail_m := BoxMesh.new()
 	rail_m.size = Vector3(0.09, 0.11, 1.0)
-	_make_multimesh(rail_m, rail_xf, rail_col, mat, true)
+	_make_multimesh(rail_m, rail_xf, rail_col, mat, false)
 
 	var wall_m := BoxMesh.new()
 	wall_m.size = Vector3(1.0, 1.0, 1.0)
@@ -842,7 +871,7 @@ func _build_foliage() -> void:
 		var sc := randf_range(0.7, 1.6)
 		bush_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) - 0.1, pz)))
 		bush_col.append(bush_pal.pick_random())
-	_make_multimesh(bush_mesh, bush_xf, bush_col, foliage_mat, true)
+	_make_multimesh(bush_mesh, bush_xf, bush_col, foliage_mat, false)
 
 	# Rocks, boulders & stream-bank river pebbles
 	var rock_xf: Array[Transform3D] = []
@@ -867,7 +896,7 @@ func _build_foliage() -> void:
 		var b := Basis.from_euler(Vector3(randf() * 0.4, randf() * TAU, randf() * 0.4)).scaled(Vector3(sc * 1.25, sc * 0.55, sc))
 		rock_xf.append(Transform3D(b, Vector3(px, ground(px, pz) + 0.02, pz)))
 		rock_col.append(rock_pal.pick_random())
-	_make_multimesh(rock_mesh, rock_xf, rock_col, foliage_mat, true)
+	_make_multimesh(rock_mesh, rock_xf, rock_col, foliage_mat, false)
 
 	# Stream reeds & cattails hugging both banks
 	var reed_xf: Array[Transform3D] = []

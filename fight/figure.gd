@@ -340,11 +340,13 @@ static func _half(s: Sculpt, r: RandomNumberGenerator, key: String, make: Callab
 static func half(key: String, make: Callable, at: Vector3, below: bool) -> ArrayMesh:
 	return made(key + ("lo" if below else "up"), _half.bind(key, make, at, below))
 
-static func piece(parent: Node3D, at: Vector3, m: ArrayMesh) -> MeshInstance3D:
+static func piece(parent: Node3D, at: Vector3, m: ArrayMesh, cast_shadow := true) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = m
 	node.material_override = skin_material()
 	node.position = at
+	if not cast_shadow:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
 	return node
 
@@ -370,7 +372,7 @@ func dress(team_id: int, what: String) -> void:
 		var at := Vector3(0.27 * side, seat, -0.05) if mounted else Vector3(0.11 * side, 0.94, 0)
 		var lk := "%d%s%d" % [team_id, "plate" if what == "knight" else ("greave" if what == "halberd" and legwear < 3 else "hose"), legwear]
 		var hip := piece(body, at, made("thigh" + lk, _thigh.bind(team_id, lk, legwear)))
-		var knee := piece(hip, Vector3(0, -0.47, 0), made("shin" + lk, _shin.bind(team_id, lk, legwear)))
+		var knee := piece(hip, Vector3(0, -0.47, 0), made("shin" + lk, _shin.bind(team_id, lk, legwear)), false)
 		legs.append(hip)
 		knees.append(knee)
 	if mounted:
@@ -383,8 +385,8 @@ func dress(team_id: int, what: String) -> void:
 		var ak := "arm%s%s%d%d%d" % ["r" if side < 0 else "l", k, outfit, av, face]
 		var make := _arm.bind(team_id, what, outfit, av, face, side)
 		var bend := Vector3(side * 0.028, -0.29, -0.022)
-		var upper := piece(torso, Vector3(0.23 * side, 0.5, 0), half(ak, make, bend, false))
-		var fore := piece(upper, bend, half(ak, make, bend, true))
+		var upper := piece(torso, Vector3(0.23 * side, 0.5, 0), half(ak, make, bend, false), false)
+		var fore := piece(upper, bend, half(ak, make, bend, true), false)
 		if side < 0:
 			arm_r = upper
 			elbow_r = fore
@@ -809,8 +811,8 @@ func _mount(team: int) -> void:
 			var lk := "hleg%d%s%s" % [coat, fore, white]
 			var make := _horse_leg.bind(coat, fore, white)
 			var bend := Vector3(0, -0.53, 0.01) if fore else Vector3(0, -0.52, -0.12)
-			var hip := piece(body, Vector3(0.18 * side, 1.08, 0.5 * end), half(lk, make, bend, false))
-			hocks.append(piece(hip, bend, half(lk, make, bend, true)))
+			var hip := piece(body, Vector3(0.18 * side, 1.08, 0.5 * end), half(lk, make, bend, false), false)
+			hocks.append(piece(hip, bend, half(lk, make, bend, true), false))
 			hooves.append(hip)
 
 static func _horse_leg(s: Sculpt, _r: RandomNumberGenerator, coat: int, fore: bool, white: bool) -> void:
