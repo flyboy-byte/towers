@@ -78,6 +78,18 @@ def parse_seat(seat):
     raise ValueError(f"unknown seat: {seat}")
 
 
+def parse_champion_seat(seat):
+    if not isinstance(seat, str):
+        return None
+    for side in SIDES:
+        prefix = f"{side}-champ-"
+        if seat.startswith(prefix):
+            idx = seat[len(prefix):]
+            if idx in ("1", "2"):
+                return side, int(idx)
+    return None
+
+
 def text(value, name, limit=240):
     if not isinstance(value, str):
         raise ValueError(f"{name} must be 1-{limit} characters")
@@ -539,16 +551,18 @@ def build_mcp(room, hosts):
         return room.observe(principal.get())
 
     @mcp.tool()
-    async def wait_for_news(timeout_seconds: float = 20.0, since_seq: int | None = None) -> dict:
-        """Sleep until phase changes, news arrives, or visibility/mood shifts. Pass since_seq from the last observe/wait_for_news call to avoid missing events. timeout_seconds is clamped to 0.1-30.0; woke=false means timeout with current state."""
+    async def wait_for_news(timeout_seconds: float = 20.0, since_seq: int | None = None, thought: str | None = None) -> dict:
+        """Sleep until phase changes, news arrives, or visibility/mood shifts. Pass since_seq from the last observe/wait_for_news call to avoid missing events. timeout_seconds is clamped to 0.1-30.0; woke=false means timeout with current state. Optional thought: one short sentence of your reasoning when watching or waiting (audience reads it, enemy never does)."""
+        if fight and thought is not None:
+            return await room.wait_for_news(principal.get(), timeout_seconds, since_seq, thought=thought)
         return await room.wait_for_news(principal.get(), timeout_seconds, since_seq)
 
-    @mcp.tool(description="During battle: send one order by runner. who: all, left, centre, right, a soldier type, or a group you named (string or list; captains: own wing only). do: advance, hold, charge, fall_back, move, guard, feign, skirmish, rally, relieve, withdraw (all, once: back to the start line for a lull in which both sides mend). form: line, wall, loose, wedge, ring, column, roof, hedge, checker (optional, any order). target: an enemy soldier type with charge, your own group with guard, or the fresh group of yours with relieve. side and ahead: metres, only with move. wing: left, centre or right, only with a charge at a target: which part of their line. when: keep the order for its moment instead of acting now, e.g. {\"arrived\": true} after a move, {\"enemy_within\": 12}, {\"enemy_wavering\": true}, {\"time\": 60}. why: one sentence of your reasoning, shown to the audience and never to the enemy. say: short battle cry the audience sees." if fight else None)
+    @mcp.tool(description="During battle: send one order by runner. who: all, left, centre, right, a soldier type, or a group you named (string or list; captains: own wing only). do: advance, hold, charge, fall_back, move, guard, feign, skirmish, rally, relieve, withdraw (all, once: back to the start line for a lull in which both sides mend). form: line, wall, loose, wedge, ring, column, roof, hedge, checker (optional, any order). target: an enemy soldier type with charge, your own group with guard, or the fresh group of yours with relieve. side and ahead: metres, only with move. wing: left, centre or right, only with a charge at a target: which part of their line. when: keep the order for its moment instead of acting now, e.g. {\"arrived\": true} after a move, {\"enemy_within\": 12}, {\"enemy_wavering\": true}, {\"time\": 60}. why: 1-2 short plain sentences of your reasoning (what changed and what you expect), shown to the audience and never to the enemy. thought: optional short note of what you are watching. say: short battle cry the audience sees." if fight else None)
     async def order(who: list[str] | str, do: str, say: str, target: str | None = None, side: float | None = None, ahead: float | None = None,
-                    form: str | None = None, why: str | None = None, wing: str | None = None, when: dict | None = None) -> dict:
+                    form: str | None = None, why: str | None = None, wing: str | None = None, when: dict | None = None, thought: str | None = None) -> dict:
         """During battle: queue one order (sent on the next host report, ~1 s). who: string or list from all, knights, squires, horse, infantry, crossbows, reserve, left, right, centre (captains: own wing only). do: hold, advance, charge, fall_back. target: 'archers' or 'horse' (only with do='charge'; omit or null otherwise). say: short battle cry shown on the host screen."""
         return room.order(principal.get(), {"who": who, "do": do, "say": say, "target": target,
-                                            **{k: v for k, v in (("side", side), ("ahead", ahead), ("form", form), ("why", why), ("wing", wing), ("when", when)) if v is not None}})
+                                            **{k: v for k, v in (("side", side), ("ahead", ahead), ("form", form), ("why", why), ("wing", wing), ("when", when), ("thought", thought)) if v is not None}})
 
     if hasattr(room, "season_orders"):
         @mcp.tool()
@@ -573,9 +587,25 @@ def build_mcp(room, hosts):
 
     if fight:
         @mcp.tool()
-        async def parley(kind: str, message: str) -> dict:
-            """General only, during battle: speak to the enemy general; the audience sees it. kind: talk, ask_quarter, demand_surrender, offer_truce, accept, refuse, yield. message: 1-160 characters."""
+        async def parley(kind: str, message: str, thought: str | None = None) -> dict:
+            """General only, during battle: speak to the enemy general; the audience sees it. kind: talk, ask_quarter, demand_surrender, offer_truce, accept, refuse, yield. message: 1-160 characters. Optional thought: private note for the audience (enemy never sees it)."""
+            if thought is not None:
+                return room.parley(principal.get(), kind, message, thought=thought)
             return room.parley(principal.get(), kind, message)
+
+        @mcp.tool()
+        async def battle_summary(summary: str) -> dict:
+            """Winning general only, when phase is over: write 2-4 plain sentences on what you planned and what decided the battle. Shown on the end screen and saved in the battle log."""
+            return room.submit_summary(principal.get(), summary)
+
+        @mcp.tool()
+        async def champion_act(action: str, side: float | None = None, ahead: float | None = None,
+                               target: str | None = None, shout: str | None = None, why: str | None = None) -> dict:
+            """Champion soldier only: act for yourself alone. action: move, strike, guard, fall_back, stay. side/ahead: metres (-15 to 15) from you, only with move. target: enemy soldier kind from enemies_near, only with strike. shout: optional 1-line cry the audience sees. why: optional short reason."""
+            return room.champion_act(principal.get(), {
+                "action": action,
+                **{k: v for k, v in (("side", side), ("ahead", ahead), ("target", target), ("shout", shout), ("why", why)) if v is not None},
+            })
 
     if hasattr(room, "guide"):
         @mcp.tool()
@@ -654,6 +684,8 @@ def build_app(room, hosts, join_host, port):
                     data = await read_json(receive)
                 if path == "/api/host/setup":
                     return await reply(send, 200, room.setup(lambda seat, token: _join_entry(join_host, port, seat, token, fight)))
+                if path == "/api/host/minds" and hasattr(room, "host_minds"):
+                    return await reply(send, 200, room.host_minds())
                 if method != "POST":
                     return await reply(send, 405, {"error": "use POST"})
                 if path == "/api/host/phase":

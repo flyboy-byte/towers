@@ -12,6 +12,48 @@ from pathlib import Path
 
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "towers-saves/battles"
 EVERY = 10          # battle seconds between two looks at the field
+TURNING_MARKS = (
+    "charged in the flank", "taken in the flank", "cut off", "breaking!", "cut down!",
+    "standard has fallen", "broken through", "lull", "rally", "no one left standing",
+    "lays down arms", "allowed to leave", "withdrawing", "VERDICT",
+)
+
+
+def _kills_by_kind(result):
+    """Parse fight.gd combat.tally ({'0 halberd': [dmg, kills]}) into {side: {kind: kills}}."""
+    out = {"red": {}, "blue": {}}
+    raw = (result or {}).get("kills")
+    if not isinstance(raw, dict):
+        return out
+    for key, val in raw.items():
+        if not isinstance(key, str) or not isinstance(val, (list, tuple)) or len(val) < 2:
+            continue
+        team, _, kind = key.partition(" ")
+        side = "red" if team == "0" else ("blue" if team == "1" else None)
+        if side and kind and isinstance(val[1], (int, float)) and val[1] > 0:
+            k = kind.removesuffix(" charge")
+            out[side][k] = out[side].get(k, 0) + int(val[1])
+    return out
+
+
+def _army_stats(now):
+    """Build compact per-side army cost and headcount from plans or host armies."""
+    costs, men = {}, {}
+    plans = now.get("plans") or {}
+    armies = now.get("armies") or {}
+    for side in ("red", "blue"):
+        p = plans.get(side) or {}
+        a = armies.get(side) or {}
+        if "cost" in a:
+            costs[side] = int(a["cost"])
+        elif "cost" in p:
+            costs[side] = int(p["cost"])
+        units = a.get("units") or []
+        if units:
+            men[side] = sum(roll(units).values())
+        elif "men" in p:
+            men[side] = int(p["men"])
+    return costs, men
 
 
 def roll(units):
@@ -32,7 +74,7 @@ class Journal:
         while self.path.exists():
             n += 1
             self.path = self.home / f"{stamp}_{n}.json"
-        self.now = {"when": stamp, **known, "result": None, "events": [], "field": []}
+        self.now = {"when": stamp, **known, "result": None, "events": [], "turning_events": [], "field": [], "wakes": {}, "losses_by_kind": {}, "winner_summary": None}
         self.clock, self.look = 0, -EVERY
         self.heard = {}
         self.write()
@@ -40,6 +82,49 @@ class Journal:
     def event(self, side, what, data):
         if self.now:
             self.now["events"].append({"t": self.clock, "side": side, what: data})
+            if what == "news" and isinstance(data, str) and any(m in data for m in TURNING_MARKS):
+                self.now.setdefault("turning_events", []).append({"t": self.clock, "side": side, "event": data[:200]})
+
+    def wakes(self, counts):
+        if self.now and isinstance(counts, dict):
+            self.now["wakes"] = counts
+
+    def losses_by_kind(self, data):
+        if self.now and isinstance(data, dict):
+            self.now["losses_by_kind"] = data
+            if self.now.get("result") is not None:
+                self._refresh_stats()
+            self.write()
+
+    def summary(self, side, text):
+        if self.now:
+            self.now["winner_summary"] = {"side": side, "text": text}
+            self.write()
+
+    def _refresh_stats(self):
+        if not self.now:
+            return
+        costs, men = _army_stats(self.now)
+        orders = {"red": 0, "blue": 0}
+        for e in self.now.get("events", []):
+            if "order" in e and e.get("side") in orders:
+                orders[e["side"]] += 1
+        leads = self.now.get("leads") or {}
+        armies = self.now.get("armies") or {}
+        plans = self.now.get("plans") or {}
+        self.now["summary_stats"] = {
+            "generals": {
+                s: {"who": leads.get(s, "?"), "name": (plans.get(s) or {}).get("general") or (armies.get(s) or {}).get("name", "")}
+                for s in ("red", "blue")
+            },
+            "army_cost": costs,
+            "army_men": men,
+            "kills_by_kind": _kills_by_kind(self.now.get("result")),
+            "losses_by_kind": self.now.get("losses_by_kind") or {},
+            "order_counts": orders,
+            "wakes": self.now.get("wakes") or {},
+            "turning_count": len(self.now.get("turning_events") or []),
+        }
 
     def report(self, reports):
         if not self.now or self.now["result"]:
@@ -60,6 +145,7 @@ class Journal:
     def end(self, result):
         if self.now:
             self.now["result"] = result
+            self._refresh_stats()
             self.write()
 
     def close(self):
@@ -128,6 +214,9 @@ def tell(b):
     if r:
         lines.append(f"  -> {r['winner'] or 'nobody'} wins ({r['how']}) after {r['seconds']} s, dead {r['dead']['red']} red, {r['dead']['blue']} blue")
         lines += [f"     {s}" for s in r.get("story", [])[1:]]
+        ws = b.get("winner_summary")
+        if isinstance(ws, dict) and ws.get("text"):
+            lines.append(f"     Summary ({ws.get('side', '?')}): {ws['text']}")
     else:
         lines.append("  -> not finished")
     return "\n".join(lines)

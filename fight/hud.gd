@@ -62,6 +62,9 @@ var _hint_label: Label
 var _verdict_card: PanelContainer
 var _verdict_title: Label
 var _verdict_detail: Label
+var _summary_box: PanelContainer
+var _summary_head: Label
+var _summary_body: Label
 var _purse: VBoxContainer
 var _next: HBoxContainer
 
@@ -440,6 +443,23 @@ func _build_verdict() -> void:
 	_verdict_detail.add_theme_constant_override("line_spacing", 3)
 	col.add_child(_verdict_detail)
 
+	_summary_box = PanelContainer.new()
+	_summary_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_summary_box.add_theme_stylebox_override("panel", _style_box(Color(0.05, 0.038, 0.026, 0.72), BRASS_DIM, 1, 4, 16, 10, 0))
+	_summary_box.visible = false
+	col.add_child(_summary_box)
+	var sum_col := VBoxContainer.new()
+	sum_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sum_col.add_theme_constant_override("separation", 4)
+	_summary_box.add_child(sum_col)
+	_summary_head = _label(12, BRASS, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_summary_body = _label(16, PARCHMENT, HORIZONTAL_ALIGNMENT_LEFT, 3)
+	_summary_body.custom_minimum_size = Vector2(510.0, 0.0)
+	_summary_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_summary_body.add_theme_constant_override("line_spacing", 3)
+	sum_col.add_child(_summary_head)
+	sum_col.add_child(_summary_body)
+
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.custom_minimum_size = Vector2(0.0, 2.0)
@@ -756,10 +776,25 @@ func credits(sides: Array) -> void:
 	trade.text = "An even trade: %d credits of men each" % sides[0].lost if sides[0].lost == sides[1].lost else "%s destroyed %d credits of men and lost %d" % [sides[better].name, sides[1 - better].lost, sides[better].lost]
 	_purse.add_child(trade)
 
+func set_summary(who: String, summary: String, waiting: bool = false) -> void:
+	if summary.strip_edges() != "":
+		_summary_head.text = "%s · BATTLE SUMMARY" % who.to_upper()
+		_summary_body.text = summary
+		_summary_body.visible = true
+		_summary_box.visible = true
+	elif waiting and who.strip_edges() != "":
+		_summary_head.text = "%s IS WRITING A BATTLE SUMMARY…" % who.to_upper()
+		_summary_body.text = ""
+		_summary_body.visible = false
+		_summary_box.visible = true
+	else:
+		_summary_box.visible = false
+
 func verdict(title: String, detail: String) -> void:
 	_verdict_title.text = title
 	_verdict_detail.text = detail
 	_verdict_detail.visible = detail.strip_edges() != ""
+	_summary_box.visible = false
 	_verdict_card.visible = true
 	_verdict_showing = true
 	_verdict_alpha = 0.0

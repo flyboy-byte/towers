@@ -6,6 +6,8 @@ extends Node
 signal plans(red: Variant, blue: Variant)
 signal told(data: Dictionary)      # everything the room says before a battle
 signal answered(orders: Dictionary, parley: Array)
+signal minds_got(data: Dictionary)
+signal champion_orders_got(orders: Array, shouts: Array)
 
 const SIDE := ["red", "blue"]
 var base := ""
@@ -14,18 +16,25 @@ var pages := ["", ""]     # what a friend opens in a browser
 var hired := ["", ""]     # what the room says about a general it was asked to call
 var saved := {}            # the war put down earlier
 var purse := 0             # credits a side; 0 when it is not for the start screen to say
+var champions := 0         # 0 = off (default), 1 or 2 Haiku champions per side
+var minds := {}            # per-side reasoning view from the war room
+var summaries := {}        # winner side -> AI battle summary
+var awaiting_summary := "" # side currently writing its battle summary
 var up := false             # the war room has answered
 var _ask: HTTPRequest
 var _tell: HTTPRequest
+var _minds_ask: HTTPRequest
 var _todo: Array = []       # phases still to announce, in order
 
 func _ready() -> void:
 	_ask = HTTPRequest.new()
 	_tell = HTTPRequest.new()
-	for r: HTTPRequest in [_ask, _tell]:
+	_minds_ask = HTTPRequest.new()
+	for r: HTTPRequest in [_ask, _tell, _minds_ask]:
 		r.timeout = 5.0
 		add_child(r)
 	_ask.request_completed.connect(_got)
+	_minds_ask.request_completed.connect(_got_minds)
 	_tell.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
 		if result == HTTPRequest.RESULT_SUCCESS and code in [200, 400]:
 			_todo.pop_front()
@@ -39,6 +48,23 @@ func _send(r: HTTPRequest, path: String, data: Dictionary) -> void:
 func poll() -> void:
 	if _ask.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
 		_ask.request(base + "/api/host/setup")
+
+func poll_minds() -> void:
+	if base != "" and _minds_ask.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+		_minds_ask.request(base + "/api/host/minds")
+
+func _got_minds(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		return
+	var data = JSON.parse_string(body.get_string_from_utf8())
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	if typeof(data.get("minds")) == TYPE_DICTIONARY:
+		minds = data.minds
+	if typeof(data.get("summaries")) == TYPE_DICTIONARY:
+		summaries = data.summaries
+	awaiting_summary = str(data.get("awaiting_summary", "")) if data.get("awaiting_summary") else ""
+	minds_got.emit(minds)
 
 func report(red: Dictionary, blue: Dictionary, clock = null) -> void:
 	if _ask.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
@@ -109,6 +135,17 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 				hired[i] += ", and has studied your last %s" % ("battle" if n == 1 else "%d battles" % n)
 		saved = data.saved_war if data.get("saved_war") else {}
 		purse = int(data.credits) if data.get("credits") else 0
+		champions = int(data.get("champions", 0))
 		plans.emit(data.plans.red, data.plans.blue)
 	elif data.has("orders"):
+		if typeof(data.get("minds")) == TYPE_DICTIONARY:
+			minds = data.minds
+			minds_got.emit(minds)
+		if typeof(data.get("summaries")) == TYPE_DICTIONARY:
+			summaries = data.summaries
+		awaiting_summary = str(data.get("awaiting_summary", "")) if data.get("awaiting_summary") else ""
+		var ch_orders: Array = data.get("champion_orders", []) if typeof(data.get("champion_orders")) == TYPE_ARRAY else []
+		var shouts: Array = data.get("shouts", []) if typeof(data.get("shouts")) == TYPE_ARRAY else []
+		if not ch_orders.is_empty() or not shouts.is_empty():
+			champion_orders_got.emit(ch_orders, shouts)
 		answered.emit(data.orders, data.get("parley", []))
