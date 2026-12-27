@@ -42,7 +42,7 @@ fail() {
 }
 
 if [[ ${1-} == --help || ${1-} == -h ]]; then
-    printf '%s\n' 'Usage: towers [--lan] [--same] [--credits N] [--realm [2|3|4]] [Godot fight options or two army files]'
+    printf '%s\n' 'Usage: towers [--lan] [--same] [--credits N] [--realm [2|3|4]] [--resume] [Godot fight options or two army files]'
     exit 0
 fi
 
@@ -113,6 +113,7 @@ while (( $# )); do
                 *) fail 'Use --realm with 2, 3, or 4 lords.' ;;
             esac
             mode=(--realm "$lords") ;;
+        --resume) mode=(--realm 4 --resume) ;;      # the saved war knows how many lords it has
         --) game_args+=("${@:2}"); break ;;
         *) game_args+=("$1") ;;
     esac

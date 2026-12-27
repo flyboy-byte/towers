@@ -251,7 +251,9 @@ function makeOrderEditor(root, onChange) {
   row.append(action.wrapper, form.wrapper);
   const destination = make("div", undefined, "fields");
   destination.append(side.wrapper, ahead.wrapper);
-  root.append(row, hint, target.wrapper, destination);
+  const wing = field("Which part of their line", "select");
+  optionList(wing.control, [["", "Wherever they are"], ["left", "On our left"], ["centre", "In the centre"], ["right", "On our right"]]);
+  root.append(row, hint, target.wrapper, wing.wrapper, destination);
   action.control.setAttribute("aria-describedby", hint.id);
   form.control.setAttribute("aria-describedby", hint.id);
   optionList(action.control, Object.keys(briefing.orders).map((k) => [k, words(k)]), defaultOrder());
@@ -273,6 +275,8 @@ function makeOrderEditor(root, onChange) {
     target.control.disabled = target.wrapper.hidden;
     target.control.required = own;
     optionList(target.control, options, preferred);
+    wing.wrapper.hidden = !charge || !target.control.value;
+    wing.control.disabled = wing.wrapper.hidden;
     destination.hidden = order !== "move";
     for (const [entry, bound] of [[side, halfWidth() + 2], [ahead, halfDepth() - 2]]) {
       entry.control.disabled = destination.hidden;
@@ -287,6 +291,7 @@ function makeOrderEditor(root, onChange) {
     const result = {do: action.control.value};
     if (form.control.value) result.form = form.control.value;
     if (!target.control.disabled && target.control.value) result.target = target.control.value;
+    if (!wing.control.disabled && wing.control.value) result.wing = wing.control.value;
     if (!side.control.disabled) {
       result.side = side.control.valueAsNumber;
       result.ahead = ahead.control.valueAsNumber;
@@ -297,6 +302,7 @@ function makeOrderEditor(root, onChange) {
   function load(rule, ownNames) {
     action.control.value = rule.do;
     form.control.value = rule.form ?? "";
+    wing.control.value = rule.wing ?? "";
     side.control.value = rule.side ?? 0;
     ahead.control.value = rule.ahead ?? 0;
     update(ownNames, [], rule.target ?? "");
@@ -305,6 +311,8 @@ function makeOrderEditor(root, onChange) {
   root.addEventListener("change", (event) => onChange(event.target === action.control));
   return {update, read, load};
 }
+
+const flags = ["enemy_wavering", "arrived"];      // moments that need no number
 
 function openingRule() {
   return rules.find((rule) => rule.who.length === 1 && rule.who[0] === company.group);
@@ -316,12 +324,12 @@ function writeOpening(updateWhen = false) {
     rule = {who: [company.group]};
     rules.push(rule);
   }
-  for (const key of ["form", "target", "side", "ahead"]) delete rule[key];
+  for (const key of ["form", "target", "wing", "side", "ahead"]) delete rule[key];
   Object.assign(rule, openingEditor.read());
   if (updateWhen) {
     const trigger = $("when").value;
     const value = $("when-value").valueAsNumber;
-    rule.when = trigger ? {[trigger]: trigger === "enemy_wavering" ? true : trigger === "losses" ? value / 100 : value} : {};
+    rule.when = trigger ? {[trigger]: flags.includes(trigger) ? true : trigger === "losses" ? value / 100 : value} : {};
   }
   changed();
 }
@@ -341,7 +349,7 @@ function updatePlanStatus() {
 
 function updateTrigger() {
   const trigger = $("when").value;
-  $("when-label").hidden = !trigger || trigger === "enemy_wavering";
+  $("when-label").hidden = !trigger || flags.includes(trigger);
   $("when-value").disabled = $("when-label").hidden;
   $("when-unit").textContent = {time: "Seconds", enemy_within: "Metres away", losses: "Losses (%)"}[trigger] ?? "";
   $("when-value").max = trigger === "losses" ? "100" : "3600";
@@ -476,7 +484,7 @@ function renderCompany() {
   openingEditor.load(rule, groupNames().filter(isOwnTarget));
   const [trigger = "", value = 0] = Object.entries(rule.when ?? {})[0] ?? [];
   $("when").value = trigger;
-  $("when-value").value = trigger === "losses" ? round(value * 100) : trigger === "enemy_wavering" ? 0 : value;
+  $("when-value").value = trigger === "losses" ? round(value * 100) : flags.includes(trigger) ? 0 : value;
   updateTrigger();
 }
 
@@ -672,6 +680,7 @@ function renderBattle() {
     line.dataset.company = unit.name;
     line.append(make("strong", unit.name), make("small", [
       `${unit.men ?? "?"} men`, unit.mood, words(unit.order), unit.form,
+      unit.hurt_resting ? `${unit.hurt_resting} binding wounds` : "",
     ].filter(Boolean).join(" · ")));
     return line;
   });
@@ -710,13 +719,15 @@ function setupBattle() {
   $("order-who").addEventListener("change", syncOrder);
   $("order-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    mutate("order", {who: $("order-who").value, say: $("battle-cry").value.trim(), ...orderEditor.read()}, (result) => {
+    mutate("order", {who: $("order-who").value, say: $("battle-cry").value.trim(), ...orderEditor.read(),
+      ...($("order-when").value ? {when: {[$("order-when").value]: $("order-when").value === "enemy_within" ? 12 : true}} : {})}, (result) => {
       orderReadyAt = performance.now() + result.next_order_in_seconds * 1000;
       report.orders_left = result.orders_left;
       orderPending = true;
       runnerSeen = false;
       pendingUntil = orderReadyAt;
       $("battle-cry").value = "";
+      $("order-when").value = "";
       return "Order sent.";
     });
   });

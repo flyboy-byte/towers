@@ -692,6 +692,7 @@ def main():
     parser = argparse.ArgumentParser(prog="towers-warroom")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--lan", action="store_true", help="let friends on your network join (plain HTTP)")
+    parser.add_argument("--resume", action="store_true", help="with --realm: go on with the saved war")
     parser.add_argument("--realm", type=int, metavar="LORDS", help="a whole war between 2 to 4 lords")
     parser.add_argument("--fast", action="store_true", help="short councils, for trying things out")
     parser.add_argument("--size", default="medium", choices=("small", "medium", "large"), help="how big the battlefields of a war are")
@@ -707,9 +708,11 @@ def main():
     hosts = {"127.0.0.1", "localhost", join_host}
     room = Room()
     if args.realm:
-        from .realmroom import RealmRoom
-        room = RealmRoom(args.realm, size=args.size, fast=args.fast)
-        print(f"War of {args.realm} lords. Seats nobody takes are played by the computer. To seat an AI, run one of these:")
+        from .realmroom import SAVE, RealmRoom
+        if args.resume and not SAVE.is_file():
+            raise SystemExit("there is no saved war to go on with")
+        room = RealmRoom(args.realm, size=args.size, fast=args.fast, save=SAVE, resume=args.resume)
+        print(f"War of {len(room.names)} lords, season {room.realm.season}. It is saved at every council. Seats nobody takes are played by the computer. To seat an AI, run one of these:")
         for lord in room.names:
             print(f"\n{lord}:\n  {_join_entry(join_host, args.port, lord, room.tokens[lord])['mcp']}", flush=True)
     elif args.fight:

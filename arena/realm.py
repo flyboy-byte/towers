@@ -306,6 +306,7 @@ class Realm:
     def next_battle(self):
         """The next battle to fight as {place, ground, red, blue}, or None when the season is settled."""
         for place, field in self.contests.items():
+            field[:] = [p for p in field if p["men"]]       # an army wiped out in the last fight meets nobody
             while len(field) > 1:
                 holder, comer = field[0], field[1]
                 if self.pact(holder["lord"], comer["lord"]):
