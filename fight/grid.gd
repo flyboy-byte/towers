@@ -66,7 +66,7 @@ func build() -> void:
 	stood.resize(n)
 	for i in n:
 		var u := men[i]
-		if u.state == "dead" or u.state == "gone":
+		if u.state == "dead" or u.state == "gone" or u.safe:
 			_of[i] = -1
 			continue
 		var at := u.position

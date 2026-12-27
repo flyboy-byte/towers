@@ -208,6 +208,7 @@ var runs := 0        # how often he has run for his life
 var morale := 0.75
 var stamina := 1.0
 var state := "hold"
+var safe := false         # out of the fight under the accord: a prisoner, or in a tent nobody may touch
 var timer := 0.0
 var cooldown := 0.0
 var strike := -1.0

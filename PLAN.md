@@ -42,7 +42,7 @@ Details & test notes: [handoff](docs/HANDOFF.md) · [command audit](docs/audit/2
 - **Wars that remember:** add one scarce resource (e.g. grain), a central crown objective, separate ruler/general agents, and cheap watchable wars (pledges, spared men, and end story are already built, awaiting a real war).
 - **Matchups:** several small local models vs one frontier model; mixed-model teams; wing captains with conflicting orders; learning across wars.
 
-## Next big feature: the accord (owner, 2026-12-26)
+## The accord (built 2026-12-26: `fight/accord.gd`, `arena/accord.py`) (owner, 2026-12-26)
 
 Both sides, AI or person, may agree terms before the battle. Only what both accept applies.
 

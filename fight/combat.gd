@@ -113,7 +113,7 @@ func _flat(v: Vector3) -> Vector3:
 
 func _land(u: Unit) -> void:
 	var v := u.target
-	if u.shoots() or v == null or not v.alive() or u.position.distance_to(v.position) > u.reach() + 0.7:
+	if u.shoots() or v == null or not v.alive() or v.safe or u.position.distance_to(v.position) > u.reach() + 0.7:
 		return
 	v.fx = fx
 	var away := _flat(v.position - u.position)
@@ -229,6 +229,8 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 
 # hurt by a thing and not by a man
 func hurt(v: Unit, damage: float, away: Vector3, by: String) -> void:
+	if v.safe:
+		return
 	v.fx = fx
 	quiet = 0.0
 	var t: Array = tally.get_or_add(by, [0, 0])
@@ -375,7 +377,7 @@ func _under(mark: Unit, at: Vector3, from: Unit) -> Unit:
 	there.sort()      # the roll decides between two equally near, and who tries to miss a friend
 	for i in there:
 		var o := men[i]
-		if o == from or not o.alive():
+		if o == from or not o.alive() or o.safe:
 			continue
 		var d := Vector2(o.position.x - at.x, o.position.z - at.z).length() - (0.45 if o.mounted else 0.0) - (0.1 if o == mark else 0.0)
 		if d < 0.5 and d < least and (o.team != from.team or from.due("friend", 0.3)):
@@ -389,7 +391,7 @@ func _bolt(node: MeshInstance3D, from: Vector3, to: Vector3, damage: float, by: 
 	var far := Vector2(to.x - from.x, to.z - from.z).length()
 	var hit: Array = []
 	for o in men:
-		if o == by or not o.alive():
+		if o == by or not o.alive() or o.safe:
 			continue
 		var x := o.position.x - from.x
 		var z := o.position.z - from.z

@@ -711,6 +711,29 @@ function renderBattle() {
   syncOrder();
 }
 
+function showAccord() {
+  const accord = report?.accord;
+  $("accord").hidden = !accord || report.phase === "over";
+  if (!accord) return;
+  const names = (list) => list.length ? list.join(", ") : "nothing";
+  const broken = Object.entries(accord.broken_by).map(([term, by]) => `${term} (by ${by === "you" ? "you" : "the enemy"})`);
+  $("accord-state").textContent = `Sworn: ${names(accord.sworn)}. They offer: ${names(accord.enemy_offers)}. You offer: ${names(accord.you_offered)}.` +
+    (broken.length ? ` Broken: ${broken.join(", ")}.` : "");
+}
+
+for (const button of $("accord").querySelectorAll("button")) {
+  button.addEventListener("click", () => {
+    const kind = button.dataset.terms;
+    if (kind === "break_terms" && !window.confirm("Break your word?")) return;
+    const terms = [...$("accord").querySelectorAll("input:checked")].map((box) => box.value);
+    mutate("parley", {kind, message: button.textContent, ...(["offer_terms", "break_terms"].includes(kind) ? {terms} : {})}, (result) => {
+      report.accord = result.accord;
+      showAccord();
+      return "";
+    }, "accord-result");
+  });
+}
+
 function setupBattle() {
   orderEditor = makeOrderEditor($("live-order"), (actionChanged) => {
     if (actionChanged) orderEditor.update(...battleTargets(), "");
@@ -774,7 +797,7 @@ function updateActions() {
   $("send-parley").textContent = canAct && heraldWait > 0 && kind !== "accept" ? `Herald returns in ${heraldWait}s` : "Send dispatch";
 }
 
-async function mutate(action, data, finish) {
+async function mutate(action, data, finish, where = `${action}-result`) {
   if (busy.has(action) || !connected) return;
   busy.add(action);
   updateActions();
@@ -785,9 +808,9 @@ async function mutate(action, data, finish) {
     const edited = submittedRevision !== planRevision;
     const message = finish(result);
     if (action === "plan" && edited) changed();
-    notice(`${action}-result`, message);
+    notice(where, message);
   } catch (error) {
-    notice(`${action}-result`, error.message, true);
+    notice(where, error.message, true);
     if (error.status === 401) showConnection(error.message, true);
   } finally {
     busy.delete(action);
@@ -804,6 +827,7 @@ function showConnection(message, error = false) {
 async function consume(next) {
   const previous = report?.phase;
   report = next;
+  showAccord();
   if (next.phase === "lobby") {
     $("phase").textContent = briefing.role === "captain" ? "Waiting for the host to start" : "Preparing for battle";
     if (previous && previous !== "lobby") {

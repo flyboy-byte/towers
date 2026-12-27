@@ -42,6 +42,7 @@ var grid: Grid              # who is where, rebuilt every tick
 var camp: Camp              # open while the player places his men
 var reins: Reins            # his orders during the battle
 var care: Care              # hurt men, and the friends who see to them
+var accord: Accord          # the rules of war the two sides have sworn: tents, quarter, exchange
 var lull: Lull
 var lod := Lod.new()        # how much of each man is drawn
 var began := [0, 0]         # men at the start
@@ -60,6 +61,7 @@ func _ready() -> void:
 	var url := ""
 	var n := 0
 	var chosen := int(Time.get_unix_time_from_system()) % 100000
+	var terms := "tent,quarter,exchange"     # what two computers swear with no war room to ask
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot_dir = a.trim_prefix("--shot=")
@@ -77,6 +79,8 @@ func _ready() -> void:
 			auto = true
 		elif a.begins_with("--war="):
 			url = a.trim_prefix("--war=")
+		elif a.begins_with("--terms="):
+			terms = a.trim_prefix("--terms=")
 		elif a.begins_with("--seed="):
 			chosen = int(a.trim_prefix("--seed="))
 		elif a.ends_with(".json") and n < 2:
@@ -115,6 +119,10 @@ func _ready() -> void:
 	care = Care.new()
 	care.game = self
 	combat.care = care
+	accord = Accord.new()
+	accord.game = self
+	accord.unasked = terms
+	add_child(accord)
 	combat.banner_down.connect(func(v: Unit) -> void:
 		var fate := "%s's standard has fallen!" % armies[v.team].name
 		hud.say(v.team, "", fate, "event")
@@ -146,6 +154,7 @@ func _ready() -> void:
 		war.plans.connect(_plans)
 		war.answered.connect(_answer)
 		war.told.connect(_realm_says)
+		war.sworn.connect(accord.hear)
 		if not realm:
 			war.phase("lobby")
 		war.tell("land", {"red": Land.told(0), "blue": Land.told(1)})
@@ -340,6 +349,7 @@ func _go() -> void:
 	for i in men.size():
 		men[i].number = i
 	grid.build()
+	accord.begin()
 	up = [standing(0), standing(1)]
 	began = up.duplicate()
 	lull.begin()
@@ -406,7 +416,7 @@ func _realm_battle() -> void:
 func _realm_over(how: String) -> void:
 	var left := {"red": {}, "blue": {}}
 	for u in men:
-		if u.state != "dead":
+		if u.state != "dead" and not accord.kept(u):
 			var side: Dictionary = left[War.SIDE[u.team]]
 			side[u.kind] = side.get(u.kind, 0) + 1
 	await get_tree().create_timer(0.2 if quick else 9.0).timeout
@@ -506,7 +516,7 @@ func battle_time() -> float:
 func standing(team: int) -> int:
 	var n := 0
 	for u in men:
-		if u.team == team and u.alive() and (u.state != "flee" or u.feigning()):
+		if u.team == team and u.alive() and not u.safe and (u.state != "flee" or u.feigning()):
 			n += 1
 	return n
 
@@ -547,12 +557,13 @@ func _finish(won: int, how: String) -> void:
 		return
 	over = true
 	winner = won
+	accord.after()
 	var dead := [0, 0]
 	for u in men:
 		if u.state == "dead":
 			dead[u.team] += 1
 			continue
-		if not u.alive():
+		if not u.alive() or u.safe:
 			continue
 		u.strike = -1.0
 		u.move = ""
@@ -572,7 +583,7 @@ func _finish(won: int, how: String) -> void:
 	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "draw": "Nobody is left standing on either side", "standoff": "Neither side would come on, and both went home"}[how]
 	var cost := "%d dead under %s, %d under %s" % [dead[0], armies[0].name, dead[1], armies[1].name]
 	var causes := _causes(1 - won) if won >= 0 else []
-	var told := [why + ". " + cost + "."] + causes
+	var told := [why + ". " + cost + "."] + causes + accord.story()
 	for team in 2:
 		if armies[team].expects:
 			told.append("%s expected: “%s”" % [armies[team].name, armies[team].expects])
@@ -595,7 +606,7 @@ func _finish(won: int, how: String) -> void:
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
-		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally}})
+		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "accord": accord.record()}})
 		await get_tree().create_timer(1.2).timeout
 		war.phase("over")
 		if realm:
@@ -721,6 +732,8 @@ func _deploy(team: int, army: Dictionary) -> void:
 	var name := str(army.get("commander", "Unnamed")).left(40)
 	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(160), "men": count, "cost": cost, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0, "raw": army}
 	command.learn(team, army.get("rules"))
+	if accord:
+		accord.planned(team, army.get("tent"))
 
 # ---------------------------------------------------------------- orders
 # The army file is the radio: change "orders" during the battle and the men in
@@ -758,7 +771,7 @@ func _think() -> void:
 				u.target.attackers += 1
 	for i in men.size():
 		var u := men[i]
-		if (ticks + i) % u.every != 0 or not u.alive():
+		if (ticks + i) % u.every != 0 or not u.alive() or u.safe:
 			continue
 		_look(u)
 		_decide(u)
@@ -812,7 +825,7 @@ func _muster() -> void:
 		var up := 0
 		var sum := 0.0
 		for u: Unit in c.men:
-			if u.alive() and (u.state != "flee" or u.feigning()):
+			if u.alive() and not u.safe and (u.state != "flee" or u.feigning()):
 				up += 1
 				sum += u.position.z
 		c.front = sum / maxi(up, 1)
@@ -840,7 +853,7 @@ func _hearts() -> void:
 		var seen_allies := {}
 		var seen_foes := {}
 		for u: Unit in c.men:
-			if not u.alive() or u.state == "flee":
+			if not u.alive() or u.safe or u.state == "flee":
 				continue
 			n += 1
 			sum += u.position
@@ -900,7 +913,7 @@ func _hearts() -> void:
 func _up(c: Dictionary) -> int:
 	var n := 0
 	for u: Unit in c.men:
-		n += 1 if u.alive() and (u.state != "flee" or u.feigning()) else 0
+		n += 1 if u.alive() and not u.safe and (u.state != "flee" or u.feigning()) else 0
 	return n
 
 func shake(c: Dictionary, why: String) -> void:
@@ -955,6 +968,7 @@ func _look(u: Unit) -> void:
 	goal -= minf(0.18, near.z * 0.045) * (1.3 - u.nerve)      # fear is catching
 	if shaken(u):
 		goal -= 0.25
+	goal += accord.heart(u.team)
 	u.morale = lerpf(u.morale, goal, 1.0 - pow(0.88, u.every / 7.5))
 
 # The enemy worth going for: close, not already crowded, not running. The man he is
@@ -1007,7 +1021,7 @@ func _choose(u: Unit) -> Unit:
 						continue
 					var i := ids[s]
 					var o := men[i]
-					if o.hidden and d > 12.0:
+					if o.safe or o.hidden and d > 12.0:
 						continue
 					var v := _worth(u, o, d)
 					if v < score or v == score and i < best:
@@ -1032,6 +1046,8 @@ func _decide(u: Unit) -> void:
 	if u.state == "laststand" and (u.foes == 0 or u.order == "fall_back" or tricks.shift.has(u)):
 		u.state = "march"       # he lived through it, or was called back: he fears nothing, but he obeys
 	tricks.temper(u)
+	if accord.decide(u):
+		return
 	if u.state in ["strike", "down", "laststand", "ride"] or tricks.held(u):
 		return
 	var e := u.target
@@ -1199,6 +1215,9 @@ func _act(u: Unit, delta: float) -> void:
 		return
 	u.timer -= delta
 	u.cooldown -= delta
+	if u.safe:
+		accord.act(u, delta)
+		return
 	if u.strike >= 0.0:
 		u.strike -= delta
 		if u.strike < 0.0:
@@ -1413,7 +1432,7 @@ func _separate(delta: float) -> void:
 	var order := PackedVector2Array()
 	for i in men.size():
 		var u := men[i]
-		if u.state != "dead" and u.state != "gone" and u.state != "down":
+		if u.state != "dead" and u.state != "gone" and u.state != "down" and not u.safe:
 			order.append(Vector2(u.position.x, i))
 	order.sort()
 	var n := order.size()
@@ -1556,6 +1575,7 @@ func _tick() -> void:
 			_muster()
 			_stare(0.5)
 			care.tick(0.5)
+			accord.tick(0.5)
 			lull.tick(0.5)
 			command.tick()
 		elif war and ticks % 15 == 7:
@@ -1587,7 +1607,7 @@ func _tick() -> void:
 	up = [0, 0]
 	for u in men:
 		var how := u.state
-		if how != "dead" and how != "gone" and (how != "flee" or u.feigning()):
+		if how != "dead" and how != "gone" and not u.safe and (how != "flee" or u.feigning()):
 			up[u.team] += 1
 	if fighting and not over:
 		if up[0] == 0 or up[1] == 0:

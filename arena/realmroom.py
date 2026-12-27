@@ -63,6 +63,14 @@ class Field(FightRoom):
         super().__init__(journal=Journal(Path(room.save).parent / "battles") if room.save else None)
         self.known = {"leads": {s: f"{n} ({'agent' if room.led[n] else 'computer'})" for s, n in lords.items()}}
         self.allowed = men
+        self.accord_computers()
+
+    def accord_computers(self):
+        # a computer lord will not trust an oathbreaker with more than a tent
+        for i, s in enumerate(SIDES):
+            if self.room.realm.lords[self.lords_of[SIDES[1 - i]]].get("accords_broken"):
+                self.accord.wary.add(s)
+        super().accord_computers()
 
     def works_credits(self, side):
         return SAME_WORKS if side == self.home else 0
@@ -262,6 +270,8 @@ class RealmRoom(Bell):
             "realm": {**r.public(), "stage": self.stage, "seconds_left": max(0, int(self.until - time.monotonic())) if self.stage in ("council", "deploy") else 0,
                       "led": {n: "AI" if v else "" for n, v in self.led.items()}},
         }
+        if self.field:
+            out["accord"] = self.field.accord.state()
         if self.stage in ("ready", "battle") and self.field:
             nerve = {s: r.nerve(r.battle[s]["lord"]) for s in SIDES}
             out["fight"] = {"id": self.battle_id, "map": r.battle["ground"], "size": self.size, "place": r.battle["place"], "plans": self.field.plans,
@@ -307,7 +317,13 @@ class RealmRoom(Bell):
             lord = self.realm.battle[s]["lord"]
             self.past[lord] = [*self.past[lord], *({**b, "place": self.realm.battle["place"]} for b in self.field.past[s])][-4:]
         order_note = self.field.notable_order(winner)
+        place, lords = self.realm.battle["place"], {s: self.realm.battle[s]["lord"] for s in SIDES}
         self.realm.fought(winner, how, left, order=order_note)
+        for term, s in self.field.accord.broken.items():
+            breaker, wronged = lords[s], lords[SIDES[1 - SIDES.index(s)]]
+            self.realm.lords[breaker]["oaths_broken"] += 1
+            self.realm.lords[breaker]["accords_broken"] = self.realm.lords[breaker].get("accords_broken", 0) + 1
+            self.realm._event("accord_broken", f"{breaker} broke the accord of war ({term}) against {wronged} at {place}.", actor=breaker, target=wronged, place=place)
         self.field = None
         self._go("march", 5)
         return {"accepted": True}
@@ -391,5 +407,5 @@ class RealmRoom(Bell):
     def order(self, lord, raw):
         return self.field.order(self._mine(lord), raw)
 
-    def parley(self, lord, kind, message):
-        return self.field.parley(self._mine(lord), kind, message)
+    def parley(self, lord, kind, message, terms=None):
+        return self.field.parley(self._mine(lord), kind, message, terms)

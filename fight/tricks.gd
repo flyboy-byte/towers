@@ -310,7 +310,7 @@ func _scorch() -> void:
 		if p != null and p.type not in ["wall", "tower"] and Works.strike(p, 14.0):
 			game._down(p)
 	for v: Unit in game.men:
-		if not v.alive():
+		if not v.alive() or v.safe:
 			continue
 		for f: Array in fires:
 			if Vector2(v.position.x - f[0].x, v.position.z - f[0].z).length() < FIRE_R:
@@ -327,7 +327,7 @@ func _scorch() -> void:
 func _auras(passed: float) -> void:
 	beat.clear()
 	for u: Unit in game.men:
-		if not u.alive():
+		if not u.alive() or u.safe:
 			continue
 		if u.state == "flee":
 			continue

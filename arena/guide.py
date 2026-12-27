@@ -6,9 +6,11 @@ Kept short so small models can read one topic without filling their context.
 import json
 from pathlib import Path
 
+from .accord import RULES
+
 PRICES = json.loads((Path(__file__).parents[1] / "fight/prices.json").read_text())
 
-TOPICS = ("index", "formations", "soldiers", "ground", "works", "timing", "human")
+TOPICS = ("index", "formations", "soldiers", "ground", "works", "timing", "accord", "human")
 
 FORMATIONS = {
     "line": {
@@ -158,6 +160,7 @@ INDEX = {
         "ground": "Height/woods/water rules and all 8 maps (incl. bridge, hillfort, sunken_road).",
         "works": "All field works, prices, durability, cover, and limits.",
         "timing": "Order limits, runner delay, drummer boost, when rules, feign/rally/relieve/withdraw, parley.",
+        "accord": "Rules of war: medic tent, quarter, exchange of prisoners, and breaking them.",
         "human": "How to beat a human who studies your battles.",
     },
     "tip": "You can also pass one soldier, formation, map, or field work name (e.g. 'bridge', 'roof', 'halberd', 'ditch').",
@@ -180,6 +183,8 @@ def guide(topic="index"):
         return WORKS_GUIDE
     if key == "timing":
         return {"timing": TIMING}
+    if key == "accord":
+        return {"accord": RULES}
     if key == "human":
         return {"beat_a_human": HUMAN}
     if key in FORMATIONS:

@@ -147,7 +147,7 @@ func _arrive(team: int, o: Dictionary) -> void:
 	var stale := 0
 	var told := {}          # company -> the men of it who are meant
 	for u: Unit in game.men:
-		if u.team == team and u.alive() and listens(u, o.who):
+		if u.team == team and u.alive() and not u.safe and listens(u, o.who):
 			if o.do == "rally":
 				continue
 			if u.heard > o.no:
@@ -295,7 +295,7 @@ func report(team: int) -> Dictionary:
 			own.append(_company(team, c))
 	var seen := {}
 	for u: Unit in game.men:
-		if u.team != team and u.alive() and _seen(team, u):
+		if u.team != team and u.alive() and not u.safe and _seen(team, u):
 			var side := across(team, u.position.x)
 			var key := "%s %s" % [u.kind, wing_of(side)]
 			var s: Dictionary = seen.get_or_add(key, {"kind": u.kind, "wing": wing_of(side), "men": 0, "running": 0, "ahead": 0.0, "side": 0.0})
@@ -316,7 +316,7 @@ func report(team: int) -> Dictionary:
 		if key.begins_with(str(1 - team)) and game.combat.tally[key][1] > 0:
 			var what := key.substr(2).trim_suffix(" charge")
 			killers[what] = killers.get(what, 0) + game.combat.tally[key][1]
-	return {"your_dead_by": killers, "time": int(game.battle_time()), "on_the_way": coming, "own": own, "enemy": enemy, "works": Works.told(team), "news": heard[team]}
+	return {"prisoners": game.accord.counts(team), "your_dead_by": killers, "time": int(game.battle_time()), "on_the_way": coming, "own": own, "enemy": enemy, "works": Works.told(team), "news": heard[team]}
 
 # what a general can know of: not far off, and closer still among trees
 func _seen(team: int, foe: Unit) -> bool:
@@ -337,7 +337,7 @@ func _company(team: int, c: Dictionary) -> Dictionary:
 	for u: Unit in c.men:
 		kinds[u.kind] = kinds.get(u.kind, 0) + (1 if u.alive() else 0)
 		wings[u.wing] = wings.get(u.wing, 0) + 1
-		if not u.alive():
+		if not u.alive() or u.safe:
 			continue
 		if u.state == "flee" and not u.feigning():
 			running += 1

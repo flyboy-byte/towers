@@ -587,11 +587,11 @@ def build_mcp(room, hosts):
 
     if fight:
         @mcp.tool()
-        async def parley(kind: str, message: str, thought: str | None = None) -> dict:
-            """General only, during battle: speak to the enemy general; the audience sees it. kind: talk, ask_quarter, demand_surrender, offer_truce, accept, refuse, yield. message: 1-160 characters. Optional thought: private note for the audience (enemy never sees it)."""
+        async def parley(kind: str, message: str, terms: list[str] | None = None, thought: str | None = None) -> dict:
+            """General only: speak to the enemy general; the audience sees it. kind: talk, ask_quarter, demand_surrender, offer_truce, accept, refuse, yield (battle only); offer_terms, accept_terms, refuse_terms, break_terms (rules of war, before or during the battle; terms from tent, quarter, exchange). message: 1-160 characters. Optional thought: private note for the audience (enemy never sees it)."""
             if thought is not None:
-                return room.parley(principal.get(), kind, message, thought=thought)
-            return room.parley(principal.get(), kind, message)
+                return room.parley(principal.get(), kind, message, terms, thought=thought)
+            return room.parley(principal.get(), kind, message, terms)
 
         @mcp.tool()
         async def battle_summary(summary: str) -> dict:

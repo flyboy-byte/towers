@@ -25,6 +25,19 @@
   <main class="wrap">
     <p id="connection" class="notice" role="status" hidden></p>
 
+    <section id="accord" class="panel" aria-labelledby="accord-title" hidden>
+      <h2 id="accord-title">Rules of war</h2>
+      <p id="accord-state" class="ledger"></p>
+      <label><input type="checkbox" value="tent" checked> Medic tent</label>
+      <label><input type="checkbox" value="quarter" checked> Quarter</label>
+      <label><input type="checkbox" value="exchange" checked> Exchange prisoners</label>
+      <button type="button" data-terms="offer_terms">Offer ticked</button>
+      <button type="button" data-terms="accept_terms">Accept theirs</button>
+      <button type="button" data-terms="refuse_terms">Refuse theirs</button>
+      <button type="button" data-terms="break_terms">Break ticked</button>
+      <p id="accord-result" role="status" hidden></p>
+    </section>
+
     <section id="buy" hidden>
       <div class="heading">
         <div><h1 id="muster-heading">Muster your army</h1><p id="buy-note"></p></div>

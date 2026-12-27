@@ -52,7 +52,7 @@ func _home(team: int) -> void:
 	back[team] = true
 	game.command.runners = game.command.runners.filter(func(r: Array) -> bool: return r[1] != team)
 	for u: Unit in game.men:
-		if u.team == team and u.alive() and u.state != "flee":
+		if u.team == team and u.alive() and not u.safe and u.state != "flee":
 			u.order = "hold"
 			u.hunt = ""
 			u.feign_until = 0.0
@@ -69,12 +69,13 @@ func tick(passed: float) -> void:
 		return
 	var close := 0
 	for u: Unit in game.men:
-		if u.team == by and u.alive() and u.state != "flee" and game.grid.any_within(1 - by, u.position, CLEAR):
+		if u.team == by and u.alive() and not u.safe and u.state != "flee" and game.grid.any_within(1 - by, u.position, CLEAR):
 			close += 1
 	var pressed: bool = close > maxf(2.0, game.up[by] * 0.12)
 	if not calm:
 		if close == 0:
 			calm = true
+			game.accord.exchange()
 			until = game.clock + LASTS
 			game.hud.say(by, "", "A lull. Both sides see to their hurt", "event")
 			for team in 2:

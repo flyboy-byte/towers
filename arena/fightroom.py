@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 import secrets
 
+from .accord import KINDS as TERM_KINDS, RULES as ACCORD_RULES, Accord
 from .guide import guide as lookup_guide
 from .journal import about_player
 from .warroom import SIDES, WINGS, Room, _finite_num, parse_champion_seat, parse_seat, text
@@ -159,7 +160,9 @@ GUIDE: call guide(topic) for compact counters and numbers from the game code. To
 PARLEY (generals only): parley(kind, message). talk changes nothing. ask_quarter: let my men walk away and the
 field is yours. demand_surrender: lay down your arms. offer_truce: both go home, nobody wins. accept / refuse
 answers the enemy's open offer (it lapses after {int(OFFER_LIFE)} s). yield: surrender now, no answer needed.
-The killing goes on while you talk. Men saved by a deal are counted and shown."""
+The killing goes on while you talk. Men saved by a deal are counted and shown.
+
+""" + ACCORD_RULES
 
 
 def works(raw, half=30):
@@ -345,7 +348,7 @@ class FightRoom(Room):
             return out
         if self.phase == "lobby" and self.plans[side]:
             until = time.monotonic() + LOBBY_NAP      # nothing to do while the other side shops
-            while self.phase == "lobby" and time.monotonic() < until:
+            while self.phase == "lobby" and time.monotonic() < until and not self.accord.view(side)["enemy_offers"]:
                 await asyncio.sleep(0.5)
             return {"woke": True, **self.observe(seat)}
         early = self.woke.get(seat, 0.0) + PACE - time.monotonic()
@@ -433,6 +436,8 @@ class FightRoom(Room):
             elif side in self.hired.at:
                 self.hired.dismiss(side)
                 self.plans[side] = None      # their plan goes with them
+        if "leads" in data:
+            self.accord_computers()
         if self.journal and isinstance(data.get("one_man"), dict):
             self.journal.event(data["one_man"].get("side"), "order", data["one_man"].get("order"))
         if isinstance(data.get("result"), dict):
@@ -542,8 +547,16 @@ class FightRoom(Room):
             self.journal.report(self.reports)
         return out
 
+    def accord_computers(self):
+        leads = self.known.get("leads")
+        if isinstance(leads, dict):
+            # in a war the lord is "Name (computer)"; on the start screen a side left to the computer may still be joined
+            self.accord.computers(s for s in SIDES if str(leads.get(s, "")).endswith("(computer)") or leads.get(s) == "computer" and not self.plans[s])
+            self._notify()
+
     def setup(self, join):
         out = super().setup(join)
+        out["accord"] = self.accord.state()
         if self.hired:
             if self.wars:
                 out["saved_war"] = saved() or {}
@@ -574,6 +587,7 @@ class FightRoom(Room):
             # other men this time: a plan for the last ones cannot stand
             forget += [s for s in SIDES if self.plans.get(s) and any(n > self.allowed[s].get(k, 0) for k, n in _roll(self.plans[s]["units"]).items())]
         self.offer = None            # {"side", "kind", "at"}
+        self.accord = Accord()
         self.words = {s: [] for s in SIDES}
         self.parley_out = []
         self.ending = False          # a deal is made; the men are being told
@@ -665,8 +679,14 @@ class FightRoom(Room):
             raise ValueError("only the general may submit the opening plan")
         if self.phase != "lobby":
             raise ValueError("the battle has started; use order")
-        if not isinstance(raw, dict) or set(raw) - {"general", "says", "expects", "army", "works", "rules"}:
-            raise ValueError("plan has only general, says, expects, army, works, rules")
+        if not isinstance(raw, dict) or set(raw) - {"general", "says", "expects", "army", "works", "rules", "tent"}:
+            raise ValueError("plan has only general, says, expects, army, works, rules, tent")
+        tent = raw.get("tent")
+        if tent is not None:
+            half = self._reach()[0] - 2
+            if not isinstance(tent, dict) or set(tent) - {"x", "z"} or not all(_finite_num(tent.get(k, 24)) for k in ("x", "z")) or not (-half <= tent.get("x", 0) <= half and 3 <= tent.get("z", 24) <= 28):
+                raise ValueError(f"tent is {{x, z}}: x from -{half} to {half}, z from 3 to 28")
+            tent = {"x": tent.get("x", 0), "z": tent.get("z", 24)}
         side_men = self.allowed.get(side)
         built, spent = works(raw.get("works"), self._reach()[0] - 2)
         have = self.works_credits(side)
@@ -691,6 +711,7 @@ class FightRoom(Room):
             "units": units,
             "works": built,
             "rules": [self._rule(side, r, names) for r in rules],
+            **({"tent": tent} if tent else {}),
         }
         self.groups[side] = groups
         self._notify([side])
@@ -773,10 +794,12 @@ class FightRoom(Room):
             self.offer = None
         return self.offer
 
-    def parley(self, seat, kind, message, thought=None):
+    def parley(self, seat, kind, message, terms=None, thought=None):
         side, wing = parse_seat(seat)
         if wing is not None:
             raise ValueError("only the general may parley")
+        if kind in TERM_KINDS:
+            return self.swear(side, kind, message, terms)
         if self.phase != "battle" or self.ending:
             raise ValueError("no battle is running")
         if kind not in PARLEY:
@@ -816,6 +839,19 @@ class FightRoom(Room):
             self.journal.event(side, "parley", {"kind": kind, "words": words})
         return {"accepted": True, "battle_ends": end is not None}
 
+    def swear(self, side, kind, message, terms):
+        """The accord may be sworn before the battle as well as in it."""
+        if self.phase not in ("lobby", "battle") or self.ending:
+            raise ValueError("there is nobody left to swear with")
+        words = text(message, "message", 160)
+        self.accord.speak(side, kind, words, terms, self.phase == "battle")
+        foe = SIDES[1 - SIDES.index(side)]
+        self.words[foe] = [*self.words[foe], {"kind": kind, "words": words}][-6:]
+        self._notify()
+        if self.journal:
+            self.journal.event(side, "parley", {"kind": kind, "words": words, "terms": terms})
+        return {"accepted": True, "battle_ends": False, "accord": self.accord.view(side)}
+
     def observe(self, seat):
         if parse_champion_seat(seat) is not None:
             return self.champion_observe(seat)
@@ -827,6 +863,8 @@ class FightRoom(Room):
             out["enemy_talk"] = {"warning": ENEMY_TALK, "heard": self.words[side]}
         if wing is None and self.phase == "lobby":
             out["land"] = self.land.get(side, {})
+        if wing is None:
+            out["accord"] = self.accord.view(side)
         offer = self._open_offer()
         if wing is None and offer:
             out["open_offer"] = {"from": "you" if offer["side"] == side else "enemy", "kind": offer["kind"],
@@ -1045,6 +1083,7 @@ class FightRoom(Room):
         return {
             "orders": orders,
             "parley": out,
+            "accord": self.accord.state(),
             "champion_orders": ch_orders,
             "shouts": shouts,
             "minds": self.minds_view(),

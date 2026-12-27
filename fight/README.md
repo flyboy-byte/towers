@@ -36,6 +36,7 @@ To see different strategies meet, try any two of `stakes`, `free_company`, `warb
 fight/run.sh                    # each general has 1000 credits (1000/1500/2000 on start screen)
 fight/run.sh --credits 600      # smaller armies, harder choices (200 to 2000)
 fight/run.sh --same             # both get the same men
+fight/run.sh -- --terms=none    # two army files: what they swear (default tent,quarter,exchange)
 ```
 
 **Credits:** each general buys an army in secret, places it and writes the plan for it. Different armies, different strategies. Prices are in [prices.json](prices.json); change them if something is too good.

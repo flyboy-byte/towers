@@ -49,7 +49,8 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 		return true
 	if u.hp < u.k.hp * HURT and d > 2.2 and u.foes <= 2 and u.allies > 0 and not been.has(u) and not u.mounted and u.kind not in ["berserker", "ballista", "surgeon", "carpenter"] \
 			and u.state not in ["flee", "waver"] and u.order != "charge" and game.up[u.team] > 5:
-		_go(u)
+		if not game.accord.send(u):
+			_go(u)
 		return true
 	if d > 14.0 and u.order in ["hold", "guard", "skirmish"] and shot_at.get(u, -9.0) > game.clock - 3.0 and hid.get(u, 0.0) < game.clock and u.shield_node == null and not u.mounted and u.form == "":
 		hid[u] = game.clock + 12.0
@@ -94,6 +95,8 @@ func _leave(u: Unit) -> void:
 
 # a hurt man limps; with a shoulder under his arm he does better
 func pace(u: Unit) -> float:
+	if game.accord.walking.has(u):
+		return 0.85
 	if rest.has(u):
 		for o: Unit in helps:
 			if helps[o] == u and o.position.distance_squared_to(u.position) < 3.0:
@@ -120,7 +123,7 @@ func tick(passed: float) -> void:
 			helps.erase(u)
 			from.erase(u)
 	for u: Unit in game.men:
-		if u.kind in ["surgeon", "carpenter"] and u.alive():
+		if u.kind in ["surgeon", "carpenter"] and u.alive() and not u.safe:
 			_tend(u, passed)
 		if u.state == "down" and u.timer > 0.3:
 			for i in game.grid.near(u.position, 1.7, u.team):

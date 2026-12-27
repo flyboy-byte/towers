@@ -8,6 +8,7 @@ signal told(data: Dictionary)      # everything the room says before a battle
 signal answered(orders: Dictionary, parley: Array)
 signal minds_got(data: Dictionary)
 signal champion_orders_got(orders: Array, shouts: Array)
+signal sworn(state: Dictionary)      # the accord as the room has it
 
 const SIDE := ["red", "blue"]
 var base := ""
@@ -121,6 +122,8 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	up = true
+	if data.has("accord"):
+		sworn.emit(data.accord)
 	if data.has("plans"):
 		if data.has("realm"):
 			told.emit(data)
