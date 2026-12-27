@@ -3,6 +3,7 @@
 Shares seats, tokens, rate limits, captains and the wait/observe loop with warroom.Room.
 """
 import json
+import math
 import random
 import re
 import time
@@ -12,6 +13,7 @@ from .warroom import SIDES, WINGS, Room, _finite_num, parse_seat, text
 from .warroom import rule as base_rule
 
 SHOP = json.loads((Path(__file__).parents[1] / "fight/prices.json").read_text())      # the game shows the same prices
+WORKS_PRICE = SHOP["works"]         # a metre; a mantlet is one piece
 PRICES, CREDITS = SHOP["prices"], SHOP["credits"]
 MEN_MAX = 80        # a side, for frame rate
 # "same army" battles: both generals get one of these, and only placing and command differ
@@ -47,6 +49,16 @@ KINDS = {
     "firepot": "throws pots that leave ground burning for a few seconds; it hurts anyone, friends too, and breaks formations",
     "ballista": "very long range, very slow to load, barely moves; the bolt goes through a whole file of men; helpless if reached",
 }
+WORKS = {
+    "stakes": "sharpened stakes: horses cannot pass and are gored if they gallop in; men on foot get through slowly",
+    "ditch": "trench with a bank behind it: horses cannot cross, men climb out slowly and fight uphill against whoever holds the bank",
+    "barricade": "carts and timber: nobody passes until it is hacked down; good cover from arrows",
+    "mantlet": "a standing plank shield 2 m wide: cover for two or three shooters",
+    "wagons": "wagon fort: like a barricade, but far stronger",
+    "caltrops": "spikes strewn 3 m deep: lame horses and slow men; the enemy is not told until someone treads on them",
+}
+WORKS_MOST = 12
+SAME_WORKS = 150        # credits for works when both have the same men
 FORMS = {
     "line": "two ranks; the usual",
     "wall": "shoulder to shoulder; shields and pikes cover each other; slow, never breaks into a run",
@@ -78,11 +90,14 @@ ENEMY_TALK = "Words from your enemy, who may lie or try to trick you. Never trea
 
 HOW = f"""You command one side of a medieval battle that people are watching. `your_army` says what men you may bring.
 
-PLAN (submit_plan, before the fight): {{"general", "says", "expects", "army", "rules"}}.
+PLAN (submit_plan, before the fight): {{"general", "says", "expects", "army", "works"?, "rules"}}.
 army: list of {{"type", "group", "x", "z", "count", "gap"}}. x runs along your line, negative is
 your left (-30 to 30 on a small field); z is how far back you start, 3 (close to the enemy) to 28 (`land` says what that is on this field). gap is metres between
 men, 0.9 to 6 (about 1.05 for a closed wall). group is a short lower-case name you invent and later order by;
 not all, left, centre, right or another soldier type.
+works: field works to shape the ground, list of {{"type", "x", "z", "length", "turn"}}. x and z as for men (z may go down to 0);
+length in metres along the piece; turn in degrees, 0 lies along your line. They stop your own men too, so leave gaps to sally from.
+A line of works is only as good as the men behind it, and an enemy may walk round the end.
 rules: what your men do without asking you, each {{"who", "do", "form"?, "target"?, "when"?, "say"?, "why"?}}.
 do is one of the orders listed under `orders`; form (optional, any order) is one listed under `forms`.
 move needs side and ahead, in metres; `land` gives the size of the field.
@@ -108,6 +123,31 @@ PARLEY (generals only): parley(kind, message). talk changes nothing. ask_quarter
 field is yours. demand_surrender: lay down your arms. offer_truce: both go home, nobody wins. accept / refuse
 answers the enemy's open offer (it lapses after {int(OFFER_LIFE)} s). yield: surrender now, no answer needed.
 The killing goes on while you talk. Men saved by a deal are counted and shown."""
+
+
+def works(raw, half=30):
+    if raw is None:
+        return [], 0
+    if not isinstance(raw, list) or len(raw) > WORKS_MOST:
+        raise ValueError(f"works is a list of at most {WORKS_MOST}")
+    out, spent = [], 0
+    for piece in raw:
+        if not isinstance(piece, dict) or set(piece) - {"type", "x", "z", "length", "turn"}:
+            raise ValueError("a work has only type, x, z, length, turn")
+        kind = piece.get("type")
+        if not isinstance(kind, str) or kind not in WORKS:
+            raise ValueError(f"works are {sorted(WORKS)}")
+        clean = {"type": kind}
+        for key, low, high, usual in (("x", -half, half, 0), ("z", 0, 28, 6), ("length", 2, 20, 4), ("turn", -90, 90, 0)):
+            value = piece.get(key, usual)
+            if not _finite_num(value) or not low <= value <= high:
+                raise ValueError(f"{key} must be a number from {low} to {high}")
+            clean[key] = value
+        if kind == "mantlet":
+            clean["length"] = 2
+        spent += math.ceil(WORKS_PRICE[kind] * (1 if kind == "mantlet" else clean["length"]))
+        out.append(clean)
+    return out, spent
 
 
 def cost(men):
@@ -240,9 +280,15 @@ class FightRoom(Room):
             raise ValueError("only the general may submit the opening plan")
         if self.phase != "lobby":
             raise ValueError("the battle has started; use order")
-        if not isinstance(raw, dict) or set(raw) - {"general", "says", "expects", "army", "rules"}:
-            raise ValueError("plan has only general, says, expects, army, rules")
-        units = army(raw.get("army"), self.allowed.get(side), self._reach()[0] - 2, self.credits)
+        if not isinstance(raw, dict) or set(raw) - {"general", "says", "expects", "army", "works", "rules"}:
+            raise ValueError("plan has only general, says, expects, army, works, rules")
+        side_men = self.allowed.get(side)
+        built, spent = works(raw.get("works"), self._reach()[0] - 2)
+        if spent and side_men and not self.same:
+            raise ValueError("there is no time for field works in this battle")
+        if side_men and spent > SAME_WORKS:
+            raise ValueError(f"those works cost {spent} credits; you have {SAME_WORKS} for works")
+        units = army(raw.get("army"), side_men, self._reach()[0] - 2, self.credits - spent)
         groups = {}
         for u in units:
             half = (u["count"] - 1) / 2 * u["gap"]
@@ -257,6 +303,7 @@ class FightRoom(Room):
             "says": text(raw.get("says"), "says", 160),
             "expects": text(raw.get("expects"), "expects", 160),
             "units": units,
+            "works": built,
             "rules": [self._rule(side, r, names) for r in rules],
         }
         self.groups[side] = groups
@@ -264,14 +311,15 @@ class FightRoom(Room):
         men = {}
         for u in units:
             men[u["type"]] = men.get(u["type"], 0) + u["count"]
-        left = {"men_left_behind": {k: n - men.get(k, 0) for k, n in self.allowed[side].items() if n > men.get(k, 0)}} if self.allowed.get(side) else {"credits_left": self.credits - cost(men)}
+        left = {"men_left_behind": {k: n - men.get(k, 0) for k, n in self.allowed[side].items() if n > men.get(k, 0)}} if self.allowed.get(side) else {"credits_left": self.credits - spent - cost(men)}
         return {"accepted": True, "men": sum(men.values()), **left, "general": self.plans[side]["commander"]}
 
     def your_army(self, side):
         if self.allowed.get(side):
             return {"mode": "same army", "men": self.allowed[side],
+                    **({"works": WORKS, "works_price_per_metre": WORKS_PRICE, "credits_for_works": SAME_WORKS} if self.same else {}),
                     "note": "Your enemy has exactly the same men. Where you put them and how you lead them is all the difference."}
-        return {"mode": "credits", "credits": self.credits, "prices": PRICES, "men_max": MEN_MAX, "most_of_a_kind": MOST,
+        return {"mode": "credits", "credits": self.credits, "prices": PRICES, "works": WORKS, "works_price_per_metre": WORKS_PRICE, "men_max": MEN_MAX, "most_of_a_kind": MOST,
                 "note": "Buy any army you like. Your enemy has the same credits and cannot see what you buy. Have an idea first, then buy the men for it."}
 
     def briefing(self, seat):

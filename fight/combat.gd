@@ -198,6 +198,20 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 	if how not in ["arrow", "fire"] and (heavy or by.like == "halberd") and not v.mounted and v.state != "laststand" and by.due("floor", (0.18 if v.kind != "knight" else (0.14 if by.like == "halberd" or v.attackers > 2 else 0.0))):
 		v.knock_down(2.0)
 
+# hurt by a thing and not by a man
+func hurt(v: Unit, damage: float, away: Vector3, by: String) -> void:
+	v.fx = fx
+	quiet = 0.0
+	var t: Array = tally.get_or_add(by, [0, 0])
+	t[0] += int(minf(damage, v.hp))
+	t[1] += 1 if v.hp <= damage else 0
+	v.hp -= damage
+	v.morale -= damage / 600.0
+	var at := v.position + Vector3(0, 0.6, 0)
+	fx.burst(at, -_flat(away), 6, BLOOD, 2.5, 0.03)
+	if v.hp <= 0.0:
+		_kill(v, _flat(away), at, "charge" if v.mounted else "stab", -v.hp, false)
+
 func _death_for(v: Unit, how: String, over: float, heavy: bool) -> String:
 	var r := randf()
 	if how in ["charge", "trample", "bash"]:
@@ -381,6 +395,10 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 				v.fx = fx
 				tricks.tangle(v)
 			return
+	var wall = Works.cover(from, v.position if v else to)
+	if wall != null and by.due("works", Works.KINDS[wall.type].cover):
+		Works.strike(wall, damage * 0.1)
+		v = null      # into the works
 	if v and Land.woods and by.due("tree", World.wood(to.x, to.z) * 0.6):
 		v = null      # into a tree
 	if v == null:

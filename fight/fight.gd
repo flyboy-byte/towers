@@ -79,7 +79,9 @@ func _ready() -> void:
 	if fight:
 		field = [str(fight.map), str(fight.size)]
 	World.choose(field[0], field[1])
+	Works.clear()
 	Land.survey()
+	add_child(WorksView.new())
 	add_child(World.new())
 	fx = Fx.new()
 	add_child(fx)
@@ -165,6 +167,10 @@ static func price(kind: String) -> int:
 		shop = JSON.parse_string(FileAccess.get_file_as_string("res://prices.json"))
 	return int(shop.prices.get(kind, 0))
 static var shop := {}
+
+static func works_price(w: Dictionary) -> int:
+	price("")
+	return ceili(float(shop.works.get(w.get("type"), 0)) * (1.0 if w.get("type") == "mantlet" else float(w.get("length", 4.0))))
 
 func _tell_lobby(team: int) -> void:
 	lobby.show_side(team, {"name": armies[team].name, "says": armies[team].says, "men": armies[team].men, "cost": armies[team].cost, "ai": led[team]})
@@ -294,6 +300,9 @@ func centre(team: int, group: String) -> Vector3:
 	_centres[key] = mid
 	return mid
 
+func _floor(at: Vector3) -> float:
+	return World.ground(at.x, at.z) + Works.height(at.x, at.z)
+
 func on_field(at: Vector3) -> Vector3:
 	return Land.open_near(Vector3(clampf(at.x, -World.half - 2.0, World.half + 2.0), 0, clampf(at.z, -World.edge + 2.0, World.edge - 2.0)))
 
@@ -419,6 +428,12 @@ func _deploy(team: int, army: Dictionary) -> void:
 	var asked := 0
 	var had := {}
 	var side := -1.0 if team == 0 else 1.0
+	Works.clear(team)
+	if typeof(army.get("works")) == TYPE_ARRAY:
+		for w in army.works:
+			if typeof(w) == TYPE_DICTIONARY and Works.add(w, team):
+				cost += works_price(w)
+	Land.works()
 	for e in army.units:
 		if typeof(e) != TYPE_DICTIONARY or not Unit.KINDS.has(e.get("type")):
 			continue
@@ -442,8 +457,8 @@ func _deploy(team: int, army: Dictionary) -> void:
 			var rank := i / cols
 			var x := clampf(middle + (i % cols - (mini(cols, many - rank * cols) - 1) / 2.0) * gap, -World.half, World.half)
 			var z := minf(clampf(float(e.get("z", 8.0)), 3.0, 28.0) + rank * gap, maxf(28.0, World.edge - Land.gap() - 1.0))
-			u.position = Land.open_near(Vector3(x * side + Luck.between(-0.08, 0.08), 0, side * (z + Land.gap()) + Luck.between(-0.08, 0.08)))
-			u.position.y = World.ground(u.position.x, u.position.z)
+			u.position = Land.open_near(Vector3(x * side + Luck.between(-0.08, 0.08), 0, side * (z + Land.gap()) + Luck.between(-0.08, 0.08)), u.mounted)
+			u.position.y = _floor(u.position)
 			u.at = u.position
 			u.old_at = u.position
 			u.was_at = u.position
@@ -531,7 +546,7 @@ func _find_way(u: Unit) -> void:
 	if not Land.rough or u.state not in ["march", "form"]:
 		return
 	var to := u.position + u.slide if u.slide != Vector3.ZERO else (u.target.position if u.target else u.position)
-	var way := Land.way(u.position, to)
+	var way := Land.way(u.position, to, u.mounted)
 	if way != Vector3.ZERO:
 		u.slide = way
 		u.state = "form"
@@ -766,7 +781,10 @@ func _decide(u: Unit) -> void:
 	var holding := u.order in ["hold", "guard"] or (u.order == "" and since < 0.0)
 	# and horsemen never take a charge standing still
 	# a wall or a ring lets them come; step out and there is no wall
-	var answer := 18.0 if u.mounted else (u.reach() + 0.9 if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)
+	var behind := Works.between(u.position, e.position)
+	var answer := (u.reach() + 0.2 if holding and behind else 18.0) if u.mounted else (u.reach() + 0.9 if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)
+	if behind:
+		answer = minf(answer, u.reach() + 0.2)      # he built it to stand behind
 	if holding and d > answer:
 		u.state = "hold"
 	elif d < 8.0 and _blocked(u, e):
@@ -952,11 +970,14 @@ func _act(u: Unit, delta: float) -> void:
 	var v := u.vel.move_toward(go, pull * delta)
 	if Land.rough:
 		var to := u.position + v * delta
-		if Land.shut(to.x, to.z):
+		if Land.shut(to.x, to.z, u.mounted):
+			_against(u, Works.bar(to.x, to.z, u.mounted), delta)
+			if not u.alive():
+				return
 			# along the bank or the wall, not into it
-			if not Land.shut(to.x, u.position.z):
+			if not Land.shut(to.x, u.position.z, u.mounted):
 				v.z = 0.0
-			elif not Land.shut(u.position.x, to.z):
+			elif not Land.shut(u.position.x, to.z, u.mounted):
 				v.x = 0.0
 			else:
 				v = Vector3.ZERO
@@ -968,6 +989,47 @@ func _act(u: Unit, delta: float) -> void:
 		next.z = clampf(next.z, -World.edge, World.edge)
 	if next != was:
 		u.position = next
+
+# up against something somebody built
+func _against(u: Unit, p: Variant, delta: float) -> void:
+	if p == null:
+		return
+	if u.mounted and u.vel.length() > 3.5 and p.type in ["stakes", "ditch"]:
+		# he did not see it in time, or could not stop
+		u.run_up = 0.0
+		u.timer = 0.0
+		Works.strike(p, 60.0)
+		combat.hurt(u, 150.0 if p.type == "stakes" else 60.0, u.vel, "%d %s" % [p.team, p.type])
+		return
+	if p.team == u.team or u.state not in ["march", "form"] or u.shoots() and u.order != "charge":
+		return
+	# hack a way through
+	if u.move == "":
+		u.begin("chop" if u.like in ["halberd", "pike"] else ("mslash" if u.mounted else "overhead"), 0.7)
+	u.stamina = maxf(0.0, u.stamina - 0.02 * delta)
+	if Works.strike(p, (30.0 if u.like in ["halberd", "knight"] else 14.0) * (0.5 + 0.5 * u.stamina) * delta):
+		_down(p)
+
+func _down(p: Dictionary) -> void:
+	fx.sound("charge", Vector3(p.x, 0, p.z))
+	hud.say(1 - p.team, "", "%s's %s broken through" % [armies[p.team].name, p.type], "event")
+	for team in 2:
+		command.news(team, "%s's %s broken through" % [armies[p.team].name, p.type])
+
+# what lies in wait underfoot
+func _tread() -> void:
+	for u in men:
+		if not u.alive():
+			continue
+		var p = Works.spikes(u.position.x, u.position.z)
+		if p != null:
+			p.found = true
+			if u.vel.length() > 0.6:
+				u.run_up = 0.0
+				combat.hurt(u, 10.0 if u.mounted else 2.0, u.vel, "%d caltrops" % p.team)
+	for p in Works.pieces:
+		if not p.found and p.type != "caltrops" and grid.any_within(1 - p.team, Vector3(p.x, 0, p.z), 50.0):
+			p.found = true
 
 func _separate(delta: float) -> void:
 	var give := minf(1.0, delta * 9.0) * 0.5   # shoulder past, don't bounce
@@ -1075,7 +1137,7 @@ func _advance(step: float) -> void:
 			u.position = u.old_at.lerp(u.at, part)
 			u.rotation.y = lerp_angle(u.old_facing, u.facing, part)
 		else:
-			u.position.y = World.ground(u.position.x, u.position.z)
+			u.position.y = _floor(u.position)
 	combat.draw(owed)
 
 func _tick() -> void:
@@ -1103,11 +1165,16 @@ func _tick() -> void:
 		u.carry(TICK)
 	if fighting:
 		tricks.tick(TICK)
+	if Works.pieces:
+		if ticks % 8 == 0:
+			_tread()
+		if Land.works_stale():
+			Land.works()
 	_separate(TICK)
 	for u in men:
 		if u.alive():
 			var at := u.position
-			var y := World.ground(at.x, at.z)
+			var y := _floor(at)
 			if y != at.y:
 				u.position.y = y
 	combat.fly(TICK)

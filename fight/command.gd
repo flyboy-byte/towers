@@ -289,7 +289,7 @@ func report(team: int) -> Dictionary:
 	for r in runners:
 		if r[1] == team:
 			coming.append("%s: %s" % [", ".join(r[2].who), r[2].do])
-	return {"time": int(game.battle_time()), "on_the_way": coming, "own": own, "enemy": enemy, "news": heard[team]}
+	return {"time": int(game.battle_time()), "on_the_way": coming, "own": own, "enemy": enemy, "works": Works.told(team), "news": heard[team]}
 
 # what a general can know of: not far off, and closer still among trees
 func _seen(team: int, foe: Unit) -> bool:

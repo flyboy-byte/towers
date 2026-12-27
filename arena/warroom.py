@@ -208,6 +208,8 @@ def _sanitize_report(raw):
             out[key] = [x for x in items[:64] if isinstance(x, dict)]
     if isinstance(raw.get("on_the_way"), list):
         out["on_the_way"] = [s[:120] for s in raw["on_the_way"][:16] if isinstance(s, str)]
+    if isinstance(raw.get("works"), list) and raw["works"]:
+        out["works"] = [x for x in raw["works"][:32] if isinstance(x, dict)]
     if isinstance(raw.get("news"), list):
         out["news"] = [s[:300] for s in raw["news"][:32] if isinstance(s, str)]
     return out
