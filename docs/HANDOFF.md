@@ -8,8 +8,8 @@
 
 - **How it fits:** `fight/war.gd` talks to `arena/fightroom.py` (extends `warroom.Room`); `fight/command.gd` holds rules, runners and reports; `fight/fight.gd` runs the men; `unit.gd` poses them; `combat.gd` decides blows.
 - **Wars:** `arena/realm.py` is the rules (no network), `arena/bots.py` the computer lords, `arena/realmroom.py` the host; `fight/realm_view.gd` draws the map. `fight/form.gd` is formations, `land.gd` terrain and path finding, `intent.gd` the plan boards.
-- **RAN:** real agents: Haiku against Sonnet ended in a granted quarter; two Haiku lords played three seasons. Every map played through. A war of computer lords fought five battles in a row without errors.
-- **UNCHECKED:** sound, LAN play, a full 10-season war to its end in the game, 100 v 100. The medium field held 60 fps on laptop graphics in a small battle.
+- **RAN:** real agents: Haiku against Sonnet ended in a granted quarter; two Haiku lords played three seasons. Every map played through. A full war of three computer lords on small fields ran to its end: 13 battles, won in season 5 with 10 places.
+- **UNCHECKED:** sound, LAN play, 100 v 100. The medium field held 60 fps on laptop graphics in a small battle.
 - `game/` stays playable but gets no new features. Not carried over yet: the browser page for friends, the desktop installer.
 
 ## The older browser game
