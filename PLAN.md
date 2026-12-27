@@ -22,7 +22,24 @@ Shelby's work is in: a near-photoreal look from CC0 scans, men sheltering behind
 
 ## The main job now: from working to fun (owner, 2026-12-27)
 
-The new look is liked. The mechanics are rough, and playing by hand is a mess. Polish beats new features. Proposed, not yet decided:
+The new look is liked. The mechanics are rough, and playing by hand is a mess.
+
+**What is wrong, in one line:** there are many mechanics and none feels finished. A mechanic is finished when a watcher **sees** it happen, **knows why**, and a player **had a say** in it, with one obvious action.
+
+| Mechanic | See it | Know why | Have a say |
+| --- | --- | --- | --- |
+| Selecting and ordering | weak: markers and panels compete | weak | **bad by hand**; fine for AIs |
+| Surrender | men slip away to a pen | no | none |
+| Exchange | men walk back | barely | one tick before battle |
+| Medic tents | labelled ring | partly | where to pitch it |
+| Flanks and being cut off | a text reason | partly | yes, but orders are slow to give |
+| Siege | engines and ring | the clock ending is unclear | placement, then little |
+
+The "see it / know why / have a say" marks are a first judgement from the code and battle logs, for the owner to correct.
+
+**Order:** controls first, because every other mechanic is judged through them. Then surrender and exchange together. Then the siege ending. Each is finished and played before the next starts. No new mechanics until then.
+
+Proposed shape of the first three:
 
 1. **Far simpler controls for the player.** One way to do things: click a company, right-click where to go or whom to fight. A small bar with four buttons (hold, charge, fall back, more) that appears only when something is selected; everything else in one right-click wheel. Smaller panels, a clear marker showing where the men will go and what they were told. Remove the second rows of buttons. AI play is unaffected.
 2. **Surrender you can read.** A company gives up together, only when beaten and cut off: weapons dropped, kneeling, a banner lowered. The captor chooses: take them or not. Much rarer than now.
