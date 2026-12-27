@@ -69,39 +69,13 @@ func pitch(team: int) -> void:
 			tents[team] = null
 		return
 	var at := _spot(team)
-	if not tents[team]:
-		tents[team] = _make_tent(team)
-		add_child(tents[team])
-	tents[team].position = Vector3(at.x, World.ground(at.x, at.z), at.z)
-
-func _make_tent(team: int) -> Node3D:
-	var colour := Color(0.72, 0.14, 0.10) if team == 0 else Color(0.14, 0.30, 0.74)
-	var tent := Node3D.new()
-	var cloth := PrismMesh.new()
-	cloth.size = Vector3(3.6, 2.2, 3.0)
-	_part(tent, cloth, Color(0.90, 0.86, 0.74), Vector3(0, 1.1, 0))
-	var pole := BoxMesh.new()
-	pole.size = Vector3(0.09, 3.4, 0.09)
-	_part(tent, pole, Color(0.30, 0.20, 0.10), Vector3(0, 1.7, 1.6))
-	var flag := BoxMesh.new()
-	flag.size = Vector3(1.0, 0.6, 0.04)
-	_part(tent, flag, Color(0.95, 0.94, 0.90), Vector3(0.55, 3.1, 1.6))
-	for size: Vector3 in [Vector3(0.6, 0.14, 0.07), Vector3(0.14, 0.45, 0.07)]:
-		var bar := BoxMesh.new()
-		bar.size = size
-		_part(tent, bar, colour, Vector3(0.55, 3.1, 1.6))
-	var ring := TorusMesh.new()
-	ring.inner_radius = R - 0.14
-	ring.outer_radius = R
-	_part(tent, ring, colour, Vector3(0, 0.06, 0))
-	return tent
-
-func _part(tent: Node3D, mesh: Mesh, colour: Color, at: Vector3) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	m.material_override = Unit.mat(colour)
-	m.position = at
-	tent.add_child(m)
+	at.y = World.ground(at.x, at.z)
+	if tents[team] and tents[team].position == at:
+		return
+	if tents[team]:
+		tents[team].queue_free()
+	tents[team] = Pavilion.pitch(team, at, R)
+	add_child(tents[team])
 
 # a place of his own round a tent
 func _bed(team: int, u: Unit, wide := 1.2) -> Vector3:
@@ -187,7 +161,7 @@ func _take(u: Unit) -> void:
 	held[u] = {"by": by, "at": at}
 	_safe(u, true)
 	u.state = "yield"
-	u.weapon.visible = false
+	u.show_arms(false)
 	taken[by] += 1
 	print("ACCORD t=%d %s takes a prisoner" % [game.battle_time(), game.armies[by].name])
 	if taken[by] == 1 or taken[by] % 5 == 0:
@@ -294,7 +268,7 @@ func exchange() -> void:
 		if not u.alive():
 			continue
 		going[u] = game.lull.home.get(u, u.position)
-		u.weapon.visible = true
+		u.show_arms(true)
 		home[u.team] += 1
 		freed[u.team] += 1
 		held.erase(u)

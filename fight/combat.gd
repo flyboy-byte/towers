@@ -296,30 +296,13 @@ func _loose(u: Unit, e: Unit) -> void:
 	if how == "throw":
 		u.cooldown = u.vary(2.2, 3.4)
 	u.stamina = maxf(0.0, u.stamina - 0.03)
-	var a := MeshInstance3D.new()
-	if how == "throw" and u.kind not in ["firepot", "netman"]:
-		a.mesh = Figure.made("thrownspear", _spear)
-		a.material_override = Figure.skin_material()
-	else:
-		a.mesh = Unit.box(0.03, 0.03, 0.45 if u.k.has("pierce") else 0.7)
-		a.material_override = Unit.mat(Color(0.25, 0.18, 0.1))
-	match u.kind:
-		"firepot":
-			a.mesh = Unit.box(0.24, 0.24, 0.24)
-			a.material_override = Unit.mat(Color(0.75, 0.3, 0.08))
-		"netman": a.mesh = Unit.box(0.8, 0.04, 0.8)
-		"ballista": a.mesh = Unit.box(0.08, 0.08, 1.6)
+	var a := Missiles.of(u)
 	a.visible = false
 	add_child(a)
 	var from := u.position + Vector3(0, 1.45, 0)
 	var spread := u.position.distance_to(e.position) * 0.04
 	var to := e.position + Vector3(u.vary(-spread, spread), 1.6 if e.mounted else 1.0, u.vary(-spread, spread))
 	arrows.append([a, from, to, -draw, maxf(0.35, from.distance_to(to) / 26.0), u.vary(u.k.get("throw", u.k.dmg)[0], u.k.get("throw", u.k.dmg)[1]), e, u])
-
-# nose along -z, the way a node looks
-static func _spear(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	s.tube([[Vector3(0, 0, 0.7), 0.014, 0.014], [Vector3(0, 0, -0.55), 0.016, 0.016]], Figure.WOOD, Figure.HIDE, 5)
-	s.tube([[Vector3(0, 0, -0.55), 0.016, 0.016], [Vector3(0, 0, -0.64), 0.04, 0.012], [Vector3(0, 0, -0.84), 0.002, 0.002]], Figure.IRON, Figure.STEEL, 4)
 
 func fly(delta: float) -> void:
 	for i in range(arrows.size() - 1, -1, -1):
@@ -484,7 +467,7 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 	if v.shield_node and (front or roof) and v.due("shield", cover):
 		v.jolt(_flat(to - from), 0.04, 0.3)
 		fx.sound("hit", node.position)
-		node.reparent(v.shield_node)
+		Missiles.lodge(node, v.shield_node)
 		if by.kind == "heavy_spear":
 			tricks.stick(v, node)
 		return

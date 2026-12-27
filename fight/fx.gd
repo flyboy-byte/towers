@@ -1,74 +1,60 @@
 class_name Fx
 extends Node3D
-# Blood pools, arterial spray, steel sparks, dust under feet/hooves, and battle sound.
+# Blood, sparks, dust, smoke and fire, and the battle's sound.
+# The battle throws the same dice as this does (see luck.gd), so the throws here stay as many and in the same order whatever
+# is made of them. What only looks need comes from _rng and _air.
 
-const MAX_STAINS := 900
 const MAX_BLOOD_P := 450
-const MAX_SPARK_P := 180
-const MAX_DUST_P := 320
-const MAX_SMOKE_P := 140
+const MAX_CLOUDS := 900              # puffs in the air at once: when all are up, no more rise
+const MAX_SPARKS := 260
+const DUST := 0                      # the kinds of puff: cloud.gdshader knows how each one flies
+const SMOKE := 1
+const MIST := 2
 
 var snd: Sound
 var _rng := RandomNumberGenerator.new() # looks-only randomness; never touches global RNG
+var _air := RandomNumberGenerator.new() # the same, for whatever was added since
 
-var _stain_mm: MultiMesh
-var _stain_cursor := 0
 var _growing_stains: Array[Dictionary] = []
 
 var _blood_mm: MultiMesh
 var _blood_p: Array[Dictionary] = []
 var _blood_cursor := 0
 
-var _spark_mm: MultiMesh
-var _spark_p: Array[Dictionary] = []
+var _clouds: MultiMesh
+var _cloud_until := PackedFloat32Array()
+var _cloud_cursor := 0
+var _sparks: MultiMesh
+var _spark_until := PackedFloat32Array()
 var _spark_cursor := 0
+var _now := 0.0                      # the battle's own time, by which puffs and sparks fly
 
-var _dust_mm: MultiMesh
-var _dust_p: Array[Dictionary] = []
-var _dust_cursor := 0
 var _dust_accum := 0.0
-
-var _smoke_mm: MultiMesh
-var _smoke_p: Array[Dictionary] = []
-var _smoke_cursor := 0
 var _fx_accum := 0.0
 var _fx_clock := 0.0
 
-var _net_foot_mesh: ArrayMesh
-var _net_horse_mesh: ArrayMesh
-var _net_fly_mesh: ArrayMesh
-var _net_mat: StandardMaterial3D
-var _firepot_mesh: ArrayMesh
-var _arrow_mesh: ArrayMesh
-var _bolt_mesh: ArrayMesh
-var _ballista_bolt_mesh: ArrayMesh
-var _proj_mat: ShaderMaterial
-var _flame_tex: ImageTexture
-var _scorch_tex: ImageTexture
-var _scorch_mat: StandardMaterial3D
-var _flame_mat: StandardMaterial3D
-var _bandage_mesh: ArrayMesh
-var _net_wrapped := {}     # man -> [raw_node, visual_node]
-var _fire_wrapped := {}    # raw_flames_node -> [visual_node, pos, smoke_t, ember_t]
-var _bandaged := {}        # man -> bandage_node
-var _proj_done := {}       # projectile instance_id -> true
+var _fires := {}                     # what tricks lit -> [flames, where, till the next puff, till the next ember, how long it burns]
+var _smoulder: Array[Array] = []     # burnt places that still smoke: where, how long yet, till the next puff
+var _bandaged := {}
 var _fire_lights: Array[OmniLight3D] = []
 
 var _drip_cooldown := 0.0
 var _hidden_xform := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, -100.0, 0.0))
-var _dust_tex: ImageTexture
-var _pool_tex: ImageTexture
-var _pool_rough_tex: ImageTexture
 
 func _ready() -> void:
 	_rng.seed = 0x51F0E7
+	_air.seed = 0x2A17
 	snd = Sound.new()
 	add_child(snd)
-	_build_stains()
 	_build_blood_particles()
-	_build_spark_particles()
-	_build_dust_particles()
-	_build_smoke_particles()
+	_cloud_until.resize(MAX_CLOUDS)
+	_spark_until.resize(MAX_SPARKS)
+	if not Men.on:
+		return
+	for what: Array in [["_clouds", Air.cloud(), MAX_CLOUDS], ["_sparks", Air.spark(), MAX_SPARKS]]:
+		var node := Air.many(Air.card(), what[1], what[2])
+		add_child(node)
+		set(what[0], node.multimesh)
 	_build_fire_lights()
 
 func _process(delta: float) -> void:
@@ -81,15 +67,18 @@ func _process(delta: float) -> void:
 	var visual_dt := minf(delta, 0.05)
 	_fx_clock += visual_dt
 	_sync_world_fx(visual_dt)
+	if Men.on:
+		Gore.show(delta)
 	if step <= 0.0:
 		return
+	_now += step
+	if Men.on:
+		Air.cloud().set_shader_parameter("now", _now)
+		Air.spark().set_shader_parameter("now", _now)
 	_drip_cooldown = maxf(0.0, _drip_cooldown - step)
 	_update_loose(step)
 	_update_stains(step)
 	_update_blood(step)
-	_update_sparks(step)
-	_update_dust(step)
-	_update_smoke(step)
 	_dust_accum += step
 	if _dust_accum >= 0.1:
 		_dust_accum = 0.0
@@ -182,201 +171,53 @@ func _update_loose(delta: float) -> void:
 		node.position = at
 
 # ---------------------------------------------------------------- stains
-func _build_stains() -> void:
-	_pool_tex = _make_pool_texture()
-	_pool_rough_tex = _make_pool_rough_texture()
-
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _pool_tex
-	mat.roughness_texture = _pool_rough_tex
-	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	mat.roughness = 1.0
-	mat.metallic_specular = 0.12        # more and a pool facing the sun turns white
-	mat.metallic = 0.0
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.cull_mode = BaseMaterial3D.CULL_BACK
-
-	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(2.0, 2.0)
-	mesh.material = mat
-
-	_stain_mm = MultiMesh.new()
-	_stain_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_stain_mm.use_colors = true
-	_stain_mm.mesh = mesh
-	_stain_mm.instance_count = MAX_STAINS
-	_stain_mm.custom_aabb = AABB(Vector3(-80.0, -20.0, -80.0), Vector3(160.0, 40.0, 160.0))
-	for i in MAX_STAINS:
-		_stain_mm.set_instance_transform(i, _hidden_xform)
-		_stain_mm.set_instance_color(i, Color.WHITE)
-
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _stain_mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
-
-func _make_pool_texture() -> ImageTexture:
-	var size := 128
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var warp := FastNoiseLite.new()
-	warp.seed = 313
-	warp.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	warp.frequency = 0.036
-	warp.fractal_octaves = 3
-	var mottle := FastNoiseLite.new()
-	mottle.seed = 719
-	mottle.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	mottle.frequency = 0.095
-	mottle.fractal_octaves = 4
-	mottle.fractal_gain = 0.56
-
-	# Subtle satellite droplets around the main organic puddle.
-	var drops: Array[Vector3] = [
-		Vector3(0.56, 0.36, 0.11),
-		Vector3(-0.62, 0.24, 0.09),
-		Vector3(0.28, -0.60, 0.10),
-		Vector3(-0.34, -0.54, 0.07),
-	]
-
-	var center_col := Color(0.11, 0.014, 0.011)
-	var body_col := Color(0.24, 0.025, 0.018)
-	var rim_col := Color(0.15, 0.028, 0.015)
-
-	for y in size:
-		var v := (float(y) + 0.5) / float(size) * 2.0 - 1.0
-		for x in size:
-			var u := (float(x) + 0.5) / float(size) * 2.0 - 1.0
-			var d := sqrt(u * u + v * v)
-			var ang := atan2(v, u)
-
-			var wx := warp.get_noise_2d(float(x), float(y)) * 0.22
-			var wy := warp.get_noise_2d(float(x) + 61.3, float(y) + 47.9) * 0.22
-			var mn := mottle.get_noise_2d(float(x) + wx * 28.0, float(y) + wy * 28.0) * 0.5 + 0.5
-
-			# Irregular organic lobe radius (stays well inside [-1, 1] so edges vanish).
-			var lobe := 0.58 + 0.10 * sin(ang * 3.0 + 0.6) + 0.06 * cos(ang * 5.0 - 1.1) + 0.03 * sin(ang * 7.0 + 2.0)
-			lobe += (wx * 0.65 + wy * 0.35) * 0.52 + (mn - 0.5) * 0.18
-			var edge_fade := 1.0 - smoothstep(lobe - 0.20, lobe + 0.08, d)
-			var border_kill := 1.0 - smoothstep(0.76, 0.96, d)
-			var pool_a := edge_fade * border_kill
-
-			# Mottled translucency so grass/dirt peeks slightly through thinner areas.
-			var core := 1.0 - smoothstep(0.0, maxf(0.18, lobe * 0.68), d)
-			var alpha := pool_a * lerpf(0.68, 0.96, clampf(core * 0.65 + mn * 0.55, 0.0, 1.0))
-
-			# Small spatter droplets outside the main stain.
-			for drop in drops:
-				var dd := Vector2(u - drop.x, v - drop.y).length()
-				var da := (1.0 - smoothstep(drop.z * 0.45, drop.z * 1.15, dd)) * border_kill * 0.78
-				if da > alpha:
-					alpha = da
-
-			if alpha < 0.004:
-				img.set_pixel(x, y, Color(rim_col.r, rim_col.g, rim_col.b, 0.0))
-				continue
-
-			var col := rim_col.lerp(body_col, smoothstep(0.10, 0.68, alpha))
-			col = col.lerp(center_col, core * lerpf(0.55, 0.95, 1.0 - mn * 0.45))
-			var shade := lerpf(0.84, 1.08, mn)
-			img.set_pixel(x, y, Color(clampf(col.r * shade, 0.0, 1.0), clampf(col.g * shade, 0.0, 1.0), clampf(col.b * shade, 0.0, 1.0), clampf(alpha, 0.0, 1.0)))
-
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-func _make_pool_rough_texture() -> ImageTexture:
-	var size := 128
-	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
-	var mottle := FastNoiseLite.new()
-	mottle.seed = 719
-	mottle.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	mottle.frequency = 0.095
-	mottle.fractal_octaves = 3
-	for y in size:
-		var v := (float(y) + 0.5) / float(size) * 2.0 - 1.0
-		for x in size:
-			var u := (float(x) + 0.5) / float(size) * 2.0 - 1.0
-			var d := sqrt(u * u + v * v)
-			var mn := mottle.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
-			# Wet iron-red core (0.28..0.38), matte soaked feathered rim (0.65..0.82).
-			var rim := smoothstep(0.28, 0.72, d)
-			var rough := clampf(lerpf(0.32, 0.78, rim) + (mn - 0.5) * 0.08, 0.28, 0.86)
-			img.set_pixel(x, y, Color(rough, rough, rough))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
+# the ground itself keeps them, see gore.gd
 func _place_stain(at: Vector3, r: float, animate: bool) -> void:
-	var idx := _stain_cursor
-	_stain_cursor = (_stain_cursor + 1) % MAX_STAINS
-	var y := _surface_y(at.x, at.z) + 0.015 + float(idx % 17) * 0.0005
-	var basis := _ground_basis(at.x, at.z, randf() * TAU)
-	var aspect := randf_range(0.72, 1.18)
-	var visual_r := r * 1.18
-	var tint := Color(randf_range(0.84, 1.12), randf_range(0.76, 0.98), randf_range(0.72, 0.94), randf_range(0.84, 0.98))
-	_stain_mm.set_instance_color(idx, tint)
+	randf()                          # these once turned and tinted a picture of a stain
+	for i in 5:
+		randf_range(0.0, 1.0)
+	if World.water(at.x, at.z) > 0.3:
+		at.y = -1000.0               # the stream takes it
 	if animate and _growing_stains.size() < 180:
-		var start_r := visual_r * 0.28
-		_stain_mm.set_instance_transform(idx, Transform3D(basis.scaled(Vector3(start_r, 1.0, start_r * aspect)), Vector3(at.x, y, at.z)))
-		_growing_stains.append({
-			"idx": idx,
-			"pos": Vector3(at.x, y, at.z),
-			"basis": basis,
-			"aspect": aspect,
-			"r": visual_r,
-			"t": 0.0,
-			"dur": randf_range(1.6, 2.5),
-		})
-	else:
-		_stain_mm.set_instance_transform(idx, Transform3D(basis.scaled(Vector3(visual_r, 1.0, visual_r * aspect)), Vector3(at.x, y, at.z)))
+		_growing_stains.append({"at": at, "r": r, "t": 0.0, "dur": randf_range(1.6, 2.5), "seen": 0.0})
+	elif at.y > -999.0:
+		Gore.spill(at, r)
 
 func _update_stains(delta: float) -> void:
 	for i in range(_growing_stains.size() - 1, -1, -1):
 		var g: Dictionary = _growing_stains[i]
 		var t: float = float(g["t"]) + delta
-		var dur: float = float(g["dur"])
 		g["t"] = t
-		var u := minf(1.0, t / dur)
-		var ease_u := 1.0 - pow(1.0 - u, 2.4)
-		var r: float = lerpf(float(g["r"]) * 0.28, float(g["r"]), ease_u)
-		var b: Basis = g["basis"]
-		var aspect: float = float(g["aspect"])
-		var pos: Vector3 = g["pos"]
-		var idx: int = int(g["idx"])
-		_stain_mm.set_instance_transform(idx, Transform3D(b.scaled(Vector3(r, 1.0, r * aspect)), pos))
+		var u := minf(1.0, t / float(g["dur"]))
+		var r: float = lerpf(0.28, 1.0, 1.0 - pow(1.0 - u, 2.4)) * float(g["r"])
+		if (r - float(g["seen"]) > Gore.CELL * 0.3 or u >= 1.0) and g["at"].y > -999.0:
+			g["seen"] = r
+			Gore.spill(g["at"], r)
 		if u >= 1.0:
 			_growing_stains.remove_at(i)
 
 # ---------------------------------------------------------------- blood spray
 func _build_blood_particles() -> void:
+	for i in MAX_BLOOD_P:
+		_blood_p.append({"life": 0.0, "max_life": 1.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "size": 0.03, "drag": 1.0, "grav": 13.0})
+	if not Men.on:
+		return
 	var mesh := SphereMesh.new()
-	mesh.radial_segments = 5
-	mesh.rings = 2
+	mesh.radial_segments = 6
+	mesh.rings = 3
 	mesh.radius = 1.0
 	mesh.height = 2.0
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.22
-	mat.metallic = 0.0
-	mesh.material = mat
+	mat.roughness = 0.12
+	mat.metallic_specular = 0.5
+	var node := Air.many(mesh, mat, MAX_BLOOD_P)
+	_blood_mm = node.multimesh
+	add_child(node)
 
-	_blood_mm = MultiMesh.new()
-	_blood_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_blood_mm.use_colors = true
-	_blood_mm.mesh = mesh
-	_blood_mm.instance_count = MAX_BLOOD_P
-	_blood_mm.custom_aabb = AABB(Vector3(-80.0, -20.0, -80.0), Vector3(160.0, 50.0, 160.0))
-	for i in MAX_BLOOD_P:
-		_blood_mm.set_instance_transform(i, _hidden_xform)
-		_blood_mm.set_instance_color(i, Color(0.5, 0.02, 0.02))
-		_blood_p.append({"life": 0.0, "max_life": 1.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "size": 0.03, "drag": 1.0, "grav": 13.0, "drip": false})
-
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _blood_mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+func _drop(i: int, at: Transform3D) -> void:
+	if _blood_mm:
+		_blood_mm.set_instance_transform(i, at)
 
 func _spawn_blood_spray(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: float) -> void:
 	var spray_dir := (dir + Vector3(0.0, 0.45, 0.0)).normalized()
@@ -394,26 +235,25 @@ func _spawn_blood_spray(at: Vector3, dir: Vector3, n: int, color: Color, v: floa
 		p["life"] = float(p["max_life"])
 		p["drag"] = randf_range(0.5, 1.4)
 		p["grav"] = 13.5
-		p["drip"] = true
-		var shade := color.darkened(randf_range(0.0, 0.35))
-		_blood_mm.set_instance_color(idx, shade)
+		var shade := randf_range(0.0, 0.35)
+		if _blood_mm:
+			_blood_mm.set_instance_color(idx, Color(0.085, 0.0026, 0.0020) * (1.0 - shade))
 	# Fine hanging arterial mist
 	var mist_n := maxi(2, int(float(n) * 0.7))
 	for _i in mist_n:
 		var idx := _blood_cursor
 		_blood_cursor = (_blood_cursor + 1) % MAX_BLOOD_P
-		var p: Dictionary = _blood_p[idx]
+		_blood_p[idx]["life"] = 0.0
+		_drop(idx, _hidden_xform)
 		var jitter := Vector3(randf_range(-0.85, 0.85), randf_range(-0.15, 0.75), randf_range(-0.85, 0.85))
 		var vel := (spray_dir + jitter).normalized() * v * randf_range(0.28, 0.85)
-		p["pos"] = at + Vector3(randf_range(-0.12, 0.12), randf_range(-0.08, 0.18), randf_range(-0.12, 0.12))
-		p["vel"] = vel
-		p["size"] = size * randf_range(0.4, 0.72)
-		p["max_life"] = randf_range(0.32, 0.56)
-		p["life"] = float(p["max_life"])
-		p["drag"] = randf_range(3.2, 5.2)
-		p["grav"] = 5.5
-		p["drip"] = false
-		_blood_mm.set_instance_color(idx, color.lightened(randf_range(0.0, 0.12)))
+		var from := at + Vector3(randf_range(-0.12, 0.12), randf_range(-0.08, 0.18), randf_range(-0.12, 0.12))
+		var big := size * randf_range(0.4, 0.72)
+		var life := randf_range(0.32, 0.56)
+		randf_range(0.0, 1.0)
+		randf_range(0.0, 1.0)
+		if _i % 2 == 0:
+			_puff(MIST, from, vel * 0.8, big * 2.0, big * 8.0, life * 1.3, 0.24, Color(0.062, 0.0024, 0.0018))
 
 func _update_blood(delta: float) -> void:
 	for i in MAX_BLOOD_P:
@@ -424,7 +264,7 @@ func _update_blood(delta: float) -> void:
 		life -= delta
 		if life <= 0.0:
 			p["life"] = 0.0
-			_blood_mm.set_instance_transform(i, _hidden_xform)
+			_drop(i, _hidden_xform)
 			continue
 		p["life"] = life
 		var vel: Vector3 = p["vel"]
@@ -434,18 +274,20 @@ func _update_blood(delta: float) -> void:
 		pos += vel * delta
 		var gy := _ground_y(pos.x, pos.z) + 0.04
 		if pos.y <= gy:
-			if bool(p["drip"]) and _drip_cooldown <= 0.0 and randf() < 0.25:
+			if _drip_cooldown <= 0.0 and randf() < 0.25:
 				_drip_cooldown = 0.07
 				_place_stain(pos, randf_range(0.10, 0.22), false)
 			p["life"] = 0.0
-			_blood_mm.set_instance_transform(i, _hidden_xform)
+			_drop(i, _hidden_xform)
 			continue
 		p["pos"] = pos
 		p["vel"] = vel
+		if _blood_mm == null:
+			continue
 		var frac := life / float(p["max_life"])
-		var s: float = float(p["size"]) * lerpf(0.45, 1.0, frac)
+		var s: float = float(p["size"]) * lerpf(0.45, 1.0, frac) * 0.27
 		var speed := vel.length()
-		var stretch := clampf(1.0 + speed * 0.22, 1.0, 2.8) if bool(p["drip"]) else 1.0
+		var stretch := clampf(1.0 + speed * 0.75, 1.0, 5.0)       # drawn out, as a camera sees it
 		var b := Basis.IDENTITY
 		if speed > 0.2 and stretch > 1.05:
 			var up_dir := vel / speed
@@ -457,173 +299,42 @@ func _update_blood(delta: float) -> void:
 			b = Basis.from_scale(Vector3.ONE * s)
 		_blood_mm.set_instance_transform(i, Transform3D(b, pos))
 
+# ---------------------------------------------------------------- what the graphics card carries
+# a puff of dust, smoke or mist: from where, how fast, how big it begins and ends
+func _puff(kind: int, at: Vector3, vel: Vector3, s0: float, s1: float, life: float, thick: float, color: Color) -> void:
+	if _clouds == null:
+		return
+	var i := _cloud_cursor
+	if _cloud_until[i] > _now:
+		return                       # the air is full
+	_cloud_cursor = (i + 1) % MAX_CLOUDS
+	_cloud_until[i] = _now + life
+	_clouds.set_instance_transform(i, Transform3D(vel, Vector3(s0, s1, life), Vector3(kind, _air.randf_range(-0.6, 0.6), 0.0), at))
+	_clouds.set_instance_color(i, Color(color.r, color.g, color.b, thick))
+	_clouds.set_instance_custom_data(i, Color(_air.randf() * TAU, _air.randi() % 16, _now, 0.0))
+
+# a spark or an ember. weight: how fast it falls, less than nothing for what the fire carries up
+func _spark(at: Vector3, vel: Vector3, wide: float, life: float, weight: float, color: Color) -> void:
+	if _sparks == null:
+		return
+	var i := _spark_cursor
+	_spark_cursor = (i + 1) % MAX_SPARKS
+	_sparks.set_instance_transform(i, Transform3D(vel, Vector3(wide, life, weight), Vector3(_air.randf() * TAU, 0.0, 0.0), at))
+	_sparks.set_instance_color(i, color)
+	_sparks.set_instance_custom_data(i, Color(_now, 0.0, 0.0, 0.0))
+
 # ---------------------------------------------------------------- sparks
-func _build_spark_particles() -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1.0, 1.0, 1.0)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mesh.material = mat
-
-	_spark_mm = MultiMesh.new()
-	_spark_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_spark_mm.use_colors = true
-	_spark_mm.mesh = mesh
-	_spark_mm.instance_count = MAX_SPARK_P
-	_spark_mm.custom_aabb = AABB(Vector3(-80.0, -20.0, -80.0), Vector3(160.0, 50.0, 160.0))
-	for i in MAX_SPARK_P:
-		_spark_mm.set_instance_transform(i, _hidden_xform)
-		_spark_mm.set_instance_color(i, Color(1.0, 0.9, 0.5))
-		_spark_p.append({"life": 0.0, "max_life": 1.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "size": 0.02})
-
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _spark_mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
-
-func _spawn_sparks(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: float) -> void:
+func _spawn_sparks(at: Vector3, dir: Vector3, n: int, _color: Color, v: float, size: float) -> void:
 	var total := clampi(n + 3, 4, 16)
 	for _i in total:
-		var idx := _spark_cursor
-		_spark_cursor = (_spark_cursor + 1) % MAX_SPARK_P
-		var p: Dictionary = _spark_p[idx]
 		var jitter := Vector3(randf_range(-1.0, 1.0), randf_range(-0.35, 0.95), randf_range(-1.0, 1.0))
-		p["pos"] = at + jitter * 0.04
-		p["vel"] = (dir * 0.6 + jitter).normalized() * v * randf_range(0.6, 1.55)
-		p["size"] = size * randf_range(0.75, 1.35)
-		p["max_life"] = randf_range(0.18, 0.42)
-		p["life"] = float(p["max_life"])
-		_spark_mm.set_instance_color(idx, color.lightened(randf_range(0.0, 0.35)))
-
-func _update_sparks(delta: float) -> void:
-	for i in MAX_SPARK_P:
-		var p: Dictionary = _spark_p[i]
-		var life: float = float(p["life"])
-		if life <= 0.0:
-			continue
-		life -= delta
-		if life <= 0.0:
-			p["life"] = 0.0
-			_spark_mm.set_instance_transform(i, _hidden_xform)
-			continue
-		p["life"] = life
-		var vel: Vector3 = p["vel"]
-		vel.y -= 11.5 * delta
-		vel *= maxf(0.0, 1.0 - 1.4 * delta)
-		var pos: Vector3 = p["pos"]
-		pos += vel * delta
-		p["pos"] = pos
-		p["vel"] = vel
-		var frac := life / float(p["max_life"])
-		var s: float = float(p["size"]) * lerpf(0.35, 1.0, frac)
-		var speed := vel.length()
-		var up_dir := vel / maxf(speed, 0.001)
-		var ref := Vector3.RIGHT if absf(up_dir.dot(Vector3.UP)) > 0.92 else Vector3.UP
-		var right := up_dir.cross(ref).normalized()
-		var fwd := right.cross(up_dir).normalized()
-		var streak := clampf(1.5 + speed * 0.85, 1.5, 5.5)
-		var b := Basis(right, up_dir, fwd).scaled(Vector3(s, s * streak, s))
-		_spark_mm.set_instance_transform(i, Transform3D(b, pos))
-		_spark_mm.set_instance_color(i, Color(1.0, lerpf(0.35, 0.95, frac), lerpf(0.08, 0.72, frac)))
+		var vel := (dir * 0.6 + jitter).normalized() * v * randf_range(0.6, 1.55)
+		var wide := size * randf_range(0.75, 1.35)
+		var life := randf_range(0.18, 0.42)
+		var heat := randf_range(0.5, 1.0)
+		_spark(at + jitter * 0.04, vel * 1.5, wide * 0.14, life, 11.0, Color(5.0, 2.9 * heat, 1.1 * heat * heat))
 
 # ---------------------------------------------------------------- foot/hoof dust
-func _build_dust_particles() -> void:
-	_dust_tex = _make_dust_texture()
-
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(2.0, 2.0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _dust_tex
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.particles_anim_h_frames = 1
-	mat.particles_anim_v_frames = 1
-	mat.particles_anim_loop = false
-	mat.proximity_fade_enabled = true
-	mat.proximity_fade_distance = 0.22
-	mesh.material = mat
-
-	_dust_mm = MultiMesh.new()
-	_dust_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_dust_mm.use_colors = true
-	_dust_mm.use_custom_data = true
-	_dust_mm.mesh = mesh
-	_dust_mm.instance_count = MAX_DUST_P
-	_dust_mm.custom_aabb = AABB(Vector3(-80.0, -20.0, -80.0), Vector3(160.0, 40.0, 160.0))
-	for i in MAX_DUST_P:
-		_dust_mm.set_instance_transform(i, _hidden_xform)
-		_dust_mm.set_instance_color(i, Color(0.62, 0.52, 0.38, 0.0))
-		_dust_mm.set_instance_custom_data(i, Color(0.0, 0.0, 0.0, 0.0))
-		_dust_p.append({"life": 0.0, "max_life": 1.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "s0": 0.25, "s1": 1.0, "col": Color(0.62, 0.52, 0.38), "alpha": 0.3, "rot": 0.0, "spin": 0.0})
-
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _dust_mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
-
-func _make_dust_texture() -> ImageTexture:
-	var size := 128
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var warp := FastNoiseLite.new()
-	warp.seed = 409
-	warp.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	warp.frequency = 0.028
-	warp.fractal_octaves = 3
-	var wisp := FastNoiseLite.new()
-	wisp.seed = 907
-	wisp.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	wisp.frequency = 0.048
-	wisp.fractal_octaves = 4
-	wisp.fractal_gain = 0.54
-
-	# Overlapping soft sub-puffs for an organic billowing silhouette.
-	var lobes: Array[Vector3] = [
-		Vector3(0.0, 0.04, 0.56),
-		Vector3(-0.24, -0.06, 0.42),
-		Vector3(0.25, -0.04, 0.40),
-		Vector3(-0.08, 0.24, 0.38),
-		Vector3(0.14, 0.20, 0.36),
-	]
-
-	for y in size:
-		var v := (float(y) + 0.5) / float(size) * 2.0 - 1.0
-		for x in size:
-			var u := (float(x) + 0.5) / float(size) * 2.0 - 1.0
-			var d := sqrt(u * u + v * v)
-			var wx := warp.get_noise_2d(float(x), float(y)) * 18.0
-			var wy := warp.get_noise_2d(float(x) + 53.7, float(y) + 29.1) * 18.0
-			var n := wisp.get_noise_2d(float(x) + wx, float(y) + wy) * 0.5 + 0.5
-
-			var billow := 0.0
-			for l in lobes:
-				var ld := Vector2(u - l.x, v - l.y).length()
-				var lf := 1.0 - smoothstep(0.0, l.z, ld)
-				billow = maxf(billow, lf * lf)
-
-			var radial := 1.0 - smoothstep(0.12, 0.94, d)
-			var alpha := clampf((billow * 0.72 + radial * 0.34) * lerpf(0.32, 1.16, n) - (1.0 - radial) * 0.22, 0.0, 1.0)
-			# Guarantee soft zero alpha before texture border so no quad edge ever appears.
-			alpha *= (1.0 - smoothstep(0.66, 0.95, d))
-
-			# Gentle sunlit top / cooler earthy underside for volume without harsh shading.
-			var shade := clampf(0.95 - v * 0.13 + (n - 0.5) * 0.16, 0.78, 1.06)
-			img.set_pixel(x, y, Color(
-				minf(1.0, shade * 1.02),
-				minf(1.0, shade * 0.99),
-				minf(1.0, shade * 0.92),
-				alpha
-			))
-
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
 func _emit_foot_dust() -> void:
 	var parent := get_parent()
 	if parent == null:
@@ -671,51 +382,16 @@ func _emit_foot_dust() -> void:
 				var vel := -fwd * _rng.randf_range(0.15, 0.45) + Vector3(_rng.randf_range(-0.22, 0.22), _rng.randf_range(0.26, 0.56), _rng.randf_range(-0.22, 0.22))
 				_spawn_dust(at, vel, _rng.randf_range(0.20, 0.34), _rng.randf_range(0.62, 1.04), _rng.randf_range(0.75, 1.28), _rng.randf_range(0.20, 0.31))
 
+# grass gives little of it; bare earth and a road give all they have
 func _spawn_dust(at: Vector3, vel: Vector3, s0: float, s1: float, life: float, alpha: float) -> void:
-	var idx := _dust_cursor
-	_dust_cursor = (_dust_cursor + 1) % MAX_DUST_P
-	var p: Dictionary = _dust_p[idx]
+	var pale := randf_range(-0.07, 0.09)
+	randf()
+	randf_range(0.0, 1.0)
 	var on_road := _road_dist(at.x, at.z) < 2.35
-	var col := Color(0.67, 0.56, 0.41) if on_road else Color(0.56, 0.49, 0.36)
-	col = col.lightened(randf_range(-0.07, 0.09))
-	p["pos"] = at
-	p["vel"] = vel
-	p["s0"] = s0
-	p["s1"] = s1
-	p["max_life"] = life
-	p["life"] = life
-	p["col"] = col
-	p["alpha"] = alpha
-	p["rot"] = randf() * TAU
-	p["spin"] = randf_range(-0.55, 0.55)
-
-func _update_dust(delta: float) -> void:
-	for i in MAX_DUST_P:
-		var p: Dictionary = _dust_p[i]
-		var life: float = float(p["life"])
-		if life <= 0.0:
-			continue
-		life -= delta
-		if life <= 0.0:
-			p["life"] = 0.0
-			_dust_mm.set_instance_transform(i, _hidden_xform)
-			continue
-		p["life"] = life
-		var vel: Vector3 = p["vel"]
-		vel *= maxf(0.0, 1.0 - 1.65 * delta)
-		vel.y += 0.12 * delta
-		var pos: Vector3 = p["pos"]
-		pos += vel * delta
-		p["pos"] = pos
-		p["vel"] = vel
-		var u := 1.0 - life / float(p["max_life"])
-		var s := lerpf(float(p["s0"]), float(p["s1"]), 1.0 - pow(1.0 - u, 2.2))
-		var fade := smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.32, 1.0, u))
-		var col: Color = p["col"]
-		var rot := float(p["rot"]) + float(p["spin"]) * u
-		_dust_mm.set_instance_color(i, Color(col.r, col.g, col.b, float(p["alpha"]) * fade))
-		_dust_mm.set_instance_custom_data(i, Color(rot, 0.0, 0.0, 0.0))
-		_dust_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s * 1.18, s * 0.86, 1.0)), pos))
+	if World.water(at.x, at.z) > 0.2:
+		return
+	var color := (Color(0.335, 0.262, 0.182) if on_road else Color(0.275, 0.222, 0.152)) * (1.0 + pale * 2.0)
+	_puff(DUST, at, vel, s0 * 0.8, s1 * 1.2, life * 1.6, alpha * (0.72 if on_road else 0.32), color)
 
 # ---------------------------------------------------------------- helpers
 func _ground_y(x: float, z: float) -> float:
@@ -729,122 +405,22 @@ func _road_dist(x: float, z: float) -> float:
 	return absf(x - rx) / sqrt(1.0 + dslope * dslope)
 
 func _surface_y(x: float, z: float) -> float:
-	var y := _ground_y(x, z)
-	# Match World._build_road_ribbon() positive lifts so stains stay flush on the road too.
-	var rd := _road_dist(x, z)
-	if rd < 2.35:
-		var lift := 0.0
-		if rd < 0.82:
-			lift = lerpf(0.06, 0.025, rd / 0.82)
-		elif rd < 1.65:
-			lift = lerpf(0.025, 0.05, (rd - 0.82) / 0.83)
-		else:
-			lift = maxf(0.0, lerpf(0.05, -0.02, (rd - 1.65) / 0.70))
-		y += lift
-	return y
+	return _ground_y(x, z) + Terrain.overhang(x, z)
 
-func _ground_basis(x: float, z: float, yaw: float) -> Basis:
-	var eps := 0.35
-	var hx := _ground_y(x + eps, z) - _ground_y(x - eps, z)
-	var hz := _ground_y(x, z + eps) - _ground_y(x, z - eps)
-	var up := Vector3(-hx, 2.0 * eps, -hz).normalized()
-	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-	var fwd := right.cross(up).normalized()
-	right = up.cross(fwd).normalized()
-	return Basis(right, up, fwd)
-
-# ---------------------------------------------------------------- smoke & fire lights
-func _build_smoke_particles() -> void:
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(2.0, 2.0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _dust_tex
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.particles_anim_h_frames = 1
-	mat.particles_anim_v_frames = 1
-	mat.particles_anim_loop = false
-	mesh.material = mat
-
-	_smoke_mm = MultiMesh.new()
-	_smoke_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_smoke_mm.use_colors = true
-	_smoke_mm.use_custom_data = true
-	_smoke_mm.mesh = mesh
-	_smoke_mm.instance_count = MAX_SMOKE_P
-	_smoke_mm.custom_aabb = AABB(Vector3(-80.0, -20.0, -80.0), Vector3(160.0, 50.0, 160.0))
-	for i in MAX_SMOKE_P:
-		_smoke_mm.set_instance_transform(i, _hidden_xform)
-		_smoke_mm.set_instance_color(i, Color(0.14, 0.12, 0.10, 0.0))
-		_smoke_mm.set_instance_custom_data(i, Color(0.0, 0.0, 0.0, 0.0))
-		_smoke_p.append({"life": 0.0, "max_life": 1.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "s0": 0.3, "s1": 1.4, "col": Color(0.14, 0.12, 0.10), "alpha": 0.45, "rot": 0.0, "spin": 0.0})
-
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _smoke_mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
-
-func _spawn_smoke(at: Vector3, vel: Vector3, s0: float, s1: float, life: float, alpha: float, col: Color) -> void:
-	var idx := _smoke_cursor
-	_smoke_cursor = (_smoke_cursor + 1) % MAX_SMOKE_P
-	var p: Dictionary = _smoke_p[idx]
-	p["pos"] = at
-	p["vel"] = vel
-	p["s0"] = s0
-	p["s1"] = s1
-	p["max_life"] = life
-	p["life"] = life
-	p["col"] = col
-	p["alpha"] = alpha
-	p["rot"] = _rng.randf() * TAU
-	p["spin"] = _rng.randf_range(-0.7, 0.7)
-
-func _update_smoke(delta: float) -> void:
-	for i in MAX_SMOKE_P:
-		var p: Dictionary = _smoke_p[i]
-		var life: float = float(p["life"])
-		if life <= 0.0:
-			continue
-		life -= delta
-		if life <= 0.0:
-			p["life"] = 0.0
-			_smoke_mm.set_instance_transform(i, _hidden_xform)
-			continue
-		p["life"] = life
-		var vel: Vector3 = p["vel"]
-		vel *= maxf(0.0, 1.0 - 0.5 * delta)
-		vel.y += 0.25 * delta
-		vel.x += 0.18 * delta
-		var pos: Vector3 = p["pos"] + vel * delta
-		p["pos"] = pos
-		p["vel"] = vel
-		var u := 1.0 - life / float(p["max_life"])
-		var s := lerpf(float(p["s0"]), float(p["s1"]), 1.0 - pow(1.0 - u, 1.8))
-		var fade := smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.35, 1.0, u))
-		var col: Color = p["col"]
-		var rot := float(p["rot"]) + float(p["spin"]) * u
-		_smoke_mm.set_instance_color(i, Color(col.r, col.g, col.b, float(p["alpha"]) * fade))
-		_smoke_mm.set_instance_custom_data(i, Color(rot, 0.0, 0.0, 0.0))
-		_smoke_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, s, 1.0)), pos))
+# ---------------------------------------------------------------- smoke, embers and the light of a fire
+func _spawn_smoke(at: Vector3, vel: Vector3, s0: float, s1: float, life: float, thick: float, color: Color) -> void:
+	_rng.randf()
+	_rng.randf_range(0.0, 1.0)
+	_puff(SMOKE, at, vel, s0, s1, life, thick, color)
 
 func _spawn_ember(at: Vector3) -> void:
-	var idx := _spark_cursor
-	_spark_cursor = (_spark_cursor + 1) % MAX_SPARK_P
-	var p: Dictionary = _spark_p[idx]
-	p["pos"] = at
-	p["vel"] = Vector3(_rng.randf_range(-0.7, 0.7), _rng.randf_range(2.2, 4.4), _rng.randf_range(-0.7, 0.7))
-	p["size"] = _rng.randf_range(0.025, 0.05)
-	p["max_life"] = _rng.randf_range(0.55, 1.15)
-	p["life"] = float(p["max_life"])
-	_spark_mm.set_instance_color(idx, Color(1.0, _rng.randf_range(0.45, 0.85), 0.12))
+	var vel := Vector3(_rng.randf_range(-0.7, 0.7), _rng.randf_range(2.2, 4.4), _rng.randf_range(-0.7, 0.7))
+	var wide := _rng.randf_range(0.025, 0.05)
+	var life := _rng.randf_range(0.55, 1.15)
+	_spark(at, vel * 0.7, wide * 0.10, life * 1.8, -1.6, Color(5.0, 1.0 + 1.2 * _rng.randf_range(0.45, 0.85), 0.16))
 
 func _build_fire_lights() -> void:
-	for _i in 2:
+	for _i in 4:
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.48, 0.14)
 		l.light_energy = 0.0
@@ -854,14 +430,13 @@ func _build_fire_lights() -> void:
 		add_child(l)
 		_fire_lights.append(l)
 
-# ---------------------------------------------------------------- world visual upgrades (read-only over rules)
+# ---------------------------------------------------------------- what the tricks, the bows and the medics are up to
 func _sync_world_fx(dt: float) -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
 	var tricks_var: Variant = parent.get("tricks")
 	if tricks_var != null:
-		_sync_nets(tricks_var)
 		_sync_fires(tricks_var, dt)
 	var combat_var: Variant = parent.get("combat")
 	if combat_var != null:
@@ -870,266 +445,20 @@ func _sync_world_fx(dt: float) -> void:
 	if care_var != null:
 		_sync_care(care_var)
 
-# ---- 1) draped weighted rope nets (foot, horse, thrown)
-func _ensure_net_assets() -> void:
-	if _net_mat != null:
-		return
-	_net_mat = StandardMaterial3D.new()
-	_net_mat.vertex_color_use_as_albedo = true
-	_net_mat.roughness = 0.92
-	_net_mat.metallic = 0.05
-	_net_foot_mesh = Figure.made("fx_net_foot", _build_foot_net_mesh)
-	_net_horse_mesh = Figure.made("fx_net_horse", _build_horse_net_mesh)
-	_net_fly_mesh = Figure.made("fx_net_fly", _build_fly_net_mesh)
-
-static func _add_cord(s: Figure.Sculpt, a: Vector3, b: Vector3, r: float, col: Color, sides := 4) -> void:
-	var mid := a.lerp(b, 0.5)
-	s.tube([[a, r, r], [mid, r * 0.95, r * 0.95], [b, r, r]], col, Figure.CLOTH, sides, 0.0, TAU, 0)
-
-static func _build_foot_net_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	# Gritty wet medieval hemp rope draped closely over shoulders/body (no stiff floating dome)
-	var rope := Color(0.32, 0.23, 0.14)
-	var rope_dark := Color(0.18, 0.12, 0.07)
-	var lead := Color(0.18, 0.19, 0.21)
-	var rows := [
-		[1.56, 0.18, 0.16],
-		[1.40, 0.28, 0.22],
-		[1.18, 0.31, 0.24],
-		[0.92, 0.28, 0.22],
-		[0.64, 0.25, 0.20],
-		[0.34, 0.28, 0.22],
-		[0.08, 0.33, 0.26],
-	]
-	var cols := 12
-	var pt := func(ri: int, ci: float) -> Vector3:
-		var ang := ci * TAU / float(cols)
-		var row: Array = rows[ri]
-		var sag := 0.022 * sin(ang * 3.0 + float(ri) * 0.9)
-		return Vector3(sin(ang) * (float(row[1]) + sag), float(row[0]) - absf(sin(ang * 2.0)) * 0.022, cos(ang) * (float(row[2]) + sag))
-	for ri in rows.size() - 1:
-		var shift := 0.5 * (ri % 2)
-		for ci in cols:
-			var p: Vector3 = pt.call(ri, float(ci) + shift)
-			var p_l: Vector3 = pt.call(ri + 1, float(ci) + shift - 0.5)
-			var p_r: Vector3 = pt.call(ri + 1, float(ci) + shift + 0.5)
-			_add_cord(s, p, p_l, 0.011, rope if (ri + ci) % 2 == 0 else rope_dark, 4)
-			_add_cord(s, p, p_r, 0.011, rope_dark if (ri + ci) % 2 == 0 else rope, 4)
-			if ri > 0:
-				s.block(p, Vector3(0.028, 0.026, 0.028), rope_dark, Figure.CLOTH)
-	var top := Vector3(0.0, 1.62, 0.0)
-	for ci in 6:
-		_add_cord(s, top, pt.call(0, float(ci) * 2.0), 0.012, rope_dark, 4)
-	var last_i := rows.size() - 1
-	for ci in cols:
-		var a: Vector3 = pt.call(last_i, float(ci))
-		var b: Vector3 = pt.call(last_i, float(ci + 1))
-		_add_cord(s, a, b, 0.018, rope_dark, 5)
-		s.block(a + Vector3(0.0, -0.022, 0.0), Vector3(0.048, 0.058, 0.048), lead, Figure.STEEL)
-
-static func _build_horse_net_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	var rope := Color(0.32, 0.23, 0.14)
-	var rope_dark := Color(0.18, 0.12, 0.07)
-	var lead := Color(0.18, 0.19, 0.21)
-	var rows := [
-		[2.02, 0.28, 0.36],
-		[1.76, 0.42, 0.60],
-		[1.42, 0.46, 0.88],
-		[1.06, 0.44, 0.96],
-		[0.68, 0.42, 0.90],
-		[0.34, 0.45, 0.82],
-	]
-	var cols := 14
-	var pt := func(ri: int, ci: float) -> Vector3:
-		var ang := ci * TAU / float(cols)
-		var row: Array = rows[ri]
-		var sag := 0.025 * sin(ang * 3.0 + float(ri) * 0.7)
-		return Vector3(sin(ang) * (float(row[1]) + sag), float(row[0]) - 0.03 * cos(ang * 2.0), cos(ang) * (float(row[2]) + sag))
-	for ri in rows.size() - 1:
-		var shift := 0.5 * (ri % 2)
-		for ci in cols:
-			var p: Vector3 = pt.call(ri, float(ci) + shift)
-			_add_cord(s, p, pt.call(ri + 1, float(ci) + shift - 0.5), 0.014, rope, 4)
-			_add_cord(s, p, pt.call(ri + 1, float(ci) + shift + 0.5), 0.014, rope_dark, 4)
-			if ri > 0 and ci % 2 == 0:
-				s.block(p, Vector3(0.036, 0.032, 0.036), rope_dark, Figure.CLOTH)
-	var last_i := rows.size() - 1
-	for ci in cols:
-		var a: Vector3 = pt.call(last_i, float(ci))
-		var b: Vector3 = pt.call(last_i, float(ci + 1))
-		_add_cord(s, a, b, 0.021, rope_dark, 5)
-		if ci % 2 == 0:
-			s.block(a + Vector3(0.0, -0.026, 0.0), Vector3(0.056, 0.064, 0.056), lead, Figure.STEEL)
-
-static func _build_fly_net_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	var rope := Color(0.36, 0.26, 0.16)
-	var rope_dark := Color(0.20, 0.14, 0.08)
-	var lead := Color(0.18, 0.19, 0.21)
-	var rads := [0.18, 0.42, 0.68, 0.90]
-	var cols := 12
-	var pt := func(ri: int, ci: float) -> Vector3:
-		var ang := ci * TAU / float(cols)
-		var r: float = rads[ri]
-		return Vector3(sin(ang) * r, -r * r * 0.32 + 0.12, cos(ang) * r)
-	for ri in rads.size() - 1:
-		var shift := 0.5 * (ri % 2)
-		for ci in cols:
-			var p: Vector3 = pt.call(ri, float(ci) + shift)
-			_add_cord(s, p, pt.call(ri + 1, float(ci) + shift - 0.5), 0.012, rope, 4)
-			_add_cord(s, p, pt.call(ri + 1, float(ci) + shift + 0.5), 0.012, rope_dark, 4)
-	for ci in cols:
-		var a: Vector3 = pt.call(rads.size() - 1, float(ci))
-		var b: Vector3 = pt.call(rads.size() - 1, float(ci + 1))
-		_add_cord(s, a, b, 0.018, rope_dark, 5)
-		if ci % 2 == 0:
-			s.block(a, Vector3(0.048, 0.048, 0.048), lead, Figure.STEEL)
-
-func _sync_nets(tricks: Variant) -> void:
-	var netted_var: Variant = tricks.get("netted")
-	if not (netted_var is Dictionary):
-		return
-	var netted: Dictionary = netted_var
-	for v: Variant in _net_wrapped.keys():
-		if not netted.has(v) or not is_instance_valid(v):
-			_net_wrapped.erase(v)
-	if netted.is_empty():
-		return
-	_ensure_net_assets()
-	for v: Variant in netted:
-		if not is_instance_valid(v):
-			continue
-		var entry: Array = netted[v]
-		if entry.size() < 2 or not is_instance_valid(entry[1]):
-			continue
-		var raw: Node3D = entry[1]
-		var rec: Variant = _net_wrapped.get(v)
-		if rec == null or rec[0] != raw:
-			for c: Node in raw.get_children():
-				if c is Node3D:
-					(c as Node3D).visible = false
-			var vis := MeshInstance3D.new()
-			var is_m: bool = bool(v.get("mounted"))
-			vis.mesh = _net_horse_mesh if is_m else _net_foot_mesh
-			vis.material_override = _net_mat
-			vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			raw.add_child(vis)
-			_net_wrapped[v] = [raw, vis]
-			rec = _net_wrapped[v]
-		var net_vis: Node3D = rec[1]
-		var phase := float(int(v.get("number"))) * 1.7
-		var tug := sin(_fx_clock * 7.5 + phase)
-		net_vis.rotation = Vector3(tug * 0.04, tug * 0.06, cos(_fx_clock * 6.0 + phase) * 0.04)
-		net_vis.scale = Vector3(1.0 + tug * 0.03, 1.0 - tug * 0.02, 1.0 + cos(_fx_clock * 5.0 + phase) * 0.03)
-
-# ---- 2) realistic burning ground (scorch decal, cross-quad flames, smoke, embers, light)
-func _ensure_fire_assets() -> void:
-	if _flame_tex != null:
-		return
-	_flame_tex = _make_flame_texture()
-	_scorch_tex = _make_scorch_texture()
-	_scorch_mat = StandardMaterial3D.new()
-	_scorch_mat.albedo_texture = _scorch_tex
-	_scorch_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_scorch_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_scorch_mat.roughness = 0.94
-	_scorch_mat.emission_enabled = false
-	_scorch_mat.cull_mode = BaseMaterial3D.CULL_BACK
-
-	_flame_mat = StandardMaterial3D.new()
-	_flame_mat.albedo_texture = _flame_tex
-	_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_flame_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_flame_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-	_flame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-func _make_scorch_texture() -> ImageTexture:
-	var size := 128
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var noise := FastNoiseLite.new()
-	noise.seed = 211
-	noise.frequency = 0.055
-	noise.fractal_octaves = 3
-	for y in size:
-		var v := (float(y) + 0.5) / float(size) * 2.0 - 1.0
-		for x in size:
-			var u := (float(x) + 0.5) / float(size) * 2.0 - 1.0
-			var d := sqrt(u * u + v * v)
-			var n := noise.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
-			var edge := 0.78 + (n - 0.5) * 0.28
-			var alpha := (1.0 - smoothstep(edge - 0.26, edge, d)) * (1.0 - smoothstep(0.84, 0.98, d))
-			if alpha < 0.01:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-				continue
-			var hot := (1.0 - smoothstep(0.0, 0.52, d)) * smoothstep(0.38, 0.88, n)
-			var col := Color(0.03, 0.02, 0.015).lerp(Color(0.95, 0.28, 0.03), hot * 0.85)
-			img.set_pixel(x, y, Color(col.r, col.g, col.b, alpha * 0.95))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-func _make_flame_texture() -> ImageTexture:
-	var w := 64
-	var h := 96
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var noise := FastNoiseLite.new()
-	noise.seed = 503
-	noise.frequency = 0.09
-	noise.fractal_octaves = 3
-	for y in h:
-		var vy := 1.0 - float(y) / float(h - 1)
-		for x in w:
-			var ux := (float(x) + 0.5) / float(w) * 2.0 - 1.0
-			var n := noise.get_noise_2d(float(x) * 1.1, float(y) * 0.8) * 0.5 + 0.5
-			var sway := (n - 0.5) * 0.42 * vy
-			var width := (1.0 - pow(vy, 1.35)) * (0.72 + n * 0.28)
-			var dx := absf(ux - sway)
-			var shape := 1.0 - smoothstep(width * 0.25, maxf(0.04, width), dx)
-			var bottom_fade := smoothstep(0.0, 0.14, vy)
-			var top_fade := 1.0 - smoothstep(0.55, 0.98, vy)
-			var alpha := clampf(shape * bottom_fade * top_fade * (0.75 + n * 0.45), 0.0, 1.0)
-			if alpha < 0.01:
-				img.set_pixel(x, y, Color(1, 0.3, 0, 0))
-				continue
-			var core := (1.0 - smoothstep(0.0, maxf(0.05, width * 0.52), dx)) * (1.0 - smoothstep(0.08, 0.65, vy))
-			var col := Color(0.86, 0.16, 0.02).lerp(Color(1.0, 0.55, 0.08), smoothstep(0.15, 0.65, alpha))
-			col = col.lerp(Color(1.0, 0.94, 0.56), core * 0.92)
-			img.set_pixel(x, y, Color(col.r, col.g, col.b, alpha))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-func _build_fire_node(pos: Vector3) -> Node3D:
-	_ensure_fire_assets()
-	var root := Node3D.new()
-	var decal := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(3.8, 3.8)
-	decal.mesh = pm
-	decal.material_override = _scorch_mat
-	decal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	decal.basis = _ground_basis(pos.x, pos.z, _rng.randf() * TAU)
-	decal.position = Vector3(0.0, 0.035, 0.0)
-	root.add_child(decal)
-	var qm := QuadMesh.new()
-	qm.size = Vector2(1.0, 1.0)
-	qm.center_offset = Vector3(0.0, 0.5, 0.0)
+# pitch from a broken pot: tongues all over the patch, highest in the middle
+func _build_fire(pos: Vector3) -> MultiMeshInstance3D:
+	_rng.randf()
+	var tongues := []
 	for i in 12:
 		var ang := i * 2.39996 + _rng.randf_range(-0.18, 0.18)
 		var r := 1.55 * sqrt((float(i) + 0.35) / 12.0)
-		var h := lerpf(1.25, 0.72, r / 1.6) * _rng.randf_range(0.85, 1.18)
-		var wd := lerpf(1.15, 0.72, r / 1.6) * _rng.randf_range(0.85, 1.18)
-		var cluster := Node3D.new()
-		cluster.position = Vector3(cos(ang) * r, -0.02, sin(ang) * r)
-		cluster.rotation.y = _rng.randf() * TAU
-		cluster.set_meta("base_s", Vector3(wd, h, wd))
-		cluster.set_meta("phase", _rng.randf() * TAU)
-		for k in 2:
-			var card := MeshInstance3D.new()
-			card.mesh = qm
-			card.material_override = _flame_mat
-			card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			card.rotation.y = float(k) * (PI * 0.5)
-			cluster.add_child(card)
-		root.add_child(cluster)
-	return root
+		var high := lerpf(1.75, 0.75, r / 1.6) * _rng.randf_range(0.85, 1.18)
+		var wide := lerpf(1.25, 0.95, r / 1.6) * _rng.randf_range(0.85, 1.18)
+		var way := _rng.randf()
+		var x := cos(ang) * r
+		var z := sin(ang) * r
+		tongues.append([Vector3(x, _ground_y(pos.x + x, pos.z + z) - pos.y - 0.04, z), wide, high, _rng.randf(), roundf(way)])
+	return Air.fire(tongues) if Men.on else null
 
 func _sync_fires(tricks: Variant, dt: float) -> void:
 	var fires_var: Variant = tricks.get("fires")
@@ -1140,175 +469,99 @@ func _sync_fires(tricks: Variant, dt: float) -> void:
 	for f: Array in fires:
 		if f.size() >= 4 and is_instance_valid(f[3]):
 			live[f[3]] = true
-	for raw: Variant in _fire_wrapped.keys():
+	for raw: Variant in _fires.keys():
 		if not live.has(raw) or not is_instance_valid(raw):
-			_fire_wrapped.erase(raw)
-	for i in _fire_lights.size():
-		_fire_lights[i].visible = false
+			_smoulder.append([_fires[raw][1], 9.0, 0.0])
+			_fires.erase(raw)
+	for l in _fire_lights:
+		l.visible = false
 	for fi in fires.size():
 		var f: Array = fires[fi]
 		if f.size() < 4 or not is_instance_valid(f[3]):
 			continue
 		var raw: Node3D = f[3]
 		var pos: Vector3 = f[0]
-		if not _fire_wrapped.has(raw):
-			for c: Node in raw.get_children():
-				if c is Node3D:
-					(c as Node3D).visible = false
-			var vis := _build_fire_node(pos)
-			raw.add_child(vis)
-			_fire_wrapped[raw] = [vis, pos, 0.0, 0.0]
-		var rec: Array = _fire_wrapped[raw]
-		var vis: Node3D = rec[0]
-		for ci in range(1, vis.get_child_count()):
-			var cluster: Node3D = vis.get_child(ci)
-			var bs: Vector3 = cluster.get_meta("base_s", Vector3.ONE)
-			var ph: float = float(cluster.get_meta("phase", 0.0))
-			var lick := 0.80 + 0.30 * absf(sin(_fx_clock * 7.8 + ph)) + 0.14 * sin(_fx_clock * 15.3 + ph * 1.7)
-			var lean := sin(_fx_clock * 5.2 + ph) * 0.11
-			cluster.scale = Vector3(bs.x * (0.94 + 0.12 * sin(_fx_clock * 6.3 + ph)), bs.y * lick, bs.z)
-			cluster.rotation.x = lean
-			cluster.rotation.z = cos(_fx_clock * 4.7 + ph) * 0.08
+		if not _fires.has(raw):
+			var flames := _build_fire(pos)
+			if flames:
+				raw.add_child(flames)
+				_burst_into_flame(pos)
+			_fires[raw] = [flames, pos, 0.0, 0.0, 0.0]
+		var rec: Array = _fires[raw]
+		rec[4] += dt
+		# it leaps up, and sinks once the pitch is gone
+		var fierce := minf(rec[4] / 0.35, 1.0)
+		var game_var: Variant = tricks.get("game")
+		if game_var != null:
+			fierce *= clampf((float(f[1]) - float(game_var.clock)) / 1.6, 0.0, 1.0)
+		if rec[0]:
+			rec[0].set_instance_shader_parameter("fierce", fierce)
+			Gore.burn(pos, minf(0.5 + rec[4] * 0.6, 1.75))
 		if fi < _fire_lights.size():
 			var l := _fire_lights[fi]
 			l.visible = true
-			l.position = pos + Vector3(0.0, 1.35, 0.0)
-			l.light_energy = 1.9 + sin(_fx_clock * 12.0 + float(fi) * 2.1) * 0.45
+			l.position = pos + Vector3(0.0, 0.9, 0.0)
+			l.light_energy = (3.2 + sin(_fx_clock * 12.0 + float(fi) * 2.1) * 0.5 + sin(_fx_clock * 27.0 + float(fi)) * 0.35) * fierce
 		rec[2] = float(rec[2]) + dt
 		rec[3] = float(rec[3]) + dt
 		if float(rec[2]) >= 0.14:
 			rec[2] = 0.0
 			var sx := pos.x + _rng.randf_range(-1.1, 1.1)
 			var sz := pos.z + _rng.randf_range(-1.1, 1.1)
-			var col := Color(0.14, 0.12, 0.10).lightened(_rng.randf_range(0.0, 0.12))
-			_spawn_smoke(Vector3(sx, pos.y + 0.55, sz), Vector3(_rng.randf_range(-0.2, 0.3), _rng.randf_range(1.1, 1.8), _rng.randf_range(-0.2, 0.2)), 0.48, 1.75, _rng.randf_range(1.6, 2.5), 0.56, col)
+			var grey := _rng.randf_range(0.0, 0.12)
+			_spawn_smoke(Vector3(sx, pos.y + 0.9, sz), Vector3(_rng.randf_range(-0.2, 0.3), _rng.randf_range(1.1, 1.8), _rng.randf_range(-0.2, 0.2)), 0.42, 2.3, _rng.randf_range(1.6, 2.5) * 2.4, 0.62, Color(0.030, 0.027, 0.024) * (1.0 + grey * 9.0))
 		if float(rec[3]) >= 0.08:
 			rec[3] = 0.0
 			_spawn_ember(pos + Vector3(_rng.randf_range(-1.2, 1.2), 0.35, _rng.randf_range(-1.2, 1.2)))
+	for i in range(_smoulder.size() - 1, -1, -1):
+		var b := _smoulder[i]
+		b[1] -= dt
+		b[2] -= dt
+		if b[1] <= 0.0:
+			_smoulder.remove_at(i)
+		elif b[2] <= 0.0:
+			b[2] = _air.randf_range(0.25, 0.6)
+			var off := Vector3(_air.randf_range(-1.2, 1.2), 0.1, _air.randf_range(-1.2, 1.2))
+			_puff(SMOKE, b[0] + off, Vector3(0.1, 0.55, 0.05), 0.18, 1.5, 4.5, 0.05 * b[1], Color(0.20, 0.195, 0.19))
 
-# ---- 3) crisp medieval arrows, bolts, flying firepot, flying net
-func _ensure_projectile_assets() -> void:
-	if _arrow_mesh != null:
-		return
-	_proj_mat = Figure.skin_material()
-	_arrow_mesh = Figure.made("fx_arrow", _build_arrow_mesh)
-	_bolt_mesh = Figure.made("fx_bolt", _build_bolt_mesh)
-	_ballista_bolt_mesh = Figure.made("fx_ballista_bolt", _build_ballista_bolt_mesh)
-	_firepot_mesh = Figure.made("fx_firepot", _build_firepot_mesh)
-	_ensure_net_assets()
+# the pot breaks: a ball of flame and black smoke, and burning drops that fly
+func _burst_into_flame(at: Vector3) -> void:
+	for i in 9:
+		var out := Vector3(_air.randf_range(-1.0, 1.0), _air.randf_range(0.2, 1.0), _air.randf_range(-1.0, 1.0))
+		_puff(SMOKE, at + out * 0.5 + Vector3(0, 0.5, 0), out * 1.3, 0.35, 1.7, _air.randf_range(2.0, 3.4), 0.55, Color(0.026, 0.023, 0.020))
+	for i in 26:
+		var out := Vector3(_air.randf_range(-1.0, 1.0), _air.randf_range(0.3, 1.4), _air.randf_range(-1.0, 1.0)) * _air.randf_range(1.6, 4.6)
+		_spark(at + Vector3(0, 0.25, 0), out, 0.007, _air.randf_range(0.5, 1.1), 8.0, Color(6.0, 1.9, 0.25))
 
-static func _build_arrow_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	# Nose points along -Z (matches look_at_from_position)
-	s.tube([[Vector3(0, 0, 0.36), 0.014, 0.014], [Vector3(0, 0, -0.34), 0.014, 0.014]], Color(0.46, 0.32, 0.17), Figure.HIDE, 5)
-	s.tube([[Vector3(0, 0, -0.33), 0.014, 0.014], [Vector3(0, 0, -0.39), 0.032, 0.012], [Vector3(0, 0, -0.50), 0.002, 0.002]], Color(0.76, 0.80, 0.86), Figure.STEEL, 4)
-	var feather := Color(0.92, 0.89, 0.82)
-	for i in 3:
-		var ang := i * TAU / 3.0
-		var out := Vector3(cos(ang), sin(ang), 0.0)
-		var norm := Vector3(-sin(ang), cos(ang), 0.0)
-		s.flat([Vector3(0, 0, 0.35), Vector3(0, 0, 0.18), out * 0.068 + Vector3(0, 0, 0.30), out * 0.056 + Vector3(0, 0, 0.36)], norm, feather, Figure.CLOTH)
-		s.flat([Vector3(0, 0, 0.35), Vector3(0, 0, 0.18), out * 0.068 + Vector3(0, 0, 0.30), out * 0.056 + Vector3(0, 0, 0.36)], -norm, feather.darkened(0.08), Figure.CLOTH)
-
-static func _build_bolt_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	s.tube([[Vector3(0, 0, 0.24), 0.015, 0.015], [Vector3(0, 0, -0.22), 0.015, 0.015]], Color(0.32, 0.22, 0.12), Figure.HIDE, 5)
-	s.tube([[Vector3(0, 0, -0.21), 0.02, 0.02], [Vector3(0, 0, -0.27), 0.04, 0.02], [Vector3(0, 0, -0.37), 0.002, 0.002]], Color(0.76, 0.80, 0.86), Figure.STEEL, 4)
-	var vane := Color(0.86, 0.80, 0.66)
-	for x: float in [-1.0, 1.0]:
-		s.flat([Vector3(0, 0, 0.23), Vector3(0, 0, 0.10), Vector3(x * 0.06, 0, 0.22)], Vector3(0, 1, 0), vane, Figure.HIDE)
-		s.flat([Vector3(0, 0, 0.23), Vector3(0, 0, 0.10), Vector3(x * 0.06, 0, 0.22)], Vector3(0, -1, 0), vane, Figure.HIDE)
-
-static func _build_ballista_bolt_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	s.tube([[Vector3(0, 0, 0.82), 0.032, 0.032], [Vector3(0, 0, -0.68), 0.030, 0.030]], Color(0.46, 0.31, 0.16), Figure.HIDE, 6)
-	s.tube([[Vector3(0, 0, -0.66), 0.045, 0.045], [Vector3(0, 0, -0.76), 0.085, 0.038], [Vector3(0, 0, -0.98), 0.003, 0.003]], Color(0.78, 0.82, 0.88), Figure.STEEL, 4)
-	var vane := Color(0.88, 0.82, 0.72)
-	for i in 3:
-		var ang := i * TAU / 3.0
-		var out := Vector3(cos(ang), sin(ang), 0.0)
-		var norm := Vector3(-sin(ang), cos(ang), 0.0)
-		s.flat([Vector3(0, 0, 0.80), Vector3(0, 0, 0.45), out * 0.12 + Vector3(0, 0, 0.76)], norm, vane, Figure.CLOTH)
-		s.flat([Vector3(0, 0, 0.80), Vector3(0, 0, 0.45), out * 0.12 + Vector3(0, 0, 0.76)], -norm, vane, Figure.CLOTH)
-
-static func _build_firepot_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	var clay := Color(0.62, 0.40, 0.22)
-	var band := Color(0.24, 0.15, 0.09)
-	s.lathe([[-0.14, 0.05, 0.05], [-0.08, 0.13, 0.13], [0.02, 0.155, 0.155], [0.10, 0.11, 0.11], [0.15, 0.065, 0.065], [0.18, 0.075, 0.075]], clay, Figure.HIDE, 10)
-	s.lathe([[-0.01, 0.16, 0.16], [0.03, 0.158, 0.158]], band, Figure.HIDE, 10, 0.0, TAU, 0)
-	s.tube([[Vector3(0, 0.17, 0), 0.05, 0.05], [Vector3(0.02, 0.28, 0.04), 0.08, 0.07], [Vector3(-0.01, 0.40, 0.10), 0.03, 0.03], [Vector3(0, 0.48, 0.14), 0.004, 0.004]], Color(1.0, 0.48, 0.06), Vector3(0, 0.2, 0), 7)
-
+# a pot in the air trails fire and smoke
 func _sync_projectiles(combat: Variant, dt: float) -> void:
 	var arrows_var: Variant = combat.get("arrows")
 	if not (arrows_var is Array):
 		return
 	var arrows: Array = arrows_var
 	if arrows.is_empty():
-		_proj_done.clear()
 		return
-	_ensure_projectile_assets()
 	_fx_accum += dt
-	var emit_trail := _fx_accum >= 0.05
-	if emit_trail:
-		_fx_accum = 0.0
+	if _fx_accum < 0.05:
+		return
+	_fx_accum = 0.0
 	for a: Array in arrows:
 		if a.size() < 8 or not is_instance_valid(a[0]):
 			continue
 		var node: MeshInstance3D = a[0]
 		var shooter: Variant = a[7]
-		var kind := str(shooter.get("kind")) if is_instance_valid(shooter) else ""
-		var id := node.get_instance_id()
-		if not _proj_done.has(id):
-			_proj_done[id] = true
-			match kind:
-				"firepot":
-					node.mesh = _firepot_mesh
-					node.material_override = _proj_mat
-				"netman":
-					node.mesh = _net_fly_mesh
-					node.material_override = _net_mat
-				"crossbow":
-					node.mesh = _bolt_mesh
-					node.material_override = _proj_mat
-				"ballista":
-					node.mesh = _ballista_bolt_mesh
-					node.material_override = _proj_mat
-				"archer":
-					node.mesh = _arrow_mesh
-					node.material_override = _proj_mat
-		if kind == "firepot" and node.visible and emit_trail:
+		if node.visible and is_instance_valid(shooter) and shooter.kind == "firepot":
 			_spawn_ember(node.position + Vector3(0, 0.16, 0))
-			_spawn_smoke(node.position + Vector3(0, 0.14, 0), Vector3(_rng.randf_range(-0.15, 0.15), 0.7, _rng.randf_range(-0.15, 0.15)), 0.16, 0.52, 0.75, 0.36, Color(0.18, 0.14, 0.12))
+			_spawn_smoke(node.position + Vector3(0, 0.25, 0), Vector3(_rng.randf_range(-0.15, 0.15), 0.7, _rng.randf_range(-0.15, 0.15)), 0.10, 0.62, 1.5, 0.42, Color(0.045, 0.040, 0.036))
 
-# ---- 4) white linen bandages & crimson wound wraps for hurt/resting men
-func _ensure_bandage_assets() -> void:
-	if _bandage_mesh != null:
-		return
-	_bandage_mesh = Figure.made("fx_bandage", _build_bandage_mesh)
-
-static func _build_bandage_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	var linen := Color(0.92, 0.89, 0.82)
-	var blood := Color(0.56, 0.05, 0.04)
-	s.lathe([[0.06, 0.195, 0.152], [0.22, 0.192, 0.148], [0.30, 0.198, 0.154]], linen, Figure.CLOTH, 12, 0.0, TAU, 0)
-	s.tube([[Vector3(-0.13, 0.54, 0.11), 0.042, 0.018], [Vector3(0.0, 0.30, 0.165), 0.048, 0.018], [Vector3(0.14, 0.08, 0.14), 0.042, 0.018]], linen, Figure.CLOTH, 6)
-	s.block(Vector3(0.02, 0.18, 0.158), Vector3(0.14, 0.12, 0.02), blood, Figure.CLOTH)
-
+# who has been to the medics wears their linen
 func _sync_care(care: Variant) -> void:
 	var rest_var: Variant = care.get("rest")
 	if not (rest_var is Dictionary):
 		return
 	var rest: Dictionary = rest_var
-	if rest.is_empty():
-		return
-	_ensure_bandage_assets()
-	for u: Variant in _bandaged.keys():
-		if not is_instance_valid(u):
-			_bandaged.erase(u)
 	for u: Variant in rest:
-		if not is_instance_valid(u) or _bandaged.has(u):
-			continue
-		var torso: Variant = u.get("torso")
-		if torso is Node3D and is_instance_valid(torso):
-			var b := MeshInstance3D.new()
-			b.mesh = _bandage_mesh
-			b.material_override = Figure.skin_material()
-			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			(torso as Node3D).add_child(b)
-			_bandaged[u] = b
+		if is_instance_valid(u) and not _bandaged.has(u):
+			_bandaged[u] = true
+			if u.flesh:
+				u.flesh.bind_up()
