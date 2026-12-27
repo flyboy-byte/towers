@@ -1,5 +1,7 @@
 # Towers · plan
 
+**Paused 2026-12-27.** The game is playable and pushed. No work is running. To pick it up: play, then take the "Not settled" list in [docs/BATTLES.md](docs/BATTLES.md) first (siege balance, surrender rate, player against AI command speed, frame rate).
+
 **2026-12-26.** Main game: the Godot 4 fight in `fight/` with its war room in `arena/fightroom.py` (`game/` stays playable with no new features). [What the owner wants](docs/INTENT.md) outranks everything here.
 
 **Goal:** medieval pitched battles worth watching on Linux, where skill decides (not luck) and people and AI agents buy, place, command, and bargain while soldiers fight with minds of their own. **Limits:** medieval only (no Romans, no gladiators); people and horses only; original art; no debug/eval access for players.

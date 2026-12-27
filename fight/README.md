@@ -45,7 +45,7 @@ fight/run.sh -- --terms=none    # two army files: what they swear (default tent,
 
 ## The keep siege
 
-On `keep`, red holds and blue storms (swap sides to change). Red places on and behind the wall. Blue gets 1.6 times the credits and may buy a ram (breaks the gate), siege towers (roll to the wall and become a way up) and mantlets its men push forward; eight men crew a ram or tower, and engines can be hacked or shot to pieces. Blue wins by holding the courtyard ring for 10 s (3 men or more, more than red); red wins if it has not fallen after 4 minutes of battle. A computer side uses `armies/siege_hold.json` or `siege_storm.json`. Rules are in [siege.gd](siege.gd).
+On `keep`, red holds and blue storms (swap sides to change). Red places on and behind the wall. Both sides have the same credits; blue may buy a ram (breaks the gate), siege towers (roll to the wall and become a way up) and mantlets its men push forward; eight men crew a ram or tower, and arrows do engines no harm and bolts little; up to four men hacking, also from the wall above, wreck them. Blue wins by holding the courtyard ring for 10 s (3 men or more, more than red); red wins if it has not fallen after 4 minutes of battle. A computer side uses `armies/siege_hold.json` or `siege_storm.json`. Rules are in [siege.gd](siege.gd).
 
 ## Field works
 
