@@ -8,7 +8,7 @@ const BRASS := Color(0.76, 0.58, 0.22)
 const BRONZE := Color(0.66, 0.45, 0.19)
 const CLAY := Color(0.70, 0.52, 0.30)
 const ROPE := Color(0.78, 0.66, 0.42)
-const BEAR := Color(0.36, 0.22, 0.11)
+const BEAR := Color(0.44, 0.28, 0.14)
 const WHITE := Color(0.86, 0.83, 0.74)
 
 # a bright team colour, for the things that must be seen across the field
@@ -251,26 +251,27 @@ static func _torso(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: 
 				s.tube([[Vector3(x * 1.4, 0.45, 0.125), 0.06, 0.025], [Vector3(x, 0.43, 0.14), 0.085, 0.035], [Vector3(x * 0.15, 0.45, 0.138), 0.03, 0.02]], skin, Figure.SKIN, 8)
 				# claw stripes of war paint
 				s.tube([[Vector3(x * 1.5, 0.36, 0.14), 0.006, 0.006], [Vector3(x * 0.8, 0.29, 0.158), 0.016, 0.006], [Vector3(x * 0.2, 0.18, 0.125), 0.006, 0.006]], col, Figure.SKIN, 5)
-			# the bear on his back: a thick shaggy cape to the knees, forepaws knotted on the chest
+			# the bear on his back: a thick shaggy cape to the hips, forepaws knotted on the chest
 			var fur := bear(lot)
-			s.lathe([[-0.4, 0.27, 0.09, -0.2], [-0.15, 0.3, 0.13, -0.14], [0.1, 0.24, 0.13, -0.11], [0.33, 0.29, 0.17, -0.07], [0.52, 0.33, 0.2, -0.035], [0.62, 0.22, 0.17, -0.03], [0.67, 0.08, 0.1, -0.02]], fur.darkened(0.2), Figure.CLOTH, 16, PI - 1.9, PI + 1.9, 0)
+			s.lathe([[0.0, 0.25, 0.12, -0.13], [0.15, 0.25, 0.13, -0.11], [0.33, 0.29, 0.17, -0.07], [0.52, 0.33, 0.2, -0.035], [0.62, 0.22, 0.17, -0.03], [0.67, 0.08, 0.1, -0.02]], fur.darkened(0.2), Figure.CLOTH, 16, PI - 1.9, PI + 1.9, 0)
 			# lock over lock, so it is a hide and not a sheet
-			var rows := [[-0.34, 0.27, 0.09, -0.2], [-0.15, 0.3, 0.13, -0.14], [0.05, 0.25, 0.13, -0.11], [0.24, 0.27, 0.15, -0.09], [0.42, 0.31, 0.185, -0.05], [0.58, 0.27, 0.19, -0.03]]
+			var rows := [[0.08, 0.25, 0.13, -0.11], [0.24, 0.27, 0.15, -0.09], [0.42, 0.31, 0.185, -0.05], [0.58, 0.27, 0.19, -0.03]]
 			for i in rows.size():
 				var row: Array = rows[i]
 				for j in 9:
 					var a := PI - 1.75 + (j + 0.5 * (i % 2)) * 0.42 + r.randf_range(-0.1, 0.1)
 					var from := Vector3(sin(a) * row[1], row[0] + 0.06, cos(a) * row[2] + row[3])
 					var to := Vector3(sin(a) * (row[1] + 0.035), row[0] - 0.11 - r.randf() * 0.15, cos(a) * (row[2] + 0.04) + row[3])
-					_tuft(s, from, to, r.randf_range(0.045, 0.072), fur.lightened(r.randf_range(-0.04, 0.13)) if i < 5 else fur.lightened(0.14))
-			# the hind paws and claws swing at his calves
+					_tuft(s, from, to, r.randf_range(0.045, 0.072), fur.lightened(r.randf_range(0.0, 0.18)) if i < 3 else fur.lightened(0.14))
+			# the hind paws swing at his hips
 			for x in [-1.0, 1.0]:
-				s.tube([[Vector3(x * 0.19, -0.36, -0.27), 0.06, 0.04], [Vector3(x * 0.22, -0.55, -0.26), 0.042, 0.035], [Vector3(x * 0.22, -0.62, -0.24), 0.058, 0.035]], fur, Figure.CLOTH, 8)
+				s.tube([[Vector3(x * 0.19, 0.05, -0.2), 0.05, 0.035], [Vector3(x * 0.27, -0.2, -0.18), 0.036, 0.03], [Vector3(x * 0.28, -0.28, -0.16), 0.058, 0.035]], fur, Figure.CLOTH, 8)
 			for x in [-1.0, 1.0]:
 				s.tube([[Vector3(x * 0.19, 0.6, 0.01), 0.08, 0.06], [Vector3(x * 0.14, 0.47, 0.14), 0.055, 0.04], [Vector3(x * 0.05, 0.35, 0.17), 0.04, 0.035], [Vector3(x * 0.04, 0.27, 0.17), 0.05, 0.03]], fur, Figure.CLOTH, 8, 0.0, TAU, 3, 0.25)
 				for i in 3:
 					s.tube([[Vector3(x * 0.04 + (i - 1) * 0.022, 0.265, 0.19), 0.008, 0.008], [Vector3(x * 0.04 + (i - 1) * 0.028, 0.215, 0.2), 0.001, 0.001]], WHITE, Figure.HIDE, 4)
 			s.lathe([[-0.38, 0.225, 0.178], [-0.15, 0.19, 0.147], [0.05, 0.172, 0.128]], col, Figure.CLOTH, 14, 0.0, TAU, 0, 0.2)
+			s.lathe([[-0.4, 0.229, 0.182], [-0.34, 0.219, 0.172]], Figure.DEVICE[team], Figure.CLOTH, 14, 0.0, TAU, 0)
 			_belt(s)
 		"firepot":
 			_tunic(s, col, -0.3)
