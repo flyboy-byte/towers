@@ -9,6 +9,10 @@ var focus := Vector3.ZERO
 var want := Vector3.ZERO
 var drift := Vector3.ZERO
 var manual := false
+var lock_left_drag := false
+var lock_right_drag := false
+var pan_keys := false
+var lock_turn_keys := false
 
 func _ready() -> void:
 	fov = 40
@@ -22,6 +26,8 @@ var low := 0.3              # the height this shot would like
 
 # wide shots tell you how it is going; close ones are what you came for
 func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> void:
+	if pan_keys:
+		_keyboard_move(delta)
 	if not manual:
 		shot_left -= delta
 		if star and not star.alive() and shot_left > 1.6:
@@ -146,18 +152,58 @@ func _wide(men: Array[Unit], delta: float, clock: float) -> void:
 	else:
 		yaw += turn * delta * 0.04
 
+func _keyboard_move(delta: float) -> void:
+	var focus_ctrl := get_viewport().gui_get_focus_owner()
+	if focus_ctrl is LineEdit or focus_ctrl is TextEdit or Input.is_key_pressed(KEY_CTRL):
+		return      # Ctrl+A and Ctrl+D are the camp's
+	var forward := 0.0
+	var right := 0.0
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		forward += 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		forward -= 1.0
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+		right += 1.0
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+		right -= 1.0
+	if forward != 0.0 or right != 0.0:
+		manual = true
+		var fwd := -Vector3(sin(yaw), 0.0, -cos(yaw))
+		var rgt := Vector3(cos(yaw), 0.0, sin(yaw))
+		var move := (fwd * forward + rgt * right).normalized() * maxf(16.0, dist * 0.85) * delta
+		want += move
+		var lim_x := World.half * 1.15
+		var lim_z := World.edge * 1.15
+		want.x = clampf(want.x, -lim_x, lim_x)
+		want.z = clampf(want.z, -lim_z, lim_z)
+	if not lock_turn_keys:
+		if Input.is_physical_key_pressed(KEY_Q):
+			manual = true
+			yaw += delta * 1.35
+		if Input.is_physical_key_pressed(KEY_E):
+			manual = true
+			yaw -= delta * 1.35
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		manual = true
-		yaw -= event.relative.x * 0.006
-		pitch = clampf(pitch + event.relative.y * 0.004, 0.08, 1.45)
-	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		manual = true
-		want += (basis.x * -event.relative.x + basis.z * -event.relative.y) * Vector3(1, 0, 1) * dist * 0.0015
+	if event is InputEventMouseMotion:
+		var orbit: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 \
+			or ((event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (not lock_left_drag or event.alt_pressed))
+		var pan: bool = (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and (not lock_right_drag or event.shift_pressed)
+		if orbit:
+			manual = true
+			yaw -= event.relative.x * 0.006
+			pitch = clampf(pitch + event.relative.y * 0.004, 0.08, 1.45)
+		elif pan:
+			manual = true
+			want += (basis.x * -event.relative.x + basis.z * -event.relative.y) * Vector3(1, 0, 1) * dist * 0.0015
+			var lim_x := World.half * 1.15
+			var lim_z := World.edge * 1.15
+			want.x = clampf(want.x, -lim_x, lim_x)
+			want.z = clampf(want.z, -lim_z, lim_z)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			manual = true
 			dist = maxf(4.0, dist * 0.9)
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			manual = true
-			dist = minf(60.0, dist * 1.1)
+			dist = minf(86.0, dist * 1.1)
