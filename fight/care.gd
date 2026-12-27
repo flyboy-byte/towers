@@ -281,7 +281,7 @@ func _shelter(u: Unit, e: Unit) -> Vector3:
 			if o == u or far >= least or o.shield_node == null or o.mounted or not o.alive() or o.safe or o.state != "hold":
 				continue
 			var spot := o.position - o.basis.z.normalized() * 0.95
-			if not game.grid.any_within(u.team, spot, 0.5):
+			if not game.grid.any_within(u.team, spot, 0.5) and not Land.shut(spot.x, spot.z):
 				least = far
 				best = Vector3(spot.x, 0, spot.z)
 	return best

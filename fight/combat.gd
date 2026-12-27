@@ -459,13 +459,14 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 		get_tree().create_timer(8.0).timeout.connect(node.queue_free)
 		return
 	v.fx = fx
-	if v.ducks() and v.shield_node == null:
+	var front := v.basis.z.dot(from - v.position) > 0
+	if front and v.ducks() and v.shield_node == null:
 		# down behind a friend, whose shield is in the way
 		var friend: Unit = care.screen(v)
 		if friend and friend.ducks():
 			v = friend
 			v.fx = fx
-	var front := v.basis.z.dot(from - v.position) > 0
+			front = v.basis.z.dot(from - v.position) > 0
 	var cover: float = v.k.block * (0.6 if by.k.has("pierce") else 1.0) * tricks.shield(v)
 	if v.ducks():
 		# he is behind it, not beside it: up to half of what got past does not, while his arm lasts
