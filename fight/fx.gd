@@ -191,7 +191,7 @@ func _build_stains() -> void:
 	mat.roughness_texture = _pool_rough_tex
 	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	mat.roughness = 1.0
-	mat.metallic_specular = 0.35
+	mat.metallic_specular = 0.12        # more and a pool facing the sun turns white
 	mat.metallic = 0.0
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true

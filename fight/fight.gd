@@ -95,6 +95,7 @@ func _ready() -> void:
 	Land.survey()
 	add_child(WorksView.new())
 	add_child(World.new())
+	seed(chosen)            # however many trees it planted, the men find the dice as they were
 	fx = Fx.new()
 	add_child(fx)
 	combat = Combat.new()
