@@ -20,6 +20,15 @@ Results so far: [docs/BATTLES.md](docs/BATTLES.md).
 
 Shelby's work is in: a near-photoreal look from CC0 scans, men sheltering behind shields under arrows, and a first Android version (touch controls, play without a war room, build preset). Nobody has judged the look or the frame rate on screen, or run it on a phone. The seat rules now exist twice (`arena/fightroom.py` and `fight/room.gd`): change both together.
 
+## The main job now: from working to fun (owner, 2026-12-27)
+
+The new look is liked. The mechanics are rough, and playing by hand is a mess. Polish beats new features. Proposed, not yet decided:
+
+1. **Far simpler controls for the player.** One way to do things: click a company, right-click where to go or whom to fight. A small bar with four buttons (hold, charge, fall back, more) that appears only when something is selected; everything else in one right-click wheel. Smaller panels, a clear marker showing where the men will go and what they were told. Remove the second rows of buttons. AI play is unaffected.
+2. **Surrender you can read.** A company gives up together, only when beaten and cut off: weapons dropped, kneeling, a banner lowered. The captor chooses: take them or not. Much rarer than now.
+3. **Exchange as a moment.** An offer with names and numbers, accepted or refused, then the men walk home where you can see them. Not automatic at every lull.
+4. **One thing at a time:** build one, the owner plays it, then the next.
+
 ## Next, in order ([weekend audit](docs/audit/2026-12-27-weekend.md))
 
 0. **Look at the new graphics on the real screen.** If they stutter or hide what the men are doing, that comes first.

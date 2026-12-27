@@ -94,3 +94,7 @@ Use the [foundation review](STACK.md) and [working plan](../PLAN.md). The tablet
 - Mainly **AI against AI, that I can also play**. My own controls still have to get much better.
 - **Rules of war agreed between the two sides.** Example: a medic tent hurt soldiers can flee to, which both agree not to attack; soldiers who surrender to a side that agreed get aid, and can later be exchanged.
 
+## 2026-12-27
+
+- Likes the new graphics. Mechanics still rough; playing by hand is a mess: controls must be much simpler, smaller and more intuitive, and selecting and clicking better.
+- Surrender (when and how) and prisoner exchange should be better. The goal is polished and lots of fun.
