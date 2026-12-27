@@ -2,7 +2,7 @@ extends Node3D
 # Two armies, placed by whoever wrote the file. Commanders can send orders while
 # they fight (edit the file); otherwise every man decides for himself.
 
-const MAX_MEN := 120        # per side, for frame rate
+const MAX_MEN := 300        # per side; past about 100 a slow machine plays it in slow motion
 
 var men: Array[Unit] = []
 var armies: Array = []
@@ -425,6 +425,10 @@ func _deploy(team: int, army: Dictionary) -> void:
 		var many := clampi(int(e.get("count", 1)), 1, 40)
 		var gap := clampf(float(e.get("gap", 1.3)), 0.9, 6.0)
 		asked += many
+		# more than the field is wide stands in ranks, and nobody is put off the end of it
+		var cols := clampi(int(World.half * 2.0 / gap) + 1, 1, many)
+		var spare := maxf(World.half - (cols - 1) * gap / 2.0, 0.0)
+		var middle := clampf(float(e.get("x", 0.0)), -spare, spare)
 		for i in many:
 			if count >= MAX_MEN:
 				break
@@ -435,8 +439,9 @@ func _deploy(team: int, army: Dictionary) -> void:
 			add_child(u)
 			u.build(team, e.type, had[e.type])
 			u.group = str(e.get("group", "main")).left(16)
-			var x := clampf(float(e.get("x", 0.0)) + (i - (many - 1) / 2.0) * gap, -World.half, World.half)
-			var z := clampf(float(e.get("z", 8.0)), 3.0, 28.0)
+			var rank := i / cols
+			var x := clampf(middle + (i % cols - (mini(cols, many - rank * cols) - 1) / 2.0) * gap, -World.half, World.half)
+			var z := minf(clampf(float(e.get("z", 8.0)), 3.0, 28.0) + rank * gap, maxf(28.0, World.edge - Land.gap() - 1.0))
 			u.position = Land.open_near(Vector3(x * side + Luck.between(-0.08, 0.08), 0, side * (z + Land.gap()) + Luck.between(-0.08, 0.08)))
 			u.position.y = World.ground(u.position.x, u.position.z)
 			u.at = u.position

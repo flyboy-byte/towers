@@ -56,7 +56,8 @@ static func slots(n: int, form: String, mounted: bool) -> Array[Vector2]:
 			radius = maxf(0.4, radius - gap * 1.1)
 	else:
 		var ranks := 1 if n <= 7 else (3 if form == "wall" and n > 24 else 2)
-		var wide := 3 if form == "column" else ceili(float(n) / ranks)
+		# a big company stands deeper, not wider than 36 m
+		var wide := 3 if form == "column" else mini(ceili(float(n) / ranks), int(36.0 / gap) + 1)
 		for i in n:
 			var row := i / wide
 			var here := mini(wide, n - row * wide)
