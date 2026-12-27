@@ -13,7 +13,7 @@ const FIELD_SIZES := ["small", "medium", "large"]
 const FIELD_SIZE_LABELS := ["Small", "Medium", "Large"]
 
 # who leads a side, the button that goes with it, and what we are waiting for
-const LEADERS := ["A ready-made army", "Me", "A friend", "An AI agent"]
+const LEADERS := ["The computer", "Me", "A friend", "An AI agent"]
 const ACTIONS := ["", "Open my camp", "Copy their link", "Copy AI command"]
 const WAITING := ["Ready", "Place your men in the browser", "Send them the link", "Paste the command in a terminal"]
 const COPIED_LABEL := "Copied"
@@ -49,7 +49,7 @@ var _files: Array = []
 var _commands := ["", ""]
 var _pages := ["", ""]
 var _who: Array[OptionButton] = []
-static var leads := [0, 0]      # kept when another field is picked
+static var leads := [1, 0]      # you against the computer; kept when another field is picked
 var _sure := false               # asked once whether to fight without a general
 var _ai_flags := [false, false]
 var _copy_tokens := [0, 0]
@@ -291,7 +291,7 @@ func _build_side_panel(parent: Control, team: int, files: Array, chosen: Array) 
 	who.add_theme_font_size_override("font_size", 14)
 	who.tooltip_text = "Who buys, places and commands this side"
 	for l: String in LEADERS:
-		who.add_item("Led by:  " + l if l != LEADERS[0] else l)
+		who.add_item("Led by:  " + l)
 	who.select(leads[team])
 	who.item_selected.connect(func(i: int) -> void:
 		leads[team] = i

@@ -68,7 +68,7 @@ Seats nobody takes are played by the computer, so you can just watch. To seat an
 
 ## Lead a side yourself, or let a friend
 
-Each side on the start screen has a **Led by** choice. Pick **Me** and your camp opens in the browser.
+Each side on the start screen has a **Led by** choice: the computer (a ready-made army that follows its written plan, no AI model), me, a friend, or an AI agent. It starts as you against the computer. Press **Open my camp**, buy and place your men in the browser, send the plan, then press **FIGHT** in the game.
 
 For a friend, start with `fight/run.sh --lan`, pick **A friend**, press **Copy their link** and send it to them. In a phone or laptop browser they buy and place an army, give orders and bargain. The link is their key to that seat, so send it only to them.
 

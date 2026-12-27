@@ -14,9 +14,15 @@
 
 How it fits together and what was checked: [handoff](docs/HANDOFF.md).
 
-## Next
+## Next, in this order
 
-**Owner's playtest, then the owner's direction.** Nobody has yet watched a battle at full speed with sound and judged it. Does it feel good, can you tell what each general is doing, do you want to change one thing and go again?
+The owner's own look at a battle comes first: if the fighting feels off, that is fixed before anything below.
+
+1. **Starting a game.** One clear first screen: fight the computer, fight a friend, watch two AIs, or start a whole war (today a war starts only from the command line). A set of ready maps to pick from.
+2. **The shop and placing inside the game.** Buy soldiers and works and put them on the real field. Today that happens in the browser.
+3. **Skills for each side.** Know-how an AI general can look up over MCP: an army, a formation, a kind of ground.
+4. **Wars that remember.** Promises, spared men who come back, and the story at the end. Steps are under [the far goal](#the-far-goal-wars-that-remember).
+5. **Building.** Walls and castles. Needs the men's thinking in faster code first.
 
 ## Gaps
 
@@ -32,19 +38,6 @@ How it fits together and what was checked: [handoff](docs/HANDOFF.md).
 | **Friends** | The page has not been tried from a real phone or a second computer. LAN traffic is not encrypted, so trusted networks only |
 | **Seeing it** | Never judged by eye: hurt men being helped, thrown nets, fire, spears stuck in shields, the new formations. Sound has not been checked |
 | **Install** | Tried on this Arch laptop only |
-
-## Goals the owner added (2026-12-26)
-
-The build list is done, so these are next once the owner has given direction.
-
-| Goal | What it means here | Today |
-| --- | --- | --- |
-| **Starting a game** | One clear first choice: AI against AI, me against AI, me against a friend, a whole war | Each side has a "led by" choice. A war still starts from the command line |
-| **Set up my own side** | Choose to build my army myself or leave it to an AI or a sample | "Me" opens the camp page in your browser |
-| **The shop and placing** | Buying soldiers and works and putting them on the field, inside the game itself | In the browser page only |
-| **Building** | Building as part of play. How far (field works before the battle, or walls and castles over time) is for the owner to say | Six field works, bought and placed before the battle |
-| **Skills for each side** | Know-how an AI general can call on over MCP: how to use a kind of army, a formation, a kind of ground | One long briefing, the same for everyone |
-| **Default maps** | A good set of ready battlefields to pick from | Five kinds of ground in three sizes |
 
 ## The far goal: wars that remember
 
