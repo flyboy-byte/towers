@@ -73,13 +73,7 @@ static func _one(path: String, how: String, out: Array) -> void:
 	var shape := path.get_basename() + "_r.jpg"
 	if how == "raised":
 		kept += FileAccess.get_md5(shape)
-	if FileAccess.file_exists(kept):
-		var f := FileAccess.open(kept, FileAccess.READ)
-		while f.get_position() < f.get_length():
-			var w := f.get_32()
-			var h := f.get_32()
-			var format := f.get_32()
-			out.append(Image.create_from_data(w, h, true, format as Image.Format, f.get_buffer(f.get_32())))
+	if _take(kept, out, 2 if how == "relief" else 1):
 		return
 	var im := _open(path)
 	if how == "relief":
@@ -107,17 +101,39 @@ static func _one(path: String, how: String, out: Array) -> void:
 	DirAccess.make_dir_recursive_absolute(KEEP)
 	var part := "%s.%d.part" % [kept, OS.get_process_id()]
 	var f := FileAccess.open(part, FileAccess.WRITE)
+	var whole := true
 	for x: Image in out:
 		x.generate_mipmaps()
 		x.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC if how == "relief" else Image.COMPRESS_SOURCE_SRGB)
-		if f:
+		if f and whole:
 			var bytes := x.get_data()
 			for k: int in [x.get_width(), x.get_height(), x.get_format(), bytes.size()]:
 				f.store_32(k)
-			f.store_buffer(bytes)
-	if f:
-		f.close()
-		for old in DirAccess.get_files_at(KEEP):       # what this picture looked like before
-			if old.begins_with(name) and not old.ends_with(".part"):
-				DirAccess.remove_absolute(KEEP + old)
+			whole = f.store_buffer(bytes)
+	if f == null:
+		return                       # nowhere to keep it
+	f.close()
+	for old in DirAccess.get_files_at(KEEP):       # what this picture looked like before, or a start that was broken off
+		if old.begins_with(name) and (not old.ends_with(".part") or Time.get_unix_time_from_system() - FileAccess.get_modified_time(KEEP + old) > 600.0):
+			DirAccess.remove_absolute(KEEP + old)
+	if whole:
 		DirAccess.rename_absolute(part, kept)
+	else:
+		DirAccess.remove_absolute(part)            # the disk is full
+
+# what an earlier start has kept, unless the power went or the disk was full while it was written
+static func _take(kept: String, out: Array, many: int) -> bool:
+	var f := FileAccess.open(kept, FileAccess.READ)
+	var got: Array[Image] = []
+	while f and got.size() < many and f.get_length() - f.get_position() > 16:
+		var w := f.get_32()
+		var h := f.get_32()
+		var format := f.get_32()
+		var size := f.get_32()
+		if size == 0 or size > f.get_length() - f.get_position():
+			break
+		got.append(Image.create_from_data(w, h, true, format as Image.Format, f.get_buffer(size)))
+	if got.size() < many:
+		return false
+	out.append_array(got)
+	return true
