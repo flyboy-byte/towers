@@ -14,7 +14,7 @@ Open:
 ## 2. Surrender and exchange
 
 Open:
-- Banner marked and cause named before men give up, with an answer offered ("isolated: open a retreat") (P, W)
+- The banner now names "cut off" or flanked; still to do: offer the answer ("open a retreat", "rally") (P, W)
 - Count separately: killed, fled, gave up, stayed, hurt, exchanged, lost (P, W)
 - Company as what is shown, each man still judged himself; nobody far off is captured for sharing a name (P)
 - Sworn quarter honoured by itself, breaking it deliberate; a choice only where no terms exist (P)

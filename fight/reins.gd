@@ -1291,7 +1291,13 @@ func _draw_over() -> void:
 		if far > 0.05 and not cam.is_position_behind(mid + Vector3(0, 2.8, 0)):
 			var p := cam.unproject_position(mid + Vector3(0, 2.8, 0)) - Vector2(0, 22)
 			var tag := ("[%d] %s %d" % [live_idx, name, up]) if live_idx <= 9 else ("%s %d" % [name, up])
+			# in trouble: say why on the banner, while there is still time to answer
+			var trouble: bool = float(c.shaken) > game.clock
+			if trouble:
+				tag += " · %s" % c.why
 			var rect := _draw_banner(p, tag, morale, is_sel, is_hov, far)
+			if trouble:
+				_over.draw_rect(rect.grow(2.0), Color(1.0, 0.4, 0.2, far), false, 2.0)
 			_banner_rects.append([name, rect])
 
 	if man and man.alive() and not cam.is_position_behind(man.position):
