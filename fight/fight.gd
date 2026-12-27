@@ -3,8 +3,6 @@ extends Node3D
 # they fight (edit the file); otherwise every man decides for himself.
 
 const MAX_MEN := 120        # per side, for frame rate
-const HALF := World.HALF
-const EDGE := 30.0          # how far back the field goes
 
 var men: Array[Unit] = []
 var armies: Array = []
@@ -24,6 +22,11 @@ var over := false
 var auto := false          # begin by itself once both agents have sent a plan
 var led := [false, false] # sides an agent commands
 var plan_seen := ["", ""]
+static var field := ["meadow", "small"]
+static var realm := false        # a whole war, one battle at a time
+static var fight := {}           # the battle the war room has handed us
+static var fought := 0           # the last one we finished
+var map_view: CanvasLayer
 static var files := ["res://armies/wall.json", "res://armies/hammer.json"]
 var shot_dir := ""
 var shots: Array = []
@@ -48,6 +51,12 @@ func _ready() -> void:
 			chosen = 11
 		elif a == "--quick":
 			quick = true            # stop when it is decided
+		elif a.begins_with("--map="):
+			field[0] = a.trim_prefix("--map=")
+		elif a.begins_with("--size="):
+			field[1] = a.trim_prefix("--size=")
+		elif a == "--realm":
+			realm = true
 		elif a == "--auto":
 			auto = true
 		elif a.begins_with("--war="):
@@ -59,6 +68,10 @@ func _ready() -> void:
 			n += 1
 	seed(chosen)
 	print("SEED ", chosen)      # same seed: same land, same men, same nerves
+	if fight:
+		field = [str(fight.map), str(fight.size)]
+	World.choose(field[0], field[1])
+	Land.survey()
 	add_child(World.new())
 	fx = Fx.new()
 	add_child(fx)
@@ -93,8 +106,16 @@ func _ready() -> void:
 		add_child(war)
 		war.plans.connect(_plans)
 		war.answered.connect(_answer)
-		war.phase("lobby")
-	if (shot_dir or quick or n > 0) and not url:
+		war.told.connect(_realm_says)
+		if not realm:
+			war.phase("lobby")
+		war.tell("land", {"red": Land.told(0), "blue": Land.told(1)})
+	if realm:
+		if fight:
+			_realm_battle()
+		else:
+			_open_map()
+	elif (shot_dir or quick or n > 0) and not url:
 		_go()
 	else:
 		_open_lobby()
@@ -135,6 +156,51 @@ func _go() -> void:
 		if armies[team].says:
 			hud.say(team, armies[team].name, armies[team].says, "order")
 	hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans")
+
+# ---------------------------------------------------------------- a whole war
+func _open_map() -> void:
+	hud.visible = false
+	if ResourceLoader.exists("res://realm_view.gd"):
+		map_view = load("res://realm_view.gd").new()
+		add_child(map_view)
+
+func _realm_says(data: Dictionary) -> void:
+	if started:
+		return
+	if map_view:
+		map_view.show_realm(data.realm)
+	if data.has("fight") and int(data.fight.id) != fought:
+		fight = data.fight
+		get_tree().reload_current_scene()
+	elif quick and data.realm.stage == "over":
+		print("REALM ", data.realm.winner, " ", data.realm.lords)
+		get_tree().quit()
+
+func _realm_battle() -> void:
+	for team in 2:
+		var p: Dictionary = fight.plans[War.SIDE[team]]
+		p.advance_after = 0.0
+		_deploy(team, p)
+		led[team] = true
+		armies[team].agent = fight.led[War.SIDE[team]]
+	for u in men:
+		u.nerve = clampf(u.nerve + float(fight.nerve[War.SIDE[u.team]]), 0.05, 1.0)
+	hud.say(0, "", "The battle of %s" % fight.place, "event")
+	_go()
+
+# the war goes on: tell the room who is left, look at the field a while, then back to the map
+func _realm_over(how: String) -> void:
+	var left := {"red": {}, "blue": {}}
+	for u in men:
+		if u.state != "dead":
+			var side: Dictionary = left[War.SIDE[u.team]]
+			side[u.kind] = side.get(u.kind, 0) + 1
+	await get_tree().create_timer(0.2 if quick else 9.0).timeout
+	war.tell("result", {"id": int(fight.id), "winner": War.SIDE[winner] if winner >= 0 else null, "how": how, "left": left})
+	await get_tree().create_timer(1.0).timeout
+	fought = int(fight.id)
+	fight = {}
+	get_tree().reload_current_scene()
 
 # ---------------------------------------------------------------- the war room
 func _plans(red: Variant, blue: Variant) -> void:
@@ -185,7 +251,7 @@ func centre(team: int, group: String) -> Vector3:
 	return sum / n if n else Vector3(0, 0, -12.0 if team == 0 else 12.0)
 
 func on_field(at: Vector3) -> Vector3:
-	return Vector3(clampf(at.x, -HALF - 2.0, HALF + 2.0), 0, clampf(at.z, -EDGE + 2.0, EDGE - 2.0))
+	return Land.open_near(Vector3(clampf(at.x, -World.half - 2.0, World.half + 2.0), 0, clampf(at.z, -World.edge + 2.0, World.edge - 2.0)))
 
 func banner_near(u: Unit, far: float) -> bool:
 	for o in men:
@@ -271,6 +337,9 @@ func _finish(won: int, how: String) -> void:
 		war.report(command.report(0), command.report(1))
 		await get_tree().create_timer(1.2).timeout
 		war.phase("over")
+		if realm:
+			_realm_over(how)
+			return
 		await get_tree().create_timer(1.0).timeout
 	if quick or auto:
 		get_tree().quit()
@@ -319,9 +388,9 @@ func _deploy(team: int, army: Dictionary) -> void:
 			add_child(u)
 			u.build(team, e.type)
 			u.group = str(e.get("group", "main")).left(16)
-			var x := clampf(float(e.get("x", 0.0)) + (i - (many - 1) / 2.0) * gap, -HALF, HALF)
+			var x := clampf(float(e.get("x", 0.0)) + (i - (many - 1) / 2.0) * gap, -World.half, World.half)
 			var z := clampf(float(e.get("z", 8.0)), 3.0, 28.0)
-			u.position = Vector3(x * side + randf_range(-0.08, 0.08), 0, side * z + randf_range(-0.08, 0.08))
+			u.position = Land.open_near(Vector3(x * side + randf_range(-0.08, 0.08), 0, side * (z + Land.gap()) + randf_range(-0.08, 0.08)))
 			u.position.y = World.ground(u.position.x, u.position.z)
 			vel[u] = Vector3.ZERO
 			lane[u] = u.position.x
@@ -382,6 +451,8 @@ func _think(delta: float) -> void:
 		if u.alive():
 			_look(u)
 			_decide(u)
+			_find_way(u)
+			u.hidden = Land.woods and u.state in ["hold", "form", "wait"] and World.wood(u.position.x, u.position.z) > 0.4
 
 # two armies that will not come to blows are not a battle
 func _stare(passed: float) -> void:
@@ -392,6 +463,16 @@ func _stare(passed: float) -> void:
 			command.news(team, "nobody has struck a blow for 40 seconds; if nobody does for another 40, both armies go home")
 	elif combat.quiet >= 80.0:
 		_finish(-1, "standoff")
+
+# river, house or wall in the way: go round by the nearest crossing
+func _find_way(u: Unit) -> void:
+	if not Land.rough or u.state not in ["march", "form"]:
+		return
+	var to := u.position + (slide[u] as Vector3) if slide.has(u) else (u.target.position if u.target else u.position)
+	var way := Land.way(u.position, to)
+	if way != Vector3.ZERO:
+		slide[u] = way
+		u.state = "form"
 
 # where each company's line is, and whether it still is one
 func _muster() -> void:
@@ -432,6 +513,8 @@ func _look(u: Unit) -> void:
 		if o == u or not o.alive():
 			continue
 		var d := u.position.distance_to(o.position)
+		if o.hidden and d > 12.0 and o.team != u.team:
+			continue
 		if o.state != "flee" and d < 4.0:
 			if o.team == u.team:
 				u.allies += 1
@@ -461,7 +544,14 @@ func _decide(u: Unit) -> void:
 		return
 	var e := u.target
 	if e == null or not e.alive():
-		u.state = "cheer"
+		if standing(1 - u.team) == 0:
+			u.state = "cheer"
+		elif u.order in ["hold", "guard", "skirmish", "fall_back"]:
+			u.state = "hold"
+		else:
+			# nobody in sight: go and look for them
+			slide[u] = Vector3(0, 0, 6.0 if u.team == 0 else -6.0)
+			u.state = "form"
 		return
 	var d := u.position.distance_to(e.position)
 	if u.foes >= 3 and u.allies == 0 and u.nerve > 0.6 and u.hp < u.k.hp * 0.6:
@@ -469,7 +559,7 @@ func _decide(u: Unit) -> void:
 		u.morale = 1.0
 		return
 	if u.feigning():
-		if clock < u.feign_until and absf(u.position.z) < EDGE - 5.0:
+		if clock < u.feign_until and absf(u.position.z) < World.edge - 5.0:
 			u.state = "flee"
 			return
 		# round, and into whoever came after them
@@ -492,7 +582,7 @@ func _decide(u: Unit) -> void:
 	if u.state == "waver" and u.timer > 0.0:
 		return
 	if u.order == "fall_back":
-		if absf(u.position.z) < EDGE - 4.0:
+		if absf(u.position.z) < World.edge - 4.0:
 			u.state = "back"
 			return
 		u.order = "hold"
@@ -533,7 +623,7 @@ func _decide(u: Unit) -> void:
 		# shoot from the line, give ground to anyone who gets close
 		var near := minf(14.0, u.reach()) if u.order in ["advance", "charge"] else u.reach()
 		var shy := 11.0 if u.order == "skirmish" else (4.0 if u.k.has("shots") else 6.0)
-		var room := absf(u.position.z) < EDGE - 3.0
+		var room := absf(u.position.z) < World.edge - 3.0
 		u.state = "back" if d < shy and room else ("shoot" if d < near else ("hold" if u.order == "hold" else "march"))
 		return
 	slide.erase(u)
@@ -618,7 +708,7 @@ func _act(u: Unit, delta: float) -> void:
 				if d > near + 2.0 and u.order != "charge" and absf(aim.z) > absf(aim.x):
 					# march in formation: keep your file and the slowest man's pace
 					aim = Vector3(lane[u] - u.position.x, 0, signf(e.position.z - u.position.z) * 4.0)
-					v = (2.6 if u.mounted else 1.25) * fresh
+					v = (2.6 if u.mounted else 1.25) * fresh * (1.5 if d > 24.0 else 1.0)
 				elif rush:
 					v *= 1.7
 				elif not u.mounted and d > 3.0 and absf(aim.z) > absf(aim.x):
@@ -702,7 +792,7 @@ func _act(u: Unit, delta: float) -> void:
 			u.face(u.position + away, delta, 6.0)
 			go = away * (6.0 if u.mounted else 2.8) * fresh
 			u.stamina = maxf(0.0, u.stamina - 0.03 * delta)
-			if absf(u.position.z) > 29.0:
+			if absf(u.position.z) > World.edge - 1.0:
 				u.visible = false
 				u.state = "gone"
 		"wait":
@@ -725,12 +815,24 @@ func _act(u: Unit, delta: float) -> void:
 	if u.mounted and u.state != "ride" and (vel[u] as Vector3).length() < 2.0:
 		u.run_up = maxf(0.0, u.run_up - delta * 1.5)      # no gallop, no charge
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
+	if Land.rough or Land.woods:
+		go *= Land.pace(u.position, u.mounted)
 	var v: Vector3 = vel[u].move_toward(go, pull * delta)
+	if Land.rough:
+		var to := u.position + v * delta
+		if Land.shut(to.x, to.z):
+			# along the bank or the wall, not into it
+			if not Land.shut(to.x, u.position.z):
+				v.z = 0.0
+			elif not Land.shut(u.position.x, to.z):
+				v.x = 0.0
+			else:
+				v = Vector3.ZERO
 	vel[u] = v
 	u.position += v * delta
-	u.position.x = clampf(u.position.x, -HALF - 2, HALF + 2)
+	u.position.x = clampf(u.position.x, -World.half - 2, World.half + 2)
 	if u.state != "flee":
-		u.position.z = clampf(u.position.z, -EDGE, EDGE)
+		u.position.z = clampf(u.position.z, -World.edge, World.edge)
 
 func _separate(delta: float) -> void:
 	var give := minf(1.0, delta * 9.0) * 0.5   # shoulder past, don't bounce
@@ -764,13 +866,16 @@ func _separate(delta: float) -> void:
 				pa += push
 				at[j] = pb - push
 		at[i] = pa
-		up[i].position = pa
+		if not Land.rough or not Land.shut(pa.x, pa.z):
+			up[i].position = pa
 
 # ---------------------------------------------------------------- loop
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
-			KEY_R: get_tree().reload_current_scene()
+			KEY_R:
+				if not realm:
+					get_tree().reload_current_scene()
 			KEY_C: cam.manual = false
 			KEY_TAB: intent.visible = started and not intent.visible
 			KEY_SPACE: speed = 0.0 if speed > 0.0 else 1.0

@@ -115,6 +115,7 @@ func _land(u: Unit) -> void:
 		damage *= 1.5      # what it was made for
 	if v.state == "down":
 		damage *= 1.4
+	damage *= clampf(1.0 + (u.position.y - v.position.y) * 0.2, 0.8, 1.25)      # uphill is hard work
 	if not front:
 		v.morale -= 0.08 * (1.3 - v.nerve)      # nothing frightens like a blow from behind
 	fx.sound("hit", v.position + Vector3(0, height, 0))
@@ -292,6 +293,8 @@ func _under(mark: Unit, at: Vector3, from: Unit) -> Unit:
 	return best
 
 func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: float, by: Unit) -> void:
+	if v and Land.woods and randf() < World.wood(to.x, to.z) * 0.6:
+		v = null      # into a tree
 	if v == null:
 		node.position.y = World.ground(node.position.x, node.position.z) + 0.2
 		node.rotation.x = -1.0  # stuck in the ground

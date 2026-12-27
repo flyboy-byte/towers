@@ -10,7 +10,7 @@ const KINDS := {
 	"shield": {"label": "Shield bearer", "hp": 208.0, "dmg": [13, 22], "reach": 1.5, "pause": 1.2, "speed": 1.25, "block": 0.8},
 	"sword": {"label": "Swordsman", "hp": 160.0, "dmg": [16, 28], "reach": 1.5, "pause": 1.0, "speed": 1.6, "block": 0.45},
 	"pike": {"label": "Pikeman", "hp": 144.0, "dmg": [20, 32], "reach": 3.0, "pause": 1.15, "speed": 1.2, "block": 0.1},
-	"archer": {"label": "Archer", "hp": 112.0, "dmg": [18, 30], "reach": 38.0, "range": 38.0, "pause": 2.5, "speed": 1.5, "block": 0.05},
+	"archer": {"label": "Archer", "hp": 112.0, "dmg": [22, 36], "reach": 38.0, "range": 38.0, "pause": 2.5, "speed": 1.5, "block": 0.05},
 	"halberd": {"label": "Halberdier", "hp": 240.0, "dmg": [32, 52], "reach": 2.4, "pause": 1.7, "speed": 1.3, "block": 0.25, "most": 24},
 	"horse": {"label": "Horseman", "hp": 368.0, "dmg": [16, 27], "charge": [50, 80], "reach": 2.1, "pause": 1.3, "speed": 2.2, "block": 0.35, "most": 24, "places": 1.5},
 	"knight": {"label": "Knight", "hp": 672.0, "dmg": [30, 48], "reach": 1.8, "pause": 1.1, "speed": 1.35, "block": 0.65, "nerve": 0.25, "most": 10, "places": 2.0},
@@ -122,6 +122,7 @@ var team := 0
 var kind := "sword"
 var like := "sword"     # whose body and moves he has
 var shots := 0
+var hidden := false     # standing still among trees
 var form := ""
 var depth := 0.0        # how far behind the middle of his company he belongs
 var form_until := 0.0

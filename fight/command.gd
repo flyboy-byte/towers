@@ -6,8 +6,6 @@ extends Node
 signal sent(team: int, order: Dictionary)
 
 const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally"]
-const SIDE := 32.0          # how far an order can send men, from the middle
-const DEEP := 28.0
 
 var game                    # fight.gd
 var rules := [[], []]
@@ -53,7 +51,7 @@ static func clean(r: Dictionary) -> Dictionary:
 	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "say": str(r.get("say", "")).left(160), "why": str(r.get("why", "")).left(160),
 		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "",
 		# x is to the general's right, y is past the middle of the field
-		"spot": Vector2(clampf(float(r.get("side", 0.0)), -SIDE, SIDE), clampf(float(r.get("ahead", -8.0)), -DEEP, DEEP))}
+		"spot": Vector2(clampf(float(r.get("side", 0.0)), -World.half - 2.0, World.half + 2.0), clampf(float(r.get("ahead", -8.0)), -World.edge + 2.0, World.edge - 2.0))}
 
 func send(team: int, o: Dictionary) -> void:
 	if o.do not in DO:
@@ -200,7 +198,7 @@ func report(team: int) -> Dictionary:
 			own.append(_company(team, c))
 	var seen := {}
 	for u: Unit in game.men:
-		if u.team != team and u.alive():
+		if u.team != team and u.alive() and _seen(team, u):
 			var side := across(team, u.position.x)
 			var key := "%s %s" % [u.kind, wing_of(side)]
 			var s: Dictionary = seen.get_or_add(key, {"kind": u.kind, "wing": wing_of(side), "men": 0, "running": 0, "ahead": 0.0, "side": 0.0})
@@ -217,6 +215,14 @@ func report(team: int) -> Dictionary:
 		if r[1] == team:
 			coming.append("%s: %s" % [", ".join(r[2].who), r[2].do])
 	return {"time": int(game.battle_time()), "on_the_way": coming, "own": own, "enemy": enemy, "news": heard[team]}
+
+# what a general can know of: not far off, and closer still among trees
+func _seen(team: int, foe: Unit) -> bool:
+	var far := 12.0 if foe.hidden else 50.0
+	for u: Unit in game.men:
+		if u.team == team and u.alive() and u.position.distance_squared_to(foe.position) < far * far:
+			return true
+	return false
 
 func _company(team: int, c: Dictionary) -> Dictionary:
 	var up := 0

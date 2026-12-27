@@ -242,14 +242,66 @@ class RateLimiter:
         return True
 
 
-class Room:
-    def __init__(self):
-        self.seats = list(SIDES) + [f"{s}-{w}" for s in SIDES for w in WINGS]
+class Bell:
+    """Seats, their tokens, and waking whoever is waiting for news."""
+
+    def __init__(self, seats):
+        self.seats = list(seats)
         # 128-bit tokens (22 URL-safe chars): stronger than 9 bytes, still short enough for phone links.
         self.tokens = {seat: secrets.token_urlsafe(16) for seat in self.seats}
-        self.plans = dict.fromkeys(SIDES)
         self.seq = dict.fromkeys(self.seats, 0)
         self._waiters = {seat: [] for seat in self.seats}
+
+    def bump(self, seats=None):
+        for seat in (self.seats if seats is None else seats):
+            self.seq[seat] += 1
+            waiters = self._waiters.get(seat)
+            if not waiters:
+                continue
+            self._waiters[seat] = []
+            for loop, event in waiters:
+                try:
+                    loop.call_soon_threadsafe(event.set)
+                except RuntimeError:
+                    pass
+
+    def _notify(self, seats=None):
+        self.bump(seats)
+
+    async def wait_for_news(self, seat, timeout_seconds=20.0, since_seq=None):
+        if seat not in self.seq:
+            raise ValueError(f"unknown seat: {seat}")
+        if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not math.isfinite(timeout_seconds):
+            raise ValueError("timeout_seconds must be a finite number")
+        timeout = max(WAIT_MIN, min(WAIT_MAX, float(timeout_seconds)))
+        if since_seq is not None:
+            if isinstance(since_seq, bool) or not isinstance(since_seq, int) or since_seq < 0:
+                raise ValueError("since_seq must be a non-negative integer")
+            if self.seq[seat] > since_seq:
+                return {"woke": True, **self.observe(seat)}
+        loop = asyncio.get_running_loop()
+        event = asyncio.Event()
+        waiter = (loop, event)
+        self._waiters[seat].append(waiter)
+        woke = False
+        try:
+            await asyncio.wait_for(event.wait(), timeout=timeout)
+            woke = True
+        except asyncio.TimeoutError:
+            woke = False
+        finally:
+            try:
+                self._waiters[seat].remove(waiter)
+            except ValueError:
+                pass
+        return {"woke": woke, **self.observe(seat)}
+
+
+class Room(Bell):
+    def __init__(self):
+        super().__init__(list(SIDES) + [f"{s}-{w}" for s in SIDES for w in WINGS])
+        self.plans = dict.fromkeys(SIDES)
+        self.land = {}
         self.new_battle()
 
     def new_battle(self):
@@ -263,19 +315,6 @@ class Room:
         self.overridden = {f"{s}-{w}": None for s in SIDES for w in WINGS}
         self._last_sig = dict.fromkeys(self.seats)
         self._notify()
-
-    def _notify(self, seats=None):
-        for seat in (self.seats if seats is None else seats):
-            self.seq[seat] += 1
-            waiters = self._waiters.get(seat)
-            if not waiters:
-                continue
-            self._waiters[seat] = []
-            for loop, event in waiters:
-                try:
-                    loop.call_soon_threadsafe(event.set)
-                except RuntimeError:
-                    pass
 
     def _limits(self, wing):
         if wing is None:
@@ -294,6 +333,20 @@ class Room:
 
     def host_reply(self, orders):
         return {"orders": orders}
+
+    def set_land(self, data):
+        """What the ground looks like, from the host's game: {"red": {...}, "blue": {...}}."""
+        self.land = {s: data[s] for s in SIDES if isinstance(data.get(s), dict)}
+
+    def setup(self, join):
+        """For the host's own screen only: it holds every seat's token."""
+        return {
+            "plans": self.plans,
+            "join": {
+                s: {**join(s, self.tokens[s]), "captains": {w: join(f"{s}-{w}", self.tokens[f"{s}-{w}"]) for w in WINGS}}
+                for s in SIDES
+            },
+        }
 
     def set_phase(self, phase):
         if phase == "lobby":
@@ -446,33 +499,6 @@ class Room:
         self.queue = {s: [] for s in SIDES}
         return orders
 
-    async def wait_for_news(self, seat, timeout_seconds=20.0, since_seq=None):
-        parse_seat(seat)
-        if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not math.isfinite(timeout_seconds):
-            raise ValueError("timeout_seconds must be a finite number")
-        timeout = max(WAIT_MIN, min(WAIT_MAX, float(timeout_seconds)))
-        if since_seq is not None:
-            if isinstance(since_seq, bool) or not isinstance(since_seq, int) or since_seq < 0:
-                raise ValueError("since_seq must be a non-negative integer")
-            if self.seq[seat] > since_seq:
-                return {"woke": True, **self.observe(seat)}
-        loop = asyncio.get_running_loop()
-        event = asyncio.Event()
-        waiter = (loop, event)
-        self._waiters[seat].append(waiter)
-        woke = False
-        try:
-            await asyncio.wait_for(event.wait(), timeout=timeout)
-            woke = True
-        except asyncio.TimeoutError:
-            woke = False
-        finally:
-            try:
-                self._waiters[seat].remove(waiter)
-            except ValueError:
-                pass
-        return {"woke": woke, **self.observe(seat)}
-
 
 def build_mcp(room, hosts):
     from mcp.server.fastmcp import FastMCP
@@ -510,6 +536,27 @@ def build_mcp(room, hosts):
         """During battle: queue one order (sent on the next host report, ~1 s). who: string or list from all, knights, squires, horse, infantry, crossbows, reserve, left, right, centre (captains: own wing only). do: hold, advance, charge, fall_back. target: 'archers' or 'horse' (only with do='charge'; omit or null otherwise). say: short battle cry shown on the host screen."""
         return room.order(principal.get(), {"who": who, "do": do, "say": say, "target": target,
                                             **{k: v for k, v in (("side", side), ("ahead", ahead), ("form", form), ("why", why)) if v is not None}})
+
+    if hasattr(room, "season_orders"):
+        @mcp.tool()
+        async def realm() -> dict:
+            """The whole war as you know it: places, roads, men, pacts, letters, chronicle."""
+            return room.view(principal.get())
+
+        @mcp.tool()
+        async def letter(to: str, words: str) -> dict:
+            """In council: write to one lord by name, or to "all". 1-240 characters. The audience reads every letter."""
+            return room.letter(principal.get(), to, words)
+
+        @mcp.tool()
+        async def offer_pact(to: str) -> dict:
+            """In council: offer a lord peace, or accept their offer by offering back."""
+            return room.offer_pact(principal.get(), to)
+
+        @mcp.tool()
+        async def season_orders(moves: list[dict], muster: dict[str, str] | None = None) -> dict:
+            """End your council. moves: [{"from", "to", "men"?: {type: count}}]; muster: {place: type to raise}. You may send it again until everyone is ready."""
+            return room.season_orders(principal.get(), moves, muster or {})
 
     if fight:
         @mcp.tool()
@@ -550,7 +597,7 @@ async def read_json(receive):
 def _join_entry(join_host, port, seat, token):
     return {
         "page": f"http://{join_host}:{port}/join.html#{token}",
-        "mcp": f"claude mcp add --transport http towers-{seat} http://{join_host}:{port}/mcp "
+        "mcp": f"claude mcp add --transport http towers-{seat.lower().replace(' ', '-')} http://{join_host}:{port}/mcp "
                f'--header "Authorization: Bearer {token}"',
     }
 
@@ -585,23 +632,16 @@ def build_app(room, hosts, join_host, port):
                         return await reply(send, 415, {"error": "send JSON"})
                     data = await read_json(receive)
                 if path == "/api/host/setup":
-                    return await reply(send, 200, {
-                        "plans": room.plans,
-                        "join": {
-                            s: {
-                                **_join_entry(join_host, port, s, room.tokens[s]),
-                                "captains": {
-                                    w: _join_entry(join_host, port, f"{s}-{w}", room.tokens[f"{s}-{w}"])
-                                    for w in WINGS
-                                },
-                            }
-                            for s in SIDES
-                        },
-                    })
+                    return await reply(send, 200, room.setup(lambda seat, token: _join_entry(join_host, port, seat, token)))
                 if method != "POST":
                     return await reply(send, 405, {"error": "use POST"})
                 if path == "/api/host/phase":
                     return await reply(send, 200, {"phase": room.set_phase(data.get("phase"))})
+                if path == "/api/host/land":
+                    room.set_land(data)
+                    return await reply(send, 200, {})
+                if path == "/api/host/result" and hasattr(room, "result"):
+                    return await reply(send, 200, room.result(data))
                 if path == "/api/host/report":
                     return await reply(send, 200, room.host_reply(room.ingest_report(data)))
             elif path.startswith("/api/seat/"):
@@ -648,14 +688,21 @@ def main():
     parser = argparse.ArgumentParser(prog="towers-warroom")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--lan", action="store_true", help="let friends on your network join (plain HTTP)")
+    parser.add_argument("--realm", type=int, metavar="LORDS", help="a whole war between 2 to 4 lords")
+    parser.add_argument("--fast", action="store_true", help="short councils, for trying things out")
+    parser.add_argument("--size", default="medium", choices=("small", "medium", "large"), help="how big the battlefields of a war are")
     parser.add_argument("--fight", action="store_true", help="serve the Godot fight (started by fight/run.sh)")
     args = parser.parse_args()
-    if not args.fight and not (GAME / "dist/index.html").is_file():
+    if not args.fight and not args.realm and not (GAME / "dist/index.html").is_file():
         raise SystemExit("Build the game first: game/play.sh")
     join_host = lan_address() if args.lan else "127.0.0.1"
     hosts = {"127.0.0.1", "localhost", join_host}
     room = Room()
-    if args.fight:
+    if args.realm:
+        from .realmroom import RealmRoom
+        room = RealmRoom(args.realm, size=args.size, fast=args.fast)
+        print(f"War of {args.realm} lords on port {args.port}")
+    elif args.fight:
         from .fightroom import FightRoom
         room = FightRoom()
         print(f"War room for the fight on port {args.port}")

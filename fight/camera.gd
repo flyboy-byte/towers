@@ -136,7 +136,7 @@ func _wide(men: Array[Unit], delta: float, clock: float) -> void:
 	for u in men:
 		if u.alive() and u.state != "flee":
 			spread = maxf(spread, u.position.distance_to(want))
-	dist = lerpf(dist, clampf(spread * 0.85, 10.0, 21.0), delta * 0.5)
+	dist = lerpf(dist, clampf(spread * 0.85, 10.0, World.half * 0.7), delta * 0.5)
 	if clock < 9.0:
 		yaw = lerpf(yaw, 0.5, delta * 0.12)
 		pitch = lerpf(pitch, 0.4, delta * 0.2)

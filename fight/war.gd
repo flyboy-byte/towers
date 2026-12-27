@@ -4,6 +4,7 @@ extends Node
 # seats. The battle runs here; only reports go out, only plans and orders come in.
 
 signal plans(red: Variant, blue: Variant)
+signal told(data: Dictionary)      # everything the room says before a battle
 signal answered(orders: Dictionary, parley: Array)
 
 const SIDE := ["red", "blue"]
@@ -22,7 +23,7 @@ func _ready() -> void:
 		add_child(r)
 	_ask.request_completed.connect(_got)
 	_tell.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
-		if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+		if result == HTTPRequest.RESULT_SUCCESS and code in [200, 400]:
 			_todo.pop_front()
 		else:
 			await get_tree().create_timer(0.5).timeout
@@ -40,13 +41,17 @@ func report(red: Dictionary, blue: Dictionary) -> void:
 		_send(_ask, "/api/host/report", {"red": red, "blue": blue})
 
 func phase(what: String) -> void:
-	_todo.append(what)
+	tell("phase", {"phase": what})
+
+# said once and in order, and repeated until the room has heard it
+func tell(path: String, data: Dictionary) -> void:
+	_todo.append([path, data])
 	if _todo.size() == 1:
 		_next()
 
 func _next() -> void:
 	if _todo:
-		_send(_tell, "/api/host/phase", {"phase": _todo[0]})
+		_send(_tell, "/api/host/" + _todo[0][0], _todo[0][1])
 
 func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
@@ -56,6 +61,9 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 		return
 	up = true
 	if data.has("plans"):
+		if data.has("realm"):
+			told.emit(data)
+			return
 		for i in 2:
 			links[i] = str(data.join[SIDE[i]].mcp)
 		plans.emit(data.plans.red, data.plans.blue)

@@ -95,7 +95,7 @@ func _refresh() -> void:
 	_tags.clear()
 	for team in 2:
 		var b: Dictionary = _boards[team]
-		b.head.text = "%s%s" % ["AI · " if game.led[team] else "", game.armies[team].name]
+		b.head.text = "%s%s" % ["AI · " if game.armies[team].get("agent", game.led[team] and not game.realm) else "", game.armies[team].name]
 		b.why.text = why[team] if why[team] else game.armies[team].says
 		var rows: VBoxContainer = b.rows
 		var n := 0
