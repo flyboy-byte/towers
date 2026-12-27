@@ -48,8 +48,6 @@ var began := [0, 0]         # men at the start
 var up := [0, 0]            # standing() as of the end of the last tick
 var _centres := {}          # "team:group" -> centre(), good for one tick
 var _centres_at := -1
-var _pick_best := -1        # scratch for _choose
-var _pick_score := 1e9
 var companies := {}         # "team:group" -> {team, name, men, front, broken, and how its heart is}
 var of := {}                # man -> his company
 var orders_timer := 0.0
@@ -201,7 +199,7 @@ func _open_lobby() -> void:
 		war.tell("about", {"call": {"side": War.SIDE[team], "who": who}}))
 	lobby.camp.connect(_open_camp.bind(found))
 	_tell_leads()
-	if war and not Front.seen:
+	if war and not Front.seen and not auto:      # nobody is there to press its buttons
 		_open_front(found)
 
 # ---------------------------------------------------------------- the front page, and what follows a battle
@@ -764,6 +762,7 @@ func _think() -> void:
 		_look(u)
 		_decide(u)
 		_find_way(u)
+		grid.fled[grid.slot[i]] = 1 if u.state == "flee" else 0
 		u.hidden = Land.woods and u.state in ["hold", "form", "wait"] and World.wood(u.position.x, u.position.z) > 0.4
 		var e := u.target
 		var d := u.position.distance_to(e.position) if e and e.alive() else 1e9
@@ -846,7 +845,7 @@ func _hearts() -> void:
 			sum += u.position
 			look += u.basis.z
 			seen_allies[u.number] = true
-			for i: int in grid.around(u.position, 4.0):
+			for i: int in grid.just(u.position, 4.0):
 				var o := men[i]
 				if not o.alive() or o.state == "flee" or u.position.distance_squared_to(o.position) >= 16.0:
 					continue
@@ -939,99 +938,87 @@ func flanked(v: Unit, by: Unit) -> bool:
 	return way.normalized().dot(of[v].face) < 0.0
 
 func _look(u: Unit) -> void:
-	var allies := 0
-	var foes := 0
-	var running := 0
-	var at := u.position
-	for i in grid.around(at, 6.0):
-		var o := men[i]
-		if o == u or not o.alive():
-			continue
-		var d := at.distance_to(o.position)
-		if o.state != "flee":
-			if d < 4.0:
-				if o.team == u.team:
-					allies += 1
-				else:
-					foes += 1
-		elif o.team == u.team and d < 6.0:
-			running += 1
-	u.allies = allies
-	u.foes = foes
+	var near := grid.about(u)
+	u.allies = near.x
+	u.foes = near.y
+	# a man with an enemy in reach does not look for another
 	var now := u.target
-	var best := _choose(u)
-	if best and (now == null or not now.alive() or u.position.distance_to(now.position) > u.reach() + 0.6):
-		if now != best:
+	if now == null or not now.alive() or u.position.distance_to(now.position) > u.reach() + 0.6:
+		var best := _choose(u)
+		if best and now != best:
 			best.attackers += 1
 			u.target = best
 	var goal: float = 0.45 + u.nerve * 0.45 + clampf((u.allies - u.foes) * 0.05, -0.3, 0.2) - (1.0 - u.hp / u.k.hp) * 0.3 - (1.0 - u.stamina) * 0.12
 	if banner_near(u, 9.0):
 		goal += 0.12
-	goal -= minf(0.18, running * 0.045) * (1.3 - u.nerve)      # fear is catching
+	goal -= minf(0.18, near.z * 0.045) * (1.3 - u.nerve)      # fear is catching
 	if shaken(u):
 		goal -= 0.25
 	u.morale = lerpf(u.morale, goal, 1.0 - pow(0.88, u.every / 7.5))
 
-# The enemy worth going for: close, not already crowded, not running. Squares of
-# men too far off to beat the best so far are passed over whole.
+# The enemy worth going for: close, not already crowded, not running. The man he is
+# already after sets the mark; blocks and squares too far off to beat the best so far
+# are passed over whole. Between two just as good, the first in the roll.
 func _choose(u: Unit) -> Unit:
+	var at := u.position
+	var x := at.x
+	var z := at.z
+	var now := u.target
+	var best := -1
+	var score := 1e9
+	if now and now.alive() and now.team != u.team:
+		var d := at.distance_to(now.position)
+		if not now.hidden or d <= 12.0:
+			score = _worth(u, now, d)
+			best = now.number
+	# the most a man's worth can come out under his distance, and a hair for rounding
+	var favour := (12.0 if u.hunt != "" else 0.0) + tricks.favour(u) + 0.001
 	var found := grid.blocks[1 - u.team]
-	var n := found.size()
-	if n == 0:
-		return null
-	var x := u.position.x
-	var z := u.position.z
 	var lo := grid.block_lo
 	var hi := grid.block_hi
-	var gaps := PackedFloat32Array()
-	gaps.resize(n)
-	var first := 0
-	var least := 1e9
-	for j in n:
-		var b := found[j]
-		var a := lo[b]
-		var z1 := hi[b]
-		var dx := maxf(maxf(a.x - x, x - z1.x), 0.0)
-		var dz := maxf(maxf(a.y - z, z - z1.y), 0.0)
-		var g := sqrt(dx * dx + dz * dz) - Grid.SLACK
-		gaps[j] = g
-		if g < least:
-			least = g
-			first = j
-	_pick_best = -1
-	_pick_score = 1e9
-	# the most a man's worth can come out under his distance
-	var favour := 1.5 + (12.0 if u.hunt != "" else 0.0) + tricks.favour(u)
-	_search(u, found[first], favour)
-	for j in n:
-		if j != first and gaps[j] - favour <= _pick_score:
-			_search(u, found[j], favour)
-	return men[_pick_best] if _pick_best >= 0 else null
+	var first := -1
+	if best < 0:
+		# nobody to measure by: begin with whoever is closest
+		var least := 1e9
+		for b in found:
+			var g := Vector2(maxf(maxf(lo[b].x - x, x - hi[b].x), 0.0), maxf(maxf(lo[b].y - z, z - hi[b].y), 0.0)).length()
+			if g < least:
+				least = g
+				first = b
+	var starts := grid._start
+	var ids := grid._ids
+	var spots := grid.spots
+	var far := score + favour
+	for turn in range(0 if first >= 0 else 1, 2):
+		for b: int in [first] if turn == 0 else found:
+			if turn == 1 and b == first:
+				continue
+			var a := lo[b]
+			var c := hi[b]
+			if a.x - x > far or x - c.x > far or a.y - z > far or z - c.y > far:
+				continue
+			for square in grid.within[b]:
+				if grid.gap(square, x, z) > far - Grid.SLACK:
+					continue
+				for s in range(starts[square], starts[square + 1]):
+					var d := at.distance_to(spots[s])
+					if d > far:
+						continue
+					var i := ids[s]
+					var o := men[i]
+					if o.hidden and d > 12.0:
+						continue
+					var v := _worth(u, o, d)
+					if v < score or v == score and i < best:
+						score = v
+						best = i
+						far = score + favour
+	return men[best] if best >= 0 else null
 
-func _search(u: Unit, b: int, favour: float) -> void:
-	var x := u.position.x
-	var z := u.position.z
-	for c in grid.within[b]:
-		if grid.gap(c, x, z) - favour <= _pick_score:
-			_weigh(u, c)
-
-func _weigh(u: Unit, c: int) -> void:
-	var favour := tricks.favour(u)
-	var at := u.position
-	var now := u.target
-	var hunt := u.hunt
-	for i in grid.close(c, at.x, at.z, _pick_score + (1.5 if hunt == "" else 13.5) + favour):
-		var o := men[i]
-		if not o.alive():
-			continue
-		var d := at.distance_to(o.position)
-		if o.hidden and d > 12.0:
-			continue
-		# stick with the man already chosen unless another is clearly better
-		var v := d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == now else 0.0) - (12.0 if o.kind == hunt and (u.hunt_wing == "" or Command.wing_of(Command.across(u.team, o.position.x)) == u.hunt_wing) else 0.0) + (tricks.taste(u, o) if favour > 0.0 else 0.0)
-		if v < _pick_score or v == _pick_score and i < _pick_best:
-			_pick_score = v
-			_pick_best = i
+# how far off he seems: less is better
+func _worth(u: Unit, o: Unit, d: float) -> float:
+	# stick with the man already chosen unless another is clearly better
+	return d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == u.target else 0.0) - (12.0 if o.kind == u.hunt and (u.hunt_wing == "" or Command.wing_of(Command.across(u.team, o.position.x)) == u.hunt_wing) else 0.0) + tricks.taste(u, o)
 
 # sworn men: pressed past bearing they stand and fight where others run
 const SWORN := ["knight", "sergeant", "standard", "berserker", "axe"]
@@ -1181,7 +1168,7 @@ func _blocked(u: Unit, e: Unit) -> bool:
 	if (u.like == "pike" or u.kind == "spearman") and u.position.distance_to(e.position) <= u.reach() + 0.4:
 		return false
 	var dir := (e.position - u.position).normalized()
-	for i in grid.near(u.position, 1.3, u.team):
+	for i in grid.just(u.position, 1.3, u.team):
 		var o := men[i]
 		if o != u and o.alive() and o.state != "flee":
 			var to := o.position - u.position
@@ -1197,7 +1184,7 @@ func _way_round(u: Unit, e: Unit) -> Vector3:
 		var way: Vector3 = ahead.rotated(Vector3.UP, side * 1.05)
 		var spot := u.position + way * 1.1
 		var free := true
-		for i in grid.near(spot, 0.8):
+		for i in grid.just(spot, 0.8):
 			var o := men[i]
 			if o != u and o.alive() and o.position.distance_squared_to(spot) < 0.6:
 				free = false
@@ -1218,7 +1205,6 @@ func _act(u: Unit, delta: float) -> void:
 	var e := u.target
 	var has := e != null and e.alive()
 	var fresh := 0.65 + 0.35 * u.stamina
-	var fwd := u.basis.z.normalized()
 	var go := Vector3.ZERO        # the velocity he is after
 	match u.state:
 		"march":
@@ -1238,7 +1224,7 @@ func _act(u: Unit, delta: float) -> void:
 					# shields and pikes close as a wall: hold your place in it
 					aim.x = lerpf(aim.x, u.lane - u.position.x, 0.6)
 				if not u.mounted and not rush:
-					var ahead: float = (u.position.z - companies["%d:%s" % [u.team, u.group]].front) * (1.0 if u.team == 0 else -1.0) + u.depth
+					var ahead: float = (u.position.z - of[u].front) * (1.0 if u.team == 0 else -1.0) + u.depth
 					v *= clampf(1.0 - (ahead - 0.8) * 0.35, 0.55, 1.3)
 				if u.slide != Vector3.ZERO:
 					aim = u.slide
@@ -1259,6 +1245,7 @@ func _act(u: Unit, delta: float) -> void:
 				u.face(u.position + go if (way.length() > 1.5 and not tricks.shift.has(u)) or not has else e.position, delta, 4.0)
 		"ride":
 			# straight through them and out the other side
+			var fwd := u.basis.z.normalized()
 			go = fwd * u.k.speed * 1.8
 			var hit := grid.near(u.position + fwd * 0.6, 1.31, 1 - u.team)
 			hit.sort()
@@ -1306,10 +1293,12 @@ func _act(u: Unit, delta: float) -> void:
 				if u.cooldown <= 0.0 and u.shoots():
 					combat.attack(u)
 		"back":
+			var fwd := u.basis.z.normalized()
 			if has:
 				u.face(e.position, delta)
 			go = Vector3(0, 0, -1.0 if u.team == 0 else 1.0) * u.k.speed * fresh * 1.1 if u.order == "fall_back" or u.shoots() else -fwd * u.k.speed * fresh
 		"waver":
+			var fwd := u.basis.z.normalized()
 			if has:
 				u.face(e.position, delta, 4.0)
 			go = -fwd * 0.55
@@ -1342,13 +1331,15 @@ func _act(u: Unit, delta: float) -> void:
 		u.run_up = maxf(0.0, u.run_up - delta * 1.5)      # no gallop, no charge
 	go = tricks.steer(u, go) * (care.pace(u) if u.state == "form" else 1.0)
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
-	if Land.rough or Land.woods:
+	if (Land.rough or Land.woods) and go != Vector3.ZERO:
 		go *= Land.pace(u.position, u.mounted, u.team)
 	var v := u.vel.move_toward(go, pull * delta)
-	if Land.rough:
+	# a man standing still runs into nothing, unless it was built where he stands
+	if Land.rough and (v != Vector3.ZERO or Works.pieces):
 		var to := u.position + v * delta
-		if Works.bar(to.x, to.z, u.mounted, 0.0, u.team) != null or World.solid(to.x, to.z) or World.water(to.x, to.z) > 0.9:
-			_against(u, Works.bar(to.x, to.z, u.mounted, 0.0, u.team), delta)
+		var wall = Works.bar(to.x, to.z, u.mounted, 0.0, u.team) if Works.pieces else null
+		if wall != null or World.shut(to.x, to.z):
+			_against(u, wall, delta)
 			if not u.alive():
 				return
 			# along the bank or the wall, not into it
@@ -1414,29 +1405,44 @@ func _separate(delta: float) -> void:
 	var order := PackedVector2Array()
 	for i in men.size():
 		var u := men[i]
-		if u.alive() and u.state != "down":
+		if u.state != "dead" and u.state != "gone" and u.state != "down":
 			order.append(Vector2(u.position.x, i))
 	order.sort()
 	var n := order.size()
+	var who: Array[Unit] = []
 	var at := PackedVector3Array()
+	var deep := PackedFloat32Array()    # at[i].z, for the check that sends most pairs away
 	var wide := PackedByteArray()
 	var riding := PackedByteArray()
+	who.resize(n)
 	at.resize(n)
+	deep.resize(n)
 	wide.resize(n)
 	riding.resize(n)
+	var most := 0.85       # the most room any two of them can want
 	for i in n:
 		var u := men[int(order[i].y)]
-		at[i] = u.position
-		wide[i] = 1 if u.mounted else 0
-		riding[i] = 1 if u.state == "ride" else 0
+		var pos := u.position
+		who[i] = u
+		at[i] = pos
+		deep[i] = pos.z
+		if u.mounted:
+			wide[i] = 1
+			most = 1.7
+		if u.state == "ride":
+			riding[i] = 1
 	for i in n:
 		var pa := at[i]
+		var ax := pa.x
+		var az := pa.z
 		for j in range(i + 1, n):
 			var pb := at[j]
-			var dx := pa.x - pb.x
+			var dx := ax - pb.x
 			if dx < -1.7:
 				break
-			var dz := pa.z - pb.z
+			var dz := az - deep[j]
+			if dz >= most or dz <= -most:
+				continue
 			var d2 := dx * dx + dz * dz
 			if d2 >= 2.89 or d2 <= 0.0001:
 				continue
@@ -1447,9 +1453,14 @@ func _separate(delta: float) -> void:
 				var d := sqrt(d2)
 				var push := Vector3(dx, 0, dz) / d * (room - d) * give
 				pa += push
-				at[j] = pb - push
-		if not Land.rough or not Land.shut(pa.x, pa.z, men[int(order[i].y)].mounted):
-			men[int(order[i].y)].position = pa
+				ax = pa.x
+				az = pa.z
+				pb -= push
+				at[j] = pb
+				deep[j] = pb.z
+		var u := who[i]
+		if pa != u.position and (not Land.rough or not Land.shut(pa.x, pa.z, u.mounted)):
+			u.position = pa
 
 # ---------------------------------------------------------------- loop
 func _unhandled_input(event: InputEvent) -> void:
@@ -1537,8 +1548,9 @@ func _tick() -> void:
 			care.tick(0.5)
 			lull.tick(0.5)
 			command.tick()
-			if war:
-				war.report(command.report(0), command.report(1), battle_time())
+		elif war and ticks % 15 == 7:
+			# on a tick of its own: the half-second's work is felt when it all lands on one frame
+			war.report(command.report(0), command.report(1), battle_time())
 	# neither army always gets the first blow
 	var n := men.size()
 	for i in n:
@@ -1554,14 +1566,19 @@ func _tick() -> void:
 		if Land.works_stale():
 			Land.works()
 	_separate(TICK)
+	var bare := Works.pieces.is_empty()
 	for u in men:
 		if u.alive():
 			var at := u.position
-			var y := _floor(at)
+			var y := World.ground(at.x, at.z) if bare else _floor(at)
 			if y != at.y:
 				u.position.y = y
 	combat.fly(TICK)
-	up = [standing(0), standing(1)]
+	up = [0, 0]
+	for u in men:
+		var how := u.state
+		if how != "dead" and how != "gone" and (how != "flee" or u.feigning()):
+			up[u.team] += 1
 	if fighting and not over:
 		if up[0] == 0 or up[1] == 0:
 			_finish(-1 if up[0] == up[1] else (0 if up[0] > 0 else 1), "field" if up[0] != up[1] else "draw")

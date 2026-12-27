@@ -199,6 +199,9 @@ var kills := 0
 var hunt_wing := ""      # and in which part of their line, as his own general sees it
 var hunt := ""          # the kind of enemy he was told to go for
 var k: Dictionary
+var _at_arm := 1.5         # reach, range and whether he ever runs out, out of k: asked all the time
+var _at_range := 0.0
+var _endless := true
 var hp := 100.0
 var nerve := 0.5
 var runs := 0        # how often he has run for his life
@@ -301,10 +304,10 @@ func alive() -> bool:
 
 # he has something to shoot or throw
 func shoots() -> bool:
-	return k.has("range") and (shots > 0 or not k.has("shots"))
+	return _at_range > 0.0 and (shots > 0 or _endless)
 
 func reach() -> float:
-	return k.range if shoots() else k.reach
+	return _at_range if shoots() else _at_arm
 
 func feigning() -> bool:
 	return feign_until > 0.0
@@ -329,6 +332,9 @@ func build(t: int, what: String, nth := 0) -> void:
 	kind = what
 	k = KINDS[what]
 	hp = k.hp
+	_at_arm = k.reach
+	_at_range = k.get("range", 0.0)
+	_endless = not k.has("shots")
 	like = k.get("like", what)
 	shots = k.get("shots", 0)
 	# every company has its brave and its timid in the same measure, on both sides
