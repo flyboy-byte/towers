@@ -4,10 +4,9 @@ Every actionable finding from the four audits in [audit/](audit/), sorted by wha
 
 ## 1. Giving orders
 
-Built 2026-12-27, not yet played: nothing / selected / everyone are separate; newer waiting orders replace older ones for the same companies, "later" never pushes out "now", a fifth is refused; right-click moves or attacks (order wheel removed), with the targets outlined first; Hold, Charge, Fall back and More, the rest behind More; flags and paths for moves, "Order received" on arrival, the captains' latest report on the panel; formation, target, timing, guard, fake retreat, swap, pause and speed; runner wait in battle time.
+Built 2026-12-27, not yet played: nothing / selected / everyone are separate; newer waiting orders replace older ones for the same companies, "later" never pushes out "now", a fifth is refused; right-click moves or attacks (order wheel removed), with the targets outlined first; Hold, Charge, Fall back and More, the rest behind More; flags and paths for moves, "Order received", "Too late" or "Order lapsed" on arrival, the captains' latest report on the panel; formation, target, timing, guard, fake retreat, swap, pause and speed; runner wait in battle time.
 
 Open:
-- "Order received" also shows when an order came too late (the report line says so) (P)
 - A flag or mark for attack orders, not only moves (P)
 - Hide the rest of the interface while only watching (P)
 - One line: enemy seen by kind, and what is killing you (C)

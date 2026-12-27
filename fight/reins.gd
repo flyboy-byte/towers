@@ -110,7 +110,7 @@ var _options: VBoxContainer      # everything behind "More"
 var _more_btn: Button
 var _hov_foe: Unit = null        # the enemy a right-click would attack
 var _riding := []                # orders whose runners are on the way
-var _arrived := {}               # group -> when his order reached it
+var _arrived := {}               # group -> [when, what happened to his order]
 var _heard := ""
 
 var _wait: Array = []             # orders whose runner has not left yet
@@ -148,6 +148,7 @@ func _ready() -> void:
 	_over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_over.draw.connect(_draw_over)
+	game.command.arrived.connect(_on_arrived)
 	add_child(_over)
 
 	var p := PanelContainer.new()
@@ -395,6 +396,8 @@ func _ready() -> void:
 	foot.add_child(keys)
 
 func _exit_tree() -> void:
+	if game and game.command and game.command.arrived.is_connected(_on_arrived):
+		game.command.arrived.disconnect(_on_arrived)
 	if game and game.cam:
 		game.cam.lock_left_drag = false
 		game.cam.lock_right_drag = false
@@ -973,18 +976,23 @@ func _process(delta: float) -> void:
 		b.visible = cnt > 0
 		b.text = "%s %d" % [game.PLURAL.get(k, k).capitalize(), cnt]
 
-# what became of the orders on the road, and what the captains report
+# an order got there, or did not: say so over the companies it was meant for
+func _on_arrived(t: int, o: Dictionary, status: String, detail: String) -> void:
+	if t != team:
+		return
+	var words := "Order received" if status == "ok" else ("Too late" if status == "stale" else "Order lapsed")
+	if status != "ok":
+		_said = "%s: %s (%s)" % [words, _fmt_order(o), detail]
+	for name: String in _group_order:
+		if "all" in o.who or name in o.who:
+			_arrived[name] = [Time.get_ticks_msec(), words]
+
+# the orders on the road, and what the captains report
 func _watch_runners() -> void:
-	var now := []
+	_riding = []
 	for r: Array in game.command.runners:
 		if r[1] == team:
-			now.append(r[2])
-	for o: Dictionary in _riding:
-		if not now.any(func(n: Dictionary) -> bool: return is_same(n, o)):
-			for name: String in _group_order:
-				if "all" in o.who or name in o.who:
-					_arrived[name] = Time.get_ticks_msec()
-	_riding = now
+			_riding.append(r[2])
 	var heard: Array = game.command.heard[team]
 	if heard and str(heard[-1]) != _heard:
 		_heard = str(heard[-1])
@@ -1222,8 +1230,9 @@ func _draw_over() -> void:
 		morale /= up
 		var is_sel := picked.has(name)
 		var is_hov := name == _hov_group
-		if Time.get_ticks_msec() - int(_arrived.get(name, -10000)) < 1500 and not cam.is_position_behind(mid + Vector3(0, 2.8, 0)):
-			_draw_banner(cam.unproject_position(mid + Vector3(0, 2.8, 0)) + Vector2(0, -42), "Order received", 1.0, true, false, 1.0)
+		var mark: Array = _arrived.get(name, [-10000, ""])
+		if Time.get_ticks_msec() - int(mark[0]) < 2000 and not cam.is_position_behind(mid + Vector3(0, 2.8, 0)):
+			_draw_banner(cam.unproject_position(mid + Vector3(0, 2.8, 0)) + Vector2(0, -42), str(mark[1]), 1.0, true, false, 1.0)
 		if is_sel or is_hov:
 			for u: Unit in c.men:
 				if u.alive() and u.state != "flee" and not cam.is_position_behind(u.position):

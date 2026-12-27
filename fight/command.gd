@@ -4,6 +4,7 @@ extends Node
 # during it, and what each general can see. team 0 is red, 1 is blue.
 
 signal sent(team: int, order: Dictionary)
+signal arrived(team: int, order: Dictionary, status: String, detail: String)
 
 const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally", "relieve", "withdraw"]
 
@@ -115,6 +116,7 @@ func _relieve(team: int, o: Dictionary) -> void:
 			tired.append(u)
 	if fresh.is_empty() or tired.is_empty():
 		news(team, "relieve: there is nobody to change places")
+		arrived.emit(team, o, "lapsed", "nobody to change places")
 		return
 	var to := Vector3.ZERO
 	var from := Vector3.ZERO
@@ -124,10 +126,14 @@ func _relieve(team: int, o: Dictionary) -> void:
 		from += u.position / fresh.size()
 	var way := Vector3(to.x - from.x, 0, to.z - from.z)
 	var work := tired[0].order if tired[0].order in ["advance", "charge", "hold"] else "advance"
+	var heard_n := 0
+	var stale_n := 0
 	for u in fresh + tired:
 		var coming := u in fresh
 		if u.heard > o.no:
+			stale_n += 1
 			continue
+		heard_n += 1
 		u.heard = o.no
 		u.order = work if coming else "hold"
 		u.hunt = ""
@@ -136,6 +142,10 @@ func _relieve(team: int, o: Dictionary) -> void:
 		var goal: Vector3 = game.on_field(u.position + (way if coming else -way))
 		game.tricks.shift[u] = [goal, game.clock + way.length() / u.k.speed * 1.6 + 2.0]
 		u.lane = goal.x
+	if heard_n == 0 and stale_n > 0:
+		arrived.emit(team, o, "stale", "newer order stands")
+	else:
+		arrived.emit(team, o, "ok", "")
 
 func _arrive(team: int, o: Dictionary) -> void:
 	if o.do == "relieve":
@@ -143,8 +153,10 @@ func _arrive(team: int, o: Dictionary) -> void:
 		return
 	if o.do == "withdraw":
 		game.lull.call_back(team)
+		arrived.emit(team, o, "ok", "")
 		return
 	var stale := 0
+	var fleeing := 0
 	var told := {}          # company -> the men of it who are meant
 	for u: Unit in game.men:
 		if u.team == team and u.alive() and not u.safe and listens(u, o.who):
@@ -160,10 +172,11 @@ func _arrive(team: int, o: Dictionary) -> void:
 			u.charge_of = o.target if o.do == "guard" else ""
 			u.feign_until = 0.0
 			if u.state == "flee":
+				fleeing += 1
 				continue
 			told.get_or_add(u.group, [] as Array[Unit]).append(u)
 	if o.do == "rally":
-		_rally(team, o.who)
+		_rally(team, o.who, o)
 		return
 	var all := Vector3.ZERO
 	var n := 0
@@ -174,7 +187,13 @@ func _arrive(team: int, o: Dictionary) -> void:
 	if n == 0:
 		if stale:
 			news(team, "%s for %s came too late; your newer order stands" % [o.do, ", ".join(o.who)])
+			arrived.emit(team, o, "stale", "newer order stands")
+		elif fleeing:
+			arrived.emit(team, o, "lapsed", "men are fleeing")
+		else:
+			arrived.emit(team, o, "lapsed", "nobody left to hear it")
 		return
+	arrived.emit(team, o, "ok", "")
 	all /= n
 	var right := across(team, 1.0)      # +1 or -1: which way his right is
 	for g in told:
@@ -215,7 +234,7 @@ func _arrive(team: int, o: Dictionary) -> void:
 
 # once a battle for each man: the captain stands in front of the runaways
 var rallied := {}
-func _rally(team: int, who: Array) -> void:
+func _rally(team: int, who: Array, o := {}) -> void:
 	var back := 0
 	var names := {}
 	for u: Unit in game.men:
@@ -231,6 +250,10 @@ func _rally(team: int, who: Array) -> void:
 			u.order = "hold"
 			back += 1
 	news(team, "rally: %d turned back" % back if names else "rally: they have been rallied once already")
+	if names:
+		arrived.emit(team, o, "ok", "%d turned back" % back)
+	else:
+		arrived.emit(team, o, "lapsed", "already rallied once")
 
 func news(team: int, words: String) -> void:
 	heard[team].append("%ds: %s" % [int(game.battle_time()), words])
