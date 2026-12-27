@@ -30,6 +30,19 @@ Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** s
 
 To see different strategies meet, try any two of `stakes`, `free_company`, `warband`, `marsh_raiders`, `mongol`, `ring`, `wedge`, `horde`, `arrows`, `hidden_flank`, `wall`, `hammer`, `barricade_gate`, `ditch_hedge`, `feigned_lances`, `mantlet_hammer`, `roof_march` or `wagon_fort` (plus `big_wall` and `big_hammer` for larger fights; 20 files in `fight/armies/`).
 
+## On an Android phone
+
+The phone build runs the battle alone, with no war room: fight the computer, or watch the computer on both sides. AI generals, wars and friends' seats still need the computer version. Tap to pick, drag a box, hold still for the order wheel, pinch to zoom, slide two fingers to pan and twist them to turn. Back opens the menu.
+
+To build it, install Godot's Android export templates, set the Android SDK and a debug keystore in Editor Settings, then:
+
+```sh
+godot --headless --path fight --export-debug Android ../build/towers.apk
+adb install build/towers.apk
+```
+
+The preset makes an arm64 APK with Godot's prebuilt template (no Gradle). On desktop, `--touch` turns on the touch controls and `--local` plays without the war room, to try both without a phone.
+
 ## Two kinds of contest
 
 ```sh
