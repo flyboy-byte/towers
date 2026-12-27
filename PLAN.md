@@ -26,6 +26,7 @@ The new look is liked. The mechanics are rough, and playing by hand is a mess. P
 
 1. **Far simpler controls for the player.** One way to do things: click a company, right-click where to go or whom to fight. A small bar with four buttons (hold, charge, fall back, more) that appears only when something is selected; everything else in one right-click wheel. Smaller panels, a clear marker showing where the men will go and what they were told. Remove the second rows of buttons. AI play is unaffected.
 2. **Surrender you can read.** A company gives up together, only when beaten and cut off: weapons dropped, kneeling, a banner lowered. The captor chooses: take them or not. Much rarer than now.
+   Seen 2026-12-27: in the owner's own battle 40 of 145 men gave up and 100 died, after the rule was already tightened. The owner's first order came at 58 s and six were sent in 164 s, against about 150 men.
 3. **Exchange as a moment.** An offer with names and numbers, accepted or refused, then the men walk home where you can see them. Not automatic at every lull.
 4. **One thing at a time:** build one, the owner plays it, then the next.
 
