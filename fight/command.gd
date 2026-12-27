@@ -49,7 +49,7 @@ static func _list(who: Variant) -> Array:
 func listens(u: Unit, who: Array) -> bool:
 	for w in who:
 		# a wing is a place in the line; no group's name can stand in for it
-		if w == "all" or (u.wing == w if w in WINGS else (u.group == w or u.kind == w)):
+		if w == "all" or (u.wing == w if w in WINGS else (u.group == w or u.kind == w or w == "#%d" % u.number)):
 			return true
 	return false
 

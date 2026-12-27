@@ -192,6 +192,7 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 	if how != "fire" and randf() < 0.3:
 		fx.stain(v.position + away * randf_range(0.3, 0.9), randf_range(0.2, 0.45))
 	if v.hp <= 0.0:
+		by.kills += 1 if by.team != v.team else 0
 		_kill(v, away, at, how, -v.hp, heavy)
 		return
 	v.jolt(away, push, damage / 35.0)

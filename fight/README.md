@@ -68,7 +68,15 @@ Seats nobody takes are played by the computer, so you can just watch. To seat an
 
 ## Lead a side yourself, or let a friend
 
-Each side on the start screen has a **Led by** choice: the computer (a ready-made army that follows its written plan, no AI model), me, a friend, or an AI agent. It starts as you against the computer. Press **Open my camp**, buy and place your men in the browser, send the plan, then press **FIGHT** in the game.
+Each side on the start screen has a **Led by** choice: the computer (a ready-made army that follows its written plan, no AI model), me, a friend, or an AI agent. It starts as you against the computer.
+
+1. Press **Place my army**. Buy men on the left, drag them on the field, and pick below what each company does at the start. Your last army comes back by itself, or start from a ready-made one.
+2. Press **READY**, then **FIGHT**.
+3. In the battle, click a man to see his health, breath, courage and feelings, or double-click for his whole company. Then press Hold, Advance, Charge or Fall back, or right-click where to go or whom to charge. A single man listens at once; companies wait for a runner, as an AI's do (one every 8 seconds).
+
+### Your battles are written down
+
+Every battle led from the start screen, and every battle of a war, is kept on this computer in `~/.local/share/towers-saves/battles/`: both armies, every order, how it went and how it ended. Read the last ones with `.venv/bin/python -m arena.journal`. An AI agent you face is told how you fought in your last five; friends are not. Delete the files to forget.
 
 For a friend, start with `fight/run.sh --lan`, pick **A friend**, press **Copy their link** and send it to them. In a phone or laptop browser they buy and place an army, give orders and bargain. The link is their key to that seat, so send it only to them.
 

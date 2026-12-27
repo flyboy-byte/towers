@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import bots
 from .fightroom import HOW, KINDS, SAME_WORKS, WORKS_OFFER, FightRoom
+from .journal import Journal
 from .realm import ARMY_ROOM, PACT_SEASONS, SEASONS, Realm
 from .warroom import SIDES, Bell, text
 
@@ -53,8 +54,8 @@ class Field(FightRoom):
     def __init__(self, room, lords, men, home=None):
         self.room, self.lords_of = room, lords
         self.home = home        # the side that holds this ground, and has had time to dig in
-        self.allowed = {}
-        super().__init__()
+        super().__init__(journal=Journal(Path(room.save).parent / "battles") if room.save else None)
+        self.known = {"leads": {s: f"{n} ({'agent' if room.led[n] else 'computer'})" for s, n in lords.items()}}
         self.allowed = men
 
     def works_credits(self, side):
@@ -194,6 +195,9 @@ class RealmRoom(Bell):
         elif self.field and phase == "over":
             self.field.set_phase("over")
         return self.stage
+
+    def about(self, data):
+        return self.field.about(data) if self.field else {}
 
     def set_land(self, data):
         if self.field:

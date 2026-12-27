@@ -6,6 +6,8 @@ extends CanvasLayer
 signal picked(team: int, path: String)
 signal field_picked(map: String, size: String)
 signal fight
+signal camp(team: int)              # the player wants to place this army
+signal led_by(who: Array)
 
 const FIELD_MAPS := ["meadow", "ridge", "ford", "wood", "village"]
 const FIELD_MAP_LABELS := ["Meadow", "Ridge", "Ford", "Wood", "Village"]
@@ -14,8 +16,8 @@ const FIELD_SIZE_LABELS := ["Small", "Medium", "Large"]
 
 # who leads a side, the button that goes with it, and what we are waiting for
 const LEADERS := ["The computer", "Me", "A friend", "An AI agent"]
-const ACTIONS := ["", "Open my camp", "Copy their link", "Copy AI command"]
-const WAITING := ["Ready", "Place your men in the browser", "Send them the link", "Paste the command in a terminal"]
+const ACTIONS := ["", "Place my army", "Copy their link", "Copy AI command"]
+const WAITING := ["Ready", "Buy and place your men", "Send them the link", "Paste the command in a terminal"]
 const COPIED_LABEL := "Copied"
 const COPY_RESET_SECONDS := 2.0
 
@@ -295,6 +297,7 @@ func _build_side_panel(parent: Control, team: int, files: Array, chosen: Array) 
 	who.select(leads[team])
 	who.item_selected.connect(func(i: int) -> void:
 		leads[team] = i
+		led_by.emit(leads)
 		_sure = false
 		if i == 0 and _picks[team].selected >= 0:
 			picked.emit(team, _files[_picks[team].selected])
@@ -470,8 +473,7 @@ func _build_field_bar(parent: Control) -> void:
 func _act_on(team: int) -> void:
 	var link := _links[team]
 	if leads[team] == 1:
-		if _pages[team] != "":
-			OS.shell_open(_pages[team])
+		camp.emit(team)
 		return
 	DisplayServer.clipboard_set(_pages[team] if leads[team] == 2 else _commands[team])
 	_copy_tokens[team] += 1
@@ -488,6 +490,10 @@ func _missing() -> Array:
 	return range(2).filter(func(t: int) -> bool: return leads[t] > 0 and not _ai_flags[t] and _commands[t] != "")
 
 func _on_fight() -> void:
+	for team: int in _missing():
+		if leads[team] == 1:
+			camp.emit(team)         # nobody fights for you while you lead
+			return
 	if _missing() and not _sure:
 		_sure = true
 		_fight_btn.text = "START ANYWAY?"
@@ -511,7 +517,7 @@ func _refresh_status(team: int) -> void:
 	var look := [STATUS_LOCAL, INK_MUTED]
 	lbl.text = WAITING[lead]
 	if _ai_flags[team]:
-		lbl.text = "The general is ready"
+		lbl.text = "Your army is ready" if leads[team] == 1 else "The general is ready"
 		look = [STATUS_AI, STATUS_AI.lightened(0.25)]
 	elif lead > 0:
 		look = [STATUS_WAIT, STATUS_WAIT.lightened(0.2)]

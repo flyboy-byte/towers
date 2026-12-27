@@ -64,6 +64,12 @@ func _label(size: int, color: Color) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
+# who is behind this army, so nobody wonders whether that was an AI
+func _led(team: int) -> String:
+	if game.realm or not game.war:
+		return "AI · " if game.armies[team].get("agent", false) else "Computer · "
+	return ["AI · " if game.led[team] else "Computer · ", "You · ", "Friend · ", "AI · "][Lobby.leads[team]]
+
 func heard(team: int, o: Dictionary) -> void:
 	if o.why:
 		why[team] = o.why
@@ -95,7 +101,7 @@ func _refresh() -> void:
 	_tags.clear()
 	for team in 2:
 		var b: Dictionary = _boards[team]
-		b.head.text = "%s%s" % ["AI · " if game.armies[team].get("agent", game.led[team] and not game.realm) else "", game.armies[team].name]
+		b.head.text = "%s%s" % [_led(team), game.armies[team].name]
 		b.why.text = why[team] if why[team] else game.armies[team].says
 		var rows: VBoxContainer = b.rows
 		var n := 0

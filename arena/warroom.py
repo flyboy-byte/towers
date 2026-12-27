@@ -647,6 +647,8 @@ def build_app(room, hosts, join_host, port):
                 if path == "/api/host/land":
                     room.set_land(data)
                     return await reply(send, 200, {})
+                if path == "/api/host/about" and hasattr(room, "about"):
+                    return await reply(send, 200, room.about(data))
                 if path == "/api/host/result" and hasattr(room, "result"):
                     return await reply(send, 200, room.result(data))
                 if path == "/api/host/report":
@@ -717,7 +719,9 @@ def main():
             print(f"\n{lord}:\n  {_join_entry(join_host, args.port, lord, room.tokens[lord])['mcp']}", flush=True)
     elif args.fight:
         from .fightroom import FightRoom
-        room = FightRoom(args.credits, args.same)
+        from .journal import HOME, Journal
+        room = FightRoom(args.credits, args.same, Journal())
+        print(f"Battles are written to {HOME}")
         print(f"War room for the fight on port {args.port}")
     else:
         print(f"Host screen: http://127.0.0.1:{args.port}   (join links are on that screen)")

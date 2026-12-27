@@ -44,6 +44,23 @@ func report(red: Dictionary, blue: Dictionary) -> void:
 func phase(what: String) -> void:
 	tell("phase", {"phase": what})
 
+# what a player at this computer does goes in by the same door as an agent's: his own seat
+func seat(team: int, what: String, data: Variant, then: Callable) -> void:
+	var r := HTTPRequest.new()
+	r.timeout = 5.0
+	add_child(r)
+	r.request_completed.connect(func(_result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		r.queue_free()
+		var said = JSON.parse_string(body.get_string_from_utf8()) if body else null
+		if then.is_valid():
+			then.call(code == 200, said if typeof(said) == TYPE_DICTIONARY else {}))
+	var head := ["Content-Type: application/json", "Authorization: Bearer " + pages[team].get_slice("#", 1)]
+	var where := base + "/api/seat/" + what
+	if data == null:
+		r.request(where, head)
+	else:
+		r.request(where, head, HTTPClient.METHOD_POST, JSON.stringify(data))
+
 # said once and in order, and repeated until the room has heard it
 func tell(path: String, data: Dictionary) -> void:
 	_todo.append([path, data])

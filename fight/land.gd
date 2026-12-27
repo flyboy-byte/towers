@@ -33,10 +33,10 @@ static func survey() -> void:
 static var _natural := false
 static var _works_seen := -1
 static func works_stale() -> bool:
-	return _works_seen != Works.changed
+	return _works_seen != Works.version
 
 static func works() -> void:
-	_works_seen = Works.changed
+	_works_seen = Works.version
 	rough = _natural or not Works.pieces.is_empty()
 	if _ride or Works.pieces:
 		_fence()

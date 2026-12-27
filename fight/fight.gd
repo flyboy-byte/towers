@@ -34,6 +34,8 @@ var shots: Array = []
 var winner := -1
 var quick := false
 var grid: Grid              # who is where, rebuilt every tick
+var camp: Camp              # open while the player places his men
+var reins: Reins            # his orders during the battle
 var care: Care              # hurt men, and the friends who see to them
 var lod := Lod.new()        # how much of each man is drawn
 var up := [0, 0]            # standing() as of the end of the last tick
@@ -165,6 +167,40 @@ func _open_lobby() -> void:
 		armies[team].stamp = FileAccess.get_modified_time(path)
 		_tell_lobby(team))
 	lobby.fight.connect(_go)
+	lobby.led_by.connect(func(_who: Array) -> void: _tell_leads())
+	lobby.camp.connect(_open_camp.bind(found))
+	_tell_leads()
+
+const LEADS := ["computer", "me", "friend", "agent"]
+
+func _tell_leads() -> void:
+	if war:
+		war.tell("about", {"leads": {"red": LEADS[Lobby.leads[0]], "blue": LEADS[Lobby.leads[1]]}})
+
+# the player buys and places his own men on the field itself
+func _open_camp(team: int, found: Array) -> void:
+	if camp or not war or war.pages[team] == "":
+		return
+	var was := cam.manual
+	lobby.visible = false
+	camp = Camp.new()
+	camp.game = self
+	camp.team = team
+	camp.files = found.filter(func(f: String) -> bool: return not f.get_file().begins_with("big_") and not f.get_file().begins_with("horde"))
+	add_child(camp)
+	camp.done.connect(func(ready: bool) -> void:
+		camp.queue_free()
+		camp = null
+		cam.manual = was
+		lobby.visible = true
+		if ready:
+			plan_seen[team] = ""        # what the war room holds is what fights
+			war.poll()
+		elif not led[team]:
+			_deploy(team, _load_army(files[team]))
+			_tell_lobby(team)
+		else:
+			plan_seen[team] = "")
 
 static func price(kind: String) -> int:
 	if shop.is_empty():
@@ -196,11 +232,24 @@ func _go() -> void:
 		lobby.queue_free()
 		lobby = null
 	if war:
+		var kept := {}
+		for team in 2:
+			var a: Dictionary = armies[team].raw
+			kept[War.SIDE[team]] = {"name": armies[team].name, "cost": armies[team].cost, "units": a.units, "works": a.get("works", []), "rules": a.get("rules", [])}
+		war.tell("about", {"seed": luck_seed, "map": field[0], "size": field[1], "armies": kept})
 		war.phase("battle")
+		if not realm:
+			for team in 2:
+				if Lobby.leads[team] == 1 and led[team] and not reins:
+					reins = Reins.new()
+					reins.game = self
+					reins.team = team
+					add_child(reins)
 	for team in 2:
 		if armies[team].says:
 			hud.say(team, armies[team].name, armies[team].says, "order")
-	hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans")
+	if not reins:
+		hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans")
 
 # ---------------------------------------------------------------- a whole war
 func _open_map() -> void:
@@ -249,7 +298,7 @@ func _realm_over(how: String) -> void:
 
 # ---------------------------------------------------------------- the war room
 func _plans(red: Variant, blue: Variant) -> void:
-	if started:
+	if started or camp:
 		return
 	var sent := [red, blue]
 	for team in 2:
@@ -397,6 +446,10 @@ func _finish(won: int, how: String) -> void:
 	if war:
 		await get_tree().create_timer(0.3).timeout
 		war.report(command.report(0), command.report(1))
+		var stood := {}
+		for team in 2:
+			stood[War.SIDE[team]] = standing(team)
+		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "story": told, "kills": combat.tally}})
 		await get_tree().create_timer(1.2).timeout
 		war.phase("over")
 		if realm:
@@ -491,7 +544,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			for u: Unit in c.men:
 				u.depth = absf(u.position.z) - mean
 	var name := str(army.get("commander", "Unnamed")).left(40)
-	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(160), "men": count, "cost": cost, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0}
+	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(160), "men": count, "cost": cost, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0, "raw": army}
 	command.learn(team, army.get("rules"))
 
 # ---------------------------------------------------------------- orders

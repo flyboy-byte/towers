@@ -18,7 +18,9 @@
 - **Saved wars:** `realmroom.py` `_keep`/`_restore`, only at a council, so no battle is ever half saved. RAN: 60 wars saved, loaded equal and played to the end.
 - **No stand-offs:** with no agent in charge, the stronger side advances after 20 quiet seconds.
 - **Field works:** `works.gd` is the rules, `works_view.gd` the look (one mesh a piece, laid along the slope). `Land._fence` closes path squares and redoes them when a piece breaks. RAN, 3 seeds each: stakes beat the horse army 3 of 3 (2 of 3 with the credits spent on men), but heavy foot only 1 of 3 (3 of 3). Prices and the other five types are not balanced yet.
-- **Godot 4.8 trap:** `Land.works` crashed the engine until its loops moved to a function of their own. Cause not known.
+- **Godot 4.8 trap:** never name a static variable `changed`: from another script `Works.changed` is the script's own built-in signal. Works were drawn once and paths never reopened until it became `Works.version`. It may also be why `Land.works` crashed the engine (INFERRED).
+- **Playing yourself:** `camp.gd` (buying and placing), `reins.gd` (orders, the card of one man). Both talk to the player's own seat through `War.seat`, so prices, limits and runners are the same as an agent's. Orders to one man (`#number` in `Command.listens`) stay in the game. RAN: a scripted player bought, dragged, fought, ordered, yielded and came back for a second round.
+- **Battle log:** `arena/journal.py` writes, reads and sums up; the game tells the room who leads and what both armies are through `/api/host/about`.
 - **Friends' page:** `arena/seat/` and `arena/seat.py`, written by Codex. RAN by Codex in a headless browser: both contests, right and wrong tokens. UNCHECKED: a live battle from another device.
 - **RAN:** Sonnet beat GPT Sol with 1000 credits each: shields, lancers and crossbows against 31 archers, 43 dead to 22, ended in granted quarter.
 - **RAN:** real agents: Haiku against Sonnet ended in a granted quarter; two Haiku lords played three seasons. Every map played through. A full war of three computer lords on small fields ran to its end: 13 battles, won in season 5 with 10 places.

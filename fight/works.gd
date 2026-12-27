@@ -20,7 +20,7 @@ const BANK := 1.6          # behind a ditch, metres of earth thrown up
 const MOST := 12           # pieces a side
 
 static var pieces: Array = []      # {type, team, x, z, half, deep, along, across, hp, tough, broken, found}
-static var changed := 0            # goes up when one is built or broken
+static var version := 0            # goes up when one is built or broken
 static var _box := Rect2()         # nothing to ask about outside this
 
 static func clear(team := -1) -> void:
@@ -44,7 +44,7 @@ static func add(raw: Dictionary, team: int) -> bool:
 	return true
 
 static func _measure() -> void:
-	changed += 1
+	version += 1
 	_box = Rect2()
 	for p in pieces:
 		if not p.broken:

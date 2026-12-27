@@ -6,9 +6,9 @@ var _seen := -1
 var _made: Array = []
 
 func _process(_delta: float) -> void:
-	if _seen == Works.changed:
+	if _seen == Works.version:
 		return
-	_seen = Works.changed
+	_seen = Works.version
 	for n: Node in _made:
 		n.queue_free()
 	_made.clear()

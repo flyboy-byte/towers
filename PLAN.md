@@ -18,8 +18,10 @@ How it fits together and what was checked: [handoff](docs/HANDOFF.md).
 
 The owner's own look at a battle comes first: if the fighting feels off, that is fixed before anything below.
 
-1. **Starting a game.** One clear first screen: fight the computer, fight a friend, watch two AIs, or start a whole war (today a war starts only from the command line). A set of ready maps to pick from.
-2. **The shop and placing inside the game.** Buy soldiers and works and put them on the real field. Today that happens in the browser.
+The owner's first real battle (2026-12-26): "a lot of fun". Placing men was too hard and commanding from a browser too complex, so both now happen on the field with the mouse, and every battle is written down.
+
+1. **Me against a frontier model.** You against the computer works from start to end; next, the same with a real AI on the other side, and then AI against AI. Pick the model on the start screen instead of pasting a command.
+2. **Starting a game.** A whole war from the start screen (today only from the command line), and a set of ready maps.
 3. **Skills for each side.** Know-how an AI general can look up over MCP: an army, a formation, a kind of ground.
 4. **Wars that remember.** Promises, spared men who come back, and the story at the end. Steps are under [the far goal](#the-far-goal-wars-that-remember).
 5. **Building.** Walls and castles. Needs the men's thinking in faster code first.
@@ -30,7 +32,7 @@ The owner's own look at a battle comes first: if the fighting feels off, that is
 | --- | --- |
 | **500 men** | 18 to 45 fps on this laptop. The picture is cheap now (11 ms); the men's thinking and moving in Godot script is the limit. Castle sieges need that part in faster native code |
 | **Balance** | Each sample army met each other once: `wall` won 9 of 10, `arrows` 8, `warband` 1. None is unbeaten. Ditch, barricade, mantlet and wagons have not been weighed. `roof` and `hedge` are in no sample army |
-| **Commanding** | Archers cannot shoot while they fall back |
+| **Commanding** | Archers cannot shoot while they fall back. A player can order one man; an AI only companies |
 | **Hurt men** | Of 104 who left the line in six battles, 88 were dead by the end and 6 had come back. Judge by eye if that feels right |
 | **Learning** | Nothing is kept once the war room closes, except in a saved war |
 | **Teams** | Wing captains have seats, but no battle with several agents on a side has been tried in this game |
