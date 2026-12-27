@@ -76,6 +76,13 @@ func _hang() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _bones.is_valid():
 		RenderingServer.free_rid(_bones)
+		if state.x >= 0.0:           # no function of his own can be called any more
+			Men.leave(int(state.x))
+
+func strip() -> void:
+	if state.x >= 0.0:
+		Men.leave(int(state.x))
+		state.x = -1.0
 
 func _put(bone: int, at: Vector3, turn: Basis) -> void:
 	RenderingServer.skeleton_bone_set_transform(_bones, bone, Transform3D(turn, at - turn * turns[bone]))

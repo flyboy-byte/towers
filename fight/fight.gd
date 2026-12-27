@@ -664,7 +664,7 @@ func _fill_out() -> void:
 # entries are {"type", "group", "x", "z", "count", "gap"}: x runs along the line, z is
 # how far back from the middle of the field.
 func _dismiss(team: int) -> void:
-	lod.forget(men)
+	lod.forget(men, team)
 	for u in men.duplicate():
 		if u.team == team:
 			men.erase(u)

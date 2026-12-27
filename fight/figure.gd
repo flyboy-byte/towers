@@ -138,6 +138,13 @@ func refit() -> void:
 	if steed:
 		steed.node.mesh = Men.mesh(tack, Quality.men())
 
+## he is leaving, and his colours are free for somebody else
+func strip() -> void:
+	if flesh:
+		flesh.strip()
+	if steed:
+		steed.strip()
+
 # ---------------------------------------------------------------- the horse
 func _mount(team: int, heavy := false) -> void:
 	var coat := randi() % Wardrobe.COATS.size()

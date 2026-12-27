@@ -25,6 +25,7 @@ static var _palette: Image
 static var _palette_tex: ImageTexture
 static var _stale := false
 static var _next := 0
+static var _left: Array[int] = []         # palette rows of men who are gone
 
 static func ready() -> void:
 	if not data.is_empty() or not on:
@@ -72,7 +73,10 @@ static func read(path: String) -> Dictionary:
 ## A row of his own. colors: slot -> colour. notes: skin 0-2, stubble, chance, arms 0-15, dirt, wear, blood, size of the arms on cloth.
 static func row(colors: Dictionary, notes: Dictionary) -> int:
 	var at := _next % ROWS
-	_next += 1
+	if _left:
+		at = _left.pop_back()
+	else:
+		_next += 1
 	for i: int in data.slots.size():
 		_palette.set_pixel(i, at, colors.get(data.slots[i], Color(0.4, 0.36, 0.3)))
 	_palette.set_pixel(CHARGE, at, colors.get("charge", Color(0.8, 0.75, 0.6)))
@@ -80,6 +84,10 @@ static func row(colors: Dictionary, notes: Dictionary) -> int:
 	_palette.set_pixel(USE, at, Color(notes.get("dirt", 0.4), notes.get("wear", 0.4), notes.get("blood", 0.0), notes.get("size", 0.45)))
 	_stale = true
 	return at
+
+## a camp is drawn up anew with every change its general makes, so the rows are used again
+static func leave(at: int) -> void:
+	_left.append(at)
 
 ## once a frame, if anyone was dressed
 static func flush() -> void:
