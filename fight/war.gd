@@ -40,9 +40,12 @@ func poll() -> void:
 	if _ask.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
 		_ask.request(base + "/api/host/setup")
 
-func report(red: Dictionary, blue: Dictionary) -> void:
+func report(red: Dictionary, blue: Dictionary, clock = null) -> void:
 	if _ask.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
-		_send(_ask, "/api/host/report", {"red": red, "blue": blue})
+		var body := {"red": red, "blue": blue}
+		if clock != null:
+			body["clock"] = float(clock)
+		_send(_ask, "/api/host/report", body)
 
 func phase(what: String) -> void:
 	tell("phase", {"phase": what})

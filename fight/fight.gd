@@ -592,7 +592,7 @@ func _finish(won: int, how: String) -> void:
 		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
 	if war:
 		await get_tree().create_timer(0.3).timeout
-		war.report(command.report(0), command.report(1))
+		war.report(command.report(0), command.report(1), battle_time())
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
@@ -1538,7 +1538,7 @@ func _tick() -> void:
 			lull.tick(0.5)
 			command.tick()
 			if war:
-				war.report(command.report(0), command.report(1))
+				war.report(command.report(0), command.report(1), battle_time())
 	# neither army always gets the first blow
 	var n := men.size()
 	for i in n:

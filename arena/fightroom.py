@@ -312,12 +312,16 @@ class FightRoom(Room):
         return {}
 
     def set_phase(self, phase):
+        if phase == "battle" and self.phase != "battle":
+            self._clock = 0.0
         if self.journal and phase == "battle" and self.phase != "battle":
             self.journal.start(credits=self.credits, same=self.same, study=self.study,
                                studied=self._studied_counts(), **self.known)
         return super().set_phase(phase)
 
     def ingest_report(self, data):
+        if isinstance(data, dict) and _finite_num(data.get("clock")):
+            self._clock = max(self._clock or 0.0, float(data["clock"]))
         out = super().ingest_report(data)
         if self.journal:
             self.journal.report(self.reports)

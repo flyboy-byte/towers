@@ -323,7 +323,11 @@ class Room(Bell):
         self.override_until = {s: dict.fromkeys(WINGS, 0.0) for s in SIDES}
         self.overridden = {f"{s}-{w}": None for s in SIDES for w in WINGS}
         self._last_sig = dict.fromkeys(self.seats)
+        self._clock = None
         self._notify()
+
+    def _now(self):
+        return self._clock if self._clock is not None else time.monotonic()
 
     def _limits(self, wing):
         if wing is None:
@@ -423,7 +427,7 @@ class Room(Bell):
             **rep,
         }
         if self.phase == "battle":
-            now = time.monotonic()
+            now = self._now()
             wait = gap - (now - self.last[seat]) if self.last[seat] is not None else 0.0
             if wing is not None:
                 wait = max(wait, self.override_until[side][wing] - now)
@@ -443,7 +447,7 @@ class Room(Bell):
         new = self._rule(side, raw)
         if wing is not None and new["who"] != [wing]:
             raise ValueError(f"captain of {wing} may only order ['{wing}']")
-        now = time.monotonic()
+        now = self._now()
         gap_wait = gap - (now - self.last[seat]) if self.last[seat] is not None else 0.0
         lock_wait = (self.override_until[side][wing] - now) if wing is not None else 0.0
         if lock_wait > 0 and lock_wait >= gap_wait:

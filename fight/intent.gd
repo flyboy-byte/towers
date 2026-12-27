@@ -16,7 +16,7 @@ const MOOD := {
 	"destroyed": Color(0.5, 0.5, 0.5),
 }
 const SHAKEN := ["cut off", "taken in the flank", "charged in the flank"]
-const DOING := {"advance": "advancing", "hold": "holding", "charge": "charging", "fall_back": "falling back", "move": "moving", "guard": "guarding", "feign": "fake retreat", "skirmish": "skirmishing", "own judgement": "own judgement"}
+const DOING := {"advance": "advancing", "hold": "holding", "charge": "charging", "fall_back": "falling back", "move": "moving", "guard": "guarding", "feign": "fake retreat", "skirmish": "skirmishing", "rally": "rallying", "relieve": "relieving", "withdraw": "withdrawing", "own judgement": "own judgement"}
 
 var game                    # fight.gd
 var why := ["", ""]
