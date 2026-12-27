@@ -119,7 +119,7 @@ var parley_sent := {"red": 0, "blue": 0}
 var parley_last := {"red": null, "blue": null}
 var accord := RoomAccord.new()
 var error := ""                   # why the last call was refused; "" when it was not
-var _group_name := RegEx.create_from_string("^[a-z][a-z0-9_ ]{0,15}$")
+var _group_name := RegEx.create_from_string("^[a-z][a-z0-9_ ]{0,15}\\z")
 
 func _init() -> void:
 	var shop = JSON.parse_string(FileAccess.get_file_as_string("res://prices.json"))

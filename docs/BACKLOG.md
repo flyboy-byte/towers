@@ -50,15 +50,13 @@ Done: ballista stopped by walls and woods; board names "cut off" and flanked; of
 ## 5. Saves and records
 
 Open:
-- Battle log records build, engine, rules, purse, memory, champions and model calls (W)
+- Battle log also records rules and model calls (build, engine, purse, memory and champions are now recorded) (W)
 - Sort cut-short games: rematch, crash, timeout, dull (W)
-- `arena.fairness`: call it seat appearances; keep siege sides out of the ranking (W)
 - Comparing AIs: same build, study off, same money, swap sides on one seed; keep that apart from the learning games (W)
 - Learned history is stored by colour: check what a new general on that colour inherits (W)
 - The AI studies your last games by default and you learn nothing about it: show its habits, or make fresh the default (C)
-- Same commands, legal and illegal, run against `fightroom.py` and `room.gd` (P)
 
-Done: saved wars keep their random state and format version, with legacy fallback and fresh credentials on reload (W).
+Done: saved wars keep their random state and format version, with legacy fallback and fresh credentials on reload (W); battle log records build revision (`git` short hash or `unknown`), Godot engine version if available, purse, and memory mode (`studied`/`fresh`) (`arena/journal.py`); `arena.fairness` labels the count column `Seat appearances` and excludes siege battles from the general ranking; compared `arena/fightroom.py` and `fight/room.gd` on legal/illegal orders (budget, cooldown, invalid move, conditional order, surrender) and fixed `when` falsy non-dict acceptance in `warroom.py` and trailing-newline group regex in `room.gd`.
 
 ## 6. Nobody has tried
 
