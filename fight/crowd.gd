@@ -161,7 +161,7 @@ func hide(u: Unit) -> void:
 func move(u: Unit) -> void:
 	var s := u.stand_in
 	var t := u.transform
-	if t == s.was:
+	if s == null or t == s.was:      # no place in it: nobody is watching this battle
 		return
 	s.was = t
 	t = t.scaled_local(Figure.SLIM)

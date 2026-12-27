@@ -14,10 +14,14 @@ var crowd := Crowd.new()
 var _frames := 0
 var _fine := Quality.version
 
-func forget() -> void:
+## one side leaves the field, or is drawn up anew. Whoever stays has his own body again until the camera decides
+func forget(men: Array[Unit]) -> void:
 	crowd.forget()
 	near.clear()
 	_frames = 0
+	for u in men:
+		u.stand_in = null
+		u.rig.visible = true
 
 func draw(men: Array[Unit], cam: Camera3D, delta: float) -> void:
 	if _fine != Quality.version:
