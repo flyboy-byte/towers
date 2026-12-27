@@ -68,12 +68,13 @@ static func bar(x: float, z: float, mounted: bool, room := 0.0) -> Variant:
 			return p
 	return null
 
-static func pace(x: float, z: float, mounted: bool) -> float:
+# his own side left itself room to step through
+static func pace(x: float, z: float, mounted: bool, team := -1) -> float:
 	if none_at(x, z):
 		return 1.0
 	for p in pieces:
 		if not p.broken and _in(p, x, z):
-			return maxf(KINDS[p.type]["horse" if mounted else "foot"], 0.3)
+			return maxf(KINDS[p.type]["horse" if mounted else "foot"], 0.8 if p.team == team and not mounted else 0.3)
 	return 1.0
 
 # down in the ditch, or up on the bank behind it
@@ -90,6 +91,10 @@ static func height(x: float, z: float) -> float:
 				if a > p.deep and a < p.deep + BANK:
 					return 0.8 * sin((a - p.deep) / BANK * PI)
 	return 0.0
+
+# an enemy's works have him by the legs
+static func caught(u: Unit) -> bool:
+	return not pieces.is_empty() and pace(u.position.x, u.position.z, u.mounted, u.team) < 0.8
 
 # a strewn patch underfoot
 static func spikes(x: float, z: float) -> Variant:

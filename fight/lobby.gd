@@ -44,6 +44,8 @@ var _links: Array[Button] = []
 var _fight_btn: Button
 var _files: Array = []
 var _commands := ["", ""]
+var _pages := ["", ""]
+var _friend: Array[Button] = []
 var _ai_flags := [false, false]
 var _copy_tokens := [0, 0]
 var _title_font: Font
@@ -88,6 +90,12 @@ func set_links(red: String, blue: String) -> void:
 		if team < _links.size():
 			_links[team].visible = _commands[team] != ""
 			_refresh_status(team)
+
+# the address a friend opens to lead a side
+func set_pages(pages: Array) -> void:
+	_pages = pages
+	for team in _friend.size():
+		_friend[team].visible = _pages[team] != ""
 
 # initialize battlefield map and size pickers without emitting field_picked
 func setup_field(map: String, size: String) -> void:
@@ -332,6 +340,23 @@ func _build_side_panel(parent: Control, team: int, files: Array, chosen: Array) 
 	link.pressed.connect(func() -> void: _on_copy_pressed(team, link))
 	foot_row.add_child(link)
 	_links.append(link)
+
+	var friend := Button.new()
+	friend.text = "Copy friend link"
+	friend.tooltip_text = "Copy the page a friend opens in a browser to lead this side (start with --lan). Whoever has the link has the side."
+	friend.custom_minimum_size = Vector2(120, 30)
+	friend.visible = false
+	friend.add_theme_font_override("font", _body_font)
+	friend.add_theme_font_size_override("font_size", 12)
+	_style_copy_button(friend, false)
+	friend.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(_pages[team])
+		friend.text = "Copied"
+		await get_tree().create_timer(1.6).timeout
+		if is_instance_valid(friend):
+			friend.text = "Copy friend link")
+	foot_row.add_child(friend)
+	_friend.append(friend)
 
 func _build_fight_button(parent: Control) -> void:
 	var wrap := VBoxContainer.new()

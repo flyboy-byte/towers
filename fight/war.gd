@@ -10,6 +10,7 @@ signal answered(orders: Dictionary, parley: Array)
 const SIDE := ["red", "blue"]
 var base := ""
 var links := ["", ""]
+var pages := ["", ""]     # what a friend opens in a browser
 var up := false             # the war room has answered
 var _ask: HTTPRequest
 var _tell: HTTPRequest
@@ -66,6 +67,7 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 			return
 		for i in 2:
 			links[i] = str(data.join[SIDE[i]].mcp)
+			pages[i] = str(data.join[SIDE[i]].page)
 		plans.emit(data.plans.red, data.plans.blue)
 	elif data.has("orders"):
 		answered.emit(data.orders, data.get("parley", []))

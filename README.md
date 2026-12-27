@@ -20,6 +20,8 @@ Linux, Godot 4 (tested on 4.8), Python 3.11+ (for the AI seats).
 | | |
 | --- | --- |
 | **Bring an AI** | Copy one command from the start screen; the agent spends 1000 credits on an army and [commands it](fight/README.md#let-an-ai-lead-a-side) |
+| **Bring a friend** | They open a link on a phone or laptop and [lead a side](fight/README.md#let-a-friend-lead-a-side) |
+| **Shape the ground** | Buy [stakes, ditches and wagon forts](fight/README.md#field-works) from the same credits |
 | **Give both the same men** | [`--same`](fight/README.md#two-kinds-of-contest): only placing and command differ |
 | **Run a whole war** | Lords write letters, swear pacts, break them, and [fight every battle for real](fight/README.md#a-whole-war) |
 | **See their minds** | A board for each general shows every group's order, mood and the reason behind it |

@@ -12,7 +12,7 @@ Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** s
 
 `--map=ridge --size=medium` picks the ground: meadow, ridge, ford, wood or village; small, medium or large. Deep water and walls must be walked round, woods hide men who stand still and stop arrows, and high ground helps.
 
-To see different strategies meet, try any two of `free_company`, `warband`, `marsh_raiders`, `mongol`, `ring`, `wedge`, `horde`, `arrows`, `hidden_flank`, `wall`, `hammer`.
+To see different strategies meet, try any two of `stakes`, `free_company`, `warband`, `marsh_raiders`, `mongol`, `ring`, `wedge`, `horde`, `arrows`, `hidden_flank`, `wall`, `hammer`.
 
 ## Two kinds of contest
 
@@ -26,6 +26,24 @@ fight/run.sh --same             # both get the same men
 
 **Same army:** both get identical men, drawn from a few fixed sets. Only placing and command decide it.
 
+## Field works
+
+Generals can shape the ground before the battle, out of the same credits as their men.
+
+| | |
+| --- | --- |
+| stakes | stop and gore horses; men on foot climb through slowly |
+| ditch | a trench with a bank behind it; horses cannot cross |
+| barricade, wagons | nobody passes until they are hacked down; cover from arrows |
+| mantlet | a standing plank shield for two or three shooters |
+| caltrops | lame horses, slow men; the enemy is not told until someone treads on them |
+
+A man caught climbing through enemy works cannot guard himself. Works are strong against horses and weaker against heavy foot, and anyone can walk round the end. In an army file, or an agent's plan:
+
+```json
+"works": [ {"type": "stakes", "x": -9, "z": 5.5, "length": 14, "turn": 0} ]
+```
+
 ## A whole war
 
 ```sh
@@ -35,6 +53,10 @@ fight/run.sh --realm 4          # 2 to 4 lords
 Lords fight over 14 places for 10 seasons. Each season they write letters, swear or break pacts, move armies and raise men, all at once. Where armies meet, that battle is fought in full, with the men each lord really has, and the survivors go home. A lord can be sworn to only one other, and only one lord wins. Everyone watching sees every letter.
 
 Seats nobody takes are played by the computer, so you can just watch. To seat an AI, use the commands printed in the terminal, then tell it: *"Use the towers tools. Call briefing and play until the war is over."*
+
+## Let a friend lead a side
+
+Start with `fight/run.sh --lan`, press **Copy friend link** under a side and send it to them. In a phone or laptop browser they buy and place an army, give orders and bargain. The link is their key to that seat, so send it only to them.
 
 ## Let an AI lead a side
 

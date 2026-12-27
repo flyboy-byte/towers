@@ -96,6 +96,8 @@ func _in_wall(v: Unit) -> bool:
 	return beside >= 2 or (v.kind == "pike" and beside >= 1)
 
 func _can_guard(v: Unit, from: Unit) -> bool:
+	if Works.caught(v):
+		return false      # both hands busy climbing through
 	if v.state not in ["duel", "strike", "wait", "hold", "waver", "laststand", "march", "form"] or v.strike >= 0.0 or tricks.netted.has(v):
 		return false
 	return v.basis.z.normalized().dot((from.position - v.position).normalized()) > 0.2
@@ -127,6 +129,8 @@ func _land(u: Unit) -> void:
 			v.cooldown = minf(v.cooldown, 0.4)
 		return
 	var damage := u.vary(u.k.dmg[0], u.k.dmg[1]) * (1.0 if front else 1.5)
+	if Works.caught(v):
+		damage *= 1.4      # caught climbing through
 	if u.move == "bash":
 		damage *= 0.6
 	damage *= 1.0 + 0.4 * tricks.rage(u)

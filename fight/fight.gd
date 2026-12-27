@@ -259,6 +259,7 @@ func _plans(red: Variant, blue: Variant) -> void:
 		_deploy(team, p)
 		_tell_lobby(team)
 	lobby.set_links(war.links[0], war.links[1])
+	lobby.set_pages(war.pages)
 	if auto and led[0] and led[1]:
 		_go()
 
@@ -966,7 +967,7 @@ func _act(u: Unit, delta: float) -> void:
 	go = tricks.steer(u, go)
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
 	if Land.rough or Land.woods:
-		go *= Land.pace(u.position, u.mounted)
+		go *= Land.pace(u.position, u.mounted, u.team)
 	var v := u.vel.move_toward(go, pull * delta)
 	if Land.rough:
 		var to := u.position + v * delta
