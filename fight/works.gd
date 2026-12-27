@@ -13,7 +13,7 @@ const KINDS := {
 	"stakes": {"deep": 1.4, "tough": 160.0, "cover": 0.0, "foot": 0.45, "horse": 0.0},
 	"ditch": {"deep": 2.4, "tough": 0.0, "cover": 0.3, "foot": 0.35, "horse": 0.0},
 	"barricade": {"deep": 1.2, "tough": 420.0, "cover": 0.7, "foot": 0.0, "horse": 0.0},
-	"mantlet": {"deep": 0.6, "tough": 180.0, "cover": 0.85, "foot": 0.0, "horse": 0.0},
+	"mantlet": {"deep": 0.6, "tough": 240.0, "cover": 0.85, "foot": 0.0, "horse": 0.0},
 	"wagons": {"deep": 2.0, "tough": 1100.0, "cover": 0.85, "foot": 0.0, "horse": 0.0},
 	"caltrops": {"deep": 3.0, "tough": 0.0, "cover": 0.0, "foot": 0.6, "horse": 0.45},
 	"wall": {"deep": 3.2, "tough": 900.0, "cover": 0.65, "foot": 0.0, "horse": 0.0, "height": 3.0, "ramp": 3.8, "breach_h": 0.65},

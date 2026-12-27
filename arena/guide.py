@@ -114,8 +114,8 @@ GROUND = {
 }
 
 WORKS = {
-    "ram": f"{PRICES['works']['ram']} cr. Keep attacker only. 8 foot push it (6 for full pace, 0.9 m/s); roof stops most arrows; breaks the gate in about 25 s. Tough 600.",
-    "belfry": f"{PRICES['works']['belfry']} cr. Keep attacker only. 8 foot push it (0.8 m/s); at the wall it becomes a wide way up that falls only if the wall does. Tough 900.",
+    "ram": f"{PRICES['works']['ram']} cr. Keep attacker only. 8 foot push it (6 for full pace, 0.9 m/s); roof stops most arrows; breaks the gate in about 25 s. Tough 850.",
+    "belfry": f"{PRICES['works']['belfry']} cr. Keep attacker only. 8 foot push it (0.8 m/s); at the wall it becomes a wide way up that falls only if the wall does. Tough 1250.",
     "wall": f"{PRICES['works']['wall']} cr/m. 3 m stone wall with stairs on the builder's side, cover 0.65 for defenders. Breaks to a walkable breach; ballistae break it far faster.",
     "gate": f"{PRICES['works']['gate']} cr/m. Oak doors in a gatehouse; broken doors leave a 4.3 m way in.",
     "tower": f"{PRICES['works']['tower']} cr/m. Fighting deck with cover 0.72; shooters' post.",
@@ -123,7 +123,7 @@ WORKS = {
     "stakes": f"{PRICES['works']['stakes']} cr/m. Tough 160/4m, cover 0. Horse blocked & gored; foot 0.45x (own min 0.8x).",
     "ditch": f"{PRICES['works']['ditch']} cr/m. Unbreakable, 2.4 m deep + 1.6 m bank (+0.8 m high behind). Cover 0.3. Horse blocked; foot 0.35x.",
     "barricade": f"{PRICES['works']['barricade']} cr/m. Tough 420/4m, cover 0.7. Blocks foot and horse until hacked down.",
-    "mantlet": f"{PRICES['works']['mantlet']} cr flat (2 m fixed). Tough 90, cover 0.85. Blocks foot and horse; shield for 2-3 shooters.",
+    "mantlet": f"{PRICES['works']['mantlet']} cr flat (2 m fixed). Tough 120, cover 0.85. Blocks foot and horse; shield for 2-3 shooters.",
     "wagons": f"{PRICES['works']['wagons']} cr/m. Tough 1100/4m, cover 0.85. Blocks foot and horse; wagon fort.",
     "caltrops": f"{PRICES['works']['caltrops']} cr/m. Unbreakable, 3 m deep, hidden until stepped on. Foot 0.6x, horse 0.45x.",
 }
