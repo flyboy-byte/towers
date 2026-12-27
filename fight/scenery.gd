@@ -7,9 +7,12 @@ extends Object
 
 static var _made := {}      # shaders and baked noise, kept between battles
 
-# colours in the code are written as they look on screen; the shaders count in light
+# colours in the code are written as they look on screen; linear renderers count in light
 const LINEAR := """
 vec3 to_light(vec3 c) {
+	if (OUTPUT_IS_SRGB) {
+		return c;
+	}
 	return mix(pow((c + vec3(0.055)) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
 }
 """
