@@ -62,8 +62,8 @@ static func _fence() -> void:
 			_ride.set_point_weight_scale(cell, slow)
 			_nav.set_point_weight_scale(cell, slow / Works.pace(x, z, false))
 
-static func shut(x: float, z: float, mounted := false) -> bool:
-	return World.shut(x, z) or Works.pieces and Works.bar(x, z, mounted) != null
+static func shut(x: float, z: float, mounted := false, team := -1) -> bool:
+	return World.shut(x, z) or Works.pieces and Works.bar(x, z, mounted, 0.0, team) != null
 
 static func pace(at: Vector3, mounted: bool, team := -1) -> float:
 	var slow := 1.0 - 1.4 * minf(World.water(at.x, at.z), 0.4)
@@ -90,20 +90,46 @@ static func open_near(at: Vector3, mounted := false) -> Vector3:
 				return p
 	return at
 
+# nearest cell open in both the world and the padded A* grid, staying on this side of walls
+static func _nav_open(at: Vector3, mounted: bool, nav: AStarGrid2D) -> Vector3:
+	var c := _cell(at)
+	if not rough or (not nav.is_point_solid(c) and not shut(c.x, c.y, mounted)):
+		return Vector3(c.x, 0, c.y)
+	var fallback := Vector3.INF
+	for r in range(1, 14):
+		for i in 12:
+			var p := Vector3(c.x, 0, c.y) + Vector3(r, 0, 0).rotated(Vector3.UP, TAU * i / 12.0)
+			if absf(p.x) >= World.half or absf(p.z) >= World.edge:
+				continue
+			var pc := _cell(p)
+			if nav.is_point_solid(pc) or shut(pc.x, pc.y, mounted):
+				continue
+			var cp := Vector3(pc.x, 0, pc.y)
+			if straight(at, cp, mounted):
+				return cp
+			if fallback == Vector3.INF:
+				fallback = cp
+	return fallback if fallback != Vector3.INF else Vector3(c.x, 0, c.y)
+
 # the next stretch toward a place he cannot walk straight to; ZERO if he can
 static func way(a: Vector3, b: Vector3, mounted := false) -> Vector3:
 	if not rough or straight(a, b, mounted):
 		return Vector3.ZERO
-	var from := open_near(Vector3(roundf(a.x), 0, roundf(a.z)), mounted)
-	var to := open_near(Vector3(roundf(b.x), 0, roundf(b.z)), mounted)
-	var path := (_ride if mounted and _ride else _nav).get_id_path(_cell(from), _cell(to), true)
+	var nav := _ride if mounted and _ride else _nav
+	var from := _nav_open(a, mounted, nav)
+	var to := _nav_open(b, mounted, nav)
+	var path := nav.get_id_path(_cell(from), _cell(to), true)
 	if path.size() < 2:
 		return Vector3.ZERO
-	for i in range(mini(path.size() - 1, 16), 0, -3):
+	var last := mini(path.size() - 1, 16)
+	for i in range(last, 0, -2):
 		var p := Vector3(path[i].x, 0, path[i].y)
-		if i <= 3 or straight(a, p, mounted):
+		if straight(a, p, mounted):
 			return Vector3(p.x - a.x, 0, p.z - a.z)
-	return Vector3.ZERO
+	var first := Vector3(path[1].x, 0, path[1].y)
+	if not straight(a, first, mounted) and _cell(from) != _cell(a):
+		return Vector3(from.x - a.x, 0, from.z - a.z)
+	return Vector3(first.x - a.x, 0, first.z - a.z)
 
 static func _cell(at: Vector3) -> Vector2i:
 	var r := _nav.region

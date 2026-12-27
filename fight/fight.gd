@@ -788,7 +788,7 @@ func _stare(passed: float) -> void:
 func _find_way(u: Unit) -> void:
 	if not Land.rough or u.state not in ["march", "form"]:
 		return
-	var to := u.position + u.slide if u.slide != Vector3.ZERO else (u.target.position if u.target else u.position)
+	var to := u.position + u.slide if u.state == "form" and u.slide != Vector3.ZERO else (u.target.position if u.target else u.position)
 	var way := Land.way(u.position, to, u.mounted)
 	if way != Vector3.ZERO:
 		u.slide = way
@@ -1344,9 +1344,9 @@ func _act(u: Unit, delta: float) -> void:
 			if not u.alive():
 				return
 			# along the bank or the wall, not into it
-			if not Land.shut(to.x, u.position.z, u.mounted):
+			if not Land.shut(to.x, u.position.z, u.mounted, u.team):
 				v.z = 0.0
-			elif not Land.shut(u.position.x, to.z, u.mounted):
+			elif not Land.shut(u.position.x, to.z, u.mounted, u.team):
 				v.x = 0.0
 			else:
 				v = Vector3.ZERO
@@ -1380,6 +1380,13 @@ func _against(u: Unit, p: Variant, delta: float) -> void:
 		_down(p)
 
 func _down(p: Dictionary) -> void:
+	if p.type in ["wall", "tower", "ladder"]:
+		for u in men:
+			if u.alive() and u.position.y - _floor(u.position) > 1.2:
+				u.slide = Vector3.ZERO
+				combat.hurt(u, 22.0, Vector3.DOWN, "%d %s" % [1 - p.team, p.type])
+				if u.alive() and u.state != "down":
+					u.knock_down(1.2)
 	fx.sound("charge", Vector3(p.x, 0, p.z))
 	hud.say(1 - p.team, "", "%s's %s broken through" % [armies[p.team].name, p.type], "event")
 	for team in 2:
@@ -1441,6 +1448,8 @@ func _separate(delta: float) -> void:
 			var dx := ax - pb.x
 			if dx < -1.7:
 				break
+			if absf(pa.y - pb.y) > 1.8:
+				continue
 			var dz := az - deep[j]
 			if dz >= most or dz <= -most:
 				continue
@@ -1460,7 +1469,7 @@ func _separate(delta: float) -> void:
 				at[j] = pb
 				deep[j] = pb.z
 		var u := who[i]
-		if pa != u.position and (not Land.rough or not Land.shut(pa.x, pa.z, u.mounted)):
+		if pa != u.position and (not Land.rough or not Land.shut(pa.x, pa.z, u.mounted, u.team)):
 			u.position = pa
 
 # ---------------------------------------------------------------- loop

@@ -183,7 +183,7 @@ static func _in(p: Dictionary, x: float, z: float, room := 0.0) -> bool:
 static func _on_ladder(x: float, z: float, room := 0.0) -> bool:
 	for l in _ladders:
 		var d := Vector2(x - l.x, z - l.z)
-		if absf(d.dot(l.along)) <= l.half - 0.1 and absf(d.dot(l.across)) <= l.deep + room:
+		if absf(d.dot(l.along)) <= l.half and absf(d.dot(l.across)) <= l.deep + room:
 			return true
 	return false
 
@@ -229,11 +229,12 @@ static func pace(x: float, z: float, mounted: bool, team := -1) -> float:
 	for l in _ladders:
 		if not mounted and _in(l, x, z):
 			return 0.8 if l.team == team else 0.62
+	var rubble := 1.0
 	for p in pieces:
 		var t: String = p.type
 		if p.broken:
 			if (t == "wall" or t == "tower") and _in(p, x, z, 0.5):
-				return 0.35 if mounted else 0.65
+				rubble = minf(rubble, 0.35 if mounted else 0.65)
 			continue
 		if (t == "wall" or t == "tower") and _in(p, x, z):
 			return 1.0
@@ -241,7 +242,7 @@ static func pace(x: float, z: float, mounted: bool, team := -1) -> float:
 			continue
 		if _in(p, x, z):
 			return maxf(p.horse if mounted else p.foot, 0.8 if p.team == team and not mounted else 0.3)
-	return 1.0
+	return rubble
 
 # down in the ditch, up on the bank behind it, climbing a ladder, on a wall-walk, or over rubble
 static func height(x: float, z: float) -> float:
