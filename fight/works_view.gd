@@ -33,7 +33,7 @@ const SLIT := Color(0.10, 0.09, 0.08)
 const TEAM := [Color(0.7, 0.12, 0.12), Color(0.12, 0.25, 0.7)]
 const GOLD := Color(0.84, 0.68, 0.24)
 
-static var _skin: StandardMaterial3D
+static var _skin: ShaderMaterial
 var _st: SurfaceTool
 var _p: Dictionary
 var _n: Node3D
@@ -458,11 +458,7 @@ func _piece(p: Dictionary) -> Node3D:
 	var m := MeshInstance3D.new()
 	m.mesh = _st.commit()
 	if not _skin:
-		_skin = StandardMaterial3D.new()
-		_skin.vertex_color_use_as_albedo = true
-		_skin.vertex_color_is_srgb = true
-		_skin.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_skin.roughness = 0.95
+		_skin = Scenery.built_material(0.95, 0.12, true)
 	m.material_override = _skin
 	if p.type in ["caltrops", "ditch"]:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -876,6 +876,7 @@ func _build_world() -> void:
 	_bake_grid()
 
 	_setup_environment()
+	_start_wear()
 	_land_and_fields()
 	_build_road_ribbon()
 	if map == "village" or map == "sunken_road":
@@ -906,40 +907,31 @@ func _build_world() -> void:
 		_build_keep_donjon()
 	_build_boundaries()
 	_build_foliage()
-	_build_mountains()
+	_build_grass()
+	add_child(Scenery.mountains(maxf(half, edge) + 88.0, _noise_seed + 3))
 
 func _setup_environment() -> void:
 	var env := Environment.new()
-	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.18, 0.36, 0.68)
-	sm.sky_horizon_color = Color(0.84, 0.72, 0.54)
-	sm.sky_curve = 0.18
-	sm.sun_angle_max = 18.0
-	sm.sun_curve = 0.08
-	sm.ground_horizon_color = Color(0.46, 0.44, 0.36)
-	sm.ground_bottom_color = Color(0.20, 0.22, 0.16)
-	sky.sky_material = sm
-
 	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	env.sky = Scenery.sky()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.78, 0.82, 0.90)
-	env.ambient_light_energy = 0.8
+	env.ambient_light_color = Color(0.70, 0.80, 0.96)
+	env.ambient_light_energy = 0.74
 	env.ambient_light_sky_contribution = 0.85
 
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.02
-	env.adjustment_saturation = 0.95
+	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.0
 
 	env.ssao_enabled = false
 
 	# depth fog keeps foreground soldiers crisp while giving distant ridges aerial perspective
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.68, 0.74, 0.82)
+	env.fog_light_color = Color(0.64, 0.71, 0.79)
+	env.fog_density = 0.52        # the most it may hide: far woods stay woods
 	env.fog_depth_begin = 48.0 if size_name == "small" else (62.0 if size_name == "medium" else 78.0)
 	env.fog_depth_end = 240.0 if size_name == "small" else (275.0 if size_name == "medium" else 315.0)
 	env.fog_depth_curve = 1.35
@@ -950,16 +942,17 @@ func _setup_environment() -> void:
 	we.environment = env
 	add_child(we)
 
-	# warm golden afternoon 3/4 side-key (~28 deg elevation) for dramatic depth and shadows
+	# warm afternoon sun from the side, low enough for long shadows
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-46.0, -125.0, 0.0)
+	sun.rotation_degrees = Vector3(-38.0, -125.0, 0.0)
 	sun.light_color = Color(1.0, 0.88, 0.70)
-	sun.light_energy = 1.15
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
+	sun.shadow_normal_bias = 0.6     # more than this eats holes in the shadows of arms and legs
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 55.0 if size_name == "small" else (68.0 if size_name == "medium" else 82.0)
+	sun.directional_shadow_split_1 = 0.28
 	sun.directional_shadow_blend_splits = false
 	add_child(sun)
 
@@ -968,6 +961,7 @@ var _perf_frames := 0
 var _perf_scale := 1.0
 
 func _process(delta: float) -> void:
+	_tread()
 	# Adaptive FSR safety valve: stays at native 1.0 unless sustained FPS dips under 50.
 	if delta <= 0.0 or delta > 0.25:
 		return
@@ -985,20 +979,14 @@ func _process(delta: float) -> void:
 		next = minf(1.0, _perf_scale + 0.05)
 	if absf(next - _perf_scale) > 0.001:
 		_perf_scale = next
+		# a slow machine draws fewer blades
+		for patch in _grass:
+			patch.multimesh.visible_instance_count = int(patch.multimesh.instance_count * clampf((next - 0.7) / 0.3, 0.35, 1.0))
 		var vp := get_viewport()
 		if vp != null:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if _perf_scale < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
 			vp.scaling_3d_scale = _perf_scale
 
-func _make_vcol_mat(roughness := 0.96, specular := 0.15) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = roughness
-	m.metallic_specular = specular
-	return m
-
-# ---------------------------------------------------------------- terrain
 func _land_and_fields() -> void:
 	var patch := FastNoiseLite.new()
 	patch.seed = _noise_seed + 17
@@ -1015,12 +1003,12 @@ func _land_and_fields() -> void:
 	grain.frequency = 0.22
 
 	var palette := [
-		Color(0.14, 0.24, 0.08),
-		Color(0.19, 0.31, 0.09),
-		Color(0.27, 0.35, 0.11),
-		Color(0.54, 0.43, 0.14),
-		Color(0.42, 0.35, 0.12),
-		Color(0.22, 0.16, 0.09),
+		Color(0.24, 0.36, 0.15),
+		Color(0.28, 0.40, 0.17),
+		Color(0.33, 0.42, 0.19),
+		Color(0.50, 0.46, 0.25),
+		Color(0.39, 0.42, 0.21),
+		Color(0.33, 0.27, 0.17),
 	]
 	var rock_col := Color(0.36, 0.35, 0.32)
 	var rock_warm := Color(0.43, 0.39, 0.31)
@@ -1060,7 +1048,7 @@ func _land_and_fields() -> void:
 			c = c.darkened(maxf(0.0, -furrow) * 0.14).lightened(maxf(0.0, furrow) * 0.06)
 		var arena_d := maxf(absf(cx) / (half + 4.0), absf(cz) / (edge + 1.0))
 		if arena_d < 1.0 and (pidx == 5 or pidx == 3):
-			c = c.lerp(Color(0.22, 0.33, 0.10), 0.62)
+			c = c.lerp(Color(0.31, 0.41, 0.18), 0.62)
 		var g := grain.get_noise_2d(cx, nz)
 		c = c.lightened(g * 0.05) if g > 0.0 else c.darkened(-g * 0.06)
 
@@ -1155,6 +1143,15 @@ func _land_and_fields() -> void:
 			var vslope := clampf(Vector2(sx, sz).length() / (size * 2.0), 0.0, 1.0)
 			vcols[i * stride + j] = _cell_color.call(vx, vz, vh, vslope)
 
+	var shot := PackedByteArray()
+	for c in vcols:
+		shot.append(c.r8)
+		shot.append(c.g8)
+		shot.append(c.b8)
+	_ground_col = ImageTexture.create_from_image(Image.create_from_data(stride, stride, false, Image.FORMAT_RGB8, shot))
+	_col_span = half_span
+	_col_cells = stride
+
 	for i in cells:
 		var x0 := i * size - half_span
 		var x1 := x0 + size
@@ -1180,11 +1177,21 @@ func _land_and_fields() -> void:
 	st.generate_normals()
 	var land := MeshInstance3D.new()
 	land.mesh = st.commit()
-	land.material_override = _make_vcol_mat(0.96, 0.14)
+	land.material_override = Scenery.ground_material(_wear, Vector2(half, edge))
 	land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(land)
 
 # ---------------------------------------------------------------- roads & water
+# a road's colours: ruts closer to each other than painted stripes, and edges that fray
+static func _frayed(cols: Array) -> Array:
+	var mid := Color(0, 0, 0)
+	for c: Color in cols:
+		mid += c / cols.size()
+	var out := cols.map(func(c: Color) -> Color: return Color(c.lerp(mid, 0.5).lerp(Color(0.36, 0.32, 0.26), 0.25), 1.0))
+	out[0].a = 0.0
+	out[-1].a = 0.0
+	return out
+
 func _build_road_ribbon() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1194,7 +1201,7 @@ func _build_road_ribbon() -> void:
 	var segs := 280 if (map == "ridge" or map == "sunken_road") else 180
 	var offsets := [-2.35, -1.65, -0.82, 0.0, 0.82, 1.65, 2.35]
 	var base_lift := 0.055 if (map == "ridge" or map == "hillfort") else 0.0
-	var lifts := [0.02, 0.03, 0.03, 0.035, 0.03, 0.03, 0.02] if map == "keep" else [-0.02 + base_lift, 0.05 + base_lift, 0.025 + base_lift, 0.06 + base_lift, 0.025 + base_lift, 0.05 + base_lift, -0.02 + base_lift]
+	var lifts := [0.02, 0.03, 0.03, 0.035, 0.03, 0.03, 0.02] if map == "keep" else [-0.02 + base_lift, 0.05 + base_lift, 0.025 + base_lift, 0.06 + base_lift, 0.025 + base_lift, 0.05 + base_lift, 0.02 + base_lift]
 	var cols := [
 		Color(0.32, 0.30, 0.27),
 		Color(0.45, 0.42, 0.37),
@@ -1215,6 +1222,7 @@ func _build_road_ribbon() -> void:
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.18
 	var w_scale := 1.45 if map == "village" else 1.0
+	cols = _frayed(cols)
 	for s in segs:
 		var za := lerpf(-z_span, z_span, float(s) / segs)
 		var zb := lerpf(-z_span, z_span, float(s + 1) / segs)
@@ -1229,8 +1237,9 @@ func _build_road_ribbon() -> void:
 			continue
 		var xa := road_x(za)
 		var xb := road_x(zb)
-		var dir := Vector2(xb - xa, zb - za).normalized()
-		var side := Vector2(dir.y, -dir.x)
+		# square to the road at each end, so one piece meets the next
+		var side_a := Vector2(1.0, (road_x(za - 0.5) - road_x(za + 0.5))).normalized()
+		var side_b := Vector2(1.0, (road_x(zb - 0.5) - road_x(zb + 0.5))).normalized()
 		for k in offsets.size() - 1:
 			var o0: float = offsets[k] * w_scale
 			var o1: float = offsets[k + 1] * w_scale
@@ -1239,10 +1248,10 @@ func _build_road_ribbon() -> void:
 			var tint := noise.get_noise_2d(xa, za) * 0.07
 			var c0: Color = cols[k].lightened(maxf(0.0, tint)).darkened(maxf(0.0, -tint))
 			var c1: Color = cols[k + 1].lightened(maxf(0.0, tint)).darkened(maxf(0.0, -tint))
-			var p00 := Vector2(xa, za) + side * o0
-			var p10 := Vector2(xa, za) + side * o1
-			var p01 := Vector2(xb, zb) + side * o0
-			var p11 := Vector2(xb, zb) + side * o1
+			var p00 := Vector2(xa, za) + side_a * o0
+			var p10 := Vector2(xa, za) + side_a * o1
+			var p01 := Vector2(xb, zb) + side_b * o0
+			var p11 := Vector2(xb, zb) + side_b * o1
 			st.set_color(c0); st.add_vertex(Vector3(p00.x, ground(p00.x, p00.y) + l0, p00.y))
 			st.set_color(c1); st.add_vertex(Vector3(p10.x, ground(p10.x, p10.y) + l1, p10.y))
 			st.set_color(c0); st.add_vertex(Vector3(p01.x, ground(p01.x, p01.y) + l0, p01.y))
@@ -1252,7 +1261,7 @@ func _build_road_ribbon() -> void:
 	st.generate_normals()
 	var road := MeshInstance3D.new()
 	road.mesh = st.commit()
-	road.material_override = _make_vcol_mat(0.95, 0.08)
+	road.material_override = Scenery.ground_material(_wear, Vector2(half, edge), true)
 	road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(road)
 
@@ -1264,7 +1273,7 @@ func _build_cross_road() -> void:
 	var segs := 140
 	var hw := (_sr_lane_hw - 0.25) if map == "sunken_road" else 3.2
 	var offsets := [-hw, -hw * 0.62, -hw * 0.28, 0.0, hw * 0.28, hw * 0.62, hw]
-	var lifts := [-0.01, 0.045, 0.025, 0.06, 0.025, 0.045, -0.01]
+	var lifts := [0.02, 0.045, 0.025, 0.06, 0.025, 0.045, 0.02]
 	var cols := [
 		Color(0.20, 0.14, 0.08),
 		Color(0.32, 0.24, 0.14),
@@ -1282,6 +1291,7 @@ func _build_cross_road() -> void:
 		Color(0.36, 0.27, 0.16),
 		Color(0.22, 0.16, 0.09),
 	]
+	cols = _frayed(cols)
 	for s in segs:
 		var xa := lerpf(-x_span, x_span, float(s) / segs)
 		var xb := lerpf(-x_span, x_span, float(s + 1) / segs)
@@ -1301,7 +1311,7 @@ func _build_cross_road() -> void:
 	st.generate_normals()
 	var lane := MeshInstance3D.new()
 	lane.mesh = st.commit()
-	lane.material_override = _make_vcol_mat(0.95, 0.08)
+	lane.material_override = Scenery.ground_material(_wear, Vector2(half, edge), true)
 	lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lane)
 
@@ -1315,7 +1325,7 @@ func _build_ford_tracks() -> void:
 	var z_end := _bmap_river_hw + 0.55
 	var segs := 32
 	var offsets := [-1.95, -1.15, -0.45, 0.0, 0.45, 1.15, 1.95]
-	var lifts := [-0.03, 0.035, 0.02, 0.045, 0.02, 0.035, -0.03]
+	var lifts := [0.02, 0.035, 0.02, 0.045, 0.02, 0.035, 0.02]
 	var cols := [
 		Color(0.24, 0.21, 0.11),
 		Color(0.36, 0.27, 0.16),
@@ -1325,6 +1335,7 @@ func _build_ford_tracks() -> void:
 		Color(0.36, 0.27, 0.16),
 		Color(0.24, 0.21, 0.11),
 	]
+	cols = _frayed(cols)
 	for sz in [-1.0, 1.0]:
 		for s in segs:
 			var ta := float(s) / segs
@@ -1358,7 +1369,7 @@ func _build_ford_tracks() -> void:
 	st.generate_normals()
 	var tracks := MeshInstance3D.new()
 	tracks.mesh = st.commit()
-	tracks.material_override = _make_vcol_mat(0.95, 0.08)
+	tracks.material_override = Scenery.ground_material(_wear, Vector2(half, edge), true)
 	tracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tracks)
 
@@ -1385,73 +1396,11 @@ func _build_stream() -> void:
 		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(Vector3(xb, water_y, zb + hw))
 		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(Vector3(xa, water_y, za + hw))
 
-	var sh := Shader.new()
-	if map == "ford" or map == "bridge":
-		sh.code = """
-shader_type spatial;
-render_mode blend_mix, specular_schlick_ggx, cull_back;
-
-uniform vec3 shallow_col : source_color = vec3(0.32, 0.50, 0.44);
-uniform vec3 deep_col : source_color = vec3(0.07, 0.21, 0.31);
-uniform vec3 sky_tint : source_color = vec3(0.55, 0.72, 0.88);
-uniform float ford_x = 16.8;
-uniform float ford_hw = 4.2;
-uniform float x_span = 142.0;
-uniform float two_fords = 1.0;
-
-void fragment() {
-	float wx = (UV.x / 24.0 * 2.0 - 1.0) * x_span;
-	float edge = abs(UV.y - 0.5) * 2.0;
-	float fd = mix(abs(wx - ford_x), min(abs(wx + ford_x), abs(wx - ford_x)), two_fords);
-	float is_ford = 1.0 - smoothstep(ford_hw - 1.0, ford_hw + 1.0, fd);
-	float w1 = sin(UV.x * 5.2 + UV.y * 9.0 + TIME * 2.1);
-	float w2 = cos(UV.x * 8.4 - UV.y * 6.5 + TIME * 1.65);
-	float ripple = (w1 + w2) * 0.5;
-	vec3 col = mix(deep_col, shallow_col, max(smoothstep(0.2, 0.92, edge), is_ford * 0.88));
-	float foam = (smoothstep(0.76, 0.96, edge) + is_ford * 0.38) * smoothstep(0.18, 0.82, ripple + 0.35);
-	col = mix(col, vec3(0.80, 0.84, 0.82), clamp(foam * 0.38, 0.0, 0.5));
-	float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
-	col = mix(col, sky_tint, fresnel * 0.42);
-	ALBEDO = col;
-	NORMAL = normalize(vec3(w1 * 0.09, 1.0, w2 * 0.09));
-	ROUGHNESS = 0.09 + foam * 0.25;
-	SPECULAR = 0.75;
-	ALPHA = smoothstep(1.0, 0.68, edge) * mix(0.88, 0.54, is_ford);
-}
-"""
-	else:
-		sh.code = """
-shader_type spatial;
-render_mode blend_mix, specular_schlick_ggx, cull_back;
-
-uniform vec3 shallow_col : source_color = vec3(0.24, 0.44, 0.42);
-uniform vec3 deep_col : source_color = vec3(0.08, 0.22, 0.30);
-uniform vec3 sky_tint : source_color = vec3(0.55, 0.72, 0.88);
-
-void fragment() {
-	float edge = abs(UV.y - 0.5) * 2.0;
-	float w1 = sin(UV.x * 5.2 + UV.y * 9.0 + TIME * 2.1);
-	float w2 = cos(UV.x * 8.4 - UV.y * 6.5 + TIME * 1.65);
-	float ripple = (w1 + w2) * 0.5;
-	vec3 col = mix(deep_col, shallow_col, smoothstep(0.2, 0.92, edge));
-	float foam = smoothstep(0.76, 0.96, edge) * smoothstep(0.25, 0.85, ripple + 0.35);
-	col = mix(col, vec3(0.78, 0.84, 0.84), foam * 0.35);
-	float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
-	col = mix(col, sky_tint, fresnel * 0.45);
-	ALBEDO = col;
-	NORMAL = normalize(vec3(w1 * 0.09, 1.0, w2 * 0.09));
-	ROUGHNESS = 0.09 + foam * 0.28;
-	SPECULAR = 0.75;
-	ALPHA = smoothstep(1.0, 0.68, edge) * 0.86;
-}
-"""
-	var wm := ShaderMaterial.new()
-	wm.shader = sh
+	var wm := Scenery.water_material()
 	if map == "ford" or map == "bridge":
 		wm.set_shader_parameter("ford_x", _ford_x if map == "ford" else _bmap_ford_x)
 		wm.set_shader_parameter("ford_hw", _ford_hw if map == "ford" else _bmap_ford_hw)
 		wm.set_shader_parameter("two_fords", 1.0 if map == "ford" else 0.0)
-		wm.set_shader_parameter("x_span", x_span)
 	var water_mesh := MeshInstance3D.new()
 	water_mesh.mesh = st.commit()
 	water_mesh.material_override = wm
@@ -1523,7 +1472,7 @@ func _build_bridge() -> void:
 	st.generate_normals()
 	var bridge := MeshInstance3D.new()
 	bridge.mesh = st.commit()
-	bridge.material_override = _make_vcol_mat(0.92, 0.12)
+	bridge.material_override = Scenery.built_material(0.92, 0.12)
 	bridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(bridge)
 
@@ -1597,7 +1546,7 @@ func _build_stone_bridge() -> void:
 	st.generate_normals()
 	var bridge := MeshInstance3D.new()
 	bridge.mesh = st.commit()
-	bridge.material_override = _make_vcol_mat(0.93, 0.10)
+	bridge.material_override = Scenery.built_material(0.93, 0.10)
 	bridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(bridge)
 
@@ -1625,7 +1574,7 @@ func _build_ford_markers() -> void:
 	st.generate_normals()
 	var markers := MeshInstance3D.new()
 	markers.mesh = st.commit()
-	markers.material_override = _make_vcol_mat(0.93, 0.10)
+	markers.material_override = Scenery.built_material(0.93, 0.10)
 	markers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(markers)
 
@@ -1684,7 +1633,7 @@ func _build_hillfort_works() -> void:
 	st.generate_normals()
 	var works := MeshInstance3D.new()
 	works.mesh = st.commit()
-	works.material_override = _make_vcol_mat(0.95, 0.08)
+	works.material_override = Scenery.built_material(0.95, 0.08)
 	works.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(works)
 
@@ -1710,7 +1659,7 @@ func _build_sunken_road_markers() -> void:
 	st.generate_normals()
 	var markers := MeshInstance3D.new()
 	markers.mesh = st.commit()
-	markers.material_override = _make_vcol_mat(0.94, 0.08)
+	markers.material_override = Scenery.built_material(0.94, 0.08)
 	markers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(markers)
 
@@ -1785,7 +1734,7 @@ func _build_keep_donjon() -> void:
 	st.generate_normals()
 	var donjon := MeshInstance3D.new()
 	donjon.mesh = st.commit()
-	donjon.material_override = _make_vcol_mat(0.92, 0.12)
+	donjon.material_override = Scenery.built_material(0.92, 0.12)
 	donjon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(donjon)
 
@@ -1810,7 +1759,7 @@ func _build_ridge_cairns() -> void:
 	st.generate_normals()
 	var cairns := MeshInstance3D.new()
 	cairns.mesh = st.commit()
-	cairns.material_override = _make_vcol_mat(0.95, 0.08)
+	cairns.material_override = Scenery.built_material(0.95, 0.08)
 	cairns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(cairns)
 
@@ -1884,7 +1833,7 @@ func _build_village() -> void:
 	st.generate_normals()
 	var vil := MeshInstance3D.new()
 	vil.mesh = st.commit()
-	vil.material_override = _make_vcol_mat(0.93, 0.10)
+	vil.material_override = Scenery.built_material(0.93, 0.10)
 	vil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(vil)
 
@@ -1955,7 +1904,7 @@ func _build_farmstead(pos: Vector2) -> void:
 	st.generate_normals()
 	var farm := MeshInstance3D.new()
 	farm.mesh = st.commit()
-	farm.material_override = _make_vcol_mat(0.93, 0.10)
+	farm.material_override = Scenery.built_material(0.93, 0.10)
 	farm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(farm)
 
@@ -1978,7 +1927,7 @@ func _build_hay_outpost(pos: Vector2) -> void:
 	st.generate_normals()
 	var barn := MeshInstance3D.new()
 	barn.mesh = st.commit()
-	barn.material_override = _make_vcol_mat(0.94, 0.08)
+	barn.material_override = Scenery.built_material(0.94, 0.08)
 	barn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(barn)
 
@@ -2025,7 +1974,7 @@ func _build_ruin(pos: Vector2) -> void:
 	st.generate_normals()
 	var ruin := MeshInstance3D.new()
 	ruin.mesh = st.commit()
-	ruin.material_override = _make_vcol_mat(0.95, 0.08)
+	ruin.material_override = Scenery.built_material(0.95, 0.08)
 	ruin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(ruin)
 
@@ -2097,7 +2046,7 @@ func _build_boundaries() -> void:
 	add_fence.call(Vector2(bx, -bz), Vector2(bx, bz - (4.0 if map == "meadow" else 0.0)))
 	add_fence.call(Vector2(-bx, -bz - 0.4), Vector2(bx, -bz - 0.4))
 
-	var mat := _make_vcol_mat(0.95, 0.08)
+	var mat := Scenery.built_material(0.95, 0.08)
 	var post_m := BoxMesh.new()
 	post_m.size = Vector3(0.16, 1.15, 0.16)
 	_make_multimesh(post_m, post_xf, post_col, mat, false)
@@ -2128,25 +2077,30 @@ func _build_boundaries() -> void:
 		add_child(marker)
 
 func _build_foliage() -> void:
-	var foliage_mat := _make_vcol_mat(0.92, 0.10)
-	var grass_mat := _make_vcol_mat(0.90, 0.08)
+	var foliage_mat := Scenery.built_material(0.92, 0.10)
+	var grass_mat := StandardMaterial3D.new()
+	grass_mat.vertex_color_use_as_albedo = true
+	grass_mat.vertex_color_is_srgb = true
+	grass_mat.roughness = 0.9
+	grass_mat.metallic_specular = 0.08
 	grass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var tuft_mat := _make_grass_material()
+	var leaf_mat := Scenery.leaf_material()
 
 	var pine_trunk := _build_trunk_mesh(0.16, 0.26, 2.2)
-	var pine_crown := _build_pine_crown_mesh()
+	var pine_crown := Scenery.pine(6, 7)
 	var oak_trunk := _build_oak_trunk_mesh()
-	var oak_crown := _build_cluster_mesh([
-		[Vector3(0.0, 2.6, 0.0), Vector3(1.55, 1.35, 1.5)],
-		[Vector3(0.9, 2.2, 0.5), Vector3(1.05, 0.95, 1.0)],
-		[Vector3(-0.85, 2.35, -0.45), Vector3(1.1, 1.0, 1.05)],
-		[Vector3(0.1, 3.4, -0.25), Vector3(1.15, 0.95, 1.05)],
-	])
-	var bush_mesh := _build_cluster_mesh([
+	var oak_crown := Scenery.crown([
+		[Vector3(0.0, 2.65, 0.0), Vector3(1.45, 1.25, 1.40)],
+		[Vector3(1.0, 2.25, 0.5), Vector3(0.95, 0.80, 0.90)],
+		[Vector3(-0.95, 2.35, -0.45), Vector3(1.0, 0.88, 0.95)],
+		[Vector3(-0.35, 2.30, 1.0), Vector3(0.88, 0.76, 0.80)],
+		[Vector3(0.15, 3.45, -0.20), Vector3(1.05, 0.90, 0.98)],
+	], 6, 4, 54)
+	var bush_mesh := Scenery.crown([
 		[Vector3(0.0, 0.45, 0.0), Vector3(0.85, 0.62, 0.8)],
 		[Vector3(0.55, 0.36, 0.25), Vector3(0.62, 0.48, 0.58)],
 		[Vector3(-0.5, 0.38, -0.2), Vector3(0.58, 0.45, 0.55)],
-	])
+	], 6, 3, 34)
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radial_segments = 6
 	rock_mesh.rings = 3
@@ -2166,16 +2120,27 @@ func _build_foliage() -> void:
 	var pine_pal := [Color(0.11, 0.23, 0.13), Color(0.14, 0.27, 0.14), Color(0.17, 0.30, 0.15), Color(0.13, 0.21, 0.12)]
 	var oak_pal := [Color(0.16, 0.30, 0.11), Color(0.23, 0.35, 0.12), Color(0.33, 0.37, 0.12), Color(0.50, 0.35, 0.10), Color(0.55, 0.28, 0.10)]
 
+	# beyond the fields: plainer trees, and nobody misses their shadows
+	var far_pines := []
+	var far_oaks := []
+	var far_trunks := []
+
 	var add_tree := func(px: float, pz: float, sc: float, pine_prob: float) -> void:
 		var py := ground(px, pz)
 		var yaw := randf() * TAU
 		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc * randf_range(0.92, 1.2), sc)), Vector3(px, py - 0.15, pz))
-		if randf() < pine_prob:
-			pt_xf.append(xf); pt_col.append(bark_pal.pick_random())
-			pc_xf.append(xf); pc_col.append(pine_pal.pick_random())
+		var bark: Color = bark_pal.pick_random()
+		var pine := randf() < pine_prob
+		var leaf: Color = (pine_pal if pine else oak_pal).pick_random()
+		if maxf(absf(px) - half, absf(pz) - edge) > 20.0:
+			(far_pines if pine else far_oaks).append([xf, leaf])
+			far_trunks.append([xf, bark])
+		elif pine:
+			pt_xf.append(xf); pt_col.append(bark)
+			pc_xf.append(xf); pc_col.append(leaf)
 		else:
-			ot_xf.append(xf); ot_col.append(bark_pal.pick_random())
-			oc_xf.append(xf); oc_col.append(oak_pal.pick_random())
+			ot_xf.append(xf); ot_col.append(bark)
+			oc_xf.append(xf); oc_col.append(leaf)
 
 	# Map-specific interior woods (fair, symmetric in z, matching wood(x, z) rule grid)
 	if map == "wood":
@@ -2241,9 +2206,21 @@ func _build_foliage() -> void:
 
 	var tree_shadows := size_name != "large"
 	_make_multimesh(pine_trunk, pt_xf, pt_col, foliage_mat, tree_shadows)
-	_make_multimesh(pine_crown, pc_xf, pc_col, foliage_mat, tree_shadows)
+	_make_multimesh(pine_crown, pc_xf, pc_col, leaf_mat, tree_shadows)
 	_make_multimesh(oak_trunk, ot_xf, ot_col, foliage_mat, tree_shadows)
-	_make_multimesh(oak_crown, oc_xf, oc_col, foliage_mat, tree_shadows)
+	_make_multimesh(oak_crown, oc_xf, oc_col, leaf_mat, tree_shadows)
+
+	for lot: Array in [[far_pines, Scenery.pine(3, 5), leaf_mat], [far_trunks, _build_trunk_mesh(0.16, 0.28, 2.2), foliage_mat], [far_oaks, Scenery.crown([
+		[Vector3(0.0, 2.6, 0.0), Vector3(1.60, 1.35, 1.5)],
+		[Vector3(0.9, 2.3, 0.6), Vector3(1.0, 0.9, 1.0)],
+		[Vector3(-0.7, 3.1, -0.4), Vector3(1.15, 1.0, 1.1)],
+	], 6, 3, 14), leaf_mat]]:
+		var xfs: Array[Transform3D] = []
+		var cols: Array[Color] = []
+		for tree: Array in lot[0]:
+			xfs.append(tree[0])
+			cols.append(tree[1])
+		_make_multimesh(lot[1], xfs, cols, lot[2], false)
 
 	# Hedgerows lining boundaries and forest verge
 	var bush_xf: Array[Transform3D] = []
@@ -2306,7 +2283,7 @@ func _build_foliage() -> void:
 		var sc := randf_range(0.7, 1.6)
 		bush_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) - 0.1, pz)))
 		bush_col.append(bush_pal.pick_random())
-	_make_multimesh(bush_mesh, bush_xf, bush_col, foliage_mat, false, 130.0 if size_name == "large" else 0.0)
+	_make_multimesh(bush_mesh, bush_xf, bush_col, leaf_mat, false, 130.0 if size_name == "large" else 0.0)
 
 	# Rocks, ridge outcrops & river pebbles
 	var rock_xf: Array[Transform3D] = []
@@ -2381,119 +2358,7 @@ func _build_foliage() -> void:
 			var sc := randf_range(0.75, 1.45)
 			reed_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(sc * 0.9, sc * 1.35, sc * 0.9)), Vector3(px, ground(px, pz) - 0.06, pz)))
 			reed_col.append(reed_pal.pick_random())
-		_make_multimesh(_build_grass_clump_mesh(0.28, 0.95), reed_xf, reed_col, grass_mat, false, 95.0 if size_name == "large" else 0.0)
-
-	# Multi-blade arched grass tufts in noise-driven drifts
-	var drift_noise := FastNoiseLite.new()
-	drift_noise.seed = _noise_seed + 71
-	drift_noise.frequency = 0.068
-	drift_noise.fractal_octaves = 2
-
-	var clump_noise := FastNoiseLite.new()
-	clump_noise.seed = _noise_seed + 97
-	clump_noise.frequency = 0.23
-	clump_noise.fractal_octaves = 2
-
-	var grass_xf: Array[Transform3D] = []
-	var grass_col: Array[Color] = []
-	var grass_meadow_pal := [Color(0.22, 0.34, 0.11), Color(0.27, 0.38, 0.12), Color(0.32, 0.41, 0.14), Color(0.41, 0.42, 0.16)]
-	var grass_dry_pal := [Color(0.37, 0.40, 0.15), Color(0.46, 0.42, 0.18), Color(0.50, 0.43, 0.19), Color(0.30, 0.36, 0.13)]
-	var grass_bank_pal := [Color(0.19, 0.33, 0.12), Color(0.23, 0.36, 0.13), Color(0.29, 0.39, 0.14)]
-	var max_tufts := 2300 if size_name == "small" else (2600 if size_name == "medium" else 2800)
-
-	var add_tuft := func(px: float, pz: float, sc: float, h_mult: float, pal: Array) -> void:
-		if grass_xf.size() >= max_tufts:
-			return
-		if absf(px - road_x(pz)) < 2.75:
-			return
-		if map == "village" and (absf(pz) < 3.6 or solid(px, pz)):
-			return
-		if map == "keep" and ((absf(px) < _keep_hw + 0.5 and pz < _keep_wall_z + 3.0 and pz > _keep_donjon_z - 5.0) or solid(px, pz)):
-			return
-		if map == "meadow" and pz > edge - 1.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 0.65:
-			return
-		if (map == "ford" or map == "bridge") and absf(pz - stream_z(px)) < _river_hw() + 0.8:
-			return
-		if map == "sunken_road" and absf(pz) < _sr_lane_hw + 0.4:
-			return
-		if map == "meadow":
-			var pos2 := Vector2(px, pz)
-			if pos2.distance_to(_farm_pos) < 6.0 or pos2.distance_to(_barn_pos) < 4.2 or pos2.distance_to(_ruin_pos) < 4.0:
-				return
-		var py := ground(px, pz)
-		var b := Basis.from_euler(Vector3(randf_range(-0.05, 0.05), randf() * TAU, randf_range(-0.05, 0.05))).scaled(Vector3(sc, sc * h_mult, sc))
-		grass_xf.append(Transform3D(b, Vector3(px, py - 0.015, pz)))
-		var base_col: Color = pal.pick_random()
-		var jitter := randf_range(-0.035, 0.035)
-		grass_col.append(base_col.lightened(jitter) if jitter > 0.0 else base_col.darkened(-jitter))
-
-	# 1) Dense drifts hugging perimeter walls & fences
-	for line in [
-		[Vector2(-bx + 1.3, -bz + 1.0), Vector2(-bx + 1.3, bz - 1.0), 100, Vector2(1.0, 0.0)],
-		[Vector2(-half - 2.0, bz - 1.0), Vector2(half + 2.0, bz - 1.0), 100, Vector2(0.0, 1.0)],
-		[Vector2(bx - 1.3, -bz + 1.0), Vector2(bx - 1.3, bz - 1.0), 90, Vector2(1.0, 0.0)],
-		[Vector2(-half - 2.0, -bz + 1.0), Vector2(half + 2.0, -bz + 1.0), 90, Vector2(0.0, 1.0)],
-	]:
-		var a: Vector2 = line[0]
-		var b: Vector2 = line[1]
-		var count: int = line[2]
-		var perp: Vector2 = line[3]
-		for i in count:
-			var t := (float(i) + randf_range(-0.35, 0.35)) / count
-			var p := a.lerp(b, clampf(t, 0.0, 1.0))
-			if clump_noise.get_noise_2d(p.x, p.y) < -0.32:
-				continue
-			var side := -1.0 if randf() < 0.5 else 1.0
-			var gp := p + perp * (side * randf_range(0.45, 2.35)) + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
-			add_tuft.call(gp.x, gp.y, randf_range(0.95, 1.45), randf_range(0.9, 1.25), grass_dry_pal if randf() < 0.32 else grass_meadow_pal)
-
-	# 2) Lush taller grass drifts lining water banks
-	if _has_river():
-		var rhw := _river_hw()
-		var rspan := half + 42.0
-		for _i in 320:
-			var px := randf_range(-rspan, rspan)
-			var side := -1.0 if randf() < 0.5 else 1.0
-			var pz := stream_z(px) + side * randf_range(rhw + 0.75, rhw + 4.8)
-			if drift_noise.get_noise_2d(px, pz) < -0.38 and randf() < 0.65:
-				continue
-			add_tuft.call(px, pz, randf_range(1.0, 1.50), randf_range(0.95, 1.32), grass_bank_pal)
-
-	# 3) Grass skirts nestled around larger boulders
-	for rxf in rock_xf:
-		var r_scale := rxf.basis.x.length()
-		if r_scale < 0.34:
-			continue
-		var r_pos := rxf.origin
-		var r_rad := r_scale * 0.72
-		for _j in (2 if r_scale < 0.75 else 3):
-			var ang := randf() * TAU
-			var dist := r_rad + randf_range(0.12, 0.58)
-			add_tuft.call(r_pos.x + cos(ang) * dist, r_pos.z + sin(ang) * dist, randf_range(0.88, 1.38), randf_range(0.9, 1.25), grass_dry_pal if randf() < 0.35 else grass_meadow_pal)
-
-	# 4) Organic meadow drifts across the battlefield (sparse in combat center)
-	var gx_span := half + 26.0
-	var gz_span := edge + 24.0
-	for _i in 4400:
-		if grass_xf.size() >= max_tufts:
-			break
-		var px := randf_range(-gx_span, gx_span)
-		var pz := randf_range(-gz_span, gz_span)
-		var center_d := Vector2(px / (half * 0.72), pz / (edge * 0.65)).length()
-		var wear := _smoothstep(0.32, 1.15, center_d)
-		var drift := clampf((drift_noise.get_noise_2d(px, pz) + 0.22) * 1.15, 0.0, 1.0)
-		var clump := clampf((clump_noise.get_noise_2d(px, pz) + 0.15) * 1.25, 0.0, 1.0)
-		var density := drift * 0.62 + clump * 0.38
-		if density < 0.34 or randf() > lerpf(0.14, 1.0, wear) * density:
-			continue
-		var py := ground(px, pz)
-		var pal := grass_dry_pal if (drift_noise.get_noise_2d(px + 37.0, pz - 19.0) > 0.18 or py > 2.2) else grass_meadow_pal
-		var sc := lerpf(randf_range(0.60, 0.88), randf_range(0.86, 1.34), wear)
-		var h_mult := lerpf(randf_range(0.68, 0.88), randf_range(0.85, 1.22), wear)
-		add_tuft.call(px, pz, sc, h_mult, pal)
-
-	var grass_vis_end := 78.0 if size_name == "small" else (88.0 if size_name == "medium" else 96.0)
-	_make_multimesh(_build_grass_tuft_mesh(), grass_xf, grass_col, tuft_mat, false, grass_vis_end)
+		_make_multimesh(Scenery.reeds(), reed_xf, reed_col, grass_mat, false, 95.0 if size_name == "large" else 0.0)
 
 	# Wildflower clusters
 	var flower_xf: Array[Transform3D] = []
@@ -2521,38 +2386,99 @@ func _build_foliage() -> void:
 			var sc := randf_range(0.55, 0.95)
 			flower_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) + 0.04, pz)))
 			flower_col.append(patch_col.lightened(randf_range(-0.06, 0.08)))
-	_make_multimesh(_build_grass_clump_mesh(0.11, 0.14), flower_xf, flower_col, grass_mat, false, 68.0 if size_name == "large" else 0.0)
+	_make_multimesh(Scenery.flower(), flower_xf, flower_col, grass_mat, false, 68.0 if size_name == "large" else 0.0)
 
-func _build_mountains() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var extra_r := maxf(half, edge) - 30.0
-	for i in 26:
-		var ang := float(i) / 26.0 * TAU + randf_range(-0.08, 0.08)
-		var rad := randf_range(138.0, 165.0) + extra_r
-		var h := randf_range(18.0, 32.0)
-		var w := h * randf_range(1.9, 2.6)
-		var col := Color(0.24, 0.34, 0.27).lerp(Color(0.30, 0.39, 0.36), randf())
-		var xf := Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(cos(ang) * rad, h * 0.28 - 5.0, sin(ang) * rad))
-		_add_cyl(st, xf, 0.0, w, h, 7, col)
-	for i in 30:
-		var ang := float(i) / 30.0 * TAU + randf_range(-0.07, 0.07)
-		var rad := randf_range(185.0, 232.0) + extra_r
-		var h := randf_range(40.0, 74.0)
-		var w := h * randf_range(1.4, 2.05)
-		var base_col := Color(0.30, 0.38, 0.48).lerp(Color(0.38, 0.45, 0.54), randf())
-		var peak_col := base_col.lerp(Color(0.76, 0.80, 0.86), 0.55 if h > 54.0 else 0.18)
-		var at := Vector3(cos(ang) * rad, h * 0.28 - 9.0, sin(ang) * rad)
-		var xf := Transform3D(Basis(Vector3.UP, randf() * TAU), at)
-		_add_cyl(st, xf, w * 0.28, w, h * 0.68, 7, base_col)
-		_add_cyl(st, Transform3D(xf.basis, at + Vector3(0, h * 0.50, 0)), 0.0, w * 0.31, h * 0.38, 7, peak_col)
-	st.generate_normals()
-	var mtns := MeshInstance3D.new()
-	mtns.mesh = st.commit()
-	mtns.material_override = _make_vcol_mat(0.98, 0.04)
-	mtns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mtns)
+# ---------------------------------------------------------------- grass, and what the battle does to it
+const WEAR_CELL := 0.5
+var _wear: ImageTexture        # how trodden each half metre of the field is
+var _wear_img: Image
+var _wear_px := PackedByteArray()
+var _wear_nx := 0
+var _wear_nz := 0
+var _wear_at := 0.0
+var _dice := RandomNumberGenerator.new()       # its own, so marks in the grass disturb nobody's
+var _ground_col: ImageTexture  # the land's own colours, for the grass to match
+var _col_span := 1.0
+var _col_cells := 1
+var _grass: Array[MultiMeshInstance3D] = []
+
+func _start_wear() -> void:
+	_wear_nx = int(half * 2.0 / WEAR_CELL)
+	_wear_nz = int(edge * 2.0 / WEAR_CELL)
+	_wear_px.resize(_wear_nx * _wear_nz)
+	_wear_img = Image.create_from_data(_wear_nz, _wear_nx, false, Image.FORMAT_R8, _wear_px)
+	_wear = ImageTexture.create_from_image(_wear_img)
+
+# five times a second every man leaves his mark, a horse twice that
+func _tread() -> void:
+	var game := get_parent()
+	var clock: float = game.clock
+	if clock - _wear_at < 0.2:
+		return
+	_wear_at = clock
+	for u: Unit in game.men:
+		if not u.alive():
+			continue
+		var i := int((u.position.x + half + _dice.randf_range(-0.4, 0.4)) / WEAR_CELL)
+		var j := int((u.position.z + edge + _dice.randf_range(-0.4, 0.4)) / WEAR_CELL)
+		if i < 0 or j < 0 or i >= _wear_nx or j >= _wear_nz:
+			continue
+		var at := i * _wear_nz + j
+		var press := (16 if u._gait > 0.25 else 4) * (2 if u.mounted else 1)
+		_wear_px[at] = mini(255, _wear_px[at] + press)
+	_wear_img.set_data(_wear_nz, _wear_nx, false, Image.FORMAT_R8, _wear_px)
+	_wear.update(_wear_img)
+
+# how much room for grass: 0 on roads, in water and houses, 1 on open meadow
+func _grass_room(x: float, z: float) -> float:
+	var free := _smoothstep(2.0, 3.0, absf(x - road_x(z)))
+	if map == "village":
+		free = minf(free, minf(_smoothstep(3.0, 4.2, absf(x)), _smoothstep(2.8, 4.0, absf(z))))
+	elif map == "sunken_road":
+		free = minf(free, _smoothstep(_sr_lane_hw - 0.2, _sr_lane_hw + 0.8, absf(z)))
+	elif map == "keep" and absf(x) < _keep_hw + 0.5 and z < _keep_wall_z + 1.5 and z > _keep_donjon_z - 5.0:
+		free *= 0.25
+	elif map == "bridge" and x > _bmap_bridge_x and x < _bmap_ford_x:
+		var t := (x - _bmap_bridge_x) / (_bmap_ford_x - _bmap_bridge_x)
+		var track := lerpf(_bmap_bridge_hl + 8.5, _bmap_river_hw + 0.55, _smoothstep(0.0, 1.0, t)) + sin(t * PI) * 2.2
+		free = minf(free, _smoothstep(1.5, 2.6, absf(absf(z) - track)))
+	if _has_river():
+		var shore := absf(z - stream_z(x)) - _river_hw()
+		free = minf(free, _smoothstep(0.3, 1.0, shore))
+	if map == "meadow":
+		var at := Vector2(x, z)
+		free = minf(free, _smoothstep(5.0, 7.0, at.distance_to(_farm_pos)))
+		free = minf(free, _smoothstep(3.6, 5.0, at.distance_to(_barn_pos)))
+		free = minf(free, _smoothstep(3.6, 5.0, at.distance_to(_ruin_pos)))
+	if solid(x, z):
+		free = 0.0
+	return free * (1.0 - 0.6 * wood(x, z))
+
+func _build_grass() -> void:
+	var span := int(maxf(half, edge)) + 24
+	var room := PackedByteArray()
+	room.resize(span * span * 4)
+	var drift := FastNoiseLite.new()
+	drift.seed = _noise_seed + 71
+	drift.frequency = 0.05
+	for i in span * 2:
+		for j in span * 2:
+			var x := i + 0.5 - span
+			var z := j + 0.5 - span
+			var thick := clampf(0.80 + drift.get_noise_2d(x, z) * 0.9, 0.30, 1.0)
+			room[i * span * 2 + j] = int(255.0 * thick * _grass_room(x, z))
+	var looks := {
+		"heights": ImageTexture.create_from_image(Image.create_from_data(_h_nx, _h_nx, false, Image.FORMAT_RF, _h_grid.to_byte_array())),
+		"height_span": _h_span, "height_cells": float(_h_nx),
+		"ground_col": _ground_col, "col_span": _col_span, "col_cells": float(_col_cells),
+		"room": ImageTexture.create_from_image(Image.create_from_data(span * 2, span * 2, false, Image.FORMAT_R8, room)),
+		"room_span": float(span),
+		"wear": _wear, "wear_span": Vector2(edge, half),
+	}
+	const NEAR := 26.0
+	_grass = [Scenery.grass(looks, NEAR, 0.0, 4600, Scenery.near_tuft()), Scenery.grass(looks, 84.0, NEAR, 7500, Scenery.far_tuft())]
+	for patch in _grass:
+		add_child(patch)
 
 # ---------------------------------------------------------------- mesh helpers
 func _make_multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], mat: Material, cast_shadow: bool, vis_end := 0.0) -> void:
@@ -2591,153 +2517,6 @@ func _build_oak_trunk_mesh() -> ArrayMesh:
 	_add_cyl(st, Transform3D(Basis.from_euler(Vector3(0.45, 0.4, 0.35)), Vector3(0.32, 2.1, 0.18)), 0.08, 0.14, 1.1, 5, Color.WHITE)
 	_add_cyl(st, Transform3D(Basis.from_euler(Vector3(-0.35, -0.3, -0.45)), Vector3(-0.3, 2.0, -0.15)), 0.08, 0.13, 1.0, 5, Color.WHITE)
 	st.generate_normals()
-	return st.commit()
-
-func _build_pine_crown_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	_add_cyl(st, Transform3D(Basis.IDENTITY, Vector3(0, 2.3, 0)), 0.0, 1.75, 2.5, 7, Color.WHITE)
-	_add_cyl(st, Transform3D(Basis.IDENTITY, Vector3(0, 3.6, 0)), 0.0, 1.38, 2.3, 7, Color.WHITE)
-	_add_cyl(st, Transform3D(Basis.IDENTITY, Vector3(0, 4.8, 0)), 0.0, 0.96, 2.0, 7, Color.WHITE)
-	st.generate_normals()
-	return st.commit()
-
-func _build_cluster_mesh(lobes: Array) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var sph := SphereMesh.new()
-	sph.radial_segments = 6
-	sph.rings = 3
-	sph.radius = 1.0
-	sph.height = 2.0
-	var arrays := sph.get_mesh_arrays()
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	st.set_color(Color.WHITE)
-	for lobe in lobes:
-		var offset: Vector3 = lobe[0]
-		var sc: Vector3 = lobe[1]
-		for k in idx:
-			st.add_vertex(verts[k] * sc + offset)
-	st.generate_normals()
-	return st.commit()
-
-func _make_grass_material() -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = """
-shader_type spatial;
-render_mode cull_disabled, world_vertex_coords, diffuse_burley, specular_schlick_ggx;
-
-uniform float wind_strength : hint_range(0.0, 0.20) = 0.05;
-uniform float wind_speed : hint_range(0.0, 4.0) = 1.55;
-uniform vec2 wind_dir = vec2(0.86, 0.51);
-
-varying float v_height;
-varying vec3 v_world_normal;
-
-void vertex() {
-	v_height = clamp(UV.y, 0.0, 1.0);
-	float gust = sin(TIME * wind_speed + VERTEX.x * 0.28 + VERTEX.z * 0.21);
-	VERTEX.xz += wind_dir * (gust * wind_strength * v_height * v_height);
-	v_world_normal = normalize(NORMAL);
-	if (!OUTPUT_IS_SRGB) {
-		COLOR.rgb = mix(
-			pow((COLOR.rgb + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)),
-			COLOR.rgb * (1.0 / 12.92),
-			lessThan(COLOR.rgb, vec3(0.04045))
-		);
-	}
-}
-
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	NORMAL = normalize((VIEW_MATRIX * vec4(v_world_normal, 0.0)).xyz);
-	ROUGHNESS = 0.84;
-	SPECULAR = 0.16;
-	BACKLIGHT = COLOR.rgb * (0.09 * v_height);
-}
-"""
-	var m := ShaderMaterial.new()
-	m.shader = sh
-	return m
-
-func _build_grass_tuft_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	var col_root := Color(0.50, 0.47, 0.36)
-	var col_mid := Color(0.84, 0.86, 0.75)
-	var col_tip := Color(1.0, 0.99, 0.84)
-
-	var blades := [
-		[0.10, 0.015, 0.34, 0.040, 0.065, 9.0, 0.56],
-		[1.02, 0.048, 0.29, 0.036, 0.145, -15.0, 0.58],
-		[1.94, 0.038, 0.25, 0.038, 0.180, 12.0, 0.60],
-		[2.86, 0.056, 0.21, 0.034, 0.205, -10.0, 0.62],
-		[3.78, 0.042, 0.30, 0.039, 0.155, 16.0, 0.57],
-		[4.66, 0.052, 0.23, 0.035, 0.190, -13.0, 0.61],
-		[5.52, 0.032, 0.27, 0.036, 0.125, 11.0, 0.58],
-	]
-
-	var emit := func(pos: Vector3, nrm: Vector3, col: Color, v_uv: float) -> void:
-		st.set_normal(nrm)
-		st.set_color(col)
-		st.set_uv(Vector2(0.0, v_uv))
-		st.add_vertex(pos)
-
-	for spec in blades:
-		var ang: float = spec[0]
-		var base_off: float = spec[1]
-		var h: float = spec[2]
-		var w: float = spec[3]
-		var lean: float = spec[4]
-		var twist: float = deg_to_rad(spec[5])
-		var mid_lift: float = spec[6]
-
-		var out := Vector3(cos(ang), 0.0, sin(ang))
-		var side_raw := Vector3(-sin(ang), 0.0, cos(ang))
-		var side := (Basis(Vector3.UP, twist) * side_raw).normalized()
-
-		var base := out * base_off + Vector3(0.0, -0.028, 0.0)
-		var mid := Vector3(base.x, h * mid_lift, base.z) + out * (lean * 0.36)
-		var tip := Vector3(base.x, h, base.z) + out * lean
-
-		var r_l := base - side * (w * 0.5)
-		var r_r := base + side * (w * 0.5)
-		var m_l := mid - side * (w * 0.30)
-		var m_r := mid + side * (w * 0.30)
-
-		var n_root := (out * 0.28 + Vector3.UP * 0.96).normalized()
-		var n_mid := (out * 0.22 + Vector3.UP * 0.975).normalized()
-		var n_tip := (out * 0.14 + Vector3.UP * 0.99).normalized()
-
-		emit.call(r_l, n_root, col_root, 0.0)
-		emit.call(m_l, n_mid, col_mid, 0.55)
-		emit.call(r_r, n_root, col_root, 0.0)
-		emit.call(r_r, n_root, col_root, 0.0)
-		emit.call(m_l, n_mid, col_mid, 0.55)
-		emit.call(m_r, n_mid, col_mid, 0.55)
-		emit.call(m_l, n_mid, col_mid, 0.55)
-		emit.call(tip, n_tip, col_tip, 1.0)
-		emit.call(m_r, n_mid, col_mid, 0.55)
-
-	return st.commit()
-
-func _build_grass_clump_mesh(width: float, height: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_color(Color.WHITE)
-	for i in 3:
-		var ang := float(i) * PI / 3.0
-		var b := Basis(Vector3.UP, ang)
-		var r := b * Vector3(width * 0.5, 0.0, 0.0)
-		var tip := b * Vector3(width * 0.08, height, 0.03)
-		st.set_normal(b * Vector3.BACK)
-		st.add_vertex(-r)
-		st.add_vertex(r)
-		st.add_vertex(tip)
 	return st.commit()
 
 func _add_box(st: SurfaceTool, xf: Transform3D, sz: Vector3, col: Color) -> void:

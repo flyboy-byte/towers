@@ -64,6 +64,10 @@ A man caught climbing through enemy works cannot guard himself. Works are strong
 "works": [ {"type": "stakes", "x": -9, "z": 5.5, "length": 14, "turn": 0} ]
 ```
 
+## How the land is drawn
+
+[scenery.gd](scenery.gd) holds the ground, grass, sky, mountains, trees, water and stonework; `world.gd` keeps the rules and says what stands where. There are no picture files: textures are baked from Godot's own noise when the field is made. Grass is one patch the graphics card moves along under the camera, and a slow machine draws fewer blades. Men and horses wear the grass down to mud, so after a battle you can see where it was fought.
+
 ## A whole war
 
 ```sh
