@@ -16,6 +16,7 @@ static var seen := false        # already chosen; back with "Main menu"
 static var going := false       # start by itself when everyone is ready
 static var purse := 0           # credits asked for; 0 is whatever the war room says
 static var land := 0            # 0: a different field each time
+static var study := true        # true: AI sees your earlier battles; false: fresh opponent
 
 var maps: Array = []
 var labels: Array = []
@@ -28,6 +29,7 @@ var saved := {}:                # the war put down earlier, if there is one
 var _at_home := false
 var _box: VBoxContainer
 var _note: Label
+var _busy := false
 var _rivals := [0, 0]
 var _lords := ["sol", "computer", "computer"]
 
@@ -57,6 +59,7 @@ func _ready() -> void:
 
 func _clear(title: String) -> void:
 	_at_home = false
+	_busy = false
 	for c in _box.get_children():
 		_box.remove_child(c)
 		c.queue_free()
@@ -104,10 +107,45 @@ func home() -> void:
 func _back() -> Button:
 	return Camp.button("Back", home, 90)
 
+func _war_url() -> String:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--war="):
+			return a.trim_prefix("--war=")
+	return ""
+
+func _send_study(then: Callable = Callable()) -> void:
+	var url := _war_url()
+	if url == "":
+		if then.is_valid():
+			then.call()
+		return
+	var r := HTTPRequest.new()
+	r.timeout = 5.0
+	add_child(r)
+	r.request_completed.connect(func(_res: int, _code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
+		r.queue_free()
+		if then.is_valid():
+			then.call())
+	var err := r.request(url + "/api/host/about", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify({"study": study}))
+	if err != OK:
+		r.queue_free()
+		if then.is_valid():
+			then.call()
+
 func _pick_rival() -> void:
 	_clear("WHO DO YOU FIGHT?")
+	var mode := Camp.choice(["Studied opponent (knows your earlier battles)", "Fresh opponent (fair match)"], func(i: int) -> void:
+		study = i == 0
+		_send_study())
+	mode.select(0 if study else 1)
+	_row([mode])
 	for a: Array in AI:
-		_big(a[0], "Plans while you place your men", func() -> void: go.emit([1, a[1]]))
+		var lead_id: int = a[1]
+		_big(a[0], "Plans while you place your men", func() -> void:
+			if _busy:
+				return
+			_busy = true
+			_send_study(func() -> void: go.emit([1, lead_id])))
 	_box.add_child(_note)
 	_row([_back()])
 

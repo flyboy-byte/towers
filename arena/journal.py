@@ -114,8 +114,13 @@ def tell(b):
     for side in ("red", "blue"):
         a = b.get("armies", {}).get(side)
         if a:
+            who = b.get("leads", {}).get(side, "?")
+            tag = ""
+            if who in ("agent", "sol", "sonnet", "opus") and ("study" in b or "studied" in b):
+                n = (b.get("studied") or {}).get(side, 0)
+                tag = f" [studied {n}]" if b.get("study", True) else " [fresh]"
             men = ", ".join(f"{n} {k}" for k, n in roll(a["units"]).items())
-            lines.append(f"  {side} ({b.get('leads', {}).get(side, '?')}) {a['name']}: {men}" + (f" + {', '.join(w['type'] for w in a['works'])}" if a["works"] else ""))
+            lines.append(f"  {side} ({who}{tag}) {a['name']}: {men}" + (f" + {', '.join(w['type'] for w in a['works'])}" if a["works"] else ""))
     for e in b.get("events", []):
         for what in ("order", "parley"):
             if what in e:

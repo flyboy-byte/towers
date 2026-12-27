@@ -573,6 +573,12 @@ def build_mcp(room, hosts):
             """General only, during battle: speak to the enemy general; the audience sees it. kind: talk, ask_quarter, demand_surrender, offer_truce, accept, refuse, yield. message: 1-160 characters."""
             return room.parley(principal.get(), kind, message)
 
+    if hasattr(room, "guide"):
+        @mcp.tool()
+        async def guide(topic: str = "index") -> dict:
+            """Compact game reference from the live code. topic: index, formations, soldiers, ground, works, timing, human, or one soldier/formation/map/work name (e.g. 'bridge', 'roof', 'halberd')."""
+            return room.guide(principal.get(), topic)
+
     return mcp
 
 
