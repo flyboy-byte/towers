@@ -150,6 +150,7 @@ var wing := "centre"      # where he is in the line, as his own general sees it
 var vel := Vector3.ZERO     # how he is moving; nobody starts or stops dead
 var lane := 0.0             # the file he marches in until the enemy is close
 var slide := Vector3.ZERO   # way round the friend in front of him; ZERO is none
+var every := 8              # ticks between one look about him and the next
 var was_at := Vector3.ZERO  # where he stood last tick, to lead a shot
 var order := ""
 var goal := Vector3.ZERO    # where a "move" order sends him

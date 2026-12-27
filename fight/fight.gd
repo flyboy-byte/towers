@@ -39,11 +39,9 @@ var _centres := {}          # "team:group" -> centre(), good for one tick
 var _centres_at := -1
 var _pick_best := -1        # scratch for _choose
 var _pick_score := 1e9
-var turn_of := 0            # whose turn it is to think
-var think_owed := 0.0
 var companies := {}         # "team:group" -> {team, name, men, front, broken}
 var orders_timer := 0.0
-const TICK := 1.0 / 60.0    # the battle moves in steps of this, however fast it is drawn
+const TICK := 1.0 / 30.0    # the battle moves in steps of this, however fast it is drawn
 var ticks := 0
 var owed := 0.0
 var luck_seed := 0
@@ -406,7 +404,6 @@ func _dismiss(team: int) -> void:
 			u.queue_free()
 	for u in men:
 		u.target = null
-	turn_of = 0
 	for key in companies.keys():
 		if companies[key].team == team:
 			companies.erase(key)
@@ -490,23 +487,27 @@ func _read_orders() -> void:
 			command.send(team, Command.clean(full))
 
 # ---------------------------------------------------------------- minds
-func _think(delta: float) -> void:
-	think_owed += men.size() * delta / 0.25
-	while think_owed >= 1.0:
-		think_owed -= 1.0
-		if turn_of == 0:
-			for u in men:
-				u.attackers = 0
-			for u in men:
-				if u.alive() and u.target and u.target.alive():
-					u.target.attackers += 1
-		var u := men[turn_of]
-		turn_of = (turn_of + 1) % men.size()
-		if u.alive():
-			_look(u)
-			_decide(u)
-			_find_way(u)
-			u.hidden = Land.woods and u.state in ["hold", "form", "wait"] and World.wood(u.position.x, u.position.z) > 0.4
+# Men take turns to look about them and make up their minds. The closer the man
+# he is after, the oftener: every 8 ticks in the thick of it, 24 far from any enemy.
+# It goes by the tick number and the battle alone, never by the frame rate.
+func _think() -> void:
+	if ticks % 8 == 0:
+		for u in men:
+			u.attackers = 0
+		for u in men:
+			if u.alive() and u.target and u.target.alive():
+				u.target.attackers += 1
+	for i in men.size():
+		var u := men[i]
+		if (ticks + i) % u.every != 0 or not u.alive():
+			continue
+		_look(u)
+		_decide(u)
+		_find_way(u)
+		u.hidden = Land.woods and u.state in ["hold", "form", "wait"] and World.wood(u.position.x, u.position.z) > 0.4
+		var e := u.target
+		var d := u.position.distance_to(e.position) if e and e.alive() else 1e9
+		u.every = 8 if d < 6.0 else (12 if d < 20.0 else 24)
 
 # two armies that will not come to blows are not a battle
 func _stare(passed: float) -> void:
@@ -530,7 +531,7 @@ func _find_way(u: Unit) -> void:
 
 # where each company's line is, and whether it still is one
 func _muster() -> void:
-	if quick and ticks % 600 == 0:
+	if quick and ticks % 300 == 0:
 		var sum := []
 		for u in men:
 			sum.append([u.position if u.alive() else Vector3.ZERO, u.hp, u.morale, u.stamina, u.state, u.order, u.heard])
@@ -591,7 +592,7 @@ func _look(u: Unit) -> void:
 	if banner_near(u, 9.0):
 		goal += 0.12
 	goal -= minf(0.18, running * 0.045) * (1.3 - u.nerve)      # fear is catching
-	u.morale = lerpf(u.morale, goal, 0.12)
+	u.morale = lerpf(u.morale, goal, 1.0 - pow(0.88, u.every / 7.5))
 
 # The enemy worth going for: close, not already crowded, not running. Squares of
 # men too far off to beat the best so far are passed over whole.
@@ -1070,13 +1071,13 @@ func _advance(step: float) -> void:
 func _tick() -> void:
 	ticks += 1
 	clock = ticks * TICK
-	if ticks == 840:
+	if ticks == 420:
 		hud.hint("")
 	fighting = clock > 4.0
 	grid.build()
 	if fighting and not over:
-		_think(TICK)
-		if ticks % 30 == 0:
+		_think()
+		if ticks % 15 == 0:
 			_read_orders()
 			_muster()
 			_stare(0.5)
