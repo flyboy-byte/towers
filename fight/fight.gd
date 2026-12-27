@@ -327,7 +327,7 @@ static var shop := {}
 
 static func works_price(w: Dictionary) -> int:
 	price("")
-	return ceili(float(shop.works.get(w.get("type"), 0)) * (1.0 if w.get("type") == "mantlet" else float(w.get("length", 4.0))))
+	return ceili(float(shop.works.get(w.get("type"), 0)) * (1.0 if w.get("type") in ["mantlet", "ladder"] else float(w.get("length", 4.0))))
 
 func _tell_lobby(team: int) -> void:
 	lobby.show_side(team, {"name": armies[team].name, "says": armies[team].says, "men": armies[team].men, "cost": armies[team].cost, "ai": led[team]})
@@ -1334,8 +1334,8 @@ func _act(u: Unit, delta: float) -> void:
 	var v := u.vel.move_toward(go, pull * delta)
 	if Land.rough:
 		var to := u.position + v * delta
-		if Land.shut(to.x, to.z, u.mounted):
-			_against(u, Works.bar(to.x, to.z, u.mounted), delta)
+		if Works.bar(to.x, to.z, u.mounted, 0.0, u.team) != null or World.solid(to.x, to.z) or World.water(to.x, to.z) > 0.9:
+			_against(u, Works.bar(to.x, to.z, u.mounted, 0.0, u.team), delta)
 			if not u.alive():
 				return
 			# along the bank or the wall, not into it
@@ -1435,7 +1435,7 @@ func _separate(delta: float) -> void:
 				var push := Vector3(dx, 0, dz) / d * (room - d) * give
 				pa += push
 				at[j] = pb - push
-		if not Land.rough or not Land.shut(pa.x, pa.z):
+		if not Land.rough or not Land.shut(pa.x, pa.z, men[int(order[i].y)].mounted):
 			men[int(order[i].y)].position = pa
 
 # ---------------------------------------------------------------- loop

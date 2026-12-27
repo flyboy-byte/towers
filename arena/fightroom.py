@@ -59,12 +59,16 @@ WORKS = {
     "ditch": "trench with a bank behind it: horses cannot cross, men climb out slowly and fight uphill against whoever holds the bank",
     "barricade": "carts and timber: nobody passes until it is hacked down; good cover from arrows",
     "mantlet": "a standing plank shield 2 m wide: cover for two or three shooters",
+    "wall": "stone wall, 3 m high, with stairs on your side: your men fight from the top behind merlons; hard to break, a ballista can",
+    "gate": "gatehouse with oak doors: shut to them until broken down",
+    "tower": "stone tower with a fighting deck: height and cover for shooters",
+    "ladder": "two assault ladders: set them by the enemy wall (z may be negative) and men on foot climb over",
     "wagons": "wagon fort: like a barricade, but far stronger",
     "caltrops": "spikes strewn 3 m deep: lame horses and slow men; the enemy is not told until someone treads on them",
 }
 WORKS_MOST = 12
 WORKS_BOUNDS = {"z": (0, 28, 6), "length": (2, 20, 4), "turn": (-90, 90, 0)}
-WORKS_FIXED_LENGTH = {"mantlet": 2}
+WORKS_FIXED_LENGTH = {"mantlet": 2, "ladder": 2.6}
 WORKS_OFFER = {
     "works": WORKS,
     "works_price_per_metre": WORKS_PRICE,
@@ -160,7 +164,7 @@ def works(raw, half=30):
         if not isinstance(kind, str) or kind not in WORKS:
             raise ValueError(f"works are {sorted(WORKS)}")
         clean = {"type": kind}
-        for key, (low, high, usual) in {"x": (-half, half, 0), **WORKS_BOUNDS}.items():
+        for key, (low, high, usual) in {"x": (-half, half, 0), **WORKS_BOUNDS, **({"z": (-28, 28, 6)} if kind == "ladder" else {})}.items():
             value = piece.get(key, usual)
             if not _finite_num(value) or not low <= value <= high:
                 raise ValueError(f"{key} must be a number from {low} to {high}")

@@ -397,7 +397,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var it: Dictionary = units[_unit] if _unit >= 0 else works[_work]
 		var was := Vector2(it.x, it.z)
-		var least := 3.0 if _unit >= 0 else float(offer.works_limits.bounds.z[0])
+		var least := 3.0 if _unit >= 0 else (-28.0 if it.type == "ladder" else float(offer.works_limits.bounds.z[0]))      # ladders go to their wall
 		it.x = snappedf(clampf(_held.x + (at.x - _grab.x) * side(), -World.half, World.half), 0.1)
 		it.z = snappedf(clampf(_held.y + (at.z - _grab.z) * side(), least, 28.0), 0.1)
 		if _unit >= 0:

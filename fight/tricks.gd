@@ -307,7 +307,7 @@ func tick(delta: float) -> void:
 func _scorch() -> void:
 	for f: Array in fires:
 		var p = Works.bar(f[0].x, f[0].z, true, FIRE_R)
-		if p != null and Works.strike(p, 14.0):
+		if p != null and p.type not in ["wall", "tower"] and Works.strike(p, 14.0):
 			game._down(p)
 	for v: Unit in game.men:
 		if not v.alive():

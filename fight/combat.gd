@@ -428,7 +428,7 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 		care.shot_at[v] = care.game.clock
 	var wall = Works.cover(from, v.position if v else to)
 	if wall != null and by.due("works", Works.KINDS[wall.type].cover):
-		Works.strike(wall, damage * 0.1)
+		Works.strike(wall, damage * (1.2 if by.kind == "ballista" else 0.1))
 		v = null      # into the works
 	if v and Land.woods and by.due("tree", World.wood(to.x, to.z) * 0.6):
 		v = null      # into a tree

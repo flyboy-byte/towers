@@ -111,6 +111,10 @@ GROUND = {
 }
 
 WORKS = {
+    "wall": f"{PRICES['works']['wall']} cr/m. 3 m stone wall with stairs on the builder's side, cover 0.65 for defenders. Breaks to a walkable breach; ballistae break it far faster.",
+    "gate": f"{PRICES['works']['gate']} cr/m. Oak doors in a gatehouse; broken doors leave a 4.3 m way in.",
+    "tower": f"{PRICES['works']['tower']} cr/m. Fighting deck with cover 0.72; shooters' post.",
+    "ladder": f"{PRICES['works']['ladder']} cr flat. Put it at the enemy wall (z may be negative); foot climb over. Falls if that wall breaks.",
     "stakes": f"{PRICES['works']['stakes']} cr/m. Tough 160/4m, cover 0. Horse blocked & gored; foot 0.45x (own min 0.8x).",
     "ditch": f"{PRICES['works']['ditch']} cr/m. Unbreakable, 2.4 m deep + 1.6 m bank (+0.8 m high behind). Cover 0.3. Horse blocked; foot 0.35x.",
     "barricade": f"{PRICES['works']['barricade']} cr/m. Tough 420/4m, cover 0.7. Blocks foot and horse until hacked down.",
@@ -120,7 +124,7 @@ WORKS = {
 }
 
 WORKS_GUIDE = {
-    "limits": "Max 12 pieces, length 2-20 m (mantlet fixed 2 m), turn -90..90 deg, z=0..28. Same-army mode gives 80 cr for works only.",
+    "limits": "Max 12 pieces, length 2-20 m (mantlet fixed 2 m, ladder 2.6 m), turn -90..90 deg, z=0..28 (ladder -28..28). Same-army mode gives 80 cr for works only.",
     "rules": "Enemies caught climbing permeable works cannot guard and take 1.4x dmg. Firepots burn works; carpenters mend when enemy >8 m away. Always leave gaps to sally and guard the ends.",
     "pieces": WORKS,
 }

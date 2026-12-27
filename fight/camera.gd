@@ -50,7 +50,7 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 	focus = want + (off + step) * fade
 	var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 	position = focus + back * dist
-	position.y = maxf(position.y, World.ground(position.x, position.z) + 0.7)
+	position.y = maxf(position.y, World.ground(position.x, position.z) + Works.height(position.x, position.z) + 0.9)
 	look_at(focus + Vector3(0, 0.95 if close else 0.7, 0))
 
 func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
