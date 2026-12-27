@@ -48,6 +48,7 @@ static var _r_nz := 0
 static var _wood_grid := PackedFloat32Array()
 static var _water_grid := PackedFloat32Array()
 static var _solid_grid := PackedByteArray()
+static var _shut_grid := PackedByteArray()    # solid, or water over 0.9
 
 static var _features: Array = []
 
@@ -216,6 +217,16 @@ static func solid(x: float, z: float) -> bool:
 	if ix < 0 or ix >= _r_nx or iz < 0 or iz >= _r_nz:
 		return false
 	return _solid_grid[ix * _r_nz + iz] != 0
+
+# nobody can stand there: a house, a wall or deep water
+static func shut(x: float, z: float) -> bool:
+	if not _grid_ready:
+		_ensure_grid()
+	var ix := int(floor((x + _r_half) / _r_step + 0.5))
+	var iz := int(floor((z + _r_edge) / _r_step + 0.5))
+	if ix < 0 or ix >= _r_nx or iz < 0 or iz >= _r_nz:
+		return false
+	return _shut_grid[ix * _r_nz + iz] != 0
 
 static func features() -> Array:
 	_ensure_grid()
@@ -852,6 +863,7 @@ static func _bake_grid() -> void:
 	_wood_grid.resize(total)
 	_water_grid.resize(total)
 	_solid_grid.resize(total)
+	_shut_grid.resize(total)
 	for i in _r_nx:
 		var x := -_r_half + float(i) * _r_step
 		var col := i * _r_nz
@@ -860,6 +872,7 @@ static func _bake_grid() -> void:
 			_wood_grid[col + j] = _raw_wood(x, z)
 			_water_grid[col + j] = _raw_water(x, z)
 			_solid_grid[col + j] = 1 if _raw_solid(x, z) else 0
+			_shut_grid[col + j] = 1 if _solid_grid[col + j] or _water_grid[col + j] > 0.9 else 0
 
 	_grid_ready = true
 

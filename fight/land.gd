@@ -63,13 +63,13 @@ static func _fence() -> void:
 			_nav.set_point_weight_scale(cell, slow / Works.pace(x, z, false))
 
 static func shut(x: float, z: float, mounted := false) -> bool:
-	return World.solid(x, z) or World.water(x, z) > 0.9 or Works.bar(x, z, mounted) != null
+	return World.shut(x, z) or Works.pieces and Works.bar(x, z, mounted) != null
 
 static func pace(at: Vector3, mounted: bool, team := -1) -> float:
 	var slow := 1.0 - 1.4 * minf(World.water(at.x, at.z), 0.4)
 	if woods:
 		slow *= 1.0 - World.wood(at.x, at.z) * (0.5 if mounted else 0.15)
-	return slow * Works.pace(at.x, at.z, mounted, team)
+	return slow if Works.pieces.is_empty() else slow * Works.pace(at.x, at.z, mounted, team)
 
 static func straight(a: Vector3, b: Vector3, mounted := false) -> bool:
 	var far := Vector2(b.x - a.x, b.z - a.z).length()
