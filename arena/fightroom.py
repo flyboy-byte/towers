@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .journal import about_player
 from .warroom import SIDES, WINGS, Room, _finite_num, parse_seat, text
+from .warhost import saved
 from .warroom import rule as base_rule
 
 SHOP = json.loads((Path(__file__).parents[1] / "fight/prices.json").read_text())      # the game shows the same prices
@@ -227,7 +228,8 @@ def _roll(units):
 
 
 class FightRoom(Room):
-    def __init__(self, credits=CREDITS, same=False, journal=None, hired=None):
+    def __init__(self, credits=CREDITS, same=False, journal=None, hired=None, wars=None):
+        self.wars = wars            # warhost.WarHost: opens a whole war from the start screen
         self.journal = journal
         self.hired = hired          # hired.Hired, or None where nobody can be called
         self.known = {}              # what the game told: who leads, the field, both armies
@@ -291,6 +293,8 @@ class FightRoom(Room):
     def setup(self, join):
         out = super().setup(join)
         if self.hired:
+            if self.wars:
+                out["saved_war"] = saved() or {}
             out["credits"] = None if self.same else self.credits
             out["hired"] = {s: self.hired.note(s, bool(self.plans[s])) for s in SIDES}
             out["studied"] = {s: len(self._player(s, None).get("your_enemy_before", {}).get("battles", [])) for s in SIDES if s in self.hired.at}

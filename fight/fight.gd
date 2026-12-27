@@ -24,6 +24,11 @@ var auto := false          # begin by itself once both agents have sent a plan
 var led := [false, false] # sides an agent commands
 var plan_seen := ["", ""]
 static var field := ["meadow", "medium"]
+static var war_url := ""         # a war opened from the front page has its own war room
+var home_url := ""
+var war_bar: WarBar
+var front: Front
+var flowing := false
 static var realm := false        # a whole war, one battle at a time
 static var fight := {}           # the battle the war room has handed us
 static var fought := 0           # the last one we finished
@@ -78,6 +83,9 @@ func _ready() -> void:
 		elif a.ends_with(".json") and n < 2:
 			files[n] = a
 			n += 1
+	if war_url:
+		home_url = url
+		url = war_url
 	seed(chosen)
 	luck_seed = chosen
 	print("SEED ", chosen)      # same seed: same land, same men, same nerves
@@ -121,6 +129,9 @@ func _ready() -> void:
 	command.sent.connect(intent.heard)
 	hud = Hud.new()
 	add_child(hud)
+	hud.after.connect(_after)
+	if realm:
+		hud.no_choice()
 	armies = [{}, {}]
 	for team in 2:
 		_deploy(team, _load_army(files[team]))
@@ -138,6 +149,10 @@ func _ready() -> void:
 		if not realm:
 			war.phase("lobby")
 		war.tell("land", {"red": Land.told(0), "blue": Land.told(1)})
+	if war_url:
+		war_bar = WarBar.new()
+		add_child(war_bar)
+		war_bar.leave.connect(_leave_war)
 	if realm:
 		if fight:
 			_realm_battle()
@@ -160,6 +175,7 @@ func _open_lobby() -> void:
 	lobby.setup_field(field[0], field[1])
 	lobby.field_picked.connect(func(map: String, size: String) -> void:
 		field = [map, size]
+		Front.going = false
 		get_tree().reload_current_scene())
 	for team in 2:
 		_tell_lobby(team)
@@ -184,6 +200,88 @@ func _open_lobby() -> void:
 		war.tell("about", {"call": {"side": War.SIDE[team], "who": who}}))
 	lobby.camp.connect(_open_camp.bind(found))
 	_tell_leads()
+	if war and not Front.seen:
+		_open_front(found)
+
+# ---------------------------------------------------------------- the front page, and what follows a battle
+func _open_front(found: Array) -> void:
+	front = Front.new()
+	front.maps = Lobby.FIELD_MAPS
+	front.labels = Lobby.FIELD_MAP_LABELS
+	lobby.visible = false
+	add_child(front)
+	front.by_hand.connect(func() -> void:
+		Front.seen = true
+		Front.going = false
+		lobby.visible = true
+		front.queue_free()
+		front = null)
+	front.go.connect(func(leads: Array) -> void:
+		Lobby.leads.assign(leads)
+		# another field and other opponents each time, unless one was chosen
+		var ready := found.filter(func(f: String) -> bool: return not f.get_file().begins_with("big_") and not f.get_file().begins_with("horde"))
+		ready.shuffle()
+		for team in 2:
+			if leads[team] == 0:
+				files[team] = ready.pop_back()
+		field[0] = Lobby.FIELD_MAPS[Front.land - 1] if Front.land > 0 else Lobby.FIELD_MAPS.pick_random()
+		_again())
+	front.war_wanted.connect(func(what: Dictionary) -> void:
+		war.ask("war", what, func(ok: bool, data: Dictionary) -> void:
+			if not ok:
+				front.say(str(data.get("error", "The war room does not answer.")))
+				return
+			war_url = str(data.url)
+			realm = true
+			fight = {}
+			fought = 0
+			get_tree().reload_current_scene.call_deferred()))
+
+func _again() -> void:
+	Front.seen = true
+	Front.going = war != null
+	get_tree().reload_current_scene()
+
+func _after(what: String) -> void:
+	if what == "swap":
+		Lobby.leads.reverse()
+		files.reverse()
+	if what == "menu":
+		Front.seen = false
+		Front.going = false
+		get_tree().reload_current_scene()
+	else:
+		_again()
+
+func _leave_war() -> void:
+	var home := War.new()
+	home.base = home_url
+	add_child(home)
+	home.ask("war", {"stop": true}, func(_ok: bool, _data: Dictionary) -> void:
+		war_url = ""
+		realm = false
+		fight = {}
+		fought = 0
+		Front.seen = false
+		Front.going = false
+		get_tree().reload_current_scene())
+
+# from the front page or a rematch: the player places his men while the others plan, then it begins
+func _flow() -> void:
+	if not Front.going or started or camp or war.pages[0] == "":
+		return
+	if Front.purse and war.purse and war.purse != Front.purse:
+		war.tell("about", {"credits": Front.purse})
+		return
+	if not flowing:
+		flowing = true
+		lobby._call_generals()
+		for team in 2:
+			if Lobby.leads[team] == 1:
+				lobby.camp.emit(team)
+		return
+	if lobby._missing().is_empty():
+		_go()
 
 const LEADS := ["computer", "me", "friend", "agent", "sol", "sonnet", "opus"]
 
@@ -210,6 +308,10 @@ func _open_camp(team: int, found: Array) -> void:
 		if ready:
 			plan_seen[team] = ""        # what the war room holds is what fights
 			war.poll()
+		else:
+			Front.going = false
+		if ready:
+			pass
 		elif not led[team]:
 			_deploy(team, _grown(_load_army(files[team])))
 			_tell_lobby(team)
@@ -277,6 +379,8 @@ func _open_map() -> void:
 func _realm_says(data: Dictionary) -> void:
 	if started:
 		return
+	if war_bar:
+		war_bar.show_war(data)
 	if map_view:
 		map_view.show_realm(data.realm)
 	if data.has("fight") and int(data.fight.id) != fought:
@@ -334,8 +438,13 @@ func _plans(red: Variant, blue: Variant) -> void:
 	if war.purse > 0 and war.purse != Lobby.purse:
 		Lobby.purse = war.purse
 		_fill_out()
+	if front:
+		front.saved = war.saved
+		return
 	if auto and led[0] and led[1]:
 		_go()
+		return
+	_flow()
 
 func _answer(orders: Dictionary, parley: Array) -> void:
 	if over or not started:
@@ -1217,14 +1326,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_R:
 				if not realm:
-					get_tree().reload_current_scene()
+					_after("again")
 			KEY_C: cam.manual = false
 			KEY_TAB: intent.visible = started and not intent.visible
 			KEY_SPACE: speed = 0.0 if speed > 0.0 else 1.0
 			KEY_1: speed = 0.3
 			KEY_2: speed = 1.0
 			KEY_3: speed = 2.5
-			KEY_ESCAPE: get_tree().quit()
+			KEY_ESCAPE:
+				if war and not realm:
+					_after("menu")
+				else:
+					get_tree().quit()
 
 func _process(delta: float) -> void:
 	# a slow machine gets a slower battle, never a different one

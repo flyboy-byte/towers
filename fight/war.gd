@@ -12,6 +12,7 @@ var base := ""
 var links := ["", ""]
 var pages := ["", ""]     # what a friend opens in a browser
 var hired := ["", ""]     # what the room says about a general it was asked to call
+var saved := {}            # the war put down earlier
 var purse := 0             # credits a side; 0 when it is not for the start screen to say
 var up := false             # the war room has answered
 var _ask: HTTPRequest
@@ -45,6 +46,17 @@ func report(red: Dictionary, blue: Dictionary) -> void:
 
 func phase(what: String) -> void:
 	tell("phase", {"phase": what})
+
+# once, with an answer
+func ask(what: String, data: Dictionary, then: Callable) -> void:
+	var r := HTTPRequest.new()
+	r.timeout = 15.0
+	add_child(r)
+	r.request_completed.connect(func(_result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		r.queue_free()
+		var said = JSON.parse_string(body.get_string_from_utf8()) if body else null
+		then.call(code == 200, said if typeof(said) == TYPE_DICTIONARY else {}))
+	_send(r, "/api/host/" + what, data)
 
 # what a player at this computer does goes in by the same door as an agent's: his own seat
 func seat(team: int, what: String, data: Variant, then: Callable) -> void:
@@ -92,6 +104,7 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 			var n := int(data.get("studied", {}).get(SIDE[i], 0))
 			if n > 0 and "ready" in hired[i]:
 				hired[i] += ", and has studied your last %s" % ("battle" if n == 1 else "%d battles" % n)
+		saved = data.saved_war if data.get("saved_war") else {}
 		purse = int(data.credits) if data.get("credits") else 0
 		plans.emit(data.plans.red, data.plans.blue)
 	elif data.has("orders"):

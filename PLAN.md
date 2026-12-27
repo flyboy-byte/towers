@@ -18,6 +18,8 @@ How it fits together and what was checked: [handoff](docs/HANDOFF.md).
 
 ## Next, in this order
 
+**First, before the owner plays again (their words, 2026-12-26): the gameplay has to be much better.** Orders must visibly matter, and the end of a battle must say what turned it.
+
 The owner's own look at a battle comes first: if the fighting feels off, that is fixed before anything below.
 
 The owner then played GPT Sol and lost, 29 dead to 17, in 169 s. All four of the owner's knights ran. Since then men run only when badly hurt, caught alone, or when the army is nearly gone, and knights, sergeants, standard bearers and berserkers never do. The end screen now counts credits lost.
@@ -25,7 +27,7 @@ The owner then played GPT Sol and lost, 29 dead to 17, in 169 s. All four of the
 The owner's first real battle (2026-12-26): "a lot of fun". Placing men was too hard and commanding from a browser too complex, so both now happen on the field with the mouse, and every battle is written down.
 
 1. **Me against a frontier model.** Works: pick GPT Sol, Claude Sonnet or Claude Opus on the start screen. Played once by the owner. AI against AI: pick a general for each side on the same screen; tried only with stand-ins so far, not with two real models. Grok and Gemini still join by hand.
-2. **Starting a game.** A whole war from the start screen (today only from the command line), and a set of ready maps.
+2. **Starting a game.** Done: a front page (fight the computer, fight an AI, watch, a whole war, set it up yourself), rematch, swap sides and main menu after a battle. The war was walked through with stand-ins only. More ready maps are being built.
 3. **Skills for each side.** Know-how an AI general can look up over MCP: an army, a formation, a kind of ground.
 4. **Wars that remember.** Promises, spared men who come back, and the story at the end. Steps are under [the far goal](#the-far-goal-wars-that-remember).
 5. **Building.** Walls and castles. Needs the men's thinking in faster code first.

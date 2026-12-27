@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import bots
 from .fightroom import HOW, KINDS, SAME_WORKS, WORKS_OFFER, FightRoom
+from .hired import WHO
 from .journal import Journal
 from .realm import ARMY_ROOM, PACT_SEASONS, SEASONS, Realm
 from .warroom import SIDES, Bell, text
@@ -67,7 +68,7 @@ class Field(FightRoom):
 
 
 class RealmRoom(Bell):
-    def __init__(self, lords=4, seed=None, size="medium", fast=False, save=None, resume=False):
+    def __init__(self, lords=4, seed=None, size="medium", fast=False, save=None, resume=False, who=(), hired=None):
         old = json.loads(Path(save).read_text()) if resume else None
         if old:
             lords, seed, size = len(old["names"]), old["seed"], old["size"]
@@ -76,10 +77,14 @@ class RealmRoom(Bell):
         super().__init__(self.names)
         self.size, self.pace = size, 0.15 if fast else 1.0
         self.style = dict(zip(self.names, bots.STYLES))
-        self.led = dict.fromkeys(self.names, False)
+        self.hired = hired
+        self.who = old.get("who", {}) if old else dict(zip(self.names, who))
+        self.to_call = [n for n in self.names if hired and self.who.get(n) in WHO]
+        self.led = {n: n in self.to_call or self.who.get(n) == "agent" for n in self.names}       # their turns wait for them
         self.seed = int(time.time()) if seed is None else seed
         self.realm = Realm(self.names, self.seed)
         self.field = None
+        self.came = set()               # lords somebody has spoken for
         self.battle_id = 0
         self.stage = "council"          # council, march, deploy, battle, over
         self.until = time.monotonic() + COUNCIL * self.pace
@@ -89,6 +94,8 @@ class RealmRoom(Bell):
             self._restore(old)
         elif save and Path(save).is_file():
             Path(save).replace(Path(save).with_name("war-before.json"))      # a new war does not wipe out the last one
+        if not old:
+            self._keep()        # it can be left and taken up again from the first day
 
     # ---- a war can be put down at any council and taken up another day
     def _keep(self):
@@ -98,7 +105,7 @@ class RealmRoom(Bell):
         if r.phase == "over":
             path.unlink(missing_ok=True)
             return
-        data = {"names": self.names, "seed": self.seed, "size": self.size, "past": self.past, "pacts": [[*pair, last] for pair, last in r.pacts.items()],
+        data = {"names": self.names, "seed": self.seed, "size": self.size, "past": self.past, "who": self.who, "pacts": [[*pair, last] for pair, last in r.pacts.items()],
                 "realm": {k: getattr(r, k) for k in KEPT}}
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")
@@ -117,6 +124,9 @@ class RealmRoom(Bell):
     def tick(self):
         now = time.monotonic()
         r = self.realm
+        for n in self.hired.at if self.hired else ():
+            if self.led[n] and self.hired.gone(n):
+                self.led[n] = False         # the computer takes over; nobody waits for an empty chair
         if self.stage == "council":
             idle = [n for n in r.alive() if not self.led[n]]
             someone = any(self.led[n] for n in r.alive())
@@ -176,7 +186,12 @@ class RealmRoom(Bell):
     def setup(self, join):
         self.tick()
         r = self.realm
+        while self.to_call:         # the game has asked, so the room is open
+            lord = self.to_call.pop()
+            self.hired.call(lord, self.who[lord], self.tokens[lord])
         out = {
+            "waiting_for": [n for n in self.names if self.who.get(n) == "agent" and n not in self.came],
+            "generals": {n: ("the computer leads now" if self.hired.gone(n) else self.hired.note(n, n in self.came)) for n in self.names if self.hired and n in self.hired.at},
             "plans": dict.fromkeys(SIDES),
             "join": {n: join(n, self.tokens[n]) for n in self.names},
             "realm": {**r.public(), "stage": self.stage, "seconds_left": max(0, int(self.until - time.monotonic())) if self.stage in ("council", "deploy") else 0,
@@ -246,6 +261,7 @@ class RealmRoom(Bell):
         return side
 
     def briefing(self, lord):
+        self.came.add(lord)
         self.led[lord] = True
         return {"you": lord, "how": RULES + HOW, "types": KINDS, 
                 "seconds": {"council": COUNCIL * self.pace, "deploy": DEPLOY * self.pace}, "realm": self.realm.view(lord)}

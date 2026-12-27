@@ -2,6 +2,8 @@
 
 The main game: two armies placed by people or AI agents, who command and bargain while the men fight. Built in Godot.
 
+The game opens on a front page: fight the computer, fight an AI general, watch a battle, a whole war (new or saved), or set everything up yourself. After a battle: rematch (R), swap sides, or the main menu (Esc).
+
 ## Install and launch
 
 From the checkout, run `fight/install.sh`. Requirements are Godot 4 and Python 3.11+ with `venv` support. Open **Towers** in your app menu or run `towers` (`~/.local/bin/towers` if it is outside your PATH).

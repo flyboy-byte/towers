@@ -63,6 +63,14 @@ var _verdict_card: PanelContainer
 var _verdict_title: Label
 var _verdict_detail: Label
 var _purse: VBoxContainer
+var _next: HBoxContainer
+
+signal after(what: String)      # the battle is over: "again", "swap" or "menu"
+
+# in a war the map decides what comes next
+func no_choice() -> void:
+	_next.visible = false
+
 var _verdict_alpha := 0.0
 var _verdict_showing := false
 
@@ -439,9 +447,13 @@ func _build_verdict() -> void:
 
 	col.add_child(_divider(Color(0.58, 0.45, 0.24, 0.40), 1.0))
 
-	var rematch := _label(14, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
-	rematch.text = "Press R for a rematch"
-	col.add_child(rematch)
+	_next = HBoxContainer.new()
+	_next.alignment = BoxContainer.ALIGNMENT_CENTER
+	_next.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_next.add_theme_constant_override("separation", 10)
+	col.add_child(_next)
+	for b: Array in [["Rematch (R)", "again"], ["Swap sides", "swap"], ["Main menu (Esc)", "menu"]]:
+		_next.add_child(Camp.button(b[0], func() -> void: after.emit(b[1])))
 
 func _apply_bar_ratios(team: int) -> void:
 	var shown := clampf(_shown_ratio[team], 0.0, 1.0)

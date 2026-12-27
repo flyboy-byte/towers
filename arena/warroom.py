@@ -4,6 +4,9 @@ The host's own browser runs the battle. It sends each side a filtered report and
 collects plans and orders. Plain HTTP: use --lan on a trusted network only.
 """
 import argparse
+import threading
+import signal
+import os
 import asyncio
 from collections import deque
 import json
@@ -645,6 +648,11 @@ def build_app(room, hosts, join_host, port):
                     return await reply(send, 405, {"error": "use POST"})
                 if path == "/api/host/phase":
                     return await reply(send, 200, {"phase": room.set_phase(data.get("phase"))})
+                if path == "/api/host/war" and getattr(room, "wars", None):
+                    if data.get("stop") is True:
+                        await asyncio.to_thread(room.wars.stop)
+                        return await reply(send, 200, {})
+                    return await reply(send, 200, await asyncio.to_thread(room.wars.start, data))
                 if path == "/api/host/land":
                     room.set_land(data)
                     return await reply(send, 200, {})
@@ -690,6 +698,13 @@ def lan_address():
             return "127.0.0.1"
 
 
+def _go_with(parent):
+    """A war opened by the start screen must not go on, or spend anything, after the game is gone."""
+    while os.getppid() == parent:
+        time.sleep(1)
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
 def main():
     import uvicorn
     parser = argparse.ArgumentParser(prog="towers-warroom")
@@ -697,6 +712,8 @@ def main():
     parser.add_argument("--lan", action="store_true", help="let friends on your network join (plain HTTP)")
     parser.add_argument("--resume", action="store_true", help="with --realm: go on with the saved war")
     parser.add_argument("--realm", type=int, metavar="LORDS", help="a whole war between 2 to 4 lords")
+    parser.add_argument("--led", help="with --realm: who leads each lord, e.g. sol,sonnet,computer")
+    parser.add_argument("--with-parent", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--fast", action="store_true", help="short councils, for trying things out")
     parser.add_argument("--size", default="medium", choices=("small", "medium", "large"), help="how big the battlefields of a war are")
     parser.add_argument("--fight", action="store_true", help="serve the Godot fight (started by fight/run.sh)")
@@ -710,22 +727,29 @@ def main():
     join_host = lan_address() if args.lan else "127.0.0.1"
     hosts = {"127.0.0.1", "localhost", join_host}
     room = Room()
+    # closing the game must also send called generals home, so leave by the front door
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    if args.with_parent:
+        threading.Thread(target=_go_with, args=(os.getppid(),), daemon=True).start()
     if args.realm:
         from .realmroom import SAVE, RealmRoom
         if args.resume and not SAVE.is_file():
             raise SystemExit("there is no saved war to go on with")
-        room = RealmRoom(args.realm, size=args.size, fast=args.fast, save=SAVE, resume=args.resume)
+        from .hired import WAR, Hired
+        from .warhost import LEADERS
+        led = args.led.split(",") if args.led else []
+        if led and (len(led) != args.realm or any(w not in LEADERS for w in led)):
+            parser.error(f"--led needs one of {LEADERS} for every lord")
+        room = RealmRoom(args.realm, size=args.size, fast=args.fast, save=SAVE, resume=args.resume, who=led, hired=Hired(args.port, WAR))
         print(f"War of {len(room.names)} lords, season {room.realm.season}. It is saved at every council. Seats nobody takes are played by the computer. To seat an AI, run one of these:")
         for lord in room.names:
             print(f"\n{lord}:\n  {_join_entry(join_host, args.port, lord, room.tokens[lord])['mcp']}", flush=True)
     elif args.fight:
         from .fightroom import FightRoom
         from .journal import HOME, Journal
-        import signal
         from .hired import Hired
-        # closing the game must also send a called general home, so leave by the front door
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-        room = FightRoom(args.credits, args.same, Journal(), Hired(args.port))
+        from .warhost import WarHost
+        room = FightRoom(args.credits, args.same, Journal(), Hired(args.port), WarHost(args.lan))
         print(f"Battles are written to {HOME}")
         print(f"War room for the fight on port {args.port}")
     else:
