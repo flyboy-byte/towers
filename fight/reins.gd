@@ -112,6 +112,11 @@ var _hov_foe: Unit = null        # the enemy a right-click would attack
 var _riding := []                # orders whose runners are on the way
 var _arrived := {}               # group -> [when, what happened to his order]
 var _heard := ""
+var _field_lbl: Label            # what he can see of them, and what is killing his men
+var _offer_row: HBoxContainer    # their offer, while it is open
+var _offer_lbl: Label
+var _offer_at := -100000
+var _offer_words := ""
 
 var _wait: Array = []             # orders whose runner has not left yet
 var _free_at := 0.0               # battle time when the next runner may go
@@ -219,6 +224,22 @@ func _ready() -> void:
 	_cancel_wait_btn.add_theme_font_size_override("font_size", 11)
 	_cancel_wait_btn.tooltip_text = "Cancel the last order still waiting for the runner"
 	_waiting_row.add_child(_cancel_wait_btn)
+
+	_field_lbl = Camp.text("", 12, Lobby.INK_MUTED)
+	_field_lbl.clip_text = true
+	col.add_child(_field_lbl)
+	_offer_row = HBoxContainer.new()
+	_offer_row.add_theme_constant_override("separation", 8)
+	_offer_row.visible = false
+	col.add_child(_offer_row)
+	_offer_lbl = Camp.text("", 13, Lobby.GOLD_BRIGHT)
+	_offer_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_offer_row.add_child(_offer_lbl)
+	for h: Array in HERALD:
+		var answer := Camp.button("Accept" if h[1] == "accept" else "Refuse", _herald.bind(h))
+		answer.custom_minimum_size = Vector2(90, 30)
+		answer.tooltip_text = h[2]
+		_offer_row.add_child(answer)
 
 	# Row 1: Everyone and the companies; row 2: every man of one kind
 	_all = Camp.button("Everyone", func() -> void:
@@ -477,10 +498,36 @@ func _build_more() -> MenuButton:
 		elif id == 20:
 			_open_talk()
 		elif id >= 30 and id < 30 + HERALD.size():
-			var h: Array = HERALD[id - 30]
-			game.war.seat(team, "parley", {"kind": h[1], "message": h[0]}, func(ok: bool, data: Dictionary) -> void:
-				_said = "The herald rides." if ok else str(data.get("error", "no connection"))))
+			_herald(HERALD[id - 30]))
 	return more
+
+func _herald(h: Array) -> void:
+	_offer_at = -100000
+	game.war.seat(team, "parley", {"kind": h[1], "message": h[0]}, func(ok: bool, data: Dictionary) -> void:
+		_said = "The herald rides." if ok else str(data.get("error", "no connection")))
+
+# the enemy has offered something: it lapses on its own, so count it down where he can answer
+func offered(words: String) -> void:
+	_offer_words = words
+	_offer_at = Time.get_ticks_msec()
+
+# what he can see of them, and what has killed the most of his
+func _tell_field() -> void:
+	var r: Dictionary = game.command.report(team)
+	var seen := {}
+	for e: Dictionary in r.enemy:
+		seen[e.kind] = int(seen.get(e.kind, 0)) + int(e.men)
+	var parts := []
+	for pair: Array in [[seen, "You see", 4], [r.your_dead_by, "Killing you", 2]]:
+		var d: Dictionary = pair[0]
+		var keys := d.keys()
+		keys.sort_custom(func(a, b) -> bool: return d[a] > d[b])
+		var bits := []
+		for k in keys.slice(0, pair[2]):
+			bits.append("%d %s" % [d[k], game.PLURAL.get(k, k)] if pair[1] == "You see" else "%s %d" % [k, d[k]])
+		if bits:
+			parts.append("%s: %s" % [pair[1], " · ".join(bits)])
+	_field_lbl.text = "     |     ".join(parts)
 
 func _rebuild_type_chips() -> void:
 	for c in _type_row.get_children():
@@ -896,6 +943,10 @@ func _process(delta: float) -> void:
 	if _target_tick <= 0.0:
 		_target_tick = 0.5
 		_refresh_targets()
+		_tell_field()
+	var left := 25 - int((Time.get_ticks_msec() - _offer_at) / 1000)      # OFFER_LIFE in the war room
+	_offer_row.visible = left > 0
+	_offer_lbl.text = "Their offer: “%s” · %d s" % [_offer_words, left]
 	var bt: float = game.battle_time()
 	var paused: bool = game.speed <= 0.0
 	if _wait and not _busy and not paused and bt >= _free_at and game.fighting:
@@ -1295,15 +1346,27 @@ func _draw_over() -> void:
 
 # a flag where a company was told to move, and the way there
 func _draw_move(o: Dictionary, sent: bool) -> void:
-	if o.get("do") != "move" or not o.has("side") or not o.has("ahead"):
-		return
 	var cam: Camera3D = game.cam
-	var to := Vector3(Command.across(team, float(o.side)), 0.0, Command.ahead(team, float(o.ahead)))
+	var charge: bool = o.get("do") == "charge" and str(o.get("target", "")) != ""
+	var to := Vector3.ZERO
+	if charge:
+		var n := 0
+		for u: Unit in game.men:
+			if u.team != team and u.alive() and not u.hidden and u.kind == o.target and (str(o.get("wing", "")) == "" or Command.wing_of(Command.across(team, u.position.x)) == o.wing):
+				to += u.position
+				n += 1
+		if n == 0:
+			return
+		to /= n
+	elif o.get("do") == "move" and o.has("side") and o.has("ahead"):
+		to = Vector3(Command.across(team, float(o.side)), 0.0, Command.ahead(team, float(o.ahead)))
+	else:
+		return
 	to.y = World.ground(to.x, to.z) + 0.3
 	if cam.is_position_behind(to):
 		return
 	var sp := cam.unproject_position(to)
-	var col := Color(Lobby.GOLD_BRIGHT, 0.95 if sent else 0.55)
+	var col := Color(Color(1.0, 0.35, 0.3) if charge else Lobby.GOLD_BRIGHT, 0.95 if sent else 0.55)
 	for name: String in _group_order:
 		var key := "%d:%s" % [team, name]
 		if not ("all" in o.who or name in o.who) or not game.companies.has(key):

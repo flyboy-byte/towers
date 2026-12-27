@@ -492,6 +492,8 @@ func _answer(orders: Dictionary, parley: Array) -> void:
 		if team < 0 or not led[team]:
 			continue
 		hud.say(team, armies[team].name, str(p.words), "parley")
+		if reins and team != reins.team and p.kind in ["ask_quarter", "demand_surrender", "offer_truce"]:
+			reins.offered(str(p.words))
 		print("PARLEY t=%d %s [%s] \"%s\"" % [battle_time(), armies[team].name, p.kind, p.words])
 		if typeof(p.end) == TYPE_DICTIONARY:
 			_finish(War.SIDE.find(p.end.winner) if p.end.winner else -1, str(p.end.how))
