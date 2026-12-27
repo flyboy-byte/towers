@@ -23,8 +23,8 @@ Details & test notes: [handoff](docs/HANDOFF.md) · [command audit](docs/audit/2
 
 ## Next five things, in order
 
-1. **Fix `ballista`, `cut off` false alarms, and `shaken` visibility.**
-   *Why:* In the 7 live battles, 5 ballistae skipped walls, woods, and shields and decided whole games (88 kills, 13.3 dmg/cr). `cut off` fired 30× (even on lone steady or all-knight companies) while `taken in the flank` fired 0×—and `Intent.MOOD` paints them white with no text.
+1. **Owner replays with the troop fixes (f2d3749).** Cover, woods and shields now stop ballista bolts, `cut off` counts friends properly, your panel says why a company is shaken, and officers join a nearby company.
+   *Why:* ballistae were deciding games and the player could not see what the AI saw. Judge by playing whether it feels fair.
 2. **Level the human vs AI command interface & fix Pause.**
    *Why:* Both sides share the 8 s / 40-order cap, but the human lost key info (`intent.gd` caps at 9 companies and hides flank/breath/`news`/`your_dead_by`), lacks `form`/`guard`/`feign`/`relieve`/`when`/`talk`, and `reins.gd` clears the `Space`/`1`/`2`/`3` hint while wall-clock cooldowns keep ticking during pause.
 3. **Fix solo-company officers & broken unit promises (`drummer`, `sergeant`, `standard`, `firepot`, `heavy_spear`, `guide.py`).**
