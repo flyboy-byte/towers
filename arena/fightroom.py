@@ -14,6 +14,7 @@ import secrets
 from .accord import KINDS as TERM_KINDS, RULES as ACCORD_RULES, Accord
 from .guide import guide as lookup_guide
 from .journal import about_player
+from .journal import HOME as _BATTLES
 from .warroom import SIDES, WINGS, Room, _finite_num, parse_champion_seat, parse_seat, text
 from .warhost import saved
 from .warroom import rule as base_rule
@@ -77,6 +78,18 @@ WORKS_OFFER = {
     "works_price_per_metre": WORKS_PRICE,
     "works_limits": {"pieces": WORKS_MOST, "bounds": WORKS_BOUNDS, "fixed_lengths": WORKS_FIXED_LENGTH},
 }
+def _champions_file():
+    return _BATTLES.parent / "champions"
+
+
+def _champions_kept():
+    try:
+        n = int(_champions_file().read_text())
+    except (OSError, ValueError):
+        return 2            # the owner wants them on
+    return n if n in (0, 1, 2) else 2
+
+
 PACE, LOBBY_NAP = 15.0, 50.0     # seconds between a called general's turns: in battle, and waiting to begin
 GENERAL_HOLD = 45.0     # longest a called general is held waiting for news
 PURSES = (1000, 1500, 2000, 3000, 4000)      # to choose from on the start screen
@@ -264,7 +277,7 @@ class FightRoom(Room):
         self.allowed = {}
         self.past = {s: [] for s in SIDES}
         self.study = True
-        self.champions_count = 0    # 0 = off (default), 1 or 2 Claude Haiku champions per side
+        self.champions_count = _champions_kept() if journal else 0    # Haiku champions a side; the last pick is kept
         self.wakes = {}
         self.thoughts = {s: [] for s in SIDES}
         self.order_log = {s: [] for s in SIDES}
@@ -420,6 +433,9 @@ class FightRoom(Room):
         champs = data.get("champions")
         if champs is not None and not isinstance(champs, bool) and champs in (0, 1, 2) and self.phase == "lobby":
             self.champions_count = champs
+            if self.journal:
+                _champions_file().parent.mkdir(parents=True, exist_ok=True)
+                _champions_file().write_text(str(champs))
         if isinstance(data.get("champion_reports"), dict):
             self._ingest_champions(data["champion_reports"])
         if self.journal and isinstance(data.get("losses_by_kind"), dict):
