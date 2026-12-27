@@ -328,12 +328,13 @@ func build(t: int, what: String, nth := 0) -> void:
 	# every company has its brave and its timid in the same measure, on both sides
 	var q := clampf(fposmod(0.5 + nth * GOLD, 1.0), 0.02, 0.98)
 	nerve = clampf(0.55 + k.get("nerve", 0.0) + log(q / (1.0 - q)) * 0.1, 0.05, 1.0)
+	lot = fposmod(nth * GOLD, 1.0)
 	dress(t, like, what)
 	_hand = weapon.position
 	if shield_node:
 		_shield_at = shield_node.position
 	_clock = randf() * 10.0
-	_quirk = fposmod(_clock * 7.13, 1.0)      # no new dice: dress() decides who has a shield
+	_quirk = fposmod(_clock * 7.13, 1.0)
 	mass = MASS.get(kind, 1.0)
 	walk = randf() * TAU
 	_now = _stance()

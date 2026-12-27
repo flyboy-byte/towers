@@ -14,6 +14,7 @@ import socket
 import time
 from pathlib import Path
 
+from . import seat as browser_seat
 from .security import AuthGate, digest, principal
 
 GAME = Path(__file__).resolve().parent.parent / "game"
@@ -596,9 +597,10 @@ async def read_json(receive):
             return data
 
 
-def _join_entry(join_host, port, seat, token):
+def _join_entry(join_host, port, seat, token, fight=False):
+    page = "/seat/" if fight else "/join.html"
     return {
-        "page": f"http://{join_host}:{port}/join.html#{token}",
+        "page": f"http://{join_host}:{port}{page}#{token}",
         "mcp": f"claude mcp add --transport http towers-{seat.lower().replace(' ', '-')} http://{join_host}:{port}/mcp "
                f'--header "Authorization: Bearer {token}"',
     }
@@ -609,6 +611,7 @@ def build_app(room, hosts, join_host, port):
     gate = AuthGate(mcp_app, {s: digest(t) for s, t in room.tokens.items()}, max_per_minute=SEAT_RATE_LIMIT)
     seat_limiter = RateLimiter(SEAT_RATE_LIMIT)
     dist = (GAME / "dist").resolve()
+    fight = hasattr(room, "your_army")
 
     async def app(scope, receive, send):
         if scope["type"] == "lifespan":
@@ -626,7 +629,7 @@ def build_app(room, hosts, join_host, port):
         local = client_ip == "127.0.0.1" and host in ("127.0.0.1", "localhost")
         try:
             if path.startswith("/api/host/"):
-                if not local:
+                if not local or b"authorization" in headers:
                     return await reply(send, 403, {"error": "host screen only"})
                 if method == "POST":
                     # a JSON content type cannot be sent cross-site without a preflight, which we refuse
@@ -634,7 +637,7 @@ def build_app(room, hosts, join_host, port):
                         return await reply(send, 415, {"error": "send JSON"})
                     data = await read_json(receive)
                 if path == "/api/host/setup":
-                    return await reply(send, 200, room.setup(lambda seat, token: _join_entry(join_host, port, seat, token)))
+                    return await reply(send, 200, room.setup(lambda seat, token: _join_entry(join_host, port, seat, token, fight)))
                 if method != "POST":
                     return await reply(send, 405, {"error": "use POST"})
                 if path == "/api/host/phase":
@@ -658,12 +661,9 @@ def build_app(room, hosts, join_host, port):
                     return await reply(send, 401, {"error": "wrong or old join link"})
                 if not seat_limiter.allow(seat):
                     return await reply(send, 429, {"error": "rate limit"})
-                if path == "/api/seat/observe":
-                    return await reply(send, 200, room.observe(seat))
-                if method == "POST" and path == "/api/seat/plan":
-                    return await reply(send, 200, room.submit_plan(seat, await read_json(receive)))
-                if method == "POST" and path == "/api/seat/order":
-                    return await reply(send, 200, room.order(seat, await read_json(receive)))
+                return await browser_seat.respond(room, seat, method, path, receive, send, read_json, reply, fight)
+            elif fight and method == "GET" and path in browser_seat.ASSETS:
+                return await browser_seat.serve(path, send, reply)
             elif method == "GET":
                 file = (dist / (path.lstrip("/") or "index.html")).resolve()
                 if file.is_relative_to(dist) and file.is_file():

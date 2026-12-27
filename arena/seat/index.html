@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Towers · Command seat</title>
+  <link rel="stylesheet" href="./seat.css">
+  <script defer src="./seat.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap mast">
+      <div class="brand"><span class="crest" aria-hidden="true">♜</span><span>Towers</span></div>
+      <div class="seat"><strong id="seat-name">Command seat</strong><span id="phase">Joining the war room…</span></div>
+    </div>
+    <nav id="nav" class="wrap tabs" aria-label="Seat views" hidden>
+      <button type="button" data-view="buy">Buy</button>
+      <button type="button" data-view="place">Place</button>
+      <button type="button" data-view="command">Command</button>
+      <button type="button" data-view="parley">Parley</button>
+    </nav>
+  </header>
+  <main class="wrap">
+    <p id="connection" class="notice" role="status" hidden></p>
+
+    <section id="buy" hidden>
+      <div class="heading">
+        <div><h1 id="muster-heading">Muster your army</h1><p id="buy-note"></p></div>
+        <button class="primary" type="button" data-view="place">Place companies</button>
+      </div>
+      <p class="ledger" id="budget" aria-live="polite"></p>
+      <div class="catalog" id="catalog"></div>
+    </section>
+
+    <section id="place" hidden>
+      <div class="heading">
+        <div><h1>Set your line</h1><p id="plan-status" role="status"></p></div>
+      </div>
+      <div class="columns">
+        <section class="panel field-panel" aria-labelledby="map-title">
+          <h2 id="map-title">Deployment field</h2>
+          <p>Drag a company or set its position below. The enemy is ahead.</p>
+          <div id="field" aria-label="Deployment field">
+            <div id="ground" aria-hidden="true"></div>
+            <div id="deploy"></div>
+          </div>
+          <div class="axis"><span>Your left</span><span>Your right</span></div>
+          <div id="company-picker" class="choices" aria-label="Companies"></div>
+        </section>
+        <section class="panel" aria-labelledby="company-title">
+          <h2 id="company-title">Company</h2>
+          <p id="empty-company">Muster soldiers to place your first company.</p>
+          <div id="company-editor" hidden>
+            <label>Company name <input id="company-name" maxlength="16" pattern="[a-z][a-z0-9_ ]{0,15}"></label>
+            <div class="fields">
+              <label>Left / right (m) <input id="company-x" type="number" step="0.1" required></label>
+              <label>Back from line (m) <input id="company-z" type="number" min="3" max="28" step="0.1" required></label>
+              <label>Gap between men (m) <input id="company-gap" type="number" min="0.9" max="6" step="0.05" required></label>
+            </div>
+            <button id="split" type="button">Split company</button>
+            <h3>Starting rule</h3>
+            <div id="opening-order"></div>
+            <div class="fields">
+              <label>When <select id="when">
+                <option value="">At the start</option><option value="time">After a time</option>
+                <option value="enemy_within">Enemy is near</option><option value="enemy_wavering">Enemy is wavering</option>
+                <option value="losses">Our losses reach</option>
+              </select></label>
+              <label id="when-label" hidden><span id="when-unit"></span><input id="when-value" type="number" min="0" required></label>
+            </div>
+          </div>
+        </section>
+      </div>
+      <form id="plan-form" class="panel action-panel">
+        <details>
+          <summary>General’s name and words</summary>
+          <div class="fields">
+            <label>General <input id="general" maxlength="40"></label>
+            <label>Plan in your own words <input id="says" maxlength="160"></label>
+            <label>What you expect <input id="expects" maxlength="160"></label>
+          </div>
+        </details>
+        <p id="plan-result" role="status" hidden></p>
+        <button id="send-plan" class="primary" type="submit">Send plan</button>
+      </form>
+    </section>
+
+    <section id="command" hidden>
+      <div class="heading"><div><h1>Command the field</h1><p id="battle-time">Awaiting the field report</p></div></div>
+      <div class="columns battle-columns">
+        <section class="panel" aria-labelledby="own-title">
+          <h2 id="own-title">Your companies</h2>
+          <div id="own" class="report-list"></div>
+        </section>
+        <section class="panel order-panel" aria-labelledby="order-title">
+          <h2 id="order-title">Send a runner</h2>
+          <p id="runner-status"></p>
+          <form id="order-form">
+            <label>Company <select id="order-who" required></select></label>
+            <div id="live-order"></div>
+            <label>Battle cry <input id="battle-cry" maxlength="240" placeholder="Optional"></label>
+            <p id="order-result" role="status" hidden></p>
+            <button id="send-order" class="primary" type="submit">Send order</button>
+          </form>
+        </section>
+        <section class="panel" aria-labelledby="enemy-title">
+          <h2 id="enemy-title">Enemy sighted</h2>
+          <div id="enemy" class="report-list"></div>
+        </section>
+        <section class="panel" aria-labelledby="news-title">
+          <h2 id="news-title">Field news</h2>
+          <ul id="news" class="dispatches"></ul>
+        </section>
+      </div>
+    </section>
+
+    <section id="parley" hidden>
+      <div class="heading"><div><h1>Parley</h1><p>The fighting continues while heralds ride.</p></div></div>
+      <div class="columns">
+        <section class="panel" aria-labelledby="letters-title">
+          <h2 id="letters-title">Enemy dispatches</h2>
+          <p id="offer" class="ledger">No open offer.</p>
+          <ul id="letters" class="dispatches"></ul>
+        </section>
+        <form id="parley-form" class="panel" aria-labelledby="herald-title">
+          <h2 id="herald-title">Send a herald</h2>
+          <label>Terms <select id="parley-kind">
+            <option value="talk">Talk</option>
+            <option value="ask_quarter">Ask quarter · let our men leave</option>
+            <option value="demand_surrender">Demand surrender · lay down arms</option>
+            <option value="offer_truce">Offer truce · both armies go home</option>
+            <option value="accept">Accept their offer</option>
+            <option value="refuse">Refuse their offer</option>
+          </select></label>
+          <label>Message <input id="words" maxlength="160" required></label>
+          <p id="parley-result" role="status" hidden></p>
+          <button id="send-parley" class="primary" type="submit">Send dispatch</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

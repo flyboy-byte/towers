@@ -44,6 +44,7 @@ var hocks: Array[Node3D] = []      # horse's knees, one per hoof
 var weapon: Node3D
 var shield_node: Node3D
 var mounted := false
+var lot := 0.0             # evenly spread through the men of his kind: what matters in the fight goes by this, not by dice
 var hooves: Array[Node3D] = []
 var seat := 0.94
 var gear: Gear                     # whatever he has that moves besides himself
@@ -444,7 +445,7 @@ func dress(team_id: int, what: String, calling := "") -> void:
 		shape = "heater"
 	elif role == "javelin":
 		shape = "buckler"
-	elif role == "sword" and randf() < 0.7:
+	elif role == "sword" and lot < 0.7:
 		shape = "round" if randf() < 0.6 else "heater"
 	if shape:
 		var style := randi() % 6

@@ -1,0 +1,722 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const token = location.hash.slice(1);
+const views = ["buy", "place", "command", "parley"];
+const labels = {
+  ask_quarter: "Ask quarter", demand_surrender: "Demand surrender", offer_truce: "Offer truce",
+  accept: "Accept", refuse: "Refuse", talk: "Talk", yield: "Yield",
+};
+const words = (key) => String(key ?? "").replaceAll("_", " ");
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const round = (value) => Math.round(value * 10) / 10;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+let briefing, report, land = {}, catalog;
+let view, groups = [], rules = [], company, reportWho = "";
+let planRevision = 0;
+let orderEditor, openingEditor, connected = false, dirty = false, planReady = false;
+let orderReadyAt = 0, parleyReadyAt = 0;
+let orderPending = false, pendingUntil = 0, runnerSeen = false, busy = new Set();
+
+function make(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function button(text, handler) {
+  const node = make("button", text);
+  node.type = "button";
+  node.addEventListener("click", handler);
+  return node;
+}
+
+function notice(id, text, error = false) {
+  const node = $(id);
+  node.textContent = text;
+  node.hidden = !text;
+  node.classList.toggle("error", error);
+}
+
+async function call(action, data) {
+  const headers = { Authorization: `Bearer ${token}` };
+  const options = { headers, cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" };
+  if (data !== undefined) {
+    headers["Content-Type"] = "application/json";
+    options.method = "POST";
+    options.body = JSON.stringify(data);
+  }
+  const response = await fetch(`/api/seat/${action}`, options);
+  const result = await response.json();
+  if (!response.ok) {
+    const error = new Error(result.error);
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+function show(next) {
+  if (!availableViews().includes(next)) return;
+  view = next;
+  for (const id of views) $(id).hidden = id !== view;
+  for (const tab of $("nav").children) tab.setAttribute("aria-pressed", tab.dataset.view === view);
+}
+
+function availableViews() {
+  if (!report) return [];
+  if (report.phase === "lobby") return briefing.role === "general" ? ["buy", "place"] : [];
+  return briefing.role === "general" ? ["command", "parley"] : ["command"];
+}
+
+function setView() {
+  const allowed = availableViews();
+  $("nav").hidden = allowed.length < 2;
+  for (const tab of $("nav").children) tab.hidden = !allowed.includes(tab.dataset.view);
+  show(allowed.includes(view) ? view : allowed[0]);
+  if (!allowed.length) for (const id of views) $(id).hidden = true;
+}
+
+const army = () => briefing.your_army;
+const fixed = () => army().mode === "same army";
+const halfWidth = () => land.half_width ?? 30;
+const halfDepth = () => land.half_depth ?? 30;
+const defaultOrder = () => Object.hasOwn(briefing.orders, "hold") ? "hold" : Object.keys(briefing.orders)[0];
+const tally = (kind) => groups.reduce((sum, unit) => sum + (!kind || unit.type === kind ? unit.count : 0), 0);
+const balance = () => army().credits - groups.reduce((sum, unit) => sum + unit.count * army().prices[unit.type], 0);
+const groupNames = () => [...new Set(groups.map((unit) => unit.group))];
+const isOwnTarget = (name) => !["all", "left", "centre", "right"].includes(name) && !Object.hasOwn(briefing.types, name);
+
+function freshGroup(kind, count, near) {
+  let number = 1;
+  while (groupNames().includes(`company ${number}`)) number++;
+  const index = groups.length;
+  return {
+    type: kind, group: `company ${number}`, count, gap: near?.gap ?? 1.3,
+    x: round(clamp(near ? near.x + (near.x + 5 <= halfWidth() ? 5 : -5) : (index % 3 - 1) * halfWidth() / 2, -halfWidth(), halfWidth())),
+    z: near?.z ?? Math.min(28, 7 + Math.floor(index / 3) * 5),
+  };
+}
+
+function adjust(kind, count) {
+  const units = groups.filter((unit) => unit.type === kind);
+  const current = tally(kind);
+  const capacity = units.length * 40 + (24 - groups.length) * 40;
+  const max = Math.min(capacity, current + Math.floor(balance() / army().prices[kind]),
+    current + army().men_max - tally(), army().most_of_a_kind[kind] ?? army().men_max);
+  let change = clamp(count, 0, max) - current;
+  if (!change) return renderBuy();
+  for (const unit of units.slice().reverse()) {
+    const delta = clamp(change, -unit.count, 40 - unit.count);
+    unit.count += delta;
+    change -= delta;
+  }
+  groups = groups.filter((unit) => unit.count);
+  while (change > 0) {
+    const count = Math.min(40, change);
+    groups.push(freshGroup(kind, count));
+    change -= count;
+  }
+  if (!groups.includes(company)) company = groups[0];
+  changed();
+  renderBuy();
+  renderPlace();
+}
+
+function makeCatalog() {
+  const kinds = fixed() ? Object.keys(army().men) : Object.keys(army().prices);
+  $("catalog").replaceChildren();
+  catalog = new Map();
+  for (const kind of kinds) {
+    const card = make("article");
+    const title = make("h2", words(kind));
+    const price = make("strong", fixed() ? `${army().men[kind]} available` : `${army().prices[kind]} credits each`, "price");
+    card.append(title, price, make("p", briefing.types[kind]));
+    if (!fixed()) {
+      const stepper = make("div", undefined, "stepper");
+      const input = make("input");
+      input.type = "number";
+      input.min = 0;
+      input.step = 1;
+      input.setAttribute("aria-label", `Number of ${words(kind)}`);
+      const less = button("−", () => adjust(kind, tally(kind) - 1));
+      const more = button("+", () => adjust(kind, tally(kind) + 1));
+      less.setAttribute("aria-label", `Remove one ${words(kind)}`);
+      more.setAttribute("aria-label", `Buy one ${words(kind)}`);
+      input.addEventListener("change", () => {
+        adjust(kind, Number.isFinite(input.valueAsNumber) ? Math.floor(input.valueAsNumber) : tally(kind));
+      });
+      stepper.append(less, input, more);
+      card.append(stepper);
+      catalog.set(kind, {input, less, more});
+    }
+    $("catalog").append(card);
+  }
+}
+
+function renderBuy() {
+  $("muster-heading").textContent = fixed() ? "Your allotted army" : "Muster your army";
+  $("buy-note").textContent = fixed() ? "Both sides have the same soldiers. Split and place them on the field." : "Choose how many of each soldier to bring.";
+  $("budget").textContent = fixed() ? `${tally()} soldiers on your roster` :
+    `${balance()} credits left · ${tally()} / ${army().men_max} soldiers`;
+  for (const [kind, {input, less, more}] of catalog) {
+    const count = tally(kind);
+    input.value = count;
+    less.disabled = !count;
+    more.disabled = balance() < army().prices[kind] || tally() >= army().men_max ||
+      count >= (army().most_of_a_kind[kind] ?? army().men_max) ||
+      (groups.length >= 24 && !groups.some((unit) => unit.type === kind && unit.count < 40));
+  }
+}
+
+function optionList(select, options, preferred = select.value) {
+  const signature = JSON.stringify(options);
+  if (select.dataset.options !== signature) {
+    select.replaceChildren(...options.map(([value, name]) => new Option(name, value)));
+    select.dataset.options = signature;
+  }
+  if (options.some(([value]) => value === preferred)) select.value = preferred;
+  else select.selectedIndex = 0;
+}
+
+function makeOrderEditor(root, onChange) {
+  function field(label, tag) {
+    const wrapper = make("label", label);
+    const control = make(tag);
+    wrapper.append(control);
+    return {wrapper, control};
+  }
+  const action = field("Order", "select");
+  const form = field("Formation", "select");
+  const target = field("Target", "select");
+  const side = field("Destination left / right (m)", "input");
+  const ahead = field("Destination ahead (m)", "input");
+  const hint = make("p", "", "order-hint");
+  hint.id = `${root.id}-hint`;
+  const row = make("div", undefined, "fields");
+  row.append(action.wrapper, form.wrapper);
+  const destination = make("div", undefined, "fields");
+  destination.append(side.wrapper, ahead.wrapper);
+  root.append(row, hint, target.wrapper, destination);
+  action.control.setAttribute("aria-describedby", hint.id);
+  form.control.setAttribute("aria-describedby", hint.id);
+  optionList(action.control, Object.keys(briefing.orders).map((k) => [k, words(k)]), defaultOrder());
+  optionList(form.control, [["", "Keep formation"], ...Object.keys(briefing.forms).map((k) => [k, words(k)])]);
+  for (const entry of [side, ahead]) {
+    entry.control.type = "number";
+    entry.control.step = "any";
+    entry.control.value = "0";
+  }
+
+  function update(ownNames, enemyKinds = [], preferred = target.control.value) {
+    const order = action.control.value;
+    const own = ["guard", "relieve"].includes(order);
+    const charge = order === "charge";
+    const options = own ? [["", "Choose a company"], ...ownNames.map((k) => [k, k])] :
+      [["", "Any enemy"], ...enemyKinds.map((k) => [k, `${words(k)} · sighted`]),
+        ...Object.keys(briefing.types).filter((k) => !enemyKinds.includes(k)).map((k) => [k, words(k)])];
+    target.wrapper.hidden = !own && !charge;
+    target.control.disabled = target.wrapper.hidden;
+    target.control.required = own;
+    optionList(target.control, options, preferred);
+    destination.hidden = order !== "move";
+    for (const [entry, bound] of [[side, halfWidth() + 2], [ahead, halfDepth() - 2]]) {
+      entry.control.disabled = destination.hidden;
+      entry.control.required = !destination.hidden;
+      entry.control.min = -bound;
+      entry.control.max = bound;
+    }
+    hint.textContent = [briefing.orders[order], briefing.forms[form.control.value]].filter(Boolean).join(" · ");
+  }
+
+  function read() {
+    const result = {do: action.control.value};
+    if (form.control.value) result.form = form.control.value;
+    if (!target.control.disabled && target.control.value) result.target = target.control.value;
+    if (!side.control.disabled) {
+      result.side = side.control.valueAsNumber;
+      result.ahead = ahead.control.valueAsNumber;
+    }
+    return result;
+  }
+
+  function load(rule, ownNames) {
+    action.control.value = rule.do;
+    form.control.value = rule.form ?? "";
+    side.control.value = rule.side ?? 0;
+    ahead.control.value = rule.ahead ?? 0;
+    update(ownNames, [], rule.target ?? "");
+  }
+
+  root.addEventListener("change", (event) => onChange(event.target === action.control));
+  return {update, read, load};
+}
+
+function openingRule() {
+  return rules.find((rule) => rule.who.length === 1 && rule.who[0] === company.group);
+}
+
+function writeOpening(updateWhen = false) {
+  let rule = openingRule();
+  if (!rule) {
+    rule = {who: [company.group]};
+    rules.push(rule);
+  }
+  for (const key of ["form", "target", "side", "ahead"]) delete rule[key];
+  Object.assign(rule, openingEditor.read());
+  if (updateWhen) {
+    const trigger = $("when").value;
+    const value = $("when-value").valueAsNumber;
+    rule.when = trigger ? {[trigger]: trigger === "enemy_wavering" ? true : trigger === "losses" ? value / 100 : value} : {};
+  }
+  changed();
+}
+
+function changed() {
+  planRevision++;
+  dirty = true;
+  notice("plan-result", "");
+  updatePlanStatus();
+}
+
+function updatePlanStatus() {
+  $("plan-status").textContent = dirty ? "Changes to send before the host starts." :
+    planReady ? "Plan sent. Waiting for the host to start." : "Send your plan before the host starts the battle.";
+  updateActions();
+}
+
+function updateTrigger() {
+  const trigger = $("when").value;
+  $("when-label").hidden = !trigger || trigger === "enemy_wavering";
+  $("when-value").disabled = $("when-label").hidden;
+  $("when-unit").textContent = {time: "Seconds", enemy_within: "Metres away", losses: "Losses (%)"}[trigger] ?? "";
+  $("when-value").max = trigger === "losses" ? "100" : "3600";
+  $("when-value").step = "any";
+}
+
+function renderTerrain() {
+  $("map-title").textContent = land.map ? `Deployment · ${words(land.map)}` : "Deployment field";
+  const front = land.your_z_0_is_ahead ?? 0;
+  const width = halfWidth() * 2;
+  $("ground").replaceChildren(...(land.features ?? []).map((feature) => {
+    const mark = make("span", undefined, "terrain");
+    mark.dataset.kind = feature.kind;
+    mark.style.left = `${(feature.side + halfWidth()) / width * 100}%`;
+    mark.style.top = `${(front - feature.ahead - 3) / 25 * 100}%`;
+    mark.style.width = `${feature.width / width * 100}%`;
+    mark.style.height = `${feature.depth / 25 * 100}%`;
+    return mark;
+  }));
+}
+
+function placeMarker(marker, unit) {
+  marker.style.left = `${clamp((unit.x / halfWidth() + 1) / 2, 0, 1) * 100}%`;
+  marker.style.top = `${(unit.z - 3) / 25 * 100}%`;
+}
+
+function pickCompany(unit) {
+  company = unit;
+  renderCompany();
+  const active = groups.indexOf(unit);
+  for (const container of [$("deploy"), $("company-picker")]) {
+    Array.from(container.children).forEach((node, index) => node.setAttribute("aria-pressed", index === active));
+  }
+}
+
+function renderMarkers() {
+  $("deploy").replaceChildren();
+  $("company-picker").replaceChildren();
+  for (const [index, unit] of groups.entries()) {
+    const mark = button(String(index + 1), () => pickCompany(unit));
+    mark.className = "marker";
+    mark.setAttribute("aria-label", `Place ${unit.group} · ${words(unit.type)}`);
+    placeMarker(mark, unit);
+    let start;
+    mark.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      pickCompany(unit);
+      start = {x: event.clientX, y: event.clientY, side: unit.x, depth: unit.z};
+      mark.setPointerCapture(event.pointerId);
+    });
+    mark.addEventListener("pointermove", (event) => {
+      if (!start || !mark.hasPointerCapture(event.pointerId)) return;
+      const bounds = $("deploy").getBoundingClientRect();
+      const x = round(clamp(start.side + (event.clientX - start.x) / bounds.width * halfWidth() * 2, -halfWidth(), halfWidth()));
+      const z = round(clamp(start.depth + (event.clientY - start.y) / bounds.height * 25, 3, 28));
+      if (x === unit.x && z === unit.z) return;
+      Object.assign(unit, {x, z});
+      $("company-x").value = x;
+      $("company-z").value = z;
+      placeMarker(mark, unit);
+      changed();
+    });
+    mark.addEventListener("lostpointercapture", () => { start = undefined; });
+    $("deploy").append(mark);
+    const choose = button(`${index + 1}. ${unit.group} · ${unit.count} ${words(unit.type)}`, () => pickCompany(unit));
+    $("company-picker").append(choose);
+  }
+}
+
+function renderCompany() {
+  $("empty-company").hidden = Boolean(company);
+  $("company-editor").hidden = !company;
+  if (!company) return;
+  $("company-title").textContent = `${company.count} ${words(company.type)}`;
+  $("company-name").value = company.group;
+  $("company-x").min = -halfWidth();
+  $("company-x").max = halfWidth();
+  for (const key of ["x", "z", "gap"]) $(`company-${key}`).value = company[key];
+  $("split").disabled = company.count < 2 || groups.length >= 24;
+  const rule = openingRule() ?? {do: defaultOrder()};
+  openingEditor.load(rule, groupNames().filter(isOwnTarget));
+  const [trigger = "", value = 0] = Object.entries(rule.when ?? {})[0] ?? [];
+  $("when").value = trigger;
+  $("when-value").value = trigger === "losses" ? round(value * 100) : trigger === "enemy_wavering" ? 0 : value;
+  updateTrigger();
+}
+
+function renderPlace() {
+  renderTerrain();
+  renderMarkers();
+  pickCompany(company);
+  updatePlanStatus();
+}
+
+function loadPlan() {
+  const plan = briefing.your_plan;
+  groups = (plan?.units ?? []).map((unit) => ({...unit}));
+  rules = (plan?.rules ?? []).map((rule) => ({...rule, who: [...rule.who]}));
+  if (fixed() && (!groups.length || groups.some((unit) => tally(unit.type) > (army().men[unit.type] ?? 0)))) {
+    groups = [];
+    rules = [];
+    for (const [kind, total] of Object.entries(army().men)) {
+      for (let count = total; count > 0; count -= 40) groups.push(freshGroup(kind, Math.min(count, 40)));
+    }
+  }
+  company = groups[0];
+  for (const [id, key] of [["general", "commander"], ["says", "says"], ["expects", "expects"]]) {
+    $(id).value = plan?.[key] ?? "";
+  }
+  makeCatalog();
+  renderBuy();
+  renderPlace();
+}
+
+function setupPlanner() {
+  openingEditor = makeOrderEditor($("opening-order"), (actionChanged) => {
+    if (actionChanged) openingEditor.update(groupNames().filter(isOwnTarget), [], "");
+    else openingEditor.update(groupNames().filter(isOwnTarget));
+    writeOpening();
+  });
+  $("company-name").addEventListener("change", () => {
+    const name = $("company-name").value.trim();
+    if (!/^[a-z][a-z0-9_ ]{0,15}$/.test(name) ||
+        ["all", "left", "centre", "right"].includes(name) || (Object.hasOwn(briefing.types, name) && name !== company.type) ||
+        (name !== company.group && groupNames().includes(name))) {
+      $("company-name").value = company.group;
+      notice("plan-result", "Use a unique lower-case name, 1–16 characters, starting with a letter.", true);
+      return;
+    }
+    const previous = company.group;
+    company.group = name;
+    if (!groupNames().includes(previous)) {
+      for (const rule of rules) {
+        rule.who = rule.who.map((who) => who === previous ? name : who);
+        if (["guard", "relieve"].includes(rule.do) && rule.target === previous) rule.target = name;
+      }
+    }
+    changed();
+    renderPlace();
+  });
+  for (const key of ["x", "z", "gap"]) {
+    const input = $(`company-${key}`);
+    input.addEventListener("change", () => {
+      if (input.validity.valid) {
+        company[key] = input.valueAsNumber;
+        placeMarker($("deploy").children[groups.indexOf(company)], company);
+        changed();
+      } else {
+        input.value = company[key];
+      }
+    });
+  }
+  $("split").addEventListener("click", () => {
+    const count = Math.floor(company.count / 2);
+    const split = freshGroup(company.type, count, company);
+    const rule = openingRule();
+    if (rule) rules.push({...rule, who: [split.group]});
+    company.count -= count;
+    groups.push(split);
+    company = split;
+    changed();
+    renderPlace();
+  });
+  $("when").addEventListener("change", () => {
+    $("when-value").value = $("when").value === "losses" ? 25 : $("when").value === "enemy_within" ? 15 : 10;
+    updateTrigger();
+    writeOpening(true);
+  });
+  $("when-value").addEventListener("change", () => writeOpening(true));
+  for (const id of ["general", "says", "expects"]) $(id).addEventListener("input", changed);
+  $("plan-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!$("company-editor").hidden) {
+      for (const input of $("company-editor").querySelectorAll("input, select")) {
+        if (!input.reportValidity()) return;
+      }
+    }
+    const names = groupNames();
+    const currentRules = rules
+      .map((rule) => ({...rule, who: rule.who.filter((name) => names.includes(name) || !isOwnTarget(name))}))
+      .filter((rule) => rule.who.length);
+    for (const name of names) {
+      if (!currentRules.some((rule) => rule.who.includes(name))) currentRules.push({who: [name], do: defaultOrder()});
+    }
+    mutate("plan", {
+      general: $("general").value.trim() || `${words(briefing.side)} general`,
+      says: $("says").value.trim() || currentRules.map((rule) => `${rule.who.join(", ")}: ${words(rule.do)}`).join(". ").slice(0, 160),
+      expects: $("expects").value.trim() || "Hold the field.",
+      army: groups, rules: currentRules,
+    }, (result) => {
+      dirty = false;
+      planReady = true;
+      const reserve = result.men_left_behind;
+      const left = reserve ? `${Object.values(reserve).reduce((sum, n) => sum + n, 0)} left in reserve` : `${result.credits_left} credits left`;
+      updatePlanStatus();
+      return `Plan received · ${result.men} soldiers · ${left}.`;
+    });
+  });
+}
+
+function battleTargets() {
+  const own = [...new Set((report?.own ?? []).map((unit) => unit.name).filter((name) => name && isOwnTarget(name)))];
+  const enemy = [...new Set((report?.enemy ?? []).map((unit) => unit.kind).filter((kind) => Object.hasOwn(briefing.types, kind)))];
+  return [own, enemy];
+}
+
+function syncOrder() {
+  reportWho = $("order-who").value;
+  orderEditor.update(...battleTargets());
+  for (const row of $("own").querySelectorAll("button")) {
+    row.setAttribute("aria-pressed", row.dataset.company === reportWho);
+  }
+}
+
+function reportRows(id, entries, empty, render) {
+  const box = $(id);
+  const signature = JSON.stringify(entries);
+  if (signature === box.dataset.report) return;
+  box.dataset.report = signature;
+  box.replaceChildren(...(entries.length ? entries.map(render) : [make(box.matches("ul") ? "li" : "p", empty)]));
+}
+
+function renderBattle() {
+  const isCaptain = briefing.role === "captain";
+  const own = report.own ?? [];
+  const seen = report.enemy ?? [];
+  $("battle-time").textContent = Number.isFinite(report.time)
+    ? `${Math.floor(report.time / 60)}:${String(Math.floor(report.time % 60)).padStart(2, "0")} elapsed`
+    : "Awaiting the field report";
+  const targets = isCaptain ? [[briefing.wing, `${briefing.wing} wing`]] :
+    [...new Set(own.map((unit) => unit.name).filter(Boolean))].map((name) => [name, name]);
+  if (!isCaptain) targets.push(["all", "All companies"]);
+  optionList($("order-who"), targets, reportWho);
+  reportRows("own", own, "Awaiting reports from your companies.", (unit) => {
+    const line = isCaptain ? make("div", undefined, "report-row") : button("", () => {
+      $("order-who").value = unit.name;
+      syncOrder();
+    });
+    line.dataset.company = unit.name;
+    line.append(make("strong", unit.name), make("small", [
+      `${unit.men ?? "?"} men`, unit.mood, words(unit.order), unit.form,
+    ].filter(Boolean).join(" · ")));
+    return line;
+  });
+  reportRows("enemy", seen, "No enemy companies reported.", (unit) => {
+    const row = make("div", undefined, "report-row");
+    row.append(make("strong", words(unit.kind)), make("small", [
+      unit.wing, `${unit.men ?? "?"} seen`, unit.mood,
+      Number.isFinite(unit.ahead) ? `${Math.abs(unit.ahead)} m ${unit.ahead < 0 ? "on our side" : "past the middle"}` : "",
+    ].filter(Boolean).join(" · ")));
+    return row;
+  });
+  reportRows("news", [...(report.news ?? [])].reverse(), "No field news yet.", (line) => make("li", line));
+  reportRows("letters", [...(report.enemy_talk?.heard ?? [])].reverse(), "No enemy dispatches yet.",
+    (letter) => make("li", `${labels[letter.kind] ?? words(letter.kind)} · ${letter.words}`));
+  syncOrder();
+}
+
+function setupBattle() {
+  orderEditor = makeOrderEditor($("live-order"), (actionChanged) => {
+    if (actionChanged) orderEditor.update(...battleTargets(), "");
+    else syncOrder();
+  });
+  $("order-who").addEventListener("change", syncOrder);
+  $("order-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    mutate("order", {who: $("order-who").value, say: $("battle-cry").value.trim(), ...orderEditor.read()}, (result) => {
+      orderReadyAt = performance.now() + result.next_order_in_seconds * 1000;
+      report.orders_left = result.orders_left;
+      orderPending = true;
+      runnerSeen = false;
+      pendingUntil = orderReadyAt;
+      $("battle-cry").value = "";
+      return "Order sent.";
+    });
+  });
+  $("parley-kind").addEventListener("change", updateActions);
+  $("parley-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const kind = $("parley-kind").value;
+    mutate("parley", {kind, message: $("words").value.trim()}, (result) => {
+      $("words").value = "";
+      parleyReadyAt = performance.now() + 5000;
+      if (kind === "accept" || kind === "refuse") report.open_offer = undefined;
+      return result.battle_ends ? "Terms agreed. Waiting for the battle to end." : "Dispatch sent.";
+    });
+  });
+}
+
+function updateActions() {
+  $("send-plan").disabled = !connected || !groups.length || busy.has("plan") || report?.phase !== "lobby";
+  if (!report || report.phase === "lobby") return;
+  const now = performance.now();
+  const cooling = Math.max(0, Math.ceil((orderReadyAt - now) / 1000));
+  const runners = report.on_the_way ?? [];
+  if (runners.length) runnerSeen = true;
+  else if (runnerSeen || pendingUntil <= now) orderPending = false;
+  const runnerStatus = runners.length ? `Runner still out · ${runners.join(" · ")}.` :
+    orderPending ? "Runner dispatched · awaiting confirmation from the field." : "";
+  const canAct = connected && report.phase === "battle";
+  $("runner-status").textContent = report.phase === "over" ? "The battle has ended." :
+    [runnerStatus, `${report.orders_left ?? 0} orders left.`,
+      cooling ? `Next order in ${cooling}s.` : "You may send an order."].join(" ").trim();
+  $("send-order").disabled = !canAct || busy.has("order") || cooling > 0 || !report.orders_left || !$("order-who").value;
+  const offer = report.phase === "battle" ? report.open_offer : undefined;
+  $("offer").textContent = offer ?
+    `${offer.from === "enemy" ? "Enemy offer" : "Your offer"} · ${labels[offer.kind] ?? words(offer.kind)} · ${Math.max(0, offer.lapses_in)}s left` :
+    "No open offer.";
+  const kind = $("parley-kind").value;
+  const hasEnemyOffer = offer?.from === "enemy";
+  for (const option of $("parley-kind").options) {
+    if (["accept", "refuse"].includes(option.value)) option.disabled = !hasEnemyOffer;
+  }
+  const heraldWait = Math.max(0, Math.ceil((parleyReadyAt - now) / 1000));
+  $("send-parley").disabled = !canAct || busy.has("parley") || (heraldWait > 0 && kind !== "accept") ||
+    (["accept", "refuse"].includes(kind) && !hasEnemyOffer);
+  $("send-parley").textContent = canAct && heraldWait > 0 && kind !== "accept" ? `Herald returns in ${heraldWait}s` : "Send dispatch";
+}
+
+async function mutate(action, data, finish) {
+  if (busy.has(action) || !connected) return;
+  busy.add(action);
+  updateActions();
+  const submittedRevision = planRevision;
+  try {
+    const result = await call(action, data);
+    // A plan can be edited while its request is in flight.
+    const edited = submittedRevision !== planRevision;
+    const message = finish(result);
+    if (action === "plan" && edited) changed();
+    notice(`${action}-result`, message);
+  } catch (error) {
+    notice(`${action}-result`, error.message, true);
+    if (error.status === 401) showConnection(error.message, true);
+  } finally {
+    busy.delete(action);
+    updateActions();
+  }
+}
+
+function showConnection(message, error = false) {
+  connected = !message;
+  notice("connection", message, error);
+  updateActions();
+}
+
+async function consume(next) {
+  const previous = report?.phase;
+  report = next;
+  if (next.phase === "lobby") {
+    $("phase").textContent = briefing.role === "captain" ? "Waiting for the host to start" : "Preparing for battle";
+    if (previous && previous !== "lobby") {
+      orderReadyAt = parleyReadyAt = pendingUntil = 0;
+      orderPending = runnerSeen = false;
+      for (const id of ["order-result", "parley-result", "plan-result"]) notice(id, "");
+      if (briefing.role === "general") {
+        briefing = await call("briefing");
+        land = briefing.land;
+        planReady = Boolean(briefing.your_plan);
+        dirty = false;
+        loadPlan();
+      }
+    }
+    if (next.land && JSON.stringify(next.land) !== JSON.stringify(land)) {
+      land = next.land;
+      if (briefing.role === "general") {
+        renderTerrain();
+        for (const [index, unit] of groups.entries()) {
+          unit.x = clamp(unit.x, -halfWidth(), halfWidth());
+          placeMarker($("deploy").children[index], unit);
+        }
+        renderCompany();
+      }
+    }
+  } else {
+    if (next.next_order_in_seconds) {
+      orderReadyAt = Math.max(orderReadyAt, performance.now() + next.next_order_in_seconds * 1000);
+    }
+    $("phase").textContent = next.phase === "over" ? "Battle ended" : "Battle underway";
+    renderBattle();
+  }
+  setView();
+  updateActions();
+}
+
+async function start() {
+  if (!/^[A-Za-z0-9_-]+$/.test(token)) {
+    $("phase").textContent = "Seat link needed";
+    showConnection("Open the complete join link from your host.", true);
+    return;
+  }
+  let ready = false;
+  for (;;) {
+    const began = performance.now();
+    try {
+      if (!ready) {
+        briefing = await call("briefing");
+        if (!briefing.your_army) throw new Error("This link is for a different game room.");
+        land = briefing.land;
+        document.body.dataset.side = briefing.side;
+        $("seat-name").textContent = `${briefing.side.toUpperCase()} · ${briefing.wing ? `${briefing.wing} captain` : "general"}`;
+        setupBattle();
+        if (briefing.role === "general") {
+          planReady = Boolean(briefing.your_plan);
+          setupPlanner();
+          loadPlan();
+        }
+        ready = true;
+      }
+      const next = report
+        ? await call("wait", {since_seq: report.seq, timeout_seconds: report.phase === "battle" ? 2 : 5})
+        : await call("observe");
+      showConnection("");
+      await consume(next);
+      await pause(Math.max(0, 750 - (performance.now() - began)));
+    } catch (error) {
+      if (error.status === 401) {
+        $("phase").textContent = "Join link rejected";
+        showConnection("Wrong or old join link. Ask the host for the current link.", true);
+        return;
+      }
+      showConnection(`War room unavailable. Retrying… ${error.message}`, true);
+      await pause(error.status === 429 ? 5000 : 2500);
+    }
+  }
+}
+
+document.querySelectorAll("[data-view]").forEach((node) => node.addEventListener("click", () => show(node.dataset.view)));
+setInterval(updateActions, 250);
+start();
