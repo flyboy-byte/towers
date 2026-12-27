@@ -25,7 +25,7 @@ How it fits together and what was checked: [handoff](docs/HANDOFF.md).
 | **500 men** | 18 to 45 fps on this laptop. The picture is cheap now (11 ms); the men's thinking and moving in Godot script is the limit. Castle sieges need that part in faster native code |
 | **Balance** | Each sample army met each other once: `wall` won 9 of 10, `arrows` 8, `warband` 1. None is unbeaten. Ditch, barricade, mantlet and wagons have not been weighed. `roof` and `hedge` are in no sample army |
 | **Commanding** | Archers cannot shoot while they fall back |
-| **Hurt men** | Most fall before they get away; few return to the fight. Judge by eye if that feels right |
+| **Hurt men** | Of 104 who left the line in six battles, 88 were dead by the end and 6 had come back. Judge by eye if that feels right |
 | **Learning** | Nothing is kept once the war room closes, except in a saved war |
 | **Teams** | Wing captains have seats, but no battle with several agents on a side has been tried in this game |
 | **After the battle** | The verdict says who killed most, not what decided it. No way to watch a battle again |
