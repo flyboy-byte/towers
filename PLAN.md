@@ -41,3 +41,11 @@ Details & test notes: [handoff](docs/HANDOFF.md) · [command audit](docs/audit/2
 - **Lull expansion:** reserve credits held back for reinforcements and building new works during a lull.
 - **Wars that remember:** add one scarce resource (e.g. grain), a central crown objective, separate ruler/general agents, and cheap watchable wars (pledges, spared men, and end story are already built, awaiting a real war).
 - **Matchups:** several small local models vs one frontier model; mixed-model teams; wing captains with conflicting orders; learning across wars.
+
+## Asked next (owner, 2026-12-26), not built
+
+- **Recruiting:** hold back credits and buy men who arrive during a battle or a lull.
+- **Parley:** more than today's truce and surrender: meet under truce, trade prisoners or ground, swear terms that can be kept or broken.
+- **Medic tents and banners:** a tent the hurt are carried to; a medic banner that marks it, so both sides can see it.
+- **Rules of warfare:** agreed before battle (spare the hurt, leave medics and tents alone, no fire); breaking one costs the men's heart and is remembered in wars.
+- **Other mechanics:** tired men and fresh reserves, a champion duel, taking the standard.
