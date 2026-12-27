@@ -85,7 +85,7 @@ def text(value, name, limit=240):
     return cleaned
 
 
-def rule(raw, who_names=WHO, targets=("archers", "horse"), do_names=DO):
+def rule(raw, who_names=WHO, targets=("archers", "horse"), do_names=DO, moments=("time", "enemy_within", "enemy_wavering", "losses")):
     if not isinstance(raw, dict) or set(raw) - {"who", "do", "target", "when", "say"}:
         raise ValueError("a rule has only who, do, target, when, say")
     who = raw.get("who", "all")
@@ -104,12 +104,12 @@ def rule(raw, who_names=WHO, targets=("archers", "horse"), do_names=DO):
             raise ValueError(f"target must be from {sorted(targets)} (or omit/null)")
         out["target"] = target
     when = raw.get("when") or {}
-    if not isinstance(when, dict) or set(when) - {"time", "enemy_within", "enemy_wavering", "losses"}:
-        raise ValueError("when has only time, enemy_within, enemy_wavering, losses")
+    if not isinstance(when, dict) or set(when) - set(moments):
+        raise ValueError(f"when has only {', '.join(moments)}")
     for key, value in when.items():
-        if key == "enemy_wavering":
+        if key in ("enemy_wavering", "arrived"):
             if value is not True:
-                raise ValueError("enemy_wavering is true or absent")
+                raise ValueError(f"{key} is true or absent")
         elif (
             isinstance(value, bool)
             or not isinstance(value, (int, float))
@@ -211,6 +211,8 @@ def _sanitize_report(raw):
         out["on_the_way"] = [s[:120] for s in raw["on_the_way"][:16] if isinstance(s, str)]
     if isinstance(raw.get("works"), list) and raw["works"]:
         out["works"] = [x for x in raw["works"][:32] if isinstance(x, dict)]
+    if isinstance(raw.get("your_dead_by"), dict):
+        out["your_dead_by"] = {str(k)[:24]: v for k, v in list(raw["your_dead_by"].items())[:32] if _finite_num(v)}
     if isinstance(raw.get("news"), list):
         out["news"] = [s[:300] for s in raw["news"][:32] if isinstance(s, str)]
     return out
@@ -533,12 +535,12 @@ def build_mcp(room, hosts):
         """Sleep until phase changes, news arrives, or visibility/mood shifts. Pass since_seq from the last observe/wait_for_news call to avoid missing events. timeout_seconds is clamped to 0.1-30.0; woke=false means timeout with current state."""
         return await room.wait_for_news(principal.get(), timeout_seconds, since_seq)
 
-    @mcp.tool(description="During battle: send one order by runner. who: all, left, centre, right, a soldier type, or a group you named (string or list; captains: own wing only). do: advance, hold, charge, fall_back, move, guard, feign, skirmish, rally, relieve. form: line, wall, loose, wedge, ring, column, roof, hedge, checker (optional, any order). target: an enemy soldier type with charge, your own group with guard, or the fresh group of yours with relieve. side and ahead: metres, only with move. why: one sentence of your reasoning, shown to the audience and never to the enemy. say: short battle cry the audience sees." if fight else None)
+    @mcp.tool(description="During battle: send one order by runner. who: all, left, centre, right, a soldier type, or a group you named (string or list; captains: own wing only). do: advance, hold, charge, fall_back, move, guard, feign, skirmish, rally, relieve. form: line, wall, loose, wedge, ring, column, roof, hedge, checker (optional, any order). target: an enemy soldier type with charge, your own group with guard, or the fresh group of yours with relieve. side and ahead: metres, only with move. wing: left, centre or right, only with a charge at a target: which part of their line. when: keep the order for its moment instead of acting now, e.g. {\"arrived\": true} after a move, {\"enemy_within\": 12}, {\"enemy_wavering\": true}, {\"time\": 60}. why: one sentence of your reasoning, shown to the audience and never to the enemy. say: short battle cry the audience sees." if fight else None)
     async def order(who: list[str] | str, do: str, say: str, target: str | None = None, side: float | None = None, ahead: float | None = None,
-                    form: str | None = None, why: str | None = None) -> dict:
+                    form: str | None = None, why: str | None = None, wing: str | None = None, when: dict | None = None) -> dict:
         """During battle: queue one order (sent on the next host report, ~1 s). who: string or list from all, knights, squires, horse, infantry, crossbows, reserve, left, right, centre (captains: own wing only). do: hold, advance, charge, fall_back. target: 'archers' or 'horse' (only with do='charge'; omit or null otherwise). say: short battle cry shown on the host screen."""
         return room.order(principal.get(), {"who": who, "do": do, "say": say, "target": target,
-                                            **{k: v for k, v in (("side", side), ("ahead", ahead), ("form", form), ("why", why)) if v is not None}})
+                                            **{k: v for k, v in (("side", side), ("ahead", ahead), ("form", form), ("why", why), ("wing", wing), ("when", when)) if v is not None}})
 
     if hasattr(room, "season_orders"):
         @mcp.tool()

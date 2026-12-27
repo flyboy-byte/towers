@@ -55,7 +55,7 @@ func listens(u: Unit, who: Array) -> bool:
 
 # one order as the men will hear it, from a rule, an agent or a file
 static func clean(r: Dictionary) -> Dictionary:
-	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "say": str(r.get("say", "")).left(160), "why": str(r.get("why", "")).left(160),
+	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "wing": str(r.get("wing", "")) if r.get("wing") in WINGS else "", "when": r.when if typeof(r.get("when")) == TYPE_DICTIONARY else {}, "say": str(r.get("say", "")).left(160), "why": str(r.get("why", "")).left(160),
 		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "",
 		# x is to the general's right, y is past the middle of the field
 		"spot": Vector2(clampf(float(r.get("side", 0.0)), -World.half - 2.0, World.half + 2.0), clampf(float(r.get("ahead", -8.0)), -World.edge + 2.0, World.edge - 2.0))}
@@ -80,6 +80,14 @@ func _ride(team: int, who: Array) -> float:
 		if u.team == team and u.kind == "drummer" and u.alive() and u.state != "flee" and u.position.distance_to(there / m) < 14.0:
 			return takes * 0.55      # the drum says it before the runner does
 	return takes
+
+# an order for later: the captains keep it and act when its moment comes
+func keep(team: int, o: Dictionary) -> void:
+	# a new word to the same men replaces what they were keeping
+	rules[team] = rules[team].filter(func(r: Dictionary) -> bool: return r.done or not r.get("kept", false) or r.who != o.who)
+	o.done = false
+	o.kept = true
+	rules[team].append(o)
 
 func send(team: int, o: Dictionary) -> void:
 	if o.do not in DO:
@@ -145,6 +153,7 @@ func _arrive(team: int, o: Dictionary) -> void:
 			u.heard = o.no
 			u.order = o.do
 			u.hunt = o.target if o.do == "charge" else ""
+			u.hunt_wing = o.wing if o.do == "charge" else ""
 			u.charge_of = o.target if o.do == "guard" else ""
 			u.feign_until = 0.0
 			if u.state == "flee":
@@ -242,6 +251,14 @@ func _now(team: int, rule: Dictionary) -> bool:
 	var when: Dictionary = rule.when
 	if when.has("time") and game.battle_time() < float(when.time):
 		return false
+	if when.has("arrived"):
+		# nobody the order is for is still on the way to where he was last sent
+		for u: Unit in game.men:
+			if u.team == team and u.alive() and u.state != "flee" and u.order == "move" and listens(u, rule.who):
+				return false
+		for r in runners:
+			if r[1] == team and r[2].do == "move":
+				return false
 	if when.has("losses"):
 		var up: int = game.standing(team)
 		if 1.0 - float(up) / maxf(game.armies[team].men, 1) < float(when.losses):
@@ -289,7 +306,12 @@ func report(team: int) -> Dictionary:
 	for r in runners:
 		if r[1] == team:
 			coming.append("%s: %s" % [", ".join(r[2].who), r[2].do])
-	return {"time": int(game.battle_time()), "on_the_way": coming, "own": own, "enemy": enemy, "works": Works.told(team), "news": heard[team]}
+	var killers := {}
+	for key: String in game.combat.tally:
+		if key.begins_with(str(1 - team)) and game.combat.tally[key][1] > 0:
+			var what := key.substr(2).trim_suffix(" charge")
+			killers[what] = killers.get(what, 0) + game.combat.tally[key][1]
+	return {"your_dead_by": killers, "time": int(game.battle_time()), "on_the_way": coming, "own": own, "enemy": enemy, "works": Works.told(team), "news": heard[team]}
 
 # what a general can know of: not far off, and closer still among trees
 func _seen(team: int, foe: Unit) -> bool:

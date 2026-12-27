@@ -61,14 +61,14 @@ def season(realm, lord, style):
     return letters, offers, moves, muster
 
 
-def battle_plan(name, men, style, most=None):
+def battle_plan(name, men, style, most=None, dug_in=False):
     """Place whatever soldiers there are, and rules to match the general's temper."""
     units, rules = [], []
     says, expects = SPEECH[style]
     row = 8.0
-    front = {k: men[k] for k in ("shield", "pike") if men.get(k)}
-    foot = {k: men[k] for k in ("knight", "halberd", "axe", "sword", "levy") if men.get(k)}
-    shot = {k: men[k] for k in ("archer", "crossbow", "javelin") if men.get(k)}
+    front = {k: men[k] for k in ("shield", "heavy_spear", "spearman", "pike") if men.get(k)}
+    foot = {k: men[k] for k in ("knight", "halberd", "berserker", "axe", "sword", "netman", "levy") if men.get(k)}
+    shot = {k: men[k] for k in ("archer", "crossbow", "javelin", "firepot", "ballista") if men.get(k)}
     riders = {k: men[k] for k in ("lancer", "horse") if men.get(k)}
 
     def put(kind, group, x, z, n, gap):
@@ -95,6 +95,9 @@ def battle_plan(name, men, style, most=None):
         put(kind, "riders", 18, 12, n, 1.9)
     if men.get("standard"):
         put("standard", "foot" if foot else "wall", 0, row, men["standard"], 3)
+    for kind in ("sergeant", "drummer"):
+        if men.get(kind):
+            put(kind, "wall" if front else "foot", 0, 9.4 if kind == "sergeant" else row + 1, men[kind], 6)
 
     def add(who, do, **extra):
         if any(u["group"] == who for u in units):
@@ -122,4 +125,9 @@ def battle_plan(name, men, style, most=None):
         add(g, "charge", when={"enemy_wavering": True}, say="Forward! Finish it!")
         add(g, "rally", when={"losses": 0.45}, say="Stand! To me!")
     rules[:] = [r for r in rules if r["do"] != "guard" or any(u["group"] == r["target"] for u in units)]
-    return {"general": name, "says": says, "expects": expects, "army": units[:most or 24], "rules": rules[:24]}
+    built = []
+    if dug_in and style in ("careful", "stubborn"):
+        built = [{"type": "stakes", "x": x, "z": 5.5, "length": 12} for x in (-10, 10)]
+    elif dug_in and style == "sly":
+        built = [{"type": "caltrops", "x": 0, "z": 1, "length": 20}]
+    return {"works": built, "general": name, "says": says, "expects": expects, "army": units[:most or 24], "rules": rules[:24]}

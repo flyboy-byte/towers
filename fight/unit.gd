@@ -193,6 +193,7 @@ var every := 8              # ticks between one look about him and the next
 var was_at := Vector3.ZERO  # where he stood last tick, to lead a shot
 var order := ""
 var goal := Vector3.ZERO    # where a "move" order sends him
+var hunt_wing := ""      # and in which part of their line, as his own general sees it
 var hunt := ""          # the kind of enemy he was told to go for
 var k: Dictionary
 var hp := 100.0

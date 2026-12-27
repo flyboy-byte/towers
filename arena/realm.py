@@ -6,7 +6,8 @@ battles are fought one after another, elsewhere -> places change hands -> next s
 """
 import random
 
-KIND_ROOM = {"levy": 0.5, "horse": 1.5, "knight": 2, "lancer": 2}
+KIND_ROOM = {"levy": 0.5, "horse": 1.5, "knight": 2, "lancer": 2, "ballista": 4}
+FEW = {"standard": (1, 1), "sergeant": (1, 2), "drummer": (1, 1), "ballista": (1, 2), "firepot": (2, 6)}    # raised at once, most in one place
 ARMY_ROOM = 50
 SEASONS = 10
 PACT_SEASONS = 3
@@ -14,20 +15,20 @@ NAMES = ("spring", "summer", "autumn", "winter")
 
 # name: (x, y, kind of ground, what can be raised there)
 PLACES = {
-    "Harrowgate": (8, 12, "village", ("shield", "sword", "knight", "standard")),
-    "Kestrel Ridge": (26, 7, "ridge", ("pike", "axe")),
-    "Ashby": (14, 31, "meadow", ("horse", "levy")),
-    "Millford": (33, 25, "ford", ("sword", "crossbow")),
-    "Crowmere": (9, 52, "village", ("shield", "archer", "knight", "standard")),
-    "Saltmarsh": (31, 47, "ford", ("javelin", "levy")),
-    "High Cross": (50, 30, "village", ("knight", "halberd", "standard")),
-    "Elderwood": (49, 9, "wood", ("archer", "javelin")),
-    "Thornfield": (51, 51, "meadow", ("lancer", "levy")),
-    "Greywater": (68, 21, "ford", ("sword", "crossbow")),
-    "Stonebarrow": (70, 43, "ridge", ("pike", "axe")),
-    "Winterhold": (91, 9, "village", ("shield", "halberd", "knight", "standard")),
-    "Redmoor": (87, 30, "meadow", ("horse", "levy")),
-    "Eastmere": (92, 52, "village", ("shield", "crossbow", "knight", "standard")),
+    "Harrowgate": (8, 12, "village", ("shield", "sword", "knight", "sergeant", "standard")),
+    "Kestrel Ridge": (26, 7, "ridge", ("pike", "axe", "berserker")),
+    "Ashby": (14, 31, "meadow", ("horse", "levy", "spearman")),
+    "Millford": (33, 25, "ford", ("sword", "crossbow", "drummer")),
+    "Crowmere": (9, 52, "village", ("shield", "archer", "knight", "heavy_spear", "standard")),
+    "Saltmarsh": (31, 47, "ford", ("javelin", "levy", "netman")),
+    "High Cross": (50, 30, "village", ("knight", "halberd", "ballista", "standard")),
+    "Elderwood": (49, 9, "wood", ("archer", "javelin", "berserker")),
+    "Thornfield": (51, 51, "meadow", ("lancer", "levy", "spearman")),
+    "Greywater": (68, 21, "ford", ("sword", "crossbow", "netman")),
+    "Stonebarrow": (70, 43, "ridge", ("pike", "axe", "firepot")),
+    "Winterhold": (91, 9, "village", ("shield", "halberd", "knight", "heavy_spear", "standard")),
+    "Redmoor": (87, 30, "meadow", ("horse", "levy", "drummer")),
+    "Eastmere": (92, 52, "village", ("shield", "crossbow", "knight", "sergeant", "standard")),
 }
 ROADS = [
     ("Harrowgate", "Kestrel Ridge"), ("Harrowgate", "Ashby"), ("Kestrel Ridge", "Millford"),
@@ -410,8 +411,8 @@ class Realm:
                 continue
             kinds = PLACES[place][3]
             kind = choice.get(place, kinds[0])
-            if kind == "standard" and self.men[place].get("standard", 0) >= 1:
+            if kind in FEW and self.men[place].get(kind, 0) >= FEW[kind][1]:
                 kind = kinds[0]
             strength = 12 if place == self.lords[lord]["home"] else 6
-            n = 1 if kind == "standard" else max(1, int(strength / KIND_ROOM.get(kind, 1)))
+            n = FEW[kind][0] if kind in FEW else max(1, int(strength / KIND_ROOM.get(kind, 1)))
             self.men[place], _ = merged(self.men[place], {kind: n})
