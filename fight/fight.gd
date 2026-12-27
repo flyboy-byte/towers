@@ -157,8 +157,11 @@ func _ready() -> void:
 		armies[team].stamp = FileAccess.get_modified_time(files[team])
 	cam = StoryCamera.new()
 	add_child(cam)
-	if url:
-		war = War.new()
+	# no war room beside the game (a phone): the game keeps the seats itself
+	var local := not url and not (shot_dir or quick or n > 0) and (OS.has_feature("mobile") or "--local" in OS.get_cmdline_user_args())
+	if url or local:
+		war = LocalWar.new() if local else War.new()
+		Front.phone = local
 		war.base = url
 		add_child(war)
 		war.plans.connect(_plans)
