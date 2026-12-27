@@ -57,6 +57,10 @@ From a Codex proposal the owner shared on 2026-12-26 ("something we could drive 
 
 Also from it: a cheap war where agents only rule and the computer fights, and a secret prediction from each lord, opened at the end. Not taken: four kinds of resource at once.
 
+## Ideas from the owner, not started
+
+- **The lull** (2026-12-26): in a large battle a side can decide to pull back, let medics heal, build more works, and maybe bring in new men. Proposed shape (Claude): a general sounds the horn and the men fall back to their own line. If the enemy lets them go, both sides get a minute or so to bind wounds, repair and build; if the enemy chases, it is a fighting retreat. In place of recruiting: credits held back before the battle buy men who arrive in the lull, so it is a choice and not a gift. Already there: falling back, hurt men resting, field works, bargaining. Missing: a surgeon, building during a battle, men who arrive later.
+
 ## Later
 
 Sieges and castles · hundreds a side with a native core if needed · generals who learn across wars · mixed teams of models · several small models against one big one.
