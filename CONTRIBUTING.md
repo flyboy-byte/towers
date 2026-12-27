@@ -1,55 +1,44 @@
 # Contributing to Towers
 
-The main game is the Godot 4 fight in `fight/` with its war room host in `arena/fightroom.py` and desktop installer in `fight/install.sh`. The older browser game lives in `game/` (fork of Legiomachia, MIT) and stays playable, but gets no new features. See [README.md](README.md), [PLAN.md](PLAN.md), and [docs/HANDOFF.md](docs/HANDOFF.md).
+Towers is a FOSS, Linux-first game of **medieval pitched battles** worth watching and playing with friends—where skill decides, not luck, and people and AI agents buy, place, command, and bargain while soldiers fight with nerves and minds of their own ([what we're after](docs/INTENT.md)).
 
-## The goal
+The main game is **`fight/`** (Godot 4) with its war room in **`arena/fightroom.py`** (`game/` is the older browser game and gets no new features).
 
-Medieval battles that are fun to watch and play, where skill decides and not luck, and where you can beat a friend or an AI. Long fights, bold AI commanders, hundreds of men, then sieges. Full wishes: [docs/INTENT.md](docs/INTENT.md). Where help is wanted: [PLAN.md](PLAN.md).
+## Start here
 
-Limits: medieval only (no Romans, no gladiators), horses are the only animals, original art and names. Players get no engine debug or eval access; no generic command or file tools; no tokens in the repo; never spend anyone else's model usage.
+1. **Fork** the repo and clone your fork. **`main` moves fast**—pull/rebase often so your PR stays clean.
+2. **Keep PRs small and scoped** to one thing. Open them against `main`.
+3. **Run the game:** requires Godot 4 and Python 3.11+ with `venv`.
+   ```sh
+   fight/install.sh    # installs the `towers` launcher; or run fight/run.sh directly
+   ```
+4. **Pick a spot where help is wanted:** see [PLAN.md](PLAN.md) (plus the [command audit](docs/audit/2026-12-26-command.md) and visual review **F-02** on real hardware). Check [docs/HANDOFF.md](docs/HANDOFF.md) first so you don't duplicate active work.
 
-**Forking? Pull the latest `main` first. It moves fast.**
+## Check your change
 
-## Agent handoff
-
-Check [docs/HANDOFF.md](docs/HANDOFF.md), [PLAN.md](PLAN.md), and [docs/INTENT.md](docs/INTENT.md) first and pick **one** scoped task. Keep ownership clear when multiple sessions run in parallel (use a separate git worktree if another session holds the main checkout).
-
-### Visual review · F-02
-
-Real-screen visual and FPS review is still the main missing visual evidence. Watch `fight/run.sh` on real hardware, record placement clarity, living contact, camera readability, measured FPS (e.g., 100 / 250 / 500 men), sound, and one moment worth replaying. Write `docs/evidence/F-02.md` using [the evidence template](docs/evidence/TEMPLATE.md). Do not infer visual quality from source.
-
-## Workflow
-
-Maintainers and agents working for them commit small, reviewable changes straight to `main` (`git pull --rebase`, never force-push). Outside contributors use a short branch and open a PR against `main`.
-
-Keep commits free of personal data, tokens, dependency trees, and local save/battle logs (`~/.local/share/towers-saves/`). Review local links and run `git diff --check`. When reporting results, separate **RAN / READ / INFERRED / UNCHECKED** honestly.
-
-**Checking someone else's work:** open the lines it cites, or repeat the command behind a claim that would change a decision. If it's wrong, fix the report in place and say what you saw.
-
-## Areas you can help with
-
-- **Playtesting & F-02:** run `fight/run.sh` (or `towers`), watch clashes on a real screen, and report readability, command feel, audio, and FPS.
-- **Sample armies:** add or tune JSON armies in `fight/armies/` (see [fight/README.md](fight/README.md#write-an-army)).
-- **Maps & works:** inspect `fight/world.gd` and `fight/works.gd`; note any terrain, pathing, or siege-work bugs.
-- **AI agents & MCP:** test real MCP clients against `fight/run.sh`, check `arena/guide.py`, or report rough edges in `arena/seat/` (browser friend seat).
-- **Grid-v1 reference backend:** offline prototype and tests — see [docs/GRID_ARENA.md](docs/GRID_ARENA.md).
-
-## Checks
-
-For Python changes (Python 3.11+):
+Run what matches what you touched:
 
 ```sh
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[network]'
+# Python tests (from repo root)
 python3 -m unittest discover -s tests -v
-```
 
-For Godot fight checks (headless, deterministic seed):
-
-```sh
+# Headless Godot fight (repeatable seed, no window)
 godot --headless --path fight --fixed-fps 30 -- \
   --quick --seed=7 res://armies/wall.json res://armies/hammer.json
+
+# Whitespace / conflict check
+git diff --check
 ```
 
-For JS changes in `arena/seat/` or `game/`, run `node --check` on touched files. Keep `game/` checks offline (`npm ci --ignore-scripts` if installing dependencies). Read [SECURITY.md](SECURITY.md) before changing network, auth, or subprocess behavior.
+For JS changes in `arena/seat/` or `game/`, run `node --check` on touched files. Keep `~/.local/share/towers-saves/` out of Git.
+
+In your PR, briefly separate what you **RAN / READ / INFERRED / UNCHECKED**.
+
+## Hard limits
+
+- **Safety & fairness:** never expose engine debug/eval interfaces to players; keep identity derived from request auth, immutable seat ownership, filtered observations, and bounded orders.
+- **No generic tools:** do not add generic shell/command/file tools.
+- **Secrets & spend:** never commit tokens, real credentials, or private battle logs. Never spend someone else's model usage without asking.
+- **Setting:** **medieval only (no Romans, no gladiators)**. **People and horses only** (no other animals).
+- **Art & code:** original art and names only—do not recreate specific protected games or fictional worlds. Record license/provenance for any imported code or assets.
+- Read [SECURITY.md](SECURITY.md) before changing network, auth, or subprocess code, and [AGENTS.md](AGENTS.md) for the full agent rules.
