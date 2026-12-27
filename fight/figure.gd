@@ -898,7 +898,9 @@ static func _arm(s: Sculpt, r: RandomNumberGenerator, team: int, what: String, o
 	var bare_upper := what == "axe"
 	var ucol: Color = skin if bare_upper else col
 	var um: Vector3 = SKIN if bare_upper else m
-	s.tube([[Vector3(-side * 0.035, 0.052, 0), 0.025, 0.035], [Vector3(-side * 0.008, 0.02, 0), 0.075, 0.082], [Vector3(side * 0.012, -0.07, 0), 0.07, 0.074], [Vector3(side * 0.022, -0.18, -0.012), 0.056, 0.06], [elbow, 0.048, 0.051]], ucol, um, 9, 0.0, TAU, 1, 0.0 if bare_upper else quilt)
+	var sh_in := -side * 0.044 if what in ["levy", "archer", "crossbow", "javelin"] else -side * 0.035
+	var sh_r := 0.068 if what == "levy" else 0.075
+	s.tube([[Vector3(sh_in, 0.044, 0), 0.032, 0.042], [Vector3(-side * 0.012, 0.015, 0), sh_r, sh_r + 0.007], [Vector3(side * 0.010, -0.07, 0), 0.066, 0.070], [Vector3(side * 0.022, -0.18, -0.012), 0.056, 0.06], [elbow, 0.048, 0.051]], ucol, um, 9, 0.0, TAU, 1, 0.0 if bare_upper else quilt)
 	var bare: bool = bare_upper or what == "javelin" or (what not in ["knight", "lancer", "halberd", "standard"] and coat[2] and lot == 0)
 	var fore: Color = skin if bare else col
 	s.tube([[elbow, 0.049, 0.052], [elbow.lerp(wrist, 0.25), 0.052, 0.054], [elbow.lerp(wrist, 0.7), 0.038, 0.038], [wrist, 0.029, 0.031]], fore, SKIN if bare else m, 9, 0.0, TAU, 0, 0.0 if bare else quilt)

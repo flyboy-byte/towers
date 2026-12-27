@@ -294,6 +294,7 @@ var _lift_to := 0.0
 var _tilt := 0.0
 var _tilt_to := 0.0
 var _tilt_on := Vector3.RIGHT
+var _pulling_up := false
 
 func alive() -> bool:
 	return state != "dead" and state != "gone"
@@ -568,7 +569,191 @@ func _stance() -> PackedFloat32Array:
 		if wide < 0.2 and not shield_node:
 			p[HIP0] = -0.3
 			p[HIP1] = 0.22
+	if state == "laststand" and not mounted:
+		# unmistakable defiant silhouette from wide camera: planted wide, weapon raised high
+		p[HIP1] = -0.52
+		p[KNEE1] = 0.58
+		p[HIP0] = 0.44
+		p[KNEE0] = 0.42
+		p[DROP] = -0.12
+		p[LEAN] = 0.20 + sin(_clock * 6.5 + _quirk * TAU) * 0.025
+		p[TWIST] = -0.28 + sin(_clock * 3.2 + _quirk * TAU) * 0.05
+		p[HEADX] = -0.22
+		if like == "pike":
+			p[RX] = -0.65
+			p[WP] = -0.12
+			p[RB] = 0.9
+		elif like == "halberd":
+			p[RX] = -2.15
+			p[RZ] = -0.32
+			p[RB] = 0.55
+			p[WP] = -0.95
+			p[LX] = -1.65
+			p[LY] = -0.45
+		else:
+			p[RX] = -2.35
+			p[RZ] = -0.55
+			p[RB] = 0.45
+			p[WP] = -1.35
+		if shield_node:
+			p[LX] = -1.32
+			p[LY] = -0.30
+			p[LB] = 0.68
+	elif not mounted and form != "" and state not in ["flee", "cheer", "yield", "down"]:
+		_formation_pose(p)
 	return p
+
+# read-only visual rank inside tight formations (0 = front row, 1 = second, 2+ = rear)
+func _form_rank() -> int:
+	var game := get_parent()
+	if game == null:
+		return 0
+	var grid_var: Variant = game.get("grid")
+	var men_var: Variant = game.get("men")
+	if grid_var == null or not (men_var is Array):
+		return 0
+	var fwd := basis.z.normalized()
+	var ahead_n := 0
+	for i in grid_var.near(position, 3.2, team):
+		var o: Unit = men_var[i]
+		if o != self and o.alive() and o.form == form:
+			var to := o.position - position
+			to.y = 0.0
+			var along := to.dot(fwd)
+			var side_d := absf(to.x * fwd.z - to.z * fwd.x)
+			if along > 0.45 and side_d < 0.72:
+				ahead_n += 1
+	return ahead_n
+
+# distinct silhouettes for wall, roof, hedge and ring
+func _formation_pose(p: PackedFloat32Array) -> void:
+	match form:
+		"wall":
+			p[HIP1] = -0.28
+			p[KNEE1] = 0.30
+			p[HIP0] = 0.18
+			p[KNEE0] = 0.24
+			p[DROP] = -0.04
+			p[LEAN] = 0.16
+			p[HEADX] = 0.14
+			if shield_node:
+				p[LX] = -1.20
+				p[LY] = -0.44
+				p[LB] = 0.80
+				p[RX] = -0.78
+				p[RZ] = -0.06
+				p[RB] = 1.15
+				p[WP] = -0.18
+			elif like == "pike":
+				p[RX] = -0.60
+				p[WP] = -0.06
+				p[RB] = 0.95
+		"roof":
+			var rk := _form_rank()
+			p[DROP] = -0.06
+			p[HIP1] = -0.28
+			p[KNEE1] = 0.34
+			p[HIP0] = 0.20
+			p[KNEE0] = 0.26
+			p[LEAN] = 0.14 if rk == 0 else 0.08
+			p[HEADX] = 0.26
+			# tucked weapons stay under the canopy
+			p[RX] = -0.32
+			p[RZ] = -0.14
+			p[RB] = 1.15
+			p[WP] = 0.55
+			if shield_node:
+				if rk == 0:
+					# front wall of shields locked tightly upright
+					p[LX] = -1.24
+					p[LY] = -0.34
+					p[LZ] = 0.02
+					p[LB] = 0.72
+				else:
+					# rear ranks hoist shields slightly angled forward like overlapping shingles
+					p[LX] = -2.68
+					p[LY] = -0.26
+					p[LZ] = 0.06
+					p[LB] = 0.26
+		"hedge":
+			var rk := _form_rank()
+			if rk == 0:
+				# front rank crouches braced, feet planted, shield pushed LEFT so spear clears rim
+				p[DROP] = -0.10
+				p[HIP1] = -0.58
+				p[KNEE1] = 0.66
+				p[HIP0] = 0.22
+				p[KNEE0] = 0.42
+				p[LEAN] = 0.22
+				p[HEADX] = -0.06
+				if shield_node:
+					p[LX] = -1.04
+					p[LY] = 0.16
+					p[LZ] = 0.34
+					p[LB] = 0.90
+				if like == "pike" or kind == "spearman":
+					p[RX] = -0.62
+					p[RY] = -0.06
+					p[RZ] = -0.34
+					p[RB] = 1.05
+					p[WP] = 0.12
+					p[WY] = 0.0
+			elif rk == 1:
+				# second rank levels horizontally over front shoulders
+				p[DROP] = -0.05
+				p[HIP1] = -0.34
+				p[KNEE1] = 0.38
+				p[HIP0] = 0.22
+				p[KNEE0] = 0.28
+				p[LEAN] = 0.16
+				if shield_node:
+					p[LX] = -1.02
+					p[LY] = 0.12
+					p[LZ] = 0.26
+					p[LB] = 0.90
+				if like == "pike" or kind == "spearman":
+					p[RX] = -0.96
+					p[RZ] = -0.26
+					p[RB] = 0.88
+					p[WP] = -0.04
+					p[WY] = 0.0
+			else:
+				# rear ranks angle points forward-upward (bristling schiltron, never vertical poles)
+				p[DROP] = -0.03
+				p[HIP1] = -0.26
+				p[KNEE1] = 0.30
+				p[HIP0] = 0.18
+				p[KNEE0] = 0.22
+				p[LEAN] = 0.12
+				if shield_node:
+					p[LX] = -1.02
+					p[LY] = 0.10
+					p[LZ] = 0.22
+					p[LB] = 0.88
+				if like == "pike" or kind == "spearman":
+					p[RX] = -0.82
+					p[RZ] = -0.22
+					p[RB] = 0.82
+					p[WP] = -0.58 if rk == 2 else -0.82
+					p[WY] = 0.0
+		"ring":
+			var rk := _form_rank()
+			p[DROP] = -0.04
+			p[HIP1] = -0.28
+			p[KNEE1] = 0.30
+			p[HIP0] = 0.18
+			p[KNEE0] = 0.24
+			p[LEAN] = 0.16
+			if shield_node:
+				p[LX] = -1.10
+				p[LY] = 0.02 if kind == "spearman" else -0.40
+				p[LZ] = 0.16 if kind == "spearman" else 0.0
+				p[LB] = 0.84
+			if like == "pike" or kind == "spearman":
+				p[RX] = -0.78
+				p[RZ] = -0.26
+				p[RB] = 0.92
+				p[WP] = 0.04 if rk == 0 else -0.38
 
 func _walking(p: PackedFloat32Array) -> void:
 	var limp := 1.0 - 0.5 * clampf(1.0 - hp / (k.hp * 0.5), 0.0, 1.0)
@@ -634,15 +819,38 @@ func _mood(p: PackedFloat32Array) -> void:
 				p[TWIST] += 0.0 if _hurt == "gut" else 0.3 * wound
 	# afraid: leaning away, shoulders up, looking round for a way out
 	var fear := clampf((0.6 - morale) / 0.4, 0.0, 1.0)
-	if state != "flee" and state != "cheer":
+	if state == "waver" and not mounted:
+		# unmistakable cowering/hesitant posture from battle camera
+		var tremor := sin(_clock * 14.0 + _quirk * TAU) * 0.045
+		p[DROP] -= 0.14
+		p[HIP0] = 0.34
+		p[KNEE0] = 0.56
+		p[HIP1] = -0.52
+		p[KNEE1] = 0.44
+		p[LEAN] = -0.26 + sin(_clock * 3.2 + _quirk * TAU) * 0.04
+		p[TWIST] += sin(_clock * 2.8 + nerve * 20.0) * 0.14 + tremor
+		p[BROLL] += tremor * 0.8
+		p[HEADX] = 0.32
+		p[HEADY] = sin(_clock * 3.6 + _quirk * TAU) * 0.72
+		p[RX] = -0.28 + tremor * 2.0
+		p[RZ] = -0.32
+		p[RB] = 1.48
+		p[WP] = 0.42
+		p[WY] = 0.58
+		if shield_node:
+			p[LX] = -1.32
+			p[LY] = -0.42
+			p[LB] = 1.05
+		else:
+			p[LX] = -1.82
+			p[LY] = -0.58
+			p[LB] = 1.56
+	elif state != "flee" and state != "cheer" and state != "laststand":
 		p[LEAN] -= fear * 0.16
 		p[HEADX] += fear * 0.15
 		var glance := sin(_clock * 1.7 + nerve * 31.0)
 		if fear > 0.4 and glance > 0.55:
 			p[HEADY] += signf(sin(_clock * 0.43 + nerve * 9.0)) * 1.1
-		if state == "waver":
-			p[TWIST] += sin(_clock * 3.0 + nerve * 20.0) * 0.1
-			p[RX] += 0.25
 
 # between blows nobody stands still: weight from foot to foot, the point circling,
 # a twitch that might have been a blow, and two shields leaning on each other
@@ -680,13 +888,34 @@ func _footwork(p: PackedFloat32Array) -> void:
 	p[LUNGE] += clampf((gap - 0.75) * 0.5, 0.0, 0.45) + heave
 
 func _flail(p: PackedFloat32Array) -> void:
-	p[RX] = sin(walk) * 0.9
-	p[LX] = -sin(walk) * 0.9
-	p[RB] = 1.5
-	p[LB] = 1.5
-	p[WP] = 0.7
-	p[LEAN] += 0.2
-	p[HEADY] += sin(walk * 0.31 + nerve * 8.0) * 0.6
+	# unmistakable panicked sprint silhouette from battle camera, arms clear of body
+	var ph := walk if _gait > 0.2 else _clock * 10.0 + _quirk * TAU
+	var s := sin(ph)
+	p[LEAN] = 0.42
+	p[DROP] = -0.05 + absf(cos(ph)) * 0.06
+	p[RX] = 0.18 + s * 0.68
+	p[RY] = 0.0
+	p[RZ] = -0.68
+	p[RB] = 1.15
+	p[WP] = -0.35 if kind == "levy" else 0.85
+	p[WY] = -0.35
+	if shield_node:
+		p[LX] = -0.38 - s * 0.35
+		p[LY] = 0.32
+		p[LZ] = 0.48
+		p[LB] = 0.88
+	else:
+		p[LX] = -1.95 - s * 0.62
+		p[LY] = 0.18
+		p[LZ] = 0.62
+		p[LB] = 1.25
+	p[HEADX] = -0.14
+	p[HEADY] = sin(_clock * 2.8 + nerve * 8.0) * 1.15
+	if _gait < 0.2:
+		p[HIP0] = -s * 0.55
+		p[HIP1] = s * 0.55
+		p[KNEE0] = 0.35 + maxf(0.0, cos(ph)) * 0.85
+		p[KNEE1] = 0.35 + maxf(0.0, -cos(ph)) * 0.85
 
 # Move the pose row p along the keys of a blow or a death, as one curve through
 # them. It rests at the windup and wherever a joint turns back, nowhere else.
@@ -954,8 +1183,8 @@ func _down_pose(p: PackedFloat32Array, delta: float) -> void:
 	down_t += delta
 	var up := maxf(down_len - 1.1, 0.7)
 	var keys := [
-		[0.45, {BPITCH: -1.45, DROP: 0.12, LEAN: -0.1, RX: -1.6, RZ: -0.9, LX: -1.2, LZ: 0.8, HIP0: -0.6, KNEE0: 0.9, HIP1: -0.2}],
-		[up, {BPITCH: -1.45, DROP: 0.12, LEAN: 0.2, HEADX: 0.5, RX: -0.9, RZ: -0.7, LX: -1.3, LZ: 0.4, HIP0: -0.9, KNEE0: 1.4, HIP1: -0.4, KNEE1: 0.5}],
+		[0.45, {BPITCH: -1.45, DROP: 0.12, LEAN: -0.1, RX: -1.6, RZ: -0.9, LX: -1.2, LZ: 0.8, HIP0: -0.4, KNEE0: 0.7, HIP1: -0.15}],
+		[up, {BPITCH: -1.45, DROP: 0.12, LEAN: 0.2, HEADX: 0.5, RX: -0.9, RZ: -0.7, LX: -1.3, LZ: 0.4, HIP0: -0.55, KNEE0: 1.05, HIP1: -0.25, KNEE1: 0.45}],
 		# up onto one knee first
 		[up + 0.55, {DROP: -0.4, LEAN: 0.55, HEADX: -0.2, HIP1: -1.5, KNEE1: 1.5, HIP0: 0.1, KNEE0: 1.5, RX: -0.3}]]
 	if _face_down:
@@ -1071,7 +1300,13 @@ func _pose(delta: float) -> void:
 		rate = 24.0
 	if state == "down":
 		_down_pose(p, delta)
+		_pullup_reach(p)
+		_pulling_up = false
 		rate = 18.0
+	elif not mounted and move == "" and guard == "":
+		_pulling_up = _care_pose(p)
+	else:
+		_pulling_up = false
 	if move == "":
 		_stepped = 0.0
 	if mounted:
@@ -1079,6 +1314,141 @@ func _pose(delta: float) -> void:
 	_apply(p, delta, rate)
 	if gear:
 		gear.after(self)
+
+# read-only visual poses for care.gd states: resting/binding wounds, limping with helper, helping a friend, pulling a downed man up
+func _care_pose(p: PackedFloat32Array) -> bool:
+	var game := get_parent()
+	if game == null:
+		return false
+	var care_var: Variant = game.get("care")
+	if care_var != null:
+		var rest: Dictionary = care_var.get("rest")
+		if rest.has(self):
+			var r: Dictionary = rest[self]
+			if bool(r.get("there", false)):
+				# kneeling on one knee, binding wounds, weapon planted low
+				var bind := sin(_clock * 3.4 + _quirk * TAU)
+				p[DROP] = -0.43
+				p[HIP1] = -1.42
+				p[KNEE1] = 1.48
+				p[HIP0] = 0.10
+				p[KNEE0] = 1.55
+				p[LEAN] = 0.42 + bind * 0.04
+				p[HEADX] = 0.50
+				p[HEADY] = bind * 0.10
+				p[RX] = -0.42
+				p[RZ] = -0.34
+				p[RB] = 0.95
+				p[WP] = 1.18
+				if shield_node:
+					# swing shield to side so knee clears it and bandage shows
+					p[LX] = -1.16
+					p[LY] = 0.25
+					p[LZ] = 0.36
+					p[LB] = 0.90
+				else:
+					p[LX] = -0.82 + bind * 0.12
+					p[LY] = -0.92
+					p[LZ] = 0.05
+					p[LB] = 1.62 + cos(_clock * 3.4 + _quirk * TAU) * 0.14
+				return false
+			# hurt man leaving the line: deep hunched limp, clutching wound
+			var limp_dip := maxf(0.0, sin(walk)) * clampf(_gait * 2.0, 0.0, 1.0)
+			p[DROP] = -0.10 - limp_dip * 0.09
+			p[LEAN] = 0.40
+			p[BROLL] = 0.12 + limp_dip * 0.08
+			p[HEADX] = 0.36
+			p[KNEE1] = maxf(p[KNEE1], 0.32)
+			p[RX] = -0.05
+			p[RZ] = -0.22
+			p[RB] = 0.95
+			p[WP] = 0.92
+			if shield_node:
+				p[LX] = -0.48
+				p[LY] = 0.22
+				p[LZ] = 0.18
+				p[LB] = 0.62
+			else:
+				p[LX] = -0.78
+				p[LY] = -0.95
+				p[LB] = 1.68
+			return false
+		var helps: Dictionary = care_var.get("helps")
+		if helps.has(self):
+			var v: Unit = helps[self]
+			if is_instance_valid(v):
+				var local_to := basis.orthonormalized().inverse() * (v.position - position)
+				var on_right := local_to.x < 0.0
+				p[LEAN] = 0.20
+				p[BROLL] = -0.14 if on_right else 0.14
+				p[HEADY] = -0.45 if on_right else 0.45
+				p[HEADX] = 0.16
+				if on_right:
+					p[RX] = -1.18
+					p[RY] = -0.58
+					p[RZ] = -0.28
+					p[RB] = 0.72
+					p[WP] = 0.55
+				else:
+					p[LX] = -1.18
+					p[LY] = 0.58
+					p[LZ] = 0.28
+					p[LB] = 0.72
+				return false
+	# helper stooping to pull a downed ally to his feet
+	if not _near or state not in ["wait", "hold", "march", "form"]:
+		return false
+	var grid_var: Variant = game.get("grid")
+	var men_var: Variant = game.get("men")
+	if grid_var == null or not (men_var is Array):
+		return false
+	for i in grid_var.near(position, 1.9, team):
+		var o: Unit = men_var[i]
+		if o != self and o.alive() and o.state == "down" and o.timer > 0.25:
+			p[DROP] = -0.10
+			p[HIP1] = -0.42
+			p[KNEE1] = 0.56
+			p[HIP0] = 0.20
+			p[KNEE0] = 0.44
+			p[LEAN] = 0.58
+			p[HEADX] = 0.36
+			if shield_node:
+				# weapon arm reaches down to help him up
+				p[RX] = -1.42
+				p[RY] = 0.12
+				p[RB] = 0.25
+				p[WP] = 0.85
+			else:
+				p[LX] = -1.42
+				p[LY] = -0.18
+				p[LZ] = 0.18
+				p[LB] = 0.25
+				p[RX] = -0.35
+				p[RZ] = -0.36
+				p[WP] = -1.65 if like in ["halberd", "pike"] else -0.65
+			return true
+	return false
+
+# downed man reaches up when an ally stands close pulling him to his feet
+func _pullup_reach(p: PackedFloat32Array) -> void:
+	if not _near or timer <= 0.25:
+		return
+	var game := get_parent()
+	if game == null:
+		return
+	var grid_var: Variant = game.get("grid")
+	var men_var: Variant = game.get("men")
+	if grid_var == null or not (men_var is Array):
+		return
+	for i in grid_var.near(position, 1.9, team):
+		var o: Unit = men_var[i]
+		if o != self and o.alive() and o.state in ["wait", "hold", "march", "form"]:
+			p[LX] = -2.25
+			p[LY] = -0.15
+			p[LZ] = 0.30
+			p[LB] = 0.28
+			p[HEADX] = -0.35
+			return
 
 func _charge_sound() -> void:
 	if run_up > 0.8 and not _charging:
@@ -1396,7 +1766,7 @@ static func _swivel(bend: float) -> float:
 
 # the left hand really is on the shaft: work the shoulder and elbow back from it
 func _hold_shaft(delta: float) -> void:
-	var want := 0.0 if _dropped or state in ["dead", "flee", "cheer", "down", "yield"] else 1.0
+	var want := 0.0 if _dropped or _pulling_up or state in ["dead", "flee", "cheer", "down", "yield"] else 1.0
 	_grip = move_toward(_grip, want, delta * 6.0)
 	if _grip <= 0.0 or _dropped:
 		return
