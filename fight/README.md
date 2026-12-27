@@ -26,15 +26,15 @@ The war room tries port 8020 and picks a free port if it is busy. Set `TOWERS_PO
 
 Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** speed, **Space** pause, **R** again, **Tab** hides the plans.
 
-`--map=ridge --size=medium` picks the ground: meadow, ridge, ford, wood or village; small, medium or large. Deep water and walls must be walked round, woods hide men who stand still and stop arrows, and high ground helps.
+`--map=ridge --size=medium` picks the ground: `meadow`, `ridge`, `ford`, `wood`, `village`, `bridge`, `hillfort`, `sunken_road` or `keep` (siege); `small`, `medium` or `large`. Deep water and walls must be walked round, woods hide men who stand still and stop arrows, and high ground helps.
 
-To see different strategies meet, try any two of `stakes`, `free_company`, `warband`, `marsh_raiders`, `mongol`, `ring`, `wedge`, `horde`, `arrows`, `hidden_flank`, `wall`, `hammer`.
+To see different strategies meet, try any two of `stakes`, `free_company`, `warband`, `marsh_raiders`, `mongol`, `ring`, `wedge`, `horde`, `arrows`, `hidden_flank`, `wall`, `hammer`, `barricade_gate`, `ditch_hedge`, `feigned_lances`, `mantlet_hammer`, `roof_march` or `wagon_fort` (plus `big_wall` and `big_hammer` for larger fights; 20 files in `fight/armies/`).
 
 ## Two kinds of contest
 
 ```sh
-fight/run.sh                    # each general has 1000 credits
-fight/run.sh --credits 600      # smaller armies, harder choices
+fight/run.sh                    # each general has 1000 credits (1000/1500/2000 on start screen)
+fight/run.sh --credits 600      # smaller armies, harder choices (200 to 2000)
 fight/run.sh --same             # both get the same men
 ```
 
@@ -51,8 +51,12 @@ Generals can shape the ground before the battle, out of the same credits as thei
 | stakes | stop and gore horses; men on foot climb through slowly |
 | ditch | a trench with a bank behind it; horses cannot cross |
 | barricade, wagons | nobody passes until they are hacked down; cover from arrows |
-| mantlet | a standing plank shield for two or three shooters |
+| mantlet | a standing plank shield (2 m wide) for two or three shooters |
 | caltrops | lame horses, slow men; the enemy is not told until someone treads on them |
+| wall | 3 m stone wall with defender stairs on your side; ballistae break breaches |
+| gate | gatehouse with oak doors; shut to enemies until broken down |
+| tower | stone tower with a fighting deck and cover for shooters |
+| ladder | assault ladders snapped to an enemy wall (`z` may be negative) |
 
 A man caught climbing through enemy works cannot guard himself. Works are strong against horses and weaker against heavy foot, and anyone can walk round the end. In an army file, or an agent's plan:
 
@@ -78,21 +82,21 @@ Each side on the start screen has a **Led by** choice: the computer (a ready-mad
 
 1. Press **Place my army**. Buy men on the left, drag them on the field, and pick below what each company does at the start. Your last army comes back by itself, or start from a ready-made one.
 2. Press **READY**, then **FIGHT**.
-3. In the battle, click a man to see his health, breath, courage and feelings, or double-click for his whole company. Then press Hold, Advance, Charge or Fall back, or right-click where to go or whom to charge. A single man listens at once; companies wait for a runner, as an AI's do (one every 8 seconds).
+3. In the battle, click a man to see his health, breath, courage and feelings, or double-click for his whole company. Then press Hold, Advance, Charge or Fall back, or right-click where to go or whom to charge. A single man has a 1.5 s per-man cooldown; companies wait for a runner, as an AI's do (one dispatch every 8 seconds, plus 0.7–2.5 s travel time, faster near a drummer).
 
 ### Your battles are written down
 
-Every battle led from the start screen, and every battle of a war, is kept on this computer in `~/.local/share/towers-saves/battles/`: both armies, every order, how it went and how it ended. Read the last ones with `.venv/bin/python -m arena.journal`. An AI agent you face is told how you fought in your last five; friends are not. Delete the files to forget.
+Every battle led from the start screen, and every battle of a war, is kept on this computer in `~/.local/share/towers-saves/battles/`: both armies, every order, how it went and how it ended. Read the last ones with `python3 -m arena.journal` (no extra packages needed). An AI agent you face is told how you fought in your last five when **Studied opponent** is selected (default); friends are not. Delete the files to forget.
 
 For a friend, start with `fight/run.sh --lan`, pick **A friend**, press **Copy their link** and send it to them. In a phone or laptop browser they buy and place an army, give orders and bargain. The link is their key to that seat, so send it only to them.
 
 ## Let an AI lead a side
 
-Pick **GPT Sol**, **Claude Sonnet** or **Claude Opus** under **Led by**. The game starts the `codex` or `claude` command you are already signed in to, gives it a seat and nothing but the game's tools, and sends it home when the battle or the game ends. It plans while you place your men. This uses your own plan with that company.
+Pick **GPT Sol**, **Claude Sonnet** or **Claude Opus** under **Led by**. The game starts the `codex` (`-m gpt-6.2-sol`) or `claude` (`--model sonnet`/`opus`) command you are already signed in to, gives it a seat and nothing but the game's tools, and sends it home when the battle or the game ends. It plans while you place your men. This uses your own plan with that company.
 
 For any other model: on the start screen pick **An AI agent I connect** for a side, press **Copy AI command** and paste it in a terminal (it adds the seat to Claude Code; any MCP client works with the same address and token). Then tell the agent: *"Use the towers tools. Call briefing, submit a plan, then loop on wait_for_news until the battle is over."*
 
-A general spends 1000 credits on any army they like, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
+A general spends the purse (1000, 1500 or 2000 credits on the start screen; 200–2000 via `--credits`) on any army they like, can call `guide(topic)` for exact unit/formation/map/work counters from the code, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
 
 ## Write an army
 
@@ -113,7 +117,7 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
 
 Optional `rules` act by themselves: `{"who": "riders", "do": "charge", "target": "archer", "when": {"time": 20}}`. `when` can hold `time`, `enemy_within`, `enemy_wavering`, `losses` and `arrived` (they finished their last move). A charge at a target can name a `wing` of the enemy line: left, centre or right, as you see it.
 
-The samples cost up to 1000 credits (`big_*.json` more). In the war room an army must fit its credits, with at most 80 men and 2 standards; a file of your own is only held to 300 men (past about 100 a side a slow machine plays it in slow motion), and the start screen shows what it costs. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
+The samples cost up to 1000 credits (`big_*.json` and `horde.json` more). In the war room an army must fit its credits, with at most 80 men per 1000 credits and 2 standards per 1000 credits; a file of your own is only held to 300 men (past about 100 a side a slow machine plays it in slow motion), and the start screen shows what it costs. `x` runs along the line (-30 to 30 on a small field; wider on medium/large), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
 
 | type | what it is |
 |---|---|
@@ -161,7 +165,7 @@ Without an agent seat, edit the army file while the fight runs. The game re-read
 "orders": {"knights": "charge", "left": "hold"}
 ```
 
-Orders: `advance`, `hold`, `charge`, `fall_back`, `move`, `guard` (one of your own groups), `feign` (pretend to run, then turn), `skirmish`, `rally` (once per group). Any order can carry a `form`: `line`, `wall`, `loose`, `wedge`, `ring` or `column`. For those, write `{"do": "hold", "form": "ring", "why": "..."}`; the audience sees the `why`.
+Orders: `advance`, `hold`, `charge`, `fall_back`, `move`, `guard` (one of your own groups), `feign` (pretend to run, then turn), `skirmish`, `rally` (once per man), `relieve` (swap with a fresh group of yours via `target`), `withdraw` (`who` must be `all`, once per battle). Any order can carry a `form`: `line`, `wall`, `loose`, `wedge`, `ring`, `column`, `roof`, `hedge` or `checker`. For those, write `{"do": "hold", "form": "ring", "why": "..."}`; the audience sees the `why`.
 
 Name a `group` from your units, or `all`. A routing man stops listening.
 

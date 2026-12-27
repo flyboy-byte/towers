@@ -1,53 +1,47 @@
 # Contributing to Towers
 
-The playable build lives in `game/` (fork of Legiomachia, MIT) with the war room host in `arena/warroom.py` and desktop installer in `game/install.sh`. The owner lifted the Phase 0 no-gameplay gate on 2026-12-26; see [PLAN.md](PLAN.md), [docs/ROADMAP.md](docs/ROADMAP.md), and [docs/archive/phase0.md](docs/archive/phase0.md).
+The main game is the Godot 4 fight in `fight/` with its war room host in `arena/fightroom.py` and desktop installer in `fight/install.sh`. The older browser game lives in `game/` (fork of Legiomachia, MIT) and stays playable, but gets no new features. See [README.md](README.md), [PLAN.md](PLAN.md), and [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Agent handoff
 
-Check [docs/HANDOFF.md](docs/HANDOFF.md) and [the queue](docs/ROADMAP.md#foundation-queue) first and pick **one** scoped task. Keep ownership clear when multiple sessions run in parallel (use a separate git worktree if another session owns the main checkout).
+Check [docs/HANDOFF.md](docs/HANDOFF.md), [PLAN.md](PLAN.md), and [docs/INTENT.md](docs/INTENT.md) first and pick **one** scoped task. Keep ownership clear when multiple sessions run in parallel (use a separate git worktree if another session holds the main checkout).
 
-### Graphical session · F-02
+### Visual review · F-02
 
-```text
-Work on flyboy-byte/towers, F-02 only. Read AGENTS.md, the foundation queue
-and docs/BATTLE_EXPERIENCE.md. Watch the current playable build on real
-hardware. Record placement limits, living contact, camera readability,
-measured performance if available, and one moment worth replaying. Write
-docs/evidence/F-02.md. If you cannot see the game, say so and stop. Do not
-infer visual quality from source. No gameplay changes or subscription calls.
-Follow the repository publication workflow and report the revision.
-```
+Real-screen visual and FPS review is still the main missing visual evidence. Watch `fight/run.sh` on real hardware, record placement clarity, living contact, camera readability, measured FPS (e.g., 100 / 250 / 500 men), sound, and one moment worth replaying. Write `docs/evidence/F-02.md` using [the evidence template](docs/evidence/TEMPLATE.md). Do not infer visual quality from source.
 
-## Evidence workflow
+## Workflow
 
-Maintainers commit straight to `main`. Outside contributors use a short branch and a PR. Check existing reports and open PRs first so work is not duplicated.
+Maintainers and agents working for them commit small, reviewable changes straight to `main` (`git pull --rebase`, never force-push). Outside contributors use a short branch and open a PR against `main`.
 
-Create the path specified by the queue using [the evidence template](docs/evidence/TEMPLATE.md). Keep upstream installations outside Towers. Include short sanitized results, not dependency trees or private logs. Review local links and run `git diff --check`. Start the commit or PR title with the task ID. Leave the box open until the maintainer accepts the report.
+Keep commits free of personal data, tokens, dependency trees, and local save/battle logs (`~/.local/share/towers-saves/`). Review local links and run `git diff --check`. When reporting results, separate **RAN / READ / INFERRED / UNCHECKED** honestly.
 
 **Checking someone else's work:** open the lines it cites, or repeat the command behind a claim that would change a decision. If it's wrong, fix the report in place and say what you saw.
 
 ## Areas you can help with
 
-- **Playtesting & F-02:** run `game/play.sh`, watch a clash on a real screen, and report readability, motion, audio, camera feel, and FPS.
-- **Generals & tactics:** write a JSON plan in `game/public/plans/` (see [plans README](game/public/plans/README.md) and [SUBAGENTS.md](game/public/plans/SUBAGENTS.md)).
-- **Maps:** author a data-driven battlefield following [docs/MAPS.md](docs/MAPS.md).
-- **AI agents & MCP:** test real clients using [docs/PLAY_WITH_AGENTS.md](docs/PLAY_WITH_AGENTS.md) and report rough edges.
-- **Grid-v1 reference backend:** offline prototype, benchmarks, and optional Godot replay viewer — see [docs/GRID_ARENA.md](docs/GRID_ARENA.md).
+- **Playtesting & F-02:** run `fight/run.sh` (or `towers`), watch clashes on a real screen, and report readability, command feel, audio, and FPS.
+- **Sample armies:** add or tune JSON armies in `fight/armies/` (see [fight/README.md](fight/README.md#write-an-army)).
+- **Maps & works:** inspect `fight/world.gd` and `fight/works.gd`; note any terrain, pathing, or siege-work bugs.
+- **AI agents & MCP:** test real MCP clients against `fight/run.sh`, check `arena/guide.py`, or report rough edges in `arena/seat/` (browser friend seat).
+- **Grid-v1 reference backend:** offline prototype and tests — see [docs/GRID_ARENA.md](docs/GRID_ARENA.md).
 
-## Open a change
+## Checks
 
-Use a branch in your fork (or a contributor branch with write access), commit only the files for that change, and open a PR against `main`. Discuss new runtime dependencies, permission changes, or asset licensing first.
-
-For Python changes, run from the repo root (Python 3.11+):
+For Python changes (Python 3.11+):
 
 ```sh
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[network]'
-python -m unittest discover -s tests -v
-python scripts/try_swarm.py
+python3 -m unittest discover -s tests -v
 ```
 
-For JS changes, run `node --check` on touched files and keep `game/` checks offline (`npm ci --ignore-scripts` if installing dependencies).
+For Godot fight checks (headless, deterministic seed):
 
-In the PR describe what changed, what ran, what you inferred, and what remains untested. Use generated credentials only and keep match directories out of Git. Read [SECURITY.md](SECURITY.md) before changing network behavior.
+```sh
+godot --headless --path fight --fixed-fps 30 -- \
+  --quick --seed=7 res://armies/wall.json res://armies/hammer.json
+```
+
+For JS changes in `arena/seat/` or `game/`, run `node --check` on touched files. Keep `game/` checks offline (`npm ci --ignore-scripts` if installing dependencies). Read [SECURITY.md](SECURITY.md) before changing network, auth, or subprocess behavior.
