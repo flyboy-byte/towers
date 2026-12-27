@@ -88,3 +88,24 @@ node tools/test.mjs
 ```
 
 Confirm your new map builds, has reachable spawns for both infantry (`cls = 0`) and cavalry (`cls = 1`), and respects mirror symmetry with a short one-off Node check before committing.
+
+## Godot battlefields (`fight/`)
+
+The Godot 4 game selects maps via `--map=<name> --size=<small|medium|large>` (or the start screen picker in `fight/lobby.gd`). Terrain heights, forest cover, water depth, and solid obstacles are defined in [fight/world.gd](../fight/world.gd), precomputed into lookup grids (`ground`, `wood`, `water`, `solid`), and read by [fight/land.gd](../fight/land.gd) for pathfinding, speed, concealment, and AI briefings.
+
+| `map` | Sizes (half W × half D) | Symmetry | Ground rules used | Tactical shape |
+| --- | --- | --- | --- | --- |
+| `meadow` | 30×30 / 55×45 / 90×65 | no | `ground`, `water` (edge stream) | Classic open pasture framed by road, stream, farmstead, and ruin. |
+| `ridge` | 30×30 / 55×45 / 90×65 | `z`-mirrored | `ground`, light edge `wood` | East-west flat-crowned high ground running across the centre. |
+| `ford` | 30×30 / 55×45 / 90×65 | `z`-mirrored | `ground`, `water` (1.0 deep / 0.3 fords) | Straight river at `z = 0` with one centre bridge and two flanking fords. |
+| `wood` | 30×30 / 55×45 / 90×65 | `z`-mirrored | `ground`, `wood` | Dense west-flank forest (hides men, stops arrows, slows horse) beside open east ground. |
+| `village` | 30×30 / 55×45 / 90×65 | `z`-mirrored | `ground`, `solid` | Crossroads hamlet of cottages and low dry-stone yard walls. |
+| `bridge` | 30×30 / 55×45 / 90×65 | `z`-mirrored | `ground`, `water` (1.0 deep / 0.3 ford) | Deep river (`10–14.4 m` wide) with **one arched stone bridge** west of centre (`x = -0.24 × half`, `6–8 m` wide) and **one far east gravel ford** (`x = +0.62 × half`, `9.2–15.6 m` wide, `0.58×` wading speed). Hold the masonry chokepoint or send a flanking wing round the far ford. |
+| `hillfort` | 30×30 / 55×45 / 90×65 | `z`-mirrored | `ground`, light edge `wood` | Turf-and-chalk ringwork centred at `(0, 0)`: raised flat inner garth (`+1.05` to `+1.85 m`), steeper outer bank (`+2.45` to `+3.95 m`), shallow ditch (`-0.65` to `-1.05 m`), and four smooth gateway causeways (N/S wider than E/W). Holding the bank grants high-ground melee bonus (`+25%` / `-20%`) and breaks enemy `hedge` formations on the scarp. |
+| `sunken_road` | 30×30 / 55×45 / 90×65 | `z`-mirrored | `ground`, `wood` (0.92 rim hedges) | Deep east-west hollowway along `z = 0` (`-1.55` to `-2.25 m` below meadow, `2.1–3.05 m` below its raised banks) flanked by hawthorn hedgerows (`wood = 0.92`: hides stationary men, stops up to ~55% of arrows, slows horses `46%` and foot `14%`), pierced by three open crossing gaps (centre + `x = ±17.5 / 31 / 50 m`). |
+
+### Notes for contributors
+
+- `Land.told(team)` sends `World.features()` to AI generals in team-relative coordinates (`side`, `ahead`).
+- `World.choose(name, size)` bakes both the height grid and the `1.0 m` rule grids (`wood`, `water`, `solid`) used by pathfinding and movement. Keep spawn zones (`|z| >= 12` small, `>= 19` medium, `>= 35` large) free of deep water and `solid` obstacles.
+- Note: `fight/lobby.gd` pairs `FIELD_MAPS` with `FIELD_MAP_LABELS`; both lists must have matching entries for new maps to appear in the start-screen dropdown.
