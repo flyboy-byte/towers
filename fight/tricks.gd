@@ -3,7 +3,7 @@ extends Node3D
 # What the particular soldiers can do: nets, drums, officers, fire, and changing tired men for fresh ones. Everything that matters happens
 # in the battle's own ticks; only the flames flicker by the wall clock.
 
-const BIG := ["shield", "legionary", "spearman"]     # carries a shield that can hold up a roof
+const BIG := ["shield", "heavyspear", "spearman"]     # carries a shield that can hold up a roof
 const POINTS := ["pike", "spearman"]
 const FIRE_R := 1.8
 
@@ -89,7 +89,7 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 		u.slide = Vector3.ZERO
 		u.lane = u.position.x
 	match u.kind:
-		"legionary":
+		"heavyspear":
 			if u.move == "throw":
 				u.state = "shoot"
 				return true
@@ -321,12 +321,12 @@ func _auras(passed: float) -> void:
 		if u.state == "flee":
 			continue
 		match u.kind:
-			"centurion", "drummer":
+			"sergeant", "drummer":
 				var far := 14.0 if u.kind == "drummer" else 7.0
 				for i: int in game.grid.near(u.position, far, u.team):
 					var o: Unit = game.men[i]
 					if o != u and o.alive() and o.state != "flee" and o.position.distance_squared_to(u.position) <= far * far:
-						if u.kind == "centurion":
+						if u.kind == "sergeant":
 							o.stamina = minf(1.0, o.stamina + 0.024 * passed)
 							o.morale += 0.008
 						else:
@@ -364,7 +364,7 @@ func _reliefs() -> void:
 	for c: Dictionary in game.companies.values():
 		var officer := false
 		for u: Unit in c.men:
-			officer = officer or (u.kind == "centurion" and u.alive() and u.state != "flee")
+			officer = officer or (u.kind == "sergeant" and u.alive() and u.state != "flee")
 		var done := 0
 		var most := 4 if officer else 6
 		for u: Unit in c.men:
@@ -374,7 +374,7 @@ func _reliefs() -> void:
 				continue
 			var reach := 8.0 if u.form == "checker" else 4.0
 			for o: Unit in c.men:
-				if o != u and o.alive() and not shift.has(o) and o.stamina > u.stamina + 0.15 and o.hp > o.k.hp * 0.6 and o.state in ["wait", "hold", "march", "form"] and not o.shoots() and not o.mounted and o.kind not in ["drummer", "centurion", "standard"] \
+				if o != u and o.alive() and not shift.has(o) and o.stamina > u.stamina + 0.15 and o.hp > o.k.hp * 0.6 and o.state in ["wait", "hold", "march", "form"] and not o.shoots() and not o.mounted and o.kind not in ["drummer", "sergeant", "standard"] \
 						and Command.ahead(u.team, o.position.z) < Command.ahead(u.team, u.position.z) - 0.6 and o.position.distance_to(u.position) < reach:
 					swap(u, o)
 					done += 1

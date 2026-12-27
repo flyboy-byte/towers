@@ -478,11 +478,11 @@ func _refresh_status(team: int) -> void:
 	var lbl := _status_labels[team]
 	var dot := _status_dots[team]
 	if _ai_flags[team]:
-		lbl.text = "AI is commanding"
+		lbl.text = "General is ready"
 		lbl.add_theme_color_override("font_color", STATUS_AI.lightened(0.25))
 		dot.add_theme_stylebox_override("panel", _dot_style(STATUS_AI))
 	elif _commands[team] != "":
-		lbl.text = "Waiting for an AI"
+		lbl.text = "No general yet"
 		lbl.add_theme_color_override("font_color", STATUS_WAIT.lightened(0.2))
 		dot.add_theme_stylebox_override("panel", _dot_style(STATUS_WAIT))
 	else:

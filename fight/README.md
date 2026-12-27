@@ -100,10 +100,10 @@ The samples cost up to 1000 credits (`big_*.json` more). In the war room an army
 | halberd | heavy blows that floor men and beat shields |
 | horse | fast, a charge floors men; dies on a braced pike line |
 | knight | armoured, very hard to kill, his fall shakes everyone near |
-| legionary | heavy spearman: throws two spears before contact; one caught in a shield drags it down |
-| centurion | sergeant: men near him tire slower; swaps spent front men for fresh ones |
+| heavyspear | throws two spears before contact; one caught in a shield drags it down |
+| sergeant | men near him tire slower; swaps spent front men for fresh ones |
 | spearman | strikes over the man in front; stops horses when in formation |
-| netman | one net, then a trident |
+| netman | one net, then a fish spear |
 | drummer | friends in earshot keep pace, recover breath and get orders sooner |
 | berserker | never runs, wilder as he is hurt, worn out afterwards |
 | firepot | burning ground for a few seconds; friends burn too |

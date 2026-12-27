@@ -20,8 +20,8 @@ const KINDS := {
 	"lancer": {"label": "Lancer", "like": "horse", "hp": 420.0, "dmg": [12, 20], "charge": [95, 145], "reach": 2.3, "pause": 1.5, "speed": 2.35, "block": 0.3, "nerve": 0.1, "places": 2.0},
 	"levy": {"label": "Levy", "like": "sword", "hp": 104.0, "dmg": [12, 20], "reach": 1.5, "pause": 1.25, "speed": 1.5, "block": 0.2, "nerve": -0.15, "places": 0.5},
 	"standard": {"label": "Standard bearer", "like": "sword", "hp": 224.0, "dmg": [14, 24], "reach": 1.5, "pause": 1.2, "speed": 1.4, "block": 0.55, "nerve": 0.35},
-	"legionary": {"label": "Heavy spearman", "like": "shield", "hp": 205.0, "dmg": [19, 31], "reach": 1.5, "shots": 2, "throw": [36, 52], "pause": 1.1, "speed": 1.35, "block": 0.68, "nerve": 0.1},
-	"centurion": {"label": "Sergeant", "like": "sword", "hp": 300.0, "dmg": [24, 38], "reach": 1.5, "pause": 1.0, "speed": 1.45, "block": 0.6, "nerve": 0.3},
+	"heavyspear": {"label": "Heavy spearman", "like": "shield", "hp": 205.0, "dmg": [19, 31], "reach": 1.5, "shots": 2, "throw": [36, 52], "pause": 1.1, "speed": 1.35, "block": 0.68, "nerve": 0.1},
+	"sergeant": {"label": "Sergeant", "like": "sword", "hp": 300.0, "dmg": [24, 38], "reach": 1.5, "pause": 1.0, "speed": 1.45, "block": 0.6, "nerve": 0.3},
 	"spearman": {"label": "Spearman", "like": "shield", "hp": 180.0, "dmg": [17, 28], "reach": 2.3, "pause": 1.25, "speed": 1.3, "block": 0.6},
 	"netman": {"label": "Net fighter", "like": "sword", "hp": 150.0, "dmg": [22, 34], "reach": 2.2, "shots": 1, "throw": [0, 0], "pause": 1.1, "speed": 1.8, "block": 0.25},
 	"drummer": {"label": "Drummer", "like": "sword", "hp": 130.0, "dmg": [8, 14], "reach": 1.2, "pause": 1.6, "speed": 1.4, "block": 0.1, "nerve": 0.1},
@@ -157,10 +157,10 @@ const FINISH := [
 	[1.35, {RX: -1.0, RY: 0.2, WP: 1.3, LEAN: 0.7, DROP: -0.28, HIP1: -0.95, KNEE1: 1.25, HIP0: 0.2, KNEE0: 1.0, HEADX: 0.3}]]
 
 # how much of him there is to get moving and to stop again
-const MASS := {"knight": 1.6, "halberd": 1.3, "axe": 1.25, "berserker": 1.2, "centurion": 1.25, "legionary": 1.15, "spearman": 1.15, "ballista": 1.3, "netman": 0.9, "shield": 1.15, "lancer": 1.4, "horse": 1.15, "crossbow": 0.95, "archer": 0.85, "javelin": 0.85, "levy": 0.8, "drummer": 0.9}
+const MASS := {"knight": 1.6, "halberd": 1.3, "axe": 1.25, "berserker": 1.2, "sergeant": 1.25, "heavyspear": 1.15, "spearman": 1.15, "ballista": 1.3, "netman": 0.9, "shield": 1.15, "lancer": 1.4, "horse": 1.15, "crossbow": 0.95, "archer": 0.85, "javelin": 0.85, "levy": 0.8, "drummer": 0.9}
 # how hard each kind of blow shakes the man it lands on
 const PUNCH := {"chop": 1.6, "sweep": 1.5, "overhead": 1.3, "bash": 1.3, "charge": 2.0, "trample": 1.8, "arrow": 0.7}
-const HELMED := ["knight", "halberd", "pike", "shield", "horse", "standard", "crossbow", "legionary", "spearman"]
+const HELMED := ["knight", "halberd", "pike", "shield", "horse", "standard", "crossbow", "heavyspear", "spearman"]
 
 static var eye := Vector3.ZERO    # where he is being watched from
 static var now := 0.0             # the battle's clock, for men who move together

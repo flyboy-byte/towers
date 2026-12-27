@@ -251,7 +251,7 @@ func _kill(v: Unit, away: Vector3, at: Vector3, how: String, over: float, heavy:
 	for i in grid.near(v.position, 14.0 if v.kind == "standard" else 5.0):
 		var o := men[i]
 		if o.alive() and o.position.distance_to(v.position) < (14.0 if v.kind == "standard" else 5.0):
-			o.morale += (-0.1 if v.kind not in ["knight", "standard", "centurion"] else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
+			o.morale += (-0.1 if v.kind not in ["knight", "standard", "sergeant"] else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
 
 func disarm(v: Unit, away := Vector3.ZERO) -> void:
 	var w := v.drop_weapon()
@@ -420,7 +420,7 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 		v.jolt(_flat(to - from), 0.04, 0.3)
 		fx.sound("hit", node.position)
 		node.reparent(v.shield_node)
-		if by.kind == "legionary":
+		if by.kind == "heavyspear":
 			tricks.stick(v, node)
 		return
 	if v.kind == "knight" and v.due("plate", 0.15 if by.k.has("pierce") else 0.6):

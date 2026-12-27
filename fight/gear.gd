@@ -29,7 +29,7 @@ func tick(u: Unit, delta: float) -> void:
 func after(u: Unit) -> void:
 	var busy := u.move != "" or u.guard != "" or u.state in ["flee", "down", "yield", "cheer"]
 	match kind:
-		"legionary":
+		"heavyspear":
 			for i in spare.size():
 				spare[i].visible = u.shots > i
 		"netman":
