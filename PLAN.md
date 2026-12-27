@@ -46,7 +46,21 @@ The build list is done, so these are next once the owner has given direction.
 | **Skills for each side** | Know-how an AI general can call on over MCP: how to use a kind of army, a formation, a kind of ground | One long briefing, the same for everyone |
 | **Default maps** | A good set of ready battlefields to pick from | Five kinds of ground in three sizes |
 
-The owner also has a Codex idea for the far future. It is time to ask for it.
+## The far goal: wars that remember
+
+From a Codex proposal the owner shared on 2026-12-26 ("something we could drive to, but not necessarily a constraint"). A lord spares a rival's cavalry; two seasons later those riders save him, and a viewer can go back to the letter where it began. It builds on the wars we have. Quick single battles stay the easy way in.
+
+| Step | What it adds | Today |
+| --- | --- | --- |
+| 1. Fair and saved | Same result whoever sends orders first; every soldier counted; stop and go on another day | Done |
+| 2. Promises that count | A public pledge that names a place and a season, so everyone can see it kept or broken | Only general pacts for a few seasons |
+| 3. A war you can look back on | Every letter, march, battle and mercy recorded and linked, with spared men followed home | A chronicle in plain sentences, not linked |
+| 4. The story at the end | A timeline: one promise, one order, what came of it. If nothing dramatic happened, say so | The winner is announced |
+| 5. Something scarce | One thing, such as grain for long marches, if roads and recruiting do not already force hard choices | Nothing |
+| 6. A crown to fight over | An optional prize in the middle and a longer war | Nine places wins |
+| 7. Rulers and generals apart | One agent rules, another fights | One agent does both |
+
+Also from it: a cheap war where agents only rule and the computer fights, and a secret prediction from each lord, opened at the end. Not taken: four kinds of resource at once.
 
 ## Later
 
