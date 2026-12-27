@@ -4,10 +4,12 @@ extends Node3D
 
 const MAX_STAINS := 900
 const MAX_BLOOD_P := 450
-const MAX_SPARK_P := 120
+const MAX_SPARK_P := 180
 const MAX_DUST_P := 320
+const MAX_SMOKE_P := 140
 
 var snd: Sound
+var _rng := RandomNumberGenerator.new() # looks-only randomness; never touches global RNG
 
 var _stain_mm: MultiMesh
 var _stain_cursor := 0
@@ -26,6 +28,32 @@ var _dust_p: Array[Dictionary] = []
 var _dust_cursor := 0
 var _dust_accum := 0.0
 
+var _smoke_mm: MultiMesh
+var _smoke_p: Array[Dictionary] = []
+var _smoke_cursor := 0
+var _fx_accum := 0.0
+var _fx_clock := 0.0
+
+var _net_foot_mesh: ArrayMesh
+var _net_horse_mesh: ArrayMesh
+var _net_fly_mesh: ArrayMesh
+var _net_mat: StandardMaterial3D
+var _firepot_mesh: ArrayMesh
+var _arrow_mesh: ArrayMesh
+var _bolt_mesh: ArrayMesh
+var _ballista_bolt_mesh: ArrayMesh
+var _proj_mat: ShaderMaterial
+var _flame_tex: ImageTexture
+var _scorch_tex: ImageTexture
+var _scorch_mat: StandardMaterial3D
+var _flame_mat: StandardMaterial3D
+var _bandage_mesh: ArrayMesh
+var _net_wrapped := {}     # man -> [raw_node, visual_node]
+var _fire_wrapped := {}    # raw_flames_node -> [visual_node, pos, smoke_t, ember_t]
+var _bandaged := {}        # man -> bandage_node
+var _proj_done := {}       # projectile instance_id -> true
+var _fire_lights: Array[OmniLight3D] = []
+
 var _drip_cooldown := 0.0
 var _hidden_xform := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, -100.0, 0.0))
 var _dust_tex: ImageTexture
@@ -33,12 +61,15 @@ var _pool_tex: ImageTexture
 var _pool_rough_tex: ImageTexture
 
 func _ready() -> void:
+	_rng.seed = 0x51F0E7
 	snd = Sound.new()
 	add_child(snd)
 	_build_stains()
 	_build_blood_particles()
 	_build_spark_particles()
 	_build_dust_particles()
+	_build_smoke_particles()
+	_build_fire_lights()
 
 func _process(delta: float) -> void:
 	var step := minf(delta, 0.05)
@@ -47,6 +78,9 @@ func _process(delta: float) -> void:
 		var sp_var: Variant = parent.get("speed")
 		if sp_var is float or sp_var is int:
 			step *= clampf(float(sp_var), 0.0, 4.0)
+	var visual_dt := minf(delta, 0.05)
+	_fx_clock += visual_dt
+	_sync_world_fx(visual_dt)
 	if step <= 0.0:
 		return
 	_drip_cooldown = maxf(0.0, _drip_cooldown - step)
@@ -55,6 +89,7 @@ func _process(delta: float) -> void:
 	_update_blood(step)
 	_update_sparks(step)
 	_update_dust(step)
+	_update_smoke(step)
 	_dust_accum += step
 	if _dust_accum >= 0.1:
 		_dust_accum = 0.0
@@ -607,28 +642,34 @@ func _emit_foot_dust() -> void:
 			continue
 		var mv_var: Variant = u.get("moving")
 		var mv: float = float(mv_var) if mv_var != null else 0.0
-		if mv < 0.42:
+		if mv < 0.42 and st != "flee":
 			continue
 		var mounted_var: Variant = u.get("mounted")
 		var mounted: bool = mounted_var is bool and bool(mounted_var)
 		var fwd := u.basis.z.normalized()
 		if mounted:
-			var gallop := mv > 1.0
-			var puffs := 2 if gallop else (1 if randf() < 0.72 else 0)
+			var gallop := mv > 1.0 or st == "flee"
+			var puffs := 2 if gallop else (1 if _rng.randf() < 0.72 else 0)
 			for _j in puffs:
-				var back := -fwd * randf_range(0.35, 1.05) + Vector3(randf_range(-0.42, 0.42), 0.0, randf_range(-0.42, 0.42))
+				var back := -fwd * _rng.randf_range(0.35, 1.05) + Vector3(_rng.randf_range(-0.42, 0.42), 0.0, _rng.randf_range(-0.42, 0.42))
 				var at := u.position + back
-				at.y = _surface_y(at.x, at.z) + randf_range(0.24, 0.46)
-				var vel := -fwd * randf_range(0.4, 1.1) + Vector3(randf_range(-0.35, 0.35), randf_range(0.48, 0.98), randf_range(-0.35, 0.35))
-				_spawn_dust(at, vel, randf_range(0.34, 0.54), randf_range(1.10, 1.78 if gallop else 1.32), randf_range(0.95, 1.65), randf_range(0.28, 0.42 if gallop else 0.34))
+				at.y = _surface_y(at.x, at.z) + _rng.randf_range(0.24, 0.46)
+				var vel := -fwd * _rng.randf_range(0.4, 1.1) + Vector3(_rng.randf_range(-0.35, 0.35), _rng.randf_range(0.48, 0.98), _rng.randf_range(-0.35, 0.35))
+				_spawn_dust(at, vel, _rng.randf_range(0.34, 0.54), _rng.randf_range(1.10, 1.78 if gallop else 1.32), _rng.randf_range(0.95, 1.65), _rng.randf_range(0.28, 0.42 if gallop else 0.34))
+		elif st == "flee":
+			var back := -fwd * _rng.randf_range(0.15, 0.55) + Vector3(_rng.randf_range(-0.28, 0.28), 0.0, _rng.randf_range(-0.28, 0.28))
+			var at := u.position + back
+			at.y = _surface_y(at.x, at.z) + _rng.randf_range(0.14, 0.30)
+			var vel := -fwd * _rng.randf_range(0.3, 0.9) + Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf_range(0.38, 0.72), _rng.randf_range(-0.25, 0.25))
+			_spawn_dust(at, vel, _rng.randf_range(0.24, 0.40), _rng.randf_range(0.9, 1.45), _rng.randf_range(0.85, 1.35), _rng.randf_range(0.28, 0.40))
 		else:
 			var chance := clampf(mv * 0.24, 0.12, 0.46)
-			if randf() < chance:
-				var back := -fwd * randf_range(0.08, 0.35) + Vector3(randf_range(-0.22, 0.22), 0.0, randf_range(-0.22, 0.22))
+			if _rng.randf() < chance:
+				var back := -fwd * _rng.randf_range(0.08, 0.35) + Vector3(_rng.randf_range(-0.22, 0.22), 0.0, _rng.randf_range(-0.22, 0.22))
 				var at := u.position + back
-				at.y = _surface_y(at.x, at.z) + randf_range(0.16, 0.28)
-				var vel := -fwd * randf_range(0.15, 0.45) + Vector3(randf_range(-0.22, 0.22), randf_range(0.26, 0.56), randf_range(-0.22, 0.22))
-				_spawn_dust(at, vel, randf_range(0.20, 0.34), randf_range(0.62, 1.04), randf_range(0.75, 1.28), randf_range(0.20, 0.31))
+				at.y = _surface_y(at.x, at.z) + _rng.randf_range(0.16, 0.28)
+				var vel := -fwd * _rng.randf_range(0.15, 0.45) + Vector3(_rng.randf_range(-0.22, 0.22), _rng.randf_range(0.26, 0.56), _rng.randf_range(-0.22, 0.22))
+				_spawn_dust(at, vel, _rng.randf_range(0.20, 0.34), _rng.randf_range(0.62, 1.04), _rng.randf_range(0.75, 1.28), _rng.randf_range(0.20, 0.31))
 
 func _spawn_dust(at: Vector3, vel: Vector3, s0: float, s1: float, life: float, alpha: float) -> void:
 	var idx := _dust_cursor
@@ -711,3 +752,563 @@ func _ground_basis(x: float, z: float, yaw: float) -> Basis:
 	var fwd := right.cross(up).normalized()
 	right = up.cross(fwd).normalized()
 	return Basis(right, up, fwd)
+
+# ---------------------------------------------------------------- smoke & fire lights
+func _build_smoke_particles() -> void:
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(2.0, 2.0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _dust_tex
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.particles_anim_h_frames = 1
+	mat.particles_anim_v_frames = 1
+	mat.particles_anim_loop = false
+	mesh.material = mat
+
+	_smoke_mm = MultiMesh.new()
+	_smoke_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_smoke_mm.use_colors = true
+	_smoke_mm.use_custom_data = true
+	_smoke_mm.mesh = mesh
+	_smoke_mm.instance_count = MAX_SMOKE_P
+	_smoke_mm.custom_aabb = AABB(Vector3(-80.0, -20.0, -80.0), Vector3(160.0, 50.0, 160.0))
+	for i in MAX_SMOKE_P:
+		_smoke_mm.set_instance_transform(i, _hidden_xform)
+		_smoke_mm.set_instance_color(i, Color(0.14, 0.12, 0.10, 0.0))
+		_smoke_mm.set_instance_custom_data(i, Color(0.0, 0.0, 0.0, 0.0))
+		_smoke_p.append({"life": 0.0, "max_life": 1.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "s0": 0.3, "s1": 1.4, "col": Color(0.14, 0.12, 0.10), "alpha": 0.45, "rot": 0.0, "spin": 0.0})
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = _smoke_mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+func _spawn_smoke(at: Vector3, vel: Vector3, s0: float, s1: float, life: float, alpha: float, col: Color) -> void:
+	var idx := _smoke_cursor
+	_smoke_cursor = (_smoke_cursor + 1) % MAX_SMOKE_P
+	var p: Dictionary = _smoke_p[idx]
+	p["pos"] = at
+	p["vel"] = vel
+	p["s0"] = s0
+	p["s1"] = s1
+	p["max_life"] = life
+	p["life"] = life
+	p["col"] = col
+	p["alpha"] = alpha
+	p["rot"] = _rng.randf() * TAU
+	p["spin"] = _rng.randf_range(-0.7, 0.7)
+
+func _update_smoke(delta: float) -> void:
+	for i in MAX_SMOKE_P:
+		var p: Dictionary = _smoke_p[i]
+		var life: float = float(p["life"])
+		if life <= 0.0:
+			continue
+		life -= delta
+		if life <= 0.0:
+			p["life"] = 0.0
+			_smoke_mm.set_instance_transform(i, _hidden_xform)
+			continue
+		p["life"] = life
+		var vel: Vector3 = p["vel"]
+		vel *= maxf(0.0, 1.0 - 0.5 * delta)
+		vel.y += 0.25 * delta
+		vel.x += 0.18 * delta
+		var pos: Vector3 = p["pos"] + vel * delta
+		p["pos"] = pos
+		p["vel"] = vel
+		var u := 1.0 - life / float(p["max_life"])
+		var s := lerpf(float(p["s0"]), float(p["s1"]), 1.0 - pow(1.0 - u, 1.8))
+		var fade := smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.35, 1.0, u))
+		var col: Color = p["col"]
+		var rot := float(p["rot"]) + float(p["spin"]) * u
+		_smoke_mm.set_instance_color(i, Color(col.r, col.g, col.b, float(p["alpha"]) * fade))
+		_smoke_mm.set_instance_custom_data(i, Color(rot, 0.0, 0.0, 0.0))
+		_smoke_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, s, 1.0)), pos))
+
+func _spawn_ember(at: Vector3) -> void:
+	var idx := _spark_cursor
+	_spark_cursor = (_spark_cursor + 1) % MAX_SPARK_P
+	var p: Dictionary = _spark_p[idx]
+	p["pos"] = at
+	p["vel"] = Vector3(_rng.randf_range(-0.7, 0.7), _rng.randf_range(2.2, 4.4), _rng.randf_range(-0.7, 0.7))
+	p["size"] = _rng.randf_range(0.025, 0.05)
+	p["max_life"] = _rng.randf_range(0.55, 1.15)
+	p["life"] = float(p["max_life"])
+	_spark_mm.set_instance_color(idx, Color(1.0, _rng.randf_range(0.45, 0.85), 0.12))
+
+func _build_fire_lights() -> void:
+	for _i in 2:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.48, 0.14)
+		l.light_energy = 0.0
+		l.omni_range = 6.5
+		l.shadow_enabled = false
+		l.visible = false
+		add_child(l)
+		_fire_lights.append(l)
+
+# ---------------------------------------------------------------- world visual upgrades (read-only over rules)
+func _sync_world_fx(dt: float) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var tricks_var: Variant = parent.get("tricks")
+	if tricks_var != null:
+		_sync_nets(tricks_var)
+		_sync_fires(tricks_var, dt)
+	var combat_var: Variant = parent.get("combat")
+	if combat_var != null:
+		_sync_projectiles(combat_var, dt)
+	var care_var: Variant = parent.get("care")
+	if care_var != null:
+		_sync_care(care_var)
+
+# ---- 1) draped weighted rope nets (foot, horse, thrown)
+func _ensure_net_assets() -> void:
+	if _net_mat != null:
+		return
+	_net_mat = StandardMaterial3D.new()
+	_net_mat.vertex_color_use_as_albedo = true
+	_net_mat.roughness = 0.92
+	_net_mat.metallic = 0.05
+	_net_foot_mesh = Figure.made("fx_net_foot", _build_foot_net_mesh)
+	_net_horse_mesh = Figure.made("fx_net_horse", _build_horse_net_mesh)
+	_net_fly_mesh = Figure.made("fx_net_fly", _build_fly_net_mesh)
+
+static func _add_cord(s: Figure.Sculpt, a: Vector3, b: Vector3, r: float, col: Color, sides := 4) -> void:
+	var mid := a.lerp(b, 0.5)
+	s.tube([[a, r, r], [mid, r * 0.95, r * 0.95], [b, r, r]], col, Figure.CLOTH, sides, 0.0, TAU, 0)
+
+static func _build_foot_net_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	# Gritty wet medieval hemp rope draped closely over shoulders/body (no stiff floating dome)
+	var rope := Color(0.32, 0.23, 0.14)
+	var rope_dark := Color(0.18, 0.12, 0.07)
+	var lead := Color(0.18, 0.19, 0.21)
+	var rows := [
+		[1.56, 0.18, 0.16],
+		[1.40, 0.28, 0.22],
+		[1.18, 0.31, 0.24],
+		[0.92, 0.28, 0.22],
+		[0.64, 0.25, 0.20],
+		[0.34, 0.28, 0.22],
+		[0.08, 0.33, 0.26],
+	]
+	var cols := 12
+	var pt := func(ri: int, ci: float) -> Vector3:
+		var ang := ci * TAU / float(cols)
+		var row: Array = rows[ri]
+		var sag := 0.022 * sin(ang * 3.0 + float(ri) * 0.9)
+		return Vector3(sin(ang) * (float(row[1]) + sag), float(row[0]) - absf(sin(ang * 2.0)) * 0.022, cos(ang) * (float(row[2]) + sag))
+	for ri in rows.size() - 1:
+		var shift := 0.5 * (ri % 2)
+		for ci in cols:
+			var p: Vector3 = pt.call(ri, float(ci) + shift)
+			var p_l: Vector3 = pt.call(ri + 1, float(ci) + shift - 0.5)
+			var p_r: Vector3 = pt.call(ri + 1, float(ci) + shift + 0.5)
+			_add_cord(s, p, p_l, 0.011, rope if (ri + ci) % 2 == 0 else rope_dark, 4)
+			_add_cord(s, p, p_r, 0.011, rope_dark if (ri + ci) % 2 == 0 else rope, 4)
+			if ri > 0:
+				s.block(p, Vector3(0.028, 0.026, 0.028), rope_dark, Figure.CLOTH)
+	var top := Vector3(0.0, 1.62, 0.0)
+	for ci in 6:
+		_add_cord(s, top, pt.call(0, float(ci) * 2.0), 0.012, rope_dark, 4)
+	var last_i := rows.size() - 1
+	for ci in cols:
+		var a: Vector3 = pt.call(last_i, float(ci))
+		var b: Vector3 = pt.call(last_i, float(ci + 1))
+		_add_cord(s, a, b, 0.018, rope_dark, 5)
+		s.block(a + Vector3(0.0, -0.022, 0.0), Vector3(0.048, 0.058, 0.048), lead, Figure.STEEL)
+
+static func _build_horse_net_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	var rope := Color(0.32, 0.23, 0.14)
+	var rope_dark := Color(0.18, 0.12, 0.07)
+	var lead := Color(0.18, 0.19, 0.21)
+	var rows := [
+		[2.02, 0.28, 0.36],
+		[1.76, 0.42, 0.60],
+		[1.42, 0.46, 0.88],
+		[1.06, 0.44, 0.96],
+		[0.68, 0.42, 0.90],
+		[0.34, 0.45, 0.82],
+	]
+	var cols := 14
+	var pt := func(ri: int, ci: float) -> Vector3:
+		var ang := ci * TAU / float(cols)
+		var row: Array = rows[ri]
+		var sag := 0.025 * sin(ang * 3.0 + float(ri) * 0.7)
+		return Vector3(sin(ang) * (float(row[1]) + sag), float(row[0]) - 0.03 * cos(ang * 2.0), cos(ang) * (float(row[2]) + sag))
+	for ri in rows.size() - 1:
+		var shift := 0.5 * (ri % 2)
+		for ci in cols:
+			var p: Vector3 = pt.call(ri, float(ci) + shift)
+			_add_cord(s, p, pt.call(ri + 1, float(ci) + shift - 0.5), 0.014, rope, 4)
+			_add_cord(s, p, pt.call(ri + 1, float(ci) + shift + 0.5), 0.014, rope_dark, 4)
+			if ri > 0 and ci % 2 == 0:
+				s.block(p, Vector3(0.036, 0.032, 0.036), rope_dark, Figure.CLOTH)
+	var last_i := rows.size() - 1
+	for ci in cols:
+		var a: Vector3 = pt.call(last_i, float(ci))
+		var b: Vector3 = pt.call(last_i, float(ci + 1))
+		_add_cord(s, a, b, 0.021, rope_dark, 5)
+		if ci % 2 == 0:
+			s.block(a + Vector3(0.0, -0.026, 0.0), Vector3(0.056, 0.064, 0.056), lead, Figure.STEEL)
+
+static func _build_fly_net_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	var rope := Color(0.36, 0.26, 0.16)
+	var rope_dark := Color(0.20, 0.14, 0.08)
+	var lead := Color(0.18, 0.19, 0.21)
+	var rads := [0.18, 0.42, 0.68, 0.90]
+	var cols := 12
+	var pt := func(ri: int, ci: float) -> Vector3:
+		var ang := ci * TAU / float(cols)
+		var r: float = rads[ri]
+		return Vector3(sin(ang) * r, -r * r * 0.32 + 0.12, cos(ang) * r)
+	for ri in rads.size() - 1:
+		var shift := 0.5 * (ri % 2)
+		for ci in cols:
+			var p: Vector3 = pt.call(ri, float(ci) + shift)
+			_add_cord(s, p, pt.call(ri + 1, float(ci) + shift - 0.5), 0.012, rope, 4)
+			_add_cord(s, p, pt.call(ri + 1, float(ci) + shift + 0.5), 0.012, rope_dark, 4)
+	for ci in cols:
+		var a: Vector3 = pt.call(rads.size() - 1, float(ci))
+		var b: Vector3 = pt.call(rads.size() - 1, float(ci + 1))
+		_add_cord(s, a, b, 0.018, rope_dark, 5)
+		if ci % 2 == 0:
+			s.block(a, Vector3(0.048, 0.048, 0.048), lead, Figure.STEEL)
+
+func _sync_nets(tricks: Variant) -> void:
+	var netted_var: Variant = tricks.get("netted")
+	if not (netted_var is Dictionary):
+		return
+	var netted: Dictionary = netted_var
+	for v: Variant in _net_wrapped.keys():
+		if not netted.has(v) or not is_instance_valid(v):
+			_net_wrapped.erase(v)
+	if netted.is_empty():
+		return
+	_ensure_net_assets()
+	for v: Variant in netted:
+		if not is_instance_valid(v):
+			continue
+		var entry: Array = netted[v]
+		if entry.size() < 2 or not is_instance_valid(entry[1]):
+			continue
+		var raw: Node3D = entry[1]
+		var rec: Variant = _net_wrapped.get(v)
+		if rec == null or rec[0] != raw:
+			for c: Node in raw.get_children():
+				if c is Node3D:
+					(c as Node3D).visible = false
+			var vis := MeshInstance3D.new()
+			var is_m: bool = bool(v.get("mounted"))
+			vis.mesh = _net_horse_mesh if is_m else _net_foot_mesh
+			vis.material_override = _net_mat
+			vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			raw.add_child(vis)
+			_net_wrapped[v] = [raw, vis]
+			rec = _net_wrapped[v]
+		var net_vis: Node3D = rec[1]
+		var phase := float(int(v.get("number"))) * 1.7
+		var tug := sin(_fx_clock * 7.5 + phase)
+		net_vis.rotation = Vector3(tug * 0.04, tug * 0.06, cos(_fx_clock * 6.0 + phase) * 0.04)
+		net_vis.scale = Vector3(1.0 + tug * 0.03, 1.0 - tug * 0.02, 1.0 + cos(_fx_clock * 5.0 + phase) * 0.03)
+
+# ---- 2) realistic burning ground (scorch decal, cross-quad flames, smoke, embers, light)
+func _ensure_fire_assets() -> void:
+	if _flame_tex != null:
+		return
+	_flame_tex = _make_flame_texture()
+	_scorch_tex = _make_scorch_texture()
+	_scorch_mat = StandardMaterial3D.new()
+	_scorch_mat.albedo_texture = _scorch_tex
+	_scorch_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_scorch_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_scorch_mat.roughness = 0.94
+	_scorch_mat.emission_enabled = false
+	_scorch_mat.cull_mode = BaseMaterial3D.CULL_BACK
+
+	_flame_mat = StandardMaterial3D.new()
+	_flame_mat.albedo_texture = _flame_tex
+	_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flame_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_flame_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	_flame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+func _make_scorch_texture() -> ImageTexture:
+	var size := 128
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.seed = 211
+	noise.frequency = 0.055
+	noise.fractal_octaves = 3
+	for y in size:
+		var v := (float(y) + 0.5) / float(size) * 2.0 - 1.0
+		for x in size:
+			var u := (float(x) + 0.5) / float(size) * 2.0 - 1.0
+			var d := sqrt(u * u + v * v)
+			var n := noise.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
+			var edge := 0.78 + (n - 0.5) * 0.28
+			var alpha := (1.0 - smoothstep(edge - 0.26, edge, d)) * (1.0 - smoothstep(0.84, 0.98, d))
+			if alpha < 0.01:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var hot := (1.0 - smoothstep(0.0, 0.52, d)) * smoothstep(0.38, 0.88, n)
+			var col := Color(0.03, 0.02, 0.015).lerp(Color(0.95, 0.28, 0.03), hot * 0.85)
+			img.set_pixel(x, y, Color(col.r, col.g, col.b, alpha * 0.95))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _make_flame_texture() -> ImageTexture:
+	var w := 64
+	var h := 96
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.seed = 503
+	noise.frequency = 0.09
+	noise.fractal_octaves = 3
+	for y in h:
+		var vy := 1.0 - float(y) / float(h - 1)
+		for x in w:
+			var ux := (float(x) + 0.5) / float(w) * 2.0 - 1.0
+			var n := noise.get_noise_2d(float(x) * 1.1, float(y) * 0.8) * 0.5 + 0.5
+			var sway := (n - 0.5) * 0.42 * vy
+			var width := (1.0 - pow(vy, 1.35)) * (0.72 + n * 0.28)
+			var dx := absf(ux - sway)
+			var shape := 1.0 - smoothstep(width * 0.25, maxf(0.04, width), dx)
+			var bottom_fade := smoothstep(0.0, 0.14, vy)
+			var top_fade := 1.0 - smoothstep(0.55, 0.98, vy)
+			var alpha := clampf(shape * bottom_fade * top_fade * (0.75 + n * 0.45), 0.0, 1.0)
+			if alpha < 0.01:
+				img.set_pixel(x, y, Color(1, 0.3, 0, 0))
+				continue
+			var core := (1.0 - smoothstep(0.0, maxf(0.05, width * 0.52), dx)) * (1.0 - smoothstep(0.08, 0.65, vy))
+			var col := Color(0.86, 0.16, 0.02).lerp(Color(1.0, 0.55, 0.08), smoothstep(0.15, 0.65, alpha))
+			col = col.lerp(Color(1.0, 0.94, 0.56), core * 0.92)
+			img.set_pixel(x, y, Color(col.r, col.g, col.b, alpha))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _build_fire_node(pos: Vector3) -> Node3D:
+	_ensure_fire_assets()
+	var root := Node3D.new()
+	var decal := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(3.8, 3.8)
+	decal.mesh = pm
+	decal.material_override = _scorch_mat
+	decal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	decal.basis = _ground_basis(pos.x, pos.z, _rng.randf() * TAU)
+	decal.position = Vector3(0.0, 0.035, 0.0)
+	root.add_child(decal)
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.0, 1.0)
+	qm.center_offset = Vector3(0.0, 0.5, 0.0)
+	for i in 12:
+		var ang := i * 2.39996 + _rng.randf_range(-0.18, 0.18)
+		var r := 1.55 * sqrt((float(i) + 0.35) / 12.0)
+		var h := lerpf(1.25, 0.72, r / 1.6) * _rng.randf_range(0.85, 1.18)
+		var wd := lerpf(1.15, 0.72, r / 1.6) * _rng.randf_range(0.85, 1.18)
+		var cluster := Node3D.new()
+		cluster.position = Vector3(cos(ang) * r, -0.02, sin(ang) * r)
+		cluster.rotation.y = _rng.randf() * TAU
+		cluster.set_meta("base_s", Vector3(wd, h, wd))
+		cluster.set_meta("phase", _rng.randf() * TAU)
+		for k in 2:
+			var card := MeshInstance3D.new()
+			card.mesh = qm
+			card.material_override = _flame_mat
+			card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			card.rotation.y = float(k) * (PI * 0.5)
+			cluster.add_child(card)
+		root.add_child(cluster)
+	return root
+
+func _sync_fires(tricks: Variant, dt: float) -> void:
+	var fires_var: Variant = tricks.get("fires")
+	if not (fires_var is Array):
+		return
+	var fires: Array = fires_var
+	var live := {}
+	for f: Array in fires:
+		if f.size() >= 4 and is_instance_valid(f[3]):
+			live[f[3]] = true
+	for raw: Variant in _fire_wrapped.keys():
+		if not live.has(raw) or not is_instance_valid(raw):
+			_fire_wrapped.erase(raw)
+	for i in _fire_lights.size():
+		_fire_lights[i].visible = false
+	for fi in fires.size():
+		var f: Array = fires[fi]
+		if f.size() < 4 or not is_instance_valid(f[3]):
+			continue
+		var raw: Node3D = f[3]
+		var pos: Vector3 = f[0]
+		if not _fire_wrapped.has(raw):
+			for c: Node in raw.get_children():
+				if c is Node3D:
+					(c as Node3D).visible = false
+			var vis := _build_fire_node(pos)
+			raw.add_child(vis)
+			_fire_wrapped[raw] = [vis, pos, 0.0, 0.0]
+		var rec: Array = _fire_wrapped[raw]
+		var vis: Node3D = rec[0]
+		for ci in range(1, vis.get_child_count()):
+			var cluster: Node3D = vis.get_child(ci)
+			var bs: Vector3 = cluster.get_meta("base_s", Vector3.ONE)
+			var ph: float = float(cluster.get_meta("phase", 0.0))
+			var lick := 0.80 + 0.30 * absf(sin(_fx_clock * 7.8 + ph)) + 0.14 * sin(_fx_clock * 15.3 + ph * 1.7)
+			var lean := sin(_fx_clock * 5.2 + ph) * 0.11
+			cluster.scale = Vector3(bs.x * (0.94 + 0.12 * sin(_fx_clock * 6.3 + ph)), bs.y * lick, bs.z)
+			cluster.rotation.x = lean
+			cluster.rotation.z = cos(_fx_clock * 4.7 + ph) * 0.08
+		if fi < _fire_lights.size():
+			var l := _fire_lights[fi]
+			l.visible = true
+			l.position = pos + Vector3(0.0, 1.35, 0.0)
+			l.light_energy = 1.9 + sin(_fx_clock * 12.0 + float(fi) * 2.1) * 0.45
+		rec[2] = float(rec[2]) + dt
+		rec[3] = float(rec[3]) + dt
+		if float(rec[2]) >= 0.14:
+			rec[2] = 0.0
+			var sx := pos.x + _rng.randf_range(-1.1, 1.1)
+			var sz := pos.z + _rng.randf_range(-1.1, 1.1)
+			var col := Color(0.14, 0.12, 0.10).lightened(_rng.randf_range(0.0, 0.12))
+			_spawn_smoke(Vector3(sx, pos.y + 0.55, sz), Vector3(_rng.randf_range(-0.2, 0.3), _rng.randf_range(1.1, 1.8), _rng.randf_range(-0.2, 0.2)), 0.48, 1.75, _rng.randf_range(1.6, 2.5), 0.56, col)
+		if float(rec[3]) >= 0.08:
+			rec[3] = 0.0
+			_spawn_ember(pos + Vector3(_rng.randf_range(-1.2, 1.2), 0.35, _rng.randf_range(-1.2, 1.2)))
+
+# ---- 3) crisp medieval arrows, bolts, flying firepot, flying net
+func _ensure_projectile_assets() -> void:
+	if _arrow_mesh != null:
+		return
+	_proj_mat = Figure.skin_material()
+	_arrow_mesh = Figure.made("fx_arrow", _build_arrow_mesh)
+	_bolt_mesh = Figure.made("fx_bolt", _build_bolt_mesh)
+	_ballista_bolt_mesh = Figure.made("fx_ballista_bolt", _build_ballista_bolt_mesh)
+	_firepot_mesh = Figure.made("fx_firepot", _build_firepot_mesh)
+	_ensure_net_assets()
+
+static func _build_arrow_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	# Nose points along -Z (matches look_at_from_position)
+	s.tube([[Vector3(0, 0, 0.36), 0.014, 0.014], [Vector3(0, 0, -0.34), 0.014, 0.014]], Color(0.46, 0.32, 0.17), Figure.HIDE, 5)
+	s.tube([[Vector3(0, 0, -0.33), 0.014, 0.014], [Vector3(0, 0, -0.39), 0.032, 0.012], [Vector3(0, 0, -0.50), 0.002, 0.002]], Color(0.76, 0.80, 0.86), Figure.STEEL, 4)
+	var feather := Color(0.92, 0.89, 0.82)
+	for i in 3:
+		var ang := i * TAU / 3.0
+		var out := Vector3(cos(ang), sin(ang), 0.0)
+		var norm := Vector3(-sin(ang), cos(ang), 0.0)
+		s.flat([Vector3(0, 0, 0.35), Vector3(0, 0, 0.18), out * 0.068 + Vector3(0, 0, 0.30), out * 0.056 + Vector3(0, 0, 0.36)], norm, feather, Figure.CLOTH)
+		s.flat([Vector3(0, 0, 0.35), Vector3(0, 0, 0.18), out * 0.068 + Vector3(0, 0, 0.30), out * 0.056 + Vector3(0, 0, 0.36)], -norm, feather.darkened(0.08), Figure.CLOTH)
+
+static func _build_bolt_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	s.tube([[Vector3(0, 0, 0.24), 0.015, 0.015], [Vector3(0, 0, -0.22), 0.015, 0.015]], Color(0.32, 0.22, 0.12), Figure.HIDE, 5)
+	s.tube([[Vector3(0, 0, -0.21), 0.02, 0.02], [Vector3(0, 0, -0.27), 0.04, 0.02], [Vector3(0, 0, -0.37), 0.002, 0.002]], Color(0.76, 0.80, 0.86), Figure.STEEL, 4)
+	var vane := Color(0.86, 0.80, 0.66)
+	for x: float in [-1.0, 1.0]:
+		s.flat([Vector3(0, 0, 0.23), Vector3(0, 0, 0.10), Vector3(x * 0.06, 0, 0.22)], Vector3(0, 1, 0), vane, Figure.HIDE)
+		s.flat([Vector3(0, 0, 0.23), Vector3(0, 0, 0.10), Vector3(x * 0.06, 0, 0.22)], Vector3(0, -1, 0), vane, Figure.HIDE)
+
+static func _build_ballista_bolt_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	s.tube([[Vector3(0, 0, 0.82), 0.032, 0.032], [Vector3(0, 0, -0.68), 0.030, 0.030]], Color(0.46, 0.31, 0.16), Figure.HIDE, 6)
+	s.tube([[Vector3(0, 0, -0.66), 0.045, 0.045], [Vector3(0, 0, -0.76), 0.085, 0.038], [Vector3(0, 0, -0.98), 0.003, 0.003]], Color(0.78, 0.82, 0.88), Figure.STEEL, 4)
+	var vane := Color(0.88, 0.82, 0.72)
+	for i in 3:
+		var ang := i * TAU / 3.0
+		var out := Vector3(cos(ang), sin(ang), 0.0)
+		var norm := Vector3(-sin(ang), cos(ang), 0.0)
+		s.flat([Vector3(0, 0, 0.80), Vector3(0, 0, 0.45), out * 0.12 + Vector3(0, 0, 0.76)], norm, vane, Figure.CLOTH)
+		s.flat([Vector3(0, 0, 0.80), Vector3(0, 0, 0.45), out * 0.12 + Vector3(0, 0, 0.76)], -norm, vane, Figure.CLOTH)
+
+static func _build_firepot_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	var clay := Color(0.62, 0.40, 0.22)
+	var band := Color(0.24, 0.15, 0.09)
+	s.lathe([[-0.14, 0.05, 0.05], [-0.08, 0.13, 0.13], [0.02, 0.155, 0.155], [0.10, 0.11, 0.11], [0.15, 0.065, 0.065], [0.18, 0.075, 0.075]], clay, Figure.HIDE, 10)
+	s.lathe([[-0.01, 0.16, 0.16], [0.03, 0.158, 0.158]], band, Figure.HIDE, 10, 0.0, TAU, 0)
+	s.tube([[Vector3(0, 0.17, 0), 0.05, 0.05], [Vector3(0.02, 0.28, 0.04), 0.08, 0.07], [Vector3(-0.01, 0.40, 0.10), 0.03, 0.03], [Vector3(0, 0.48, 0.14), 0.004, 0.004]], Color(1.0, 0.48, 0.06), Vector3(0, 0.2, 0), 7)
+
+func _sync_projectiles(combat: Variant, dt: float) -> void:
+	var arrows_var: Variant = combat.get("arrows")
+	if not (arrows_var is Array):
+		return
+	var arrows: Array = arrows_var
+	if arrows.is_empty():
+		_proj_done.clear()
+		return
+	_ensure_projectile_assets()
+	_fx_accum += dt
+	var emit_trail := _fx_accum >= 0.05
+	if emit_trail:
+		_fx_accum = 0.0
+	for a: Array in arrows:
+		if a.size() < 8 or not is_instance_valid(a[0]):
+			continue
+		var node: MeshInstance3D = a[0]
+		var shooter: Variant = a[7]
+		var kind := str(shooter.get("kind")) if is_instance_valid(shooter) else ""
+		var id := node.get_instance_id()
+		if not _proj_done.has(id):
+			_proj_done[id] = true
+			match kind:
+				"firepot":
+					node.mesh = _firepot_mesh
+					node.material_override = _proj_mat
+				"netman":
+					node.mesh = _net_fly_mesh
+					node.material_override = _net_mat
+				"crossbow":
+					node.mesh = _bolt_mesh
+					node.material_override = _proj_mat
+				"ballista":
+					node.mesh = _ballista_bolt_mesh
+					node.material_override = _proj_mat
+				"archer":
+					node.mesh = _arrow_mesh
+					node.material_override = _proj_mat
+		if kind == "firepot" and node.visible and emit_trail:
+			_spawn_ember(node.position + Vector3(0, 0.16, 0))
+			_spawn_smoke(node.position + Vector3(0, 0.14, 0), Vector3(_rng.randf_range(-0.15, 0.15), 0.7, _rng.randf_range(-0.15, 0.15)), 0.16, 0.52, 0.75, 0.36, Color(0.18, 0.14, 0.12))
+
+# ---- 4) white linen bandages & crimson wound wraps for hurt/resting men
+func _ensure_bandage_assets() -> void:
+	if _bandage_mesh != null:
+		return
+	_bandage_mesh = Figure.made("fx_bandage", _build_bandage_mesh)
+
+static func _build_bandage_mesh(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	var linen := Color(0.92, 0.89, 0.82)
+	var blood := Color(0.56, 0.05, 0.04)
+	s.lathe([[0.06, 0.195, 0.152], [0.22, 0.192, 0.148], [0.30, 0.198, 0.154]], linen, Figure.CLOTH, 12, 0.0, TAU, 0)
+	s.tube([[Vector3(-0.13, 0.54, 0.11), 0.042, 0.018], [Vector3(0.0, 0.30, 0.165), 0.048, 0.018], [Vector3(0.14, 0.08, 0.14), 0.042, 0.018]], linen, Figure.CLOTH, 6)
+	s.block(Vector3(0.02, 0.18, 0.158), Vector3(0.14, 0.12, 0.02), blood, Figure.CLOTH)
+
+func _sync_care(care: Variant) -> void:
+	var rest_var: Variant = care.get("rest")
+	if not (rest_var is Dictionary):
+		return
+	var rest: Dictionary = rest_var
+	if rest.is_empty():
+		return
+	_ensure_bandage_assets()
+	for u: Variant in _bandaged.keys():
+		if not is_instance_valid(u):
+			_bandaged.erase(u)
+	for u: Variant in rest:
+		if not is_instance_valid(u) or _bandaged.has(u):
+			continue
+		var torso: Variant = u.get("torso")
+		if torso is Node3D and is_instance_valid(torso):
+			var b := MeshInstance3D.new()
+			b.mesh = _bandage_mesh
+			b.material_override = Figure.skin_material()
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			(torso as Node3D).add_child(b)
+			_bandaged[u] = b
