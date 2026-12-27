@@ -31,7 +31,7 @@ Red won 54% and blue 42%. Purses and maps changed between battles, so none of th
 - **Ballistae** decided early battles until cover, woods and shields could stop their bolts.
 - **Prisoners:** with all three terms sworn, one rout sent 68 men into captivity and home again. Giving up now takes worse odds.
 - **First sieges:** the ram was shot and hacked apart as it reached the gate. It is tougher now, sheds arrows, and in the last siege it broke the gate.
-- **Last siege:** the keep held until time, 107 dead inside against 35. Both sides swore tents, quarter and exchange and kept their word; 27 prisoners went home.
+- **Last siege:** the keep held until time, although the defenders lost 107 men to 35. The owner does not like a win on the clock at that cost. Both sides swore tents, quarter and exchange and kept their word; 27 prisoners went home.
 - **Haiku champions** fought inside single soldiers, picked sensible targets and shouted to the field.
 
 ## Not settled
