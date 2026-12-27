@@ -24,12 +24,11 @@ Open:
 
 ## 3. Siege ending
 
+Built 2026-12-27, not yet played: ring counts and progress of 10 with rising or falling; knocked-down men count for neither side; one unbroken last try at time-out (`--old-siege` restores the hard cut-off); the result says what it cost.
+
 Open:
-- Ring shown: both counts, progress of 10, rising or falling (today one text line) (W, P)
-- Knocked-down men decide nothing, on either side (W)
-- Attackers qualifying at time-out get one unbroken try; old rule stays selectable while testing (W, P)
-- Say "held at great cost", losses beside the winner (W)
-- Test: ring empty, tied, 9.5 s held, defenders arriving in overtime, breach with no troops (W, P)
+- Play it: tense or not, and whether the panel overlaps the phone's buttons (W, P)
+- Cases to check by playing: empty ring, tied, overtime, breach with no troops (W, P)
 
 ## 4. Soldiers acting sensibly
 
