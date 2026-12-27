@@ -119,7 +119,7 @@ def rule(raw, who_names=WHO, targets=("archers", "horse"), do_names=DO, moments=
         if not isinstance(target, str) or target not in targets:
             raise ValueError(f"target must be from {sorted(targets)} (or omit/null)")
         out["target"] = target
-    when = raw.get("when") or {}
+    when = {} if raw.get("when") is None else raw.get("when")
     if not isinstance(when, dict) or set(when) - set(moments):
         raise ValueError(f"when has only {', '.join(moments)}")
     for key, value in when.items():

@@ -6,11 +6,45 @@ ordered and when, how it went, how it ended. For learning from. Nothing is sent 
 """
 import json
 import os
+import subprocess
 import sys
 import time
+from functools import lru_cache
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "towers-saves/battles"
+
+
+@lru_cache(maxsize=1)
+def build_rev():
+    """Short git commit hash for this checkout, or 'unknown'."""
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=ROOT, capture_output=True, text=True, timeout=2, check=False,
+        )
+        rev = out.stdout.strip()
+        return rev if out.returncode == 0 and rev else "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+@lru_cache(maxsize=1)
+def engine_version():
+    """Installed Godot version string if available, else None."""
+    for cmd in ("godot", "godot4"):
+        try:
+            out = subprocess.run(
+                [cmd, "--version"],
+                capture_output=True, text=True, timeout=2, check=False,
+            )
+            ver = out.stdout.strip().splitlines()[0] if out.stdout.strip() else ""
+            if out.returncode == 0 and ver:
+                return ver
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return None
 EVERY = 10          # battle seconds between two looks at the field
 TURNING_MARKS = (
     "charged in the flank", "taken in the flank", "cut off", "breaking!", "cut down!",
@@ -74,7 +108,25 @@ class Journal:
         while self.path.exists():
             n += 1
             self.path = self.home / f"{stamp}_{n}.json"
-        self.now = {"when": stamp, **known, "result": None, "events": [], "turning_events": [], "field": [], "wakes": {}, "losses_by_kind": {}, "winner_summary": None}
+        build = known.pop("build", None) or build_rev()
+        engine = known.pop("engine", None) or engine_version()
+        purse = known.get("purse", known.get("credits"))
+        memory = known.get("memory") or (("studied" if known["study"] else "fresh") if "study" in known else "unknown")
+        self.now = {
+            "when": stamp,
+            "build": build,
+            "engine": engine,
+            "purse": purse,
+            "memory": memory,
+            **known,
+            "result": None,
+            "events": [],
+            "turning_events": [],
+            "field": [],
+            "wakes": {},
+            "losses_by_kind": {},
+            "winner_summary": None,
+        }
         self.clock, self.look = 0, -EVERY
         self.heard = {}
         self.write()
@@ -196,7 +248,20 @@ def about_player(n=5, home=HOME):
 
 def tell(b):
     r = b.get("result")
-    lines = [f"{b['when']}  {b.get('map', '?')} {b.get('size', '')}  seed {b.get('seed', '?')}"]
+    meta = []
+    if b.get("build"):
+        meta.append(f"build {b['build']}")
+    if b.get("engine"):
+        meta.append(f"engine {b['engine']}")
+    purse = b.get("purse", b.get("credits"))
+    if purse is not None:
+        meta.append(f"purse {purse}")
+    if b.get("memory"):
+        meta.append(str(b["memory"]))
+    head = f"{b['when']}  {b.get('map', '?')} {b.get('size', '')}  seed {b.get('seed', '?')}"
+    if meta:
+        head += "  [" + " · ".join(meta) + "]"
+    lines = [head]
     for side in ("red", "blue"):
         a = b.get("armies", {}).get(side)
         if a:
