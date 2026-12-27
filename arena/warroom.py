@@ -11,6 +11,7 @@ import math
 import mimetypes
 import secrets
 import socket
+import sys
 import time
 from pathlib import Path
 
@@ -720,7 +721,11 @@ def main():
     elif args.fight:
         from .fightroom import FightRoom
         from .journal import HOME, Journal
-        room = FightRoom(args.credits, args.same, Journal())
+        import signal
+        from .hired import Hired
+        # closing the game must also send a called general home, so leave by the front door
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        room = FightRoom(args.credits, args.same, Journal(), Hired(args.port))
         print(f"Battles are written to {HOME}")
         print(f"War room for the fight on port {args.port}")
     else:

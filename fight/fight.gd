@@ -168,10 +168,15 @@ func _open_lobby() -> void:
 		_tell_lobby(team))
 	lobby.fight.connect(_go)
 	lobby.led_by.connect(func(_who: Array) -> void: _tell_leads())
+	lobby.summon.connect(func(team: int, who: String) -> void:
+		if who == "":
+			led[team] = false
+			plan_seen[team] = ""
+		war.tell("about", {"call": {"side": War.SIDE[team], "who": who}}))
 	lobby.camp.connect(_open_camp.bind(found))
 	_tell_leads()
 
-const LEADS := ["computer", "me", "friend", "agent"]
+const LEADS := ["computer", "me", "friend", "agent", "sol", "sonnet", "opus"]
 
 func _tell_leads() -> void:
 	if war:
@@ -313,6 +318,7 @@ func _plans(red: Variant, blue: Variant) -> void:
 		_tell_lobby(team)
 	lobby.set_links(war.links[0], war.links[1])
 	lobby.set_pages(war.pages)
+	lobby.set_hired(war.hired)
 	if auto and led[0] and led[1]:
 		_go()
 

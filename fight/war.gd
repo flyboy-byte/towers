@@ -11,6 +11,7 @@ const SIDE := ["red", "blue"]
 var base := ""
 var links := ["", ""]
 var pages := ["", ""]     # what a friend opens in a browser
+var hired := ["", ""]     # what the room says about a general it was asked to call
 var up := false             # the war room has answered
 var _ask: HTTPRequest
 var _tell: HTTPRequest
@@ -85,6 +86,8 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 		for i in 2:
 			links[i] = str(data.join[SIDE[i]].mcp)
 			pages[i] = str(data.join[SIDE[i]].page)
+			var h = data.get("hired", {}).get(SIDE[i])
+			hired[i] = str(h) if h else ""
 		plans.emit(data.plans.red, data.plans.blue)
 	elif data.has("orders"):
 		answered.emit(data.orders, data.get("parley", []))

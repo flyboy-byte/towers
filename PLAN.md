@@ -20,7 +20,7 @@ The owner's own look at a battle comes first: if the fighting feels off, that is
 
 The owner's first real battle (2026-12-26): "a lot of fun". Placing men was too hard and commanding from a browser too complex, so both now happen on the field with the mouse, and every battle is written down.
 
-1. **Me against a frontier model.** You against the computer works from start to end; next, the same with a real AI on the other side, and then AI against AI. Pick the model on the start screen instead of pasting a command.
+1. **Me against a frontier model.** Works: pick GPT Sol, Claude Sonnet or Claude Opus on the start screen. Next: the owner plays Sol, then AI against AI from the same screen. Grok and Gemini still join by hand.
 2. **Starting a game.** A whole war from the start screen (today only from the command line), and a set of ready maps.
 3. **Skills for each side.** Know-how an AI general can look up over MCP: an army, a formation, a kind of ground.
 4. **Wars that remember.** Promises, spared men who come back, and the story at the end. Steps are under [the far goal](#the-far-goal-wars-that-remember).

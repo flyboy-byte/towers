@@ -8,6 +8,7 @@ signal field_picked(map: String, size: String)
 signal fight
 signal camp(team: int)              # the player wants to place this army
 signal led_by(who: Array)
+signal summon(team: int, who: String)      # an AI general to be brought in, or "" to send it away
 
 const FIELD_MAPS := ["meadow", "ridge", "ford", "wood", "village"]
 const FIELD_MAP_LABELS := ["Meadow", "Ridge", "Ford", "Wood", "Village"]
@@ -15,9 +16,10 @@ const FIELD_SIZES := ["small", "medium", "large"]
 const FIELD_SIZE_LABELS := ["Small", "Medium", "Large"]
 
 # who leads a side, the button that goes with it, and what we are waiting for
-const LEADERS := ["The computer", "Me", "A friend", "An AI agent"]
-const ACTIONS := ["", "Place my army", "Copy their link", "Copy AI command"]
-const WAITING := ["Ready", "Buy and place your men", "Send them the link", "Paste the command in a terminal"]
+const LEADERS := ["The computer", "Me", "A friend", "An AI agent I connect", "GPT Sol", "Claude Sonnet", "Claude Opus"]
+const ACTIONS := ["", "Place my army", "Copy their link", "Copy AI command", "Call Sol", "Call Sonnet", "Call Opus"]
+const WAITING := ["Ready", "Buy and place your men", "Send them the link", "Paste the command in a terminal", "Uses your Codex plan", "Uses your Claude plan", "Uses your Claude plan"]
+const CALLED := {4: "sol", 5: "sonnet", 6: "opus"}
 const COPIED_LABEL := "Copied"
 const COPY_RESET_SECONDS := 2.0
 
@@ -53,6 +55,8 @@ var _pages := ["", ""]
 var _who: Array[OptionButton] = []
 static var leads := [1, 0]      # you against the computer; kept when another field is picked
 var _sure := false               # asked once whether to fight without a general
+var hired := ["", ""]             # what the war room says about a called general
+var _called := [false, false]
 var _ai_flags := [false, false]
 var _copy_tokens := [0, 0]
 var _title_font: Font
@@ -296,6 +300,10 @@ func _build_side_panel(parent: Control, team: int, files: Array, chosen: Array) 
 		who.add_item("Led by:  " + l)
 	who.select(leads[team])
 	who.item_selected.connect(func(i: int) -> void:
+		if CALLED.has(leads[team]) and _called[team]:
+			summon.emit(team, "")
+		_called[team] = false
+		_ai_flags[team] = false
 		leads[team] = i
 		led_by.emit(leads)
 		_sure = false
@@ -474,6 +482,10 @@ func _act_on(team: int) -> void:
 	var link := _links[team]
 	if leads[team] == 1:
 		camp.emit(team)
+		_call_generals()        # they plan while you do
+		return
+	if CALLED.has(leads[team]):
+		_call_generals()
 		return
 	DisplayServer.clipboard_set(_pages[team] if leads[team] == 2 else _commands[team])
 	_copy_tokens[team] += 1
@@ -486,14 +498,34 @@ func _act_on(team: int) -> void:
 				_style_copy_button(link, false)
 				_refresh_status(team))
 
+func _call_generals() -> void:
+	for team in 2:
+		if CALLED.has(leads[team]) and not _called[team] and _commands[team] != "":
+			_called[team] = true
+			summon.emit(team, CALLED[leads[team]])
+			_refresh_status(team)
+
+func set_hired(notes: Array) -> void:
+	hired = notes
+	for team in _who.size():
+		if _called[team] and hired[team].contains("did not come") or hired[team].contains("not on this"):
+			_called[team] = false       # let the player try again
+		_refresh_status(team)
+
 func _missing() -> Array:
 	return range(2).filter(func(t: int) -> bool: return leads[t] > 0 and not _ai_flags[t] and _commands[t] != "")
 
 func _on_fight() -> void:
 	for team: int in _missing():
 		if leads[team] == 1:
+			_call_generals()
 			camp.emit(team)         # nobody fights for you while you lead
 			return
+	_call_generals()
+	if _missing().any(func(t: int) -> bool: return CALLED.has(leads[t]) and _called[t]):
+		_fight_btn.text = "THEY PLAN…"
+		_fight_btn.add_theme_font_size_override("font_size", 18)
+		return
 	if _missing() and not _sure:
 		_sure = true
 		_fight_btn.text = "START ANYWAY?"
@@ -512,13 +544,16 @@ func _refresh_status(team: int) -> void:
 		lead = 3        # someone joined without being asked
 	_who[team].visible = open
 	_picks[team].visible = lead == 0
-	_links[team].visible = leads[team] > 0 and open
+	_links[team].visible = leads[team] > 0 and open and not _called[team]
 	_links[team].text = ACTIONS[leads[team]]
 	var look := [STATUS_LOCAL, INK_MUTED]
 	lbl.text = WAITING[lead]
 	if _ai_flags[team]:
 		lbl.text = "Your army is ready" if leads[team] == 1 else "The general is ready"
 		look = [STATUS_AI, STATUS_AI.lightened(0.25)]
+	elif hired[team] and CALLED.has(lead):
+		lbl.text = hired[team]
+		look = [STATUS_WAIT, STATUS_WAIT.lightened(0.2)]
 	elif lead > 0:
 		look = [STATUS_WAIT, STATUS_WAIT.lightened(0.2)]
 	lbl.add_theme_color_override("font_color", look[1])

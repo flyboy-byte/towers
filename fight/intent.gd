@@ -68,7 +68,7 @@ func _label(size: int, color: Color) -> Label:
 func _led(team: int) -> String:
 	if game.realm or not game.war:
 		return "AI · " if game.armies[team].get("agent", false) else "Computer · "
-	return ["AI · " if game.led[team] else "Computer · ", "You · ", "Friend · ", "AI · "][Lobby.leads[team]]
+	return ["AI · " if game.led[team] else "Computer · ", "You · ", "Friend · ", "AI · ", "Sol · ", "Sonnet · ", "Opus · "][Lobby.leads[team]]
 
 func heard(team: int, o: Dictionary) -> void:
 	if o.why:

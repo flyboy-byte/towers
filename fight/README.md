@@ -68,7 +68,7 @@ Seats nobody takes are played by the computer, so you can just watch. To seat an
 
 ## Lead a side yourself, or let a friend
 
-Each side on the start screen has a **Led by** choice: the computer (a ready-made army that follows its written plan, no AI model), me, a friend, or an AI agent. It starts as you against the computer.
+Each side on the start screen has a **Led by** choice: the computer (a ready-made army that follows its written plan, no AI model), me, a friend, or an AI. It starts as you against the computer.
 
 1. Press **Place my army**. Buy men on the left, drag them on the field, and pick below what each company does at the start. Your last army comes back by itself, or start from a ready-made one.
 2. Press **READY**, then **FIGHT**.
@@ -82,7 +82,9 @@ For a friend, start with `fight/run.sh --lan`, pick **A friend**, press **Copy t
 
 ## Let an AI lead a side
 
-On the start screen pick **An AI agent** for a side, press **Copy AI command** and paste it in a terminal (it adds the seat to Claude Code; any MCP client works with the same address and token). Then tell the agent: *"Use the towers tools. Call briefing, submit a plan, then loop on wait_for_news until the battle is over."*
+Pick **GPT Sol**, **Claude Sonnet** or **Claude Opus** under **Led by**. The game starts the `codex` or `claude` command you are already signed in to, gives it a seat and nothing but the game's tools, and sends it home when the battle or the game ends. It plans while you place your men. This uses your own plan with that company.
+
+For any other model: on the start screen pick **An AI agent I connect** for a side, press **Copy AI command** and paste it in a terminal (it adds the seat to Claude Code; any MCP client works with the same address and token). Then tell the agent: *"Use the towers tools. Call briefing, submit a plan, then loop on wait_for_news until the battle is over."*
 
 A general spends 1000 credits on any army they like, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
 

@@ -216,8 +216,9 @@ def _roll(units):
 
 
 class FightRoom(Room):
-    def __init__(self, credits=CREDITS, same=False, journal=None):
+    def __init__(self, credits=CREDITS, same=False, journal=None, hired=None):
         self.journal = journal
+        self.hired = hired          # hired.Hired, or None where nobody can be called
         self.known = {}              # what the game told: who leads, the field, both armies
         self.groups = {s: {} for s in SIDES}
         self.credits = credits
@@ -242,6 +243,14 @@ class FightRoom(Room):
     def about(self, data):
         """From the game on this computer only: who leads, the field, both armies, and how it ended."""
         self.known.update({k: data[k] for k in ("leads", "seed", "map", "size", "armies") if k in data})
+        call = data.get("call")
+        if self.hired and isinstance(call, dict) and call.get("side") in SIDES and self.phase == "lobby":
+            side = call["side"]
+            if call.get("who"):
+                self.plans[side] = self.plans[side] if side in self.hired.at else None
+                self.hired.call(side, call["who"], self.tokens[side])
+            else:
+                self.hired.dismiss(side)
         if self.journal and isinstance(data.get("one_man"), dict):
             self.journal.event(data["one_man"].get("side"), "order", data["one_man"].get("order"))
         if self.journal and isinstance(data.get("result"), dict):
@@ -259,9 +268,21 @@ class FightRoom(Room):
             self.journal.report(self.reports)
         return out
 
+    def setup(self, join):
+        out = super().setup(join)
+        if self.hired:
+            out["hired"] = {s: self.hired.note(s, bool(self.plans[s])) for s in SIDES}
+        return out
+
     def new_battle(self):
         if self.journal:
             self.journal.close()
+        forget = []
+        if self.hired:
+            # a called general comes fresh to every battle, with what the last one taught
+            for side in list(self.hired.at):
+                self.hired.dismiss(side)
+                forget.append(side)
         if getattr(self, "reports", None):
             self.remember()
         self.host = ""
@@ -275,6 +296,8 @@ class FightRoom(Room):
         self.ending = False          # a deal is made; the men are being told
         self.parley_sent = dict.fromkeys(SIDES, 0)
         self.parley_last = dict.fromkeys(SIDES, None)
+        for side in forget:
+            self.plans[side] = None
         super().new_battle()
 
     # ---- names a general may order by: all, wings, soldier types, and the groups they made
@@ -427,7 +450,7 @@ class FightRoom(Room):
         """An agent facing the player at this computer may study how they fought before."""
         foe = SIDES[1 - SIDES.index(side)]
         leads = self.known.get("leads", {})
-        if wing is not None or not self.journal or leads.get(foe) != "me" or leads.get(side) != "agent":
+        if wing is not None or not self.journal or leads.get(foe) != "me" or leads.get(side) not in ("agent", "sol", "sonnet", "opus"):
             return {}
         seen = about_player(home=self.journal.home)
         return {"your_enemy_before": {"note": "How this player fought in earlier battles, newest first. They may do something new.", "battles": seen}} if seen else {}
