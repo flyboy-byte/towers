@@ -12,6 +12,7 @@ signal banner_down(bearer: Unit)
 var men: Array[Unit]
 var fx: Fx
 var grid: Grid
+var care: Care
 var tricks: Tricks
 var quiet := 0.0            # seconds since anyone was hurt
 var tally := {}             # "team kind" -> [damage dealt, kills], for --quick
@@ -399,6 +400,8 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 				v.fx = fx
 				tricks.tangle(v)
 			return
+	if v:
+		care.shot_at[v] = care.game.clock
 	var wall = Works.cover(from, v.position if v else to)
 	if wall != null and by.due("works", Works.KINDS[wall.type].cover):
 		Works.strike(wall, damage * 0.1)

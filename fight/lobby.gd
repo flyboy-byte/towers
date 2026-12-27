@@ -38,7 +38,7 @@ var _picks: Array[OptionButton] = []
 var _map_pick: OptionButton
 var _size_pick: OptionButton
 var _map := "meadow"
-var _size := "small"
+var _size := "medium"
 var _syncing_field := false
 var _links: Array[Button] = []
 var _fight_btn: Button

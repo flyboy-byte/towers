@@ -109,7 +109,7 @@ static func _cell(at: Vector3) -> Vector2i:
 
 # how much further back than usual the armies start
 static func gap() -> float:
-	return (World.edge - 30.0) * 0.6
+	return (World.edge - 30.0) * 0.8
 
 # the field as a general of that side sees it
 static func told(team: int) -> Dictionary:

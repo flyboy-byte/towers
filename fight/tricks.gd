@@ -359,18 +359,21 @@ func swap(tired: Unit, fresh: Unit) -> void:
 	tired.depth = fresh.depth
 	fresh.depth = d
 
-# a sergeant, or a chequer of blocks, sends tired men back and fresh ones forward
+# spent and hurt men change places with fresh ones behind them; a sergeant, or a chequer of blocks, sees to it sooner and for more of them
 func _reliefs() -> void:
 	for c: Dictionary in game.companies.values():
 		var officer := false
 		for u: Unit in c.men:
 			officer = officer or (u.kind == "sergeant" and u.alive() and u.state != "flee")
 		var done := 0
-		var most := 4 if officer else 6
+		var drilled: bool = officer
+		var most := 4 if officer else 2
 		for u: Unit in c.men:
 			if done >= most:
 				break
-			if not (officer or u.form == "checker") or shift.has(u) or netted.has(u) or (u.stamina > 0.7 and u.hp > u.k.hp * 0.45) or u.state not in ["duel", "strike"] or u.shoots() or u.mounted:
+			drilled = officer or u.form == "checker"
+			most = 6 if u.form == "checker" else most
+			if shift.has(u) or netted.has(u) or (u.stamina > (0.7 if drilled else 0.3) and u.hp > u.k.hp * (0.45 if drilled else 0.4)) or u.state not in ["duel", "strike"] or u.shoots() or u.mounted:
 				continue
 			var reach := 8.0 if u.form == "checker" else 4.0
 			for o: Unit in c.men:

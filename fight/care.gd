@@ -1,0 +1,147 @@
+class_name Care
+extends RefCounted
+# How men look after themselves and each other without being told: the badly hurt
+# leave the line and bind their wounds, a friend goes with them, a man on the ground
+# is pulled up, and those standing under arrows get behind something.
+
+const HURT := 0.35         # of his strength: time to go
+const MENDED := 0.5        # as good as a bandage and a rest will make him
+const AWAY := 9.0          # metres back from where he stood
+
+var game                    # fight.gd
+var rest := {}              # man -> {spot, from, until, there}
+var been := {}              # once a battle each
+var helps := {}             # man -> the hurt friend he walks with
+var from := {}              # helper -> where he stood
+var shot_at := {}           # man -> when an arrow last came his way
+var hid := {}               # man -> not before then again
+
+static func back(team: int) -> float:
+	return -1.0 if team == 0 else 1.0
+
+func _idle(u: Unit) -> bool:
+	return u.alive() and u.state in ["wait", "hold", "march", "form"] and u.foes == 0 and not u.mounted and not rest.has(u) and not helps.has(u) and not game.tricks.shift.has(u)
+
+# True if this has settled what he does
+func decide(u: Unit, e: Unit, d: float) -> bool:
+	if rest.has(u):
+		var r: Dictionary = rest[u]
+		if d < 2.2 or game.clock > r.until or u.hp >= u.k.hp * MENDED or u.state in ["flee", "waver"]:
+			_return(u)
+			return false
+		var way: Vector3 = r.spot - u.position
+		way.y = 0.0
+		r.there = way.length() < 0.8 or absf(u.position.z) > World.edge - 3.0
+		u.slide = Vector3.ZERO if r.there else way
+		u.state = "hold" if r.there else "form"
+		return true
+	if helps.has(u):
+		var v: Unit = helps[u]
+		if not v.alive() or not rest.has(v) or rest[v].there or d < 5.0:
+			_leave(u)
+			return false
+		var by: Vector3 = v.position + Vector3(0.75 if u.number % 2 else -0.75, 0, 0) - u.position
+		by.y = 0.0
+		u.slide = by
+		u.state = "form" if by.length() > 0.25 else "hold"
+		return true
+	if u.hp < u.k.hp * HURT and d > 2.2 and u.foes <= 2 and u.allies > 0 and not been.has(u) and not u.mounted and u.kind not in ["berserker", "ballista"] \
+			and u.state not in ["flee", "waver"] and u.order != "charge" and game.up[u.team] > 5:
+		_go(u)
+		return true
+	if d > 14.0 and u.order in ["hold", "guard", "skirmish"] and shot_at.get(u, -9.0) > game.clock - 3.0 and hid.get(u, 0.0) < game.clock and u.shield_node == null and not u.mounted and u.form == "":
+		hid[u] = game.clock + 12.0
+		var spot := _shelter(u, e)
+		if spot != Vector3.ZERO:
+			game.tricks.shift[u] = [spot, game.clock + 6.0]
+			return game.tricks.decide(u, e, d)
+	return false
+
+func _go(u: Unit) -> void:
+	been[u] = true
+	var spot: Vector3 = game.on_field(u.position + Vector3(0, 0, back(u.team) * AWAY))
+	rest[u] = {"spot": spot, "from": u.position, "until": game.clock + 28.0, "there": false}
+	u.form = ""
+	var best: Unit = null
+	var least := 3.2
+	for i in game.grid.near(u.position, least, u.team):
+		var o: Unit = game.men[i]
+		var far := o.position.distance_to(u.position)
+		if o != u and far < least and _idle(o) and o.hp > o.k.hp * 0.6 and o.form == "" and o.order != "charge" and o.kind not in ["standard", "drummer", "ballista", "berserker"]:
+			least = far
+			best = o
+	# not half the army
+	if best and helps.size() < maxi(2, int(game.up[u.team] * 0.08)):
+		helps[best] = u
+		from[best] = best.position
+
+# back to where he belongs; men told to go forward find their own way
+func _return(u: Unit) -> void:
+	var r: Dictionary = rest[u]
+	rest.erase(u)
+	u.slide = Vector3.ZERO
+	if u.order in ["hold", "guard"] and u.state not in ["flee", "waver"]:
+		game.tricks.shift[u] = [r.from, game.clock + 14.0]
+
+func _leave(u: Unit) -> void:
+	helps.erase(u)
+	u.slide = Vector3.ZERO
+	if u.order in ["hold", "guard"]:
+		game.tricks.shift[u] = [from[u], game.clock + 14.0]
+	from.erase(u)
+
+# a hurt man limps; with a shoulder under his arm he does better
+func pace(u: Unit) -> float:
+	if rest.has(u):
+		for o: Unit in helps:
+			if helps[o] == u and o.position.distance_squared_to(u.position) < 3.0:
+				return 0.8
+		return 0.5
+	return 0.7 if helps.has(u) else 1.0
+
+func resting(team: int, group: String) -> int:
+	var n := 0
+	for u: Unit in rest:
+		n += 1 if u.team == team and u.group == group and u.alive() else 0
+	return n
+
+# twice a second
+func tick(passed: float) -> void:
+	for u: Unit in rest.keys():
+		if not u.alive():
+			rest.erase(u)
+		elif rest[u].there:
+			u.hp = minf(u.k.hp * MENDED, u.hp + u.k.hp * 0.014 * passed)
+			u.stamina = minf(1.0, u.stamina + 0.03 * passed)
+	for u: Unit in helps.keys():
+		if not u.alive():
+			helps.erase(u)
+			from.erase(u)
+	for u: Unit in game.men:
+		if u.state == "down" and u.timer > 0.3:
+			for i in game.grid.near(u.position, 1.7, u.team):
+				var o: Unit = game.men[i]
+				if o != u and o.alive() and o.state in ["wait", "hold", "march"] and o.position.distance_squared_to(u.position) < 3.0:
+					u.timer = maxf(0.3, u.timer - passed)      # twice as quick with a hand up
+					break
+
+# somewhere near that will stop an arrow
+func _shelter(u: Unit, e: Unit) -> Vector3:
+	var best := Vector3.ZERO
+	var least := 7.0
+	for p in Works.pieces:
+		if p.team != u.team or p.broken or Works.KINDS[p.type].cover < 0.3:
+			continue
+		var off: float = (Vector2(u.position.x - p.x, u.position.z - p.z)).dot(p.along)
+		var spot: Vector2 = Vector2(p.x, p.z) + p.along * clampf(off, -p.half + 0.4, p.half - 0.4) + p.across * (p.deep + 0.7)
+		var far: float = spot.distance_to(Vector2(u.position.x, u.position.z))
+		if far > 0.8 and far < least:
+			least = far
+			best = Vector3(spot.x, 0, spot.y)
+	if best == Vector3.ZERO and Land.woods and World.wood(u.position.x, u.position.z) < 0.4:
+		for ring in [3.0, 6.0]:
+			for i in 8:
+				var spot: Vector3 = u.position + Vector3(ring, 0, 0).rotated(Vector3.UP, TAU * i / 8.0)
+				if World.wood(spot.x, spot.z) > 0.5 and not Land.shut(spot.x, spot.z):
+					return Vector3(spot.x, 0, spot.z)
+	return best

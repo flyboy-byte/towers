@@ -23,7 +23,7 @@ var over := false
 var auto := false          # begin by itself once both agents have sent a plan
 var led := [false, false] # sides an agent commands
 var plan_seen := ["", ""]
-static var field := ["meadow", "small"]
+static var field := ["meadow", "medium"]
 static var realm := false        # a whole war, one battle at a time
 static var fight := {}           # the battle the war room has handed us
 static var fought := 0           # the last one we finished
@@ -34,6 +34,7 @@ var shots: Array = []
 var winner := -1
 var quick := false
 var grid: Grid              # who is where, rebuilt every tick
+var care: Care              # hurt men, and the friends who see to them
 var lod := Lod.new()        # how much of each man is drawn
 var up := [0, 0]            # standing() as of the end of the last tick
 var _centres := {}          # "team:group" -> centre(), good for one tick
@@ -97,6 +98,9 @@ func _ready() -> void:
 	tricks.fx = fx
 	combat.tricks = tricks
 	add_child(tricks)
+	care = Care.new()
+	care.game = self
+	combat.care = care
 	combat.banner_down.connect(func(v: Unit) -> void:
 		var fate := "%s's standard has fallen!" % armies[v.team].name
 		hud.say(v.team, "", fate, "event")
@@ -535,6 +539,11 @@ func _think() -> void:
 # two armies that will not come to blows are not a battle
 func _stare(passed: float) -> void:
 	combat.quiet += passed
+	if combat.quiet == 20.0:
+		# with no general to ask, the captains of the stronger side see there is no point in waiting
+		var team := 0 if up[0] >= up[1] else 1
+		if not led[team]:
+			command.send(team, Command.clean({"who": "all", "do": "advance", "say": "They will not come. Then we go to them.", "why": "Nobody is fighting and we are the stronger."}))
 	if combat.quiet == 40.0:
 		hud.say(0, "", "Neither side will come on", "event")
 		for team in 2:
@@ -721,7 +730,7 @@ func _decide(u: Unit) -> void:
 		return
 	if u.state == "waver" and u.timer > 0.0:
 		return
-	if tricks.decide(u, e, d):
+	if tricks.decide(u, e, d) or care.decide(u, e, d):
 		return
 	if u.order == "fall_back":
 		if absf(u.position.z) < World.edge - 4.0:
@@ -762,6 +771,7 @@ func _decide(u: Unit) -> void:
 			u.state = "form"
 		return
 	if u.shoots():
+		u.slide = Vector3.ZERO      # or he follows an old way round for ever
 		# shoot from the line, give ground to anyone who gets close
 		var near := minf(14.0, u.reach()) if u.order in ["advance", "charge"] else u.reach()
 		var shy := 11.0 if u.order == "skirmish" else (4.0 if u.k.has("shots") else 6.0)
@@ -964,7 +974,7 @@ func _act(u: Unit, delta: float) -> void:
 		return
 	if u.mounted and u.state != "ride" and u.vel.length() < 2.0:
 		u.run_up = maxf(0.0, u.run_up - delta * 1.5)      # no gallop, no charge
-	go = tricks.steer(u, go)
+	go = tricks.steer(u, go) * (care.pace(u) if u.state == "form" else 1.0)
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
 	if Land.rough or Land.woods:
 		go *= Land.pace(u.position, u.mounted, u.team)
@@ -1154,6 +1164,7 @@ func _tick() -> void:
 			_read_orders()
 			_muster()
 			_stare(0.5)
+			care.tick(0.5)
 			command.tick()
 			if war:
 				war.report(command.report(0), command.report(1))

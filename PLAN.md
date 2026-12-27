@@ -31,6 +31,21 @@ Buying and placing armies, field works, 21 kinds of soldier, 9 formations, five 
 | **Seeing it** | Never judged by eye: thrown nets, fire, spears stuck in shields, the new formations. Sound has not been checked |
 | **Install** | Tried on this Arch laptop only |
 
+## Goals the owner added (2026-12-26)
+
+First reach a good usable place with the list above done. Then stop, take the owner's goals and direction, and decide what is next together.
+
+| Goal | What it means here | Today |
+| --- | --- | --- |
+| **Starting a game** | One clear first choice: AI against AI, me against AI, me against a friend, a whole war | Start screen picks two sample armies; seats are joined by copied links |
+| **Set up my own side** | Choose to build my army myself or leave it to an AI or a sample | Only through the friends' browser page or a JSON file |
+| **The shop and placing** | Buying soldiers and works and putting them on the field, inside the game itself | In the browser page only |
+| **Building** | Building as part of play. How far (field works before the battle, or walls and castles over time) is for the owner to say | Six field works, bought and placed before the battle |
+| **Skills for each side** | Know-how an AI general can call on over MCP: how to use a kind of army, a formation, a kind of ground | One long briefing, the same for everyone |
+| **Default maps** | A good set of ready battlefields to pick from | Five kinds of ground in three sizes |
+
+The owner also has a Codex idea for the far future. Ask for it once the list above is done.
+
 ## Later
 
 Sieges and castles · hundreds a side with a native core if needed · generals who learn across wars · mixed teams of models · several small models against one big one.
