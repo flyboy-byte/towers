@@ -179,3 +179,9 @@ Orders: `advance`, `hold`, `charge`, `fall_back`, `move`, `guard` (one of your o
 Name a `group` from your units, or `all`. A routing man stops listening.
 
 All art is made in code here.
+
+## Rules of war and champions
+
+Before a battle the two sides may swear to medic tents, quarter and exchange (the **Rules of war** button). Only what both accept applies; breaking a term costs the breaker's men heart. At a lull or the end, every prisoner under a sworn exchange goes home.
+
+**Haiku champions** (start screen: off, 1 or 2 a side) put a small Claude Haiku agent inside one soldier. It sees and moves only that man, and spends the player's Claude plan.
