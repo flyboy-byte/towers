@@ -1,11 +1,10 @@
 class_name LooksMen
 extends RefCounted
-# The men who came later: Rome's, and the odd ones. Same joints as anyone else
+# The men who came later, and the odd ones. All of them medieval. Same joints as anyone else
 # (see figure.gd), so every pose works on them; only the meshes differ.
 
 const KINDS := ["legionary", "centurion", "spearman", "netman", "drummer", "berserker", "firepot"]
 const BRASS := Color(0.76, 0.58, 0.22)
-const BRONZE := Color(0.66, 0.45, 0.19)
 const CLAY := Color(0.70, 0.52, 0.30)
 const ROPE := Color(0.78, 0.66, 0.42)
 const BEAR := Color(0.44, 0.28, 0.14)
@@ -32,21 +31,19 @@ static func dress(u: Figure, team: int, kind: String) -> void:
 	var tall := randf_range(0.97, 1.04)
 	match kind:
 		"legionary":
-			_shield(u, Vector3(0.02, -0.5, 0.21), Figure.made("scutum%d%d" % [team, lot % 2], _scutum.bind(team, lot % 2)))
+			_shield(u, Vector3(0.02, -0.5, 0.21), Figure.made("pavise%d%d" % [team, lot], _pavise.bind(team, lot)))
 			u.gear = Gear.new(kind)
 			# two throwing spears across his back, gone as he throws them
 			for i in 2:
-				var p := Figure.piece(u.torso, Vector3(-0.09 + i * 0.13, 0.25, -0.2 - i * 0.02), Figure.made("pilum", _pilum))
+				var p := Figure.piece(u.torso, Vector3(-0.09 + i * 0.13, 0.25, -0.2 - i * 0.02), Figure.made("dart", _dart))
 				p.rotation = Vector3(-0.06, 0, -0.3 - i * 0.14)
 				u.gear.spare.append(p)
 		"spearman":
-			_shield(u, Vector3(0.06, -0.54, 0.19), Figure.made("aspis%d%d" % [team, lot], _aspis.bind(team, lot)))
+			_shield(u, Vector3(0.06, -0.54, 0.19), Figure.made("round%d%d" % [team, lot], _round.bind(team, lot)))
 		"netman":
 			u.gear = Gear.new(kind)
 			u.gear.spare.append(Figure.piece(u.elbow_l, Vector3(0, -0.6, 0.02) - u.elbow_l.position, Figure.made("net%d" % team, _net.bind(team))))
 		"centurion":
-			# the vine stick, mark of his rank
-			Figure.piece(u.elbow_l, Vector3(0, -0.6, 0) - u.elbow_l.position, Figure.made("vine", _vine))
 			tall *= 1.08
 		"drummer":
 			u.gear = Gear.new(kind)
@@ -80,26 +77,20 @@ static func _shield(u: Figure, at: Vector3, m: ArrayMesh) -> void:
 static func legs(u: Figure, team: int, kind: String, face: int, shift: Vector3) -> void:
 	var style := randi() % 6
 	var type := "hose"
-	if kind in ["legionary", "netman"]:
-		type = "bare"
-	elif kind in ["centurion", "spearman"]:
-		type = "baregreave"
+	if kind == "centurion":
+		type = "plate"
 	elif kind == "berserker":
 		type = "furleg"
 		style = 2
 	for i in 2:
 		var side := i * 2 - 1
-		var lk := "%d%s%d%s" % [team, type, style, str(face) if "bare" in type else ""]
+		var lk := "%d%s%d" % [team, type, style]
 		var hip := Figure.piece(u.body, shift + Vector3(0.11 * side, 0.94, 0), Figure.made("thigh" + lk, Figure._thigh.bind(team, lk, style, face)))
-		var shin := Figure.made("shin" + lk, _shin.bind(team, lk, style, face))
+		# the net man goes rolled to the knee
+		var low := "%dbare%d%d" % [team, style, face] if kind == "netman" else lk
+		var shin := Figure.made("shin" + low, Figure._shin.bind(team, low, style, face))
 		u.legs.append(hip)
 		u.knees.append(Figure.piece(hip, Vector3(0, -0.47, 0), shin, false))
-
-static func _shin(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, key: String, style: int, face: int) -> void:
-	Figure._shin(s, r, team, key, style, face)
-	if "baregreave" in key:
-		s.lathe([[-0.39, 0.047, 0.052], [-0.28, 0.056, 0.062, -0.002], [-0.13, 0.072, 0.082, -0.01], [-0.04, 0.063, 0.07]], BRASS, Figure.STEEL, 8, -2.1, 2.1, 0)
-		s.tube([[Vector3(0, -0.06, 0.04), 0.03, 0.03], [Vector3(0, 0.0, 0.055), 0.06, 0.042], [Vector3(0, 0.06, 0.04), 0.03, 0.03]], BRASS, Figure.STEEL, 7)
 
 static func arms(u: Figure, team: int, kind: String, lot: int, face: int) -> void:
 	for side: float in [-1.0, 1.0]:
@@ -120,37 +111,29 @@ static func _arm(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: St
 	var cloth := banner(team, r)
 	var elbow := Vector3(side * 0.028, -0.29, -0.022)
 	var wrist := Vector3(side * 0.004, -0.548, -0.002)
-	var sleeve := kind in ["legionary", "centurion", "spearman", "drummer", "firepot", "crew"]
 	var thick := 1.18 if kind == "berserker" else 1.0
 	var top := Vector3(-side * 0.035, 0.052, 0)
 	s.tube([[top, 0.025, 0.035], [Vector3(-side * 0.008, 0.02, 0), 0.075 * thick, 0.082 * thick], [Vector3(side * 0.012, -0.07, 0), 0.068 * thick, 0.072 * thick], [Vector3(side * 0.022, -0.18, -0.012), 0.058 * thick, 0.063 * thick], [elbow, 0.046 * thick, 0.05 * thick]], skin, Figure.SKIN, 9, 0.0, TAU, 1)
 	s.tube([[elbow, 0.047 * thick, 0.05 * thick], [elbow.lerp(wrist, 0.25), 0.052 * thick, 0.054 * thick], [elbow.lerp(wrist, 0.7), 0.037 * thick, 0.037 * thick], [wrist, 0.029, 0.031]], skin, Figure.SKIN, 9, 0.0, TAU, 0)
-	if sleeve:
-		s.tube([[top, 0.035, 0.045], [Vector3(-side * 0.006, 0.022, 0), 0.085, 0.092], [Vector3(side * 0.014, -0.08, 0), 0.08, 0.083], [Vector3(side * 0.02, -0.165, -0.01), 0.068, 0.072]], cloth, Figure.CLOTH, 9, 0.0, TAU, 1, 0.1)
+	if kind in ["drummer", "firepot", "crew", "netman"]:
+		# a coarse sleeve to the elbow
+		var wool: Color = Figure.EARTH[1].darkened(0.1) if kind == "netman" else cloth
+		s.tube([[top, 0.035, 0.045], [Vector3(-side * 0.006, 0.022, 0), 0.085, 0.092], [Vector3(side * 0.014, -0.08, 0), 0.08, 0.083], [Vector3(side * 0.02, -0.165, -0.01), 0.068, 0.072]], wool, Figure.CLOTH, 9, 0.0, TAU, 1, 0.1)
+		if kind == "netman":
+			s.tube([[Vector3(side * 0.019, -0.14, -0.009), 0.077, 0.081], [Vector3(side * 0.022, -0.19, -0.012), 0.073, 0.077]], wool.lightened(0.12), Figure.CLOTH, 9, 0.0, TAU, 0)
 	s.tube([[wrist, 0.028, 0.027], [Vector3(0, -0.585, 0.004), 0.04, 0.04], [Vector3(0, -0.625, 0.008), 0.041, 0.043], [Vector3(0, -0.655, 0.008), 0.025, 0.028]], skin, Figure.SKIN, 8)
 	s.tube([[Vector3(-side * 0.028, -0.57, 0.012), 0.018, 0.018], [Vector3(-side * 0.038, -0.605, 0.042), 0.015, 0.015], [Vector3(-side * 0.02, -0.63, 0.05), 0.01, 0.01]], skin, Figure.SKIN, 5)
 	match kind:
-		"legionary", "centurion":
-			# overlapping shoulder plates
-			var steel := BRASS if kind == "centurion" else Figure.IRON
-			for i in 3:
-				var y := 0.075 - i * 0.055
-				var w := 0.088 + i * 0.008
-				s.tube([[Vector3(side * 0.004 * i, y, 0), 0.04 + i * 0.022, 0.05 + i * 0.022], [Vector3(side * (0.02 + 0.006 * i), y - 0.075, 0), w, w + 0.012]], steel.darkened(0.07 * i), Figure.STEEL, 10, 0.0, TAU, 0)
-		"spearman":
-			s.tube([[elbow.lerp(wrist, 0.2), 0.058, 0.06], [elbow.lerp(wrist, 0.88), 0.04, 0.041]], BRONZE, Figure.STEEL, 9, 0.0, TAU, 0)
-		"netman":
-			if side > 0:
-				# the padded and banded arm, with a tall guard above the shoulder
-				for i in 8:
-					var t := i / 8.0
-					var a := Vector3(side * 0.012, -0.03, 0).lerp(wrist, t)
-					var b := Vector3(side * 0.012, -0.03, 0).lerp(wrist, t + 0.14)
-					var w := lerpf(0.088, 0.046, t)
-					s.tube([[a, w, w], [b, w * 0.86, w * 0.86]], BRONZE if i % 2 else BRONZE.darkened(0.25), Figure.STEEL, 9, 0.0, TAU, 0)
-				s.tube([[Vector3(side * 0.02, -0.11, 0), 0.105, 0.11], [Vector3(side * 0.04, 0.03, 0), 0.1, 0.12], [Vector3(side * 0.075, 0.13, 0), 0.035, 0.135], [Vector3(side * 0.085, 0.23, 0), 0.012, 0.09]], BRASS, Figure.STEEL, 10, 0.0, TAU, 2)
-			else:
-				s.tube([[elbow.lerp(wrist, 0.6), 0.047, 0.048], [wrist, 0.036, 0.037]], Figure.LEATHER, Figure.HIDE, 9, 0.0, TAU, 0)
+		"legionary", "centurion", "spearman":
+			# a whole sleeve: mail for the first two, quilted linen for the spearman
+			var mail := kind != "spearman"
+			var col: Color = Figure.RINGS if mail else Figure.LINEN.darkened(0.08)
+			var m: Vector3 = Figure.MAIL if mail else Figure.CLOTH
+			s.tube([[top, 0.035, 0.045], [Vector3(-side * 0.006, 0.022, 0), 0.084, 0.091], [Vector3(side * 0.014, -0.08, 0), 0.077, 0.08], [elbow, 0.058, 0.061], [elbow.lerp(wrist, 0.3), 0.056, 0.058], [elbow.lerp(wrist, 0.9), 0.038, 0.039]], col, m, 9, 0.0, TAU, 1, 0.0 if mail else 0.14)
+			s.tube([[elbow.lerp(wrist, 0.55), 0.052, 0.053], [wrist + Vector3(0, 0.012, 0), 0.04, 0.041]], Figure.LEATHER, Figure.HIDE, 9, 0.0, TAU, 0)
+			if kind == "centurion":
+				s.tube([[elbow + Vector3(0, 0.055, 0), 0.056, 0.058], [elbow, 0.072, 0.074], [elbow - Vector3(0, 0.055, 0), 0.052, 0.054]], Figure.IRON, Figure.STEEL, 9, 0.0, TAU, 0)
+				s.tube([[wrist + Vector3(0, 0.02, 0), 0.042, 0.043], [Vector3(0, -0.62, 0.008), 0.047, 0.049], [Vector3(0, -0.655, 0.008), 0.028, 0.03]], Figure.LEATHER.darkened(0.2), Figure.HIDE, 8)
 		"berserker":
 			s.tube([[elbow.lerp(wrist, 0.45), 0.058, 0.06], [elbow.lerp(wrist, 0.92), 0.04, 0.041]], Figure.LEATHER, Figure.HIDE, 9, 0.0, TAU, 0)
 			# a band of war paint in the army's colour
@@ -171,16 +154,6 @@ static func _belt(s: Figure.Sculpt) -> void:
 	s.lathe([[0.045, 0.19, 0.146], [0.105, 0.178, 0.138]], Figure.LEATHER, Figure.HIDE, 12, 0.0, TAU, 0)
 	s.block(Vector3(0, 0.075, 0.147), Vector3(0.06, 0.055, 0.02), BRASS, Figure.STEEL)
 
-# hanging leather straps with brass ends
-static func _straps(s: Figure.Sculpt, col: Color, around: bool) -> void:
-	for i in (14 if around else 5):
-		var a := i * TAU / 14.0 if around else (i - 2) * 0.17
-		var out := Vector3(sin(a) * 0.19, 0, cos(a) * 0.148)
-		var from := out + Vector3(0, 0.05, 0)
-		var to := out * 1.17 + Vector3(0, -0.22, 0)
-		s.tube([[from, 0.022, 0.012], [to, 0.022, 0.012]], col, Figure.HIDE, 5)
-		s.tube([[to, 0.024, 0.015], [to + Vector3(0, -0.035, 0), 0.024, 0.015]], BRASS, Figure.STEEL, 5)
-
 static func _cloak(s: Figure.Sculpt, col: Color, low: float) -> void:
 	s.lathe([[low, 0.34, 0.11, -0.21], [0.05, 0.27, 0.1, -0.13], [0.35, 0.235, 0.11, -0.075], [0.55, 0.225, 0.125, -0.02], [0.61, 0.11, 0.09]], col, Figure.CLOTH, 10, PI - 1.5, PI + 1.5, 0, 0.18)
 	for x in [-0.12, 0.12]:
@@ -191,51 +164,51 @@ static func _torso(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: 
 	var skin: Color = Figure.SKINS[face]
 	match kind:
 		"legionary":
-			_tunic(s, col, -0.27)
-			# the banded plate: hoop over hoop, each with its own shadow line
-			for i in 6:
-				var y := 0.1 + i * 0.062
-				var w: float = [0.165, 0.167, 0.18, 0.198, 0.21, 0.213][i]
-				var d: float = [0.125, 0.128, 0.138, 0.15, 0.152, 0.148][i]
-				s.lathe([[y, w + 0.008, d + 0.008, 0.004], [y + 0.055, w, d, 0.004]], Figure.IRON.darkened(0.04 * (i % 2)), Figure.STEEL, 14, 0.0, TAU, 0)
-				s.lathe([[y - 0.008, w - 0.002, d - 0.002, 0.004], [y, w + 0.008, d + 0.008, 0.004]], Figure.DULL.darkened(0.4), Figure.STEEL, 14, 0.0, TAU, 0)
-			s.lathe([[0.47, 0.221, 0.155, 0.004], [0.55, 0.19, 0.125], [0.6, 0.1, 0.092]], Figure.IRON, Figure.STEEL, 14, 0.0, TAU, 0)
-			s.lathe([[0.585, 0.092, 0.084], [0.64, 0.066, 0.068]], col, Figure.CLOTH, 10, 0.0, TAU, 0)
+			# a long mail shirt, a short tabard over it and a mail collar
+			s.lathe(TRUNK, Figure.RINGS, Figure.MAIL, 12)
+			s.lathe([[-0.34, 0.215, 0.168], [-0.1, 0.182, 0.136], [0.04, 0.164, 0.12]], Figure.RINGS, Figure.MAIL, 14, 0.0, TAU, 0)
+			var over := [[-0.24, 0.222, 0.175], [-0.1, 0.19, 0.144], [0.05, 0.172, 0.128], [0.13, 0.15, 0.116], [0.3, 0.186, 0.144, 0.008], [0.43, 0.21, 0.148, 0.004], [0.52, 0.2, 0.122]]
+			for side in [0.0, PI]:
+				s.lathe(over, col, Figure.CLOTH, 6, side - 1.05, side + 1.05, 0, 0.07)
+			s.lathe([[0.47, 0.235, 0.17], [0.55, 0.2, 0.13], [0.62, 0.085, 0.085]], Figure.RINGS.lightened(0.06), Figure.MAIL, 14, 0.0, TAU, 0)
 			_belt(s)
-			_straps(s, Figure.LEATHER, false)
 		"centurion":
-			_tunic(s, col, -0.27)
-			# scale shirt and the medals of old campaigns
-			for i in 8:
-				var y := 0.08 + i * 0.062
-				var row: Array = [[0.163, 0.122], [0.168, 0.127], [0.18, 0.138], [0.196, 0.15], [0.21, 0.152], [0.213, 0.146], [0.2, 0.128], [0.145, 0.105]][i]
-				s.lathe([[y - 0.008, row[0] + 0.012, row[1] + 0.012], [y + 0.062, row[0] - 0.004, row[1] - 0.004]], BRONZE, Figure.STEEL, 18, 0.0, TAU, 0, 0.28)
-			for at in [Vector2(-0.07, 0.4), Vector2(0.07, 0.4), Vector2(0.0, 0.29), Vector2(-0.07, 0.19), Vector2(0.07, 0.19)]:
-				var z := 0.17 - absf(at.x) * 0.22 - (0.012 if at.y < 0.25 else 0.0)
-				s.tube([[Vector3(at.x, at.y, z - 0.03), 0.047, 0.047], [Vector3(at.x, at.y, z), 0.045, 0.045], [Vector3(at.x, at.y, z + 0.012), 0.015, 0.015]], Color(0.85, 0.84, 0.8), Figure.STEEL, 10)
+			# mail, and over it a long surcoat in the army's colour with its band
+			s.lathe(TRUNK, Figure.RINGS, Figure.MAIL, 12)
+			s.lathe([[-0.36, 0.212, 0.165], [-0.1, 0.182, 0.136], [0.04, 0.164, 0.12]], Figure.RINGS, Figure.MAIL, 14, 0.0, TAU, 0)
+			var coat := [[-0.45, 0.245, 0.195], [-0.1, 0.192, 0.146], [0.05, 0.174, 0.13], [0.13, 0.152, 0.118], [0.3, 0.188, 0.146, 0.008], [0.43, 0.212, 0.15, 0.004], [0.53, 0.203, 0.124], [0.595, 0.115, 0.09]]
+			for side in [0.0, PI]:
+				s.lathe(coat, col, Figure.CLOTH, 8, side - 1.3, side + 1.3, 0, 0.08)
+			for side in [0.0, PI]:
+				s.lathe([[0.27, 0.19, 0.152, 0.008], [0.37, 0.212, 0.156, 0.006]], Figure.DEVICE[team], Figure.CLOTH, 8, side - 1.25, side + 1.25, 0)
+			s.lathe([[-0.45, 0.251, 0.201], [-0.39, 0.241, 0.191]], Figure.DEVICE[team], Figure.CLOTH, 14, 0.0, TAU, 0)
+			s.lathe([[0.53, 0.15, 0.108], [0.6, 0.085, 0.082], [0.65, 0.07, 0.072]], Figure.IRON, Figure.STEEL, 10, 0.0, TAU, 0)
 			_belt(s)
-			_straps(s, col.lerp(Figure.LINEN, 0.6), true)
-			_cloak(s, col, -0.62)
+			_cloak(s, col.darkened(0.25), -0.64)
 		"spearman":
-			_tunic(s, col, -0.3)
-			# stiff linen armour, pale against the tunic
-			var linen := Figure.LINEN.lightened(0.18).darkened(r.randf() * 0.12)
-			s.lathe([[0.03, 0.18, 0.136], [0.13, 0.157, 0.122], [0.3, 0.19, 0.147, 0.008], [0.43, 0.215, 0.15, 0.004], [0.52, 0.205, 0.124], [0.59, 0.12, 0.09]], linen, Figure.CLOTH, 14, 0.0, TAU, 0)
-			for x in [-0.1, 0.1]:
-				s.tube([[Vector3(x, 0.55, -0.1), 0.04, 0.02], [Vector3(x, 0.6, 0.02), 0.042, 0.02], [Vector3(x, 0.4, 0.148), 0.035, 0.012]], col, Figure.CLOTH, 6)
-			s.lathe([[0.27, 0.19, 0.147, 0.008], [0.31, 0.196, 0.152, 0.008]], col, Figure.CLOTH, 14, 0.0, TAU, 0)
+			# a quilted coat to mid thigh, parted in the army's colour and undyed linen
+			var linen := Figure.LINEN.darkened(r.randf() * 0.14)
+			var jack := [[-0.33, 0.228, 0.178], [-0.1, 0.19, 0.144], [0.04, 0.17, 0.126], [0.13, 0.152, 0.116], [0.3, 0.19, 0.146, 0.008], [0.43, 0.213, 0.15, 0.004], [0.52, 0.202, 0.122], [0.59, 0.115, 0.088], [0.63, 0.075, 0.072]]
+			s.lathe(jack, col, Figure.CLOTH, 7, 0.0, PI, 0, 0.18)
+			s.lathe(jack, linen, Figure.CLOTH, 7, PI, TAU, 0, 0.18)
 			_belt(s)
-			_straps(s, linen.darkened(0.08), true)
 		"netman":
-			s.lathe(TRUNK, skin, Figure.SKIN, 12)
-			# a kilted cloth, high belt, and nothing else
-			s.lathe([[-0.33, 0.215, 0.17], [-0.12, 0.185, 0.14], [0.08, 0.162, 0.12]], col, Figure.CLOTH, 14, 0.0, TAU, 0, 0.18)
-			s.lathe([[-0.35, 0.219, 0.174], [-0.31, 0.213, 0.168]], Figure.DEVICE[team], Figure.CLOTH, 14, 0.0, TAU, 0)
-			s.lathe([[0.04, 0.173, 0.133], [0.15, 0.155, 0.12]], Figure.LEATHER, Figure.HIDE, 12, 0.0, TAU, 0)
-			s.lathe([[0.075, 0.178, 0.137], [0.11, 0.172, 0.133]], BRASS, Figure.STEEL, 12, 0.0, TAU, 0)
-			for x in [-0.075, 0.075]:
-				s.tube([[Vector3(x * 1.3, 0.44, 0.11), 0.05, 0.025], [Vector3(x, 0.43, 0.128), 0.07, 0.03], [Vector3(x * 0.2, 0.44, 0.125), 0.03, 0.02]], skin, Figure.SKIN, 8)
-			s.tube([[Vector3(0.17, 0.55, 0.06), 0.025, 0.015], [Vector3(0.0, 0.36, 0.158), 0.026, 0.012], [Vector3(-0.15, 0.15, 0.11), 0.026, 0.012]], Figure.LEATHER, Figure.HIDE, 6)
+			# an old wool jerkin open at the neck, a sash in the army's colour, a knife
+			var wool: Color = Figure.EARTH[3].lerp(Figure.EARTH[0], r.randf())
+			s.lathe(TRUNK, wool, Figure.CLOTH, 12, 0.0, TAU, 3, 0.12)
+			s.lathe([[-0.24, 0.21, 0.165], [-0.1, 0.18, 0.134], [0.04, 0.166, 0.122]], wool.darkened(0.1), Figure.CLOTH, 12, 0.0, TAU, 0, 0.2)
+			s.flat([Vector3(-0.055, 0.6, 0.1), Vector3(0.055, 0.6, 0.1), Vector3(0.0, 0.4, 0.152)], Vector3(0, 0.3, 1).normalized(), skin, Figure.SKIN)
+			s.lathe([[0.02, 0.183, 0.14], [0.15, 0.165, 0.128]], col, Figure.CLOTH, 14, 0.0, TAU, 0, 0.2)
+			s.tube([[Vector3(0.13, 0.05, 0.13), 0.03, 0.015], [Vector3(0.17, -0.22, 0.17), 0.022, 0.01]], col, Figure.CLOTH, 6)
+			# a coil of spare line hung at the hip
+			for k in 3:
+				var mid := Vector3(0.205 + k * 0.012, -0.08 - k * 0.012, 0.03)
+				for n in 12:
+					var a := n * TAU / 12.0
+					var b := (n + 1) * TAU / 12.0
+					s.tube([[mid + Vector3(0, sin(a) * 0.095, cos(a) * 0.075), 0.011, 0.011], [mid + Vector3(0, sin(b) * 0.095, cos(b) * 0.075), 0.011, 0.011]], ROPE.darkened(0.12 * k), Figure.CLOTH, 4)
+			s.tube([[Vector3(-0.19, -0.14, 0.06), 0.008, 0.008], [Vector3(-0.19, 0.06, 0.09), 0.028, 0.018]], Figure.BLACK, Figure.HIDE, 6)
+			s.tube([[Vector3(-0.19, 0.06, 0.09), 0.015, 0.015], [Vector3(-0.19, 0.15, 0.1), 0.017, 0.017]], Figure.WOOD, Figure.HIDE, 6)
 		"drummer":
 			_tunic(s, col, -0.34)
 			s.lathe([[-0.35, 0.219, 0.172], [-0.29, 0.21, 0.164]], Figure.DEVICE[team], Figure.CLOTH, 14, 0.0, TAU, 0)
@@ -254,15 +227,23 @@ static func _torso(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: 
 			# the bear on his back: a thick shaggy cape to the hips, forepaws knotted on the chest
 			var fur := bear(lot)
 			s.lathe([[0.0, 0.25, 0.12, -0.13], [0.15, 0.25, 0.13, -0.11], [0.33, 0.29, 0.17, -0.07], [0.52, 0.33, 0.2, -0.035], [0.62, 0.22, 0.17, -0.03], [0.67, 0.08, 0.1, -0.02]], fur.darkened(0.2), Figure.CLOTH, 16, PI - 1.9, PI + 1.9, 0)
-			# lock over lock, so it is a hide and not a sheet
+			# hundreds of fine locks, so it is a pelt and not scales
 			var rows := [[0.08, 0.25, 0.13, -0.11], [0.24, 0.27, 0.15, -0.09], [0.42, 0.31, 0.185, -0.05], [0.58, 0.27, 0.19, -0.03]]
-			for i in rows.size():
-				var row: Array = rows[i]
-				for j in 9:
-					var a := PI - 1.75 + (j + 0.5 * (i % 2)) * 0.42 + r.randf_range(-0.1, 0.1)
-					var from := Vector3(sin(a) * row[1], row[0] + 0.06, cos(a) * row[2] + row[3])
-					var to := Vector3(sin(a) * (row[1] + 0.035), row[0] - 0.11 - r.randf() * 0.15, cos(a) * (row[2] + 0.04) + row[3])
-					_tuft(s, from, to, r.randf_range(0.045, 0.072), fur.lightened(r.randf_range(0.0, 0.18)) if i < 3 else fur.lightened(0.14))
+			for i in 9:
+				var at := i * (rows.size() - 1) / 8.0
+				var lo: Array = rows[int(at)]
+				var hi: Array = rows[mini(int(at) + 1, rows.size() - 1)]
+				var f := at - int(at)
+				var y := lerpf(lo[0], hi[0], f)
+				var wide := lerpf(lo[1], hi[1], f)
+				var deep := lerpf(lo[2], hi[2], f)
+				var back := lerpf(lo[3], hi[3], f)
+				for j in 24:
+					var a := PI - 1.82 + j * 0.158 + r.randf_range(-0.08, 0.08)
+					var from := Vector3(sin(a) * wide, y + 0.04 + r.randf_range(-0.03, 0.03), cos(a) * deep + back)
+					var drop := r.randf_range(0.11, 0.23)
+					var to := Vector3(sin(a + r.randf_range(-0.12, 0.12)) * (wide + 0.018), y + 0.04 - drop, cos(a) * (deep + 0.022) + back)
+					_tuft(s, from, to, r.randf_range(0.016, 0.028), fur.lightened(r.randf_range(0.0, 0.09)))
 			# the hind paws swing at his hips
 			for x in [-1.0, 1.0]:
 				s.tube([[Vector3(x * 0.19, 0.05, -0.2), 0.05, 0.035], [Vector3(x * 0.27, -0.2, -0.18), 0.036, 0.03], [Vector3(x * 0.28, -0.28, -0.16), 0.058, 0.035]], fur, Figure.CLOTH, 8)
@@ -293,10 +274,10 @@ static func _torso(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: 
 static func bear(lot: int) -> Color:
 	return BEAR.lightened(0.05 * lot) if lot < 3 else Color(0.46, 0.44, 0.41)
 
-# a lock of fur, root to point
+# a lock of hair lying down the hide, thin and pointed
 static func _tuft(s: Figure.Sculpt, from: Vector3, to: Vector3, w: float, col: Color) -> void:
 	var out := Vector3(from.x, 0, from.z).normalized()
-	s.tube([[from, w, w * 0.6], [from.lerp(to, 0.45) + out * w * 0.5, w * 0.85, w * 0.45], [to, 0.003, 0.003]], col, Figure.CLOTH, 5, 0.0, TAU, 0)
+	s.tube([[from, w * 0.6, w * 0.6], [from.lerp(to, 0.4) + out * 0.022, w, w * 0.7], [to, 0.001, 0.001]], col, Figure.CLOTH, 3, 0.0, TAU, 0)
 
 # a round clay pot, stoppered with a rag in the army's colour
 static func _pot(s: Figure.Sculpt, at: Vector3, size: float, rag: Color) -> void:
@@ -339,42 +320,34 @@ static func _drum(s: Figure.Sculpt, team: int, col: Color) -> void:
 static func _head(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: String, lot: int, face: int) -> void:
 	var hair: Color = Figure.pick(r, Figure.HAIR)
 	var col := banner(team, r)
-	var bald := kind in ["legionary", "centurion"]
-	Figure._face(s, r, "coif" if bald else "nasal", face, hair)
+	Figure._face(s, r, "coif" if kind == "legionary" else "nasal", face, hair)
 	match kind:
-		"legionary", "centurion":
-			var metal: Color = BRASS if kind == "centurion" else Figure.IRON
-			s.lathe([[0.15, 0.105, 0.12], [0.21, 0.102, 0.117], [0.265, 0.07, 0.083], [0.29, 0.015, 0.018]], metal, Figure.STEEL, 12)
-			s.lathe([[0.152, 0.111, 0.127], [0.177, 0.11, 0.126]], BRASS if kind == "legionary" else Figure.IRON, Figure.STEEL, 14, 0.0, TAU, 0)
-			# neck guard behind, cheek plates before
-			s.lathe([[0.07, 0.16, 0.175, -0.015], [0.155, 0.105, 0.12]], metal, Figure.STEEL, 12, PI - 1.5, PI + 1.5, 0)
-			for x in [-1.0, 1.0]:
-				s.tube([[Vector3(0.1 * x, 0.165, 0.035), 0.012, 0.035], [Vector3(0.096 * x, 0.085, 0.052), 0.012, 0.036], [Vector3(0.078 * x, 0.02, 0.07), 0.01, 0.022]], metal.darkened(0.08), Figure.STEEL, 7)
-			if kind == "centurion":
-				# the crest goes ear to ear, so he is known from the front
-				for i in 17:
-					var a := -1.35 + i * (2.7 / 16.0)
-					var root := Vector3(sin(a) * 0.09, 0.25 + cos(a) * 0.04, 0.0)
-					var tip := Vector3(sin(a) * 0.3, 0.27 + cos(a) * 0.22, 0.0)
-					s.tube([[root, 0.03, 0.028], [root.lerp(tip, 0.75), 0.036, 0.032], [tip, 0.022, 0.02]], col.lightened(0.05), Figure.CLOTH, 6)
-					s.tube([[tip, 0.023, 0.021], [tip + (tip - root).normalized() * 0.035, 0.008, 0.008]], WHITE, Figure.CLOTH, 6)
-				s.block(Vector3(0, 0.29, 0), Vector3(0.14, 0.04, 0.05), BRASS, Figure.STEEL)
-			elif lot < 2:
-				s.cut([Vector2(0.1, 0.27), Vector2(0.07, 0.36), Vector2(-0.04, 0.4), Vector2(-0.13, 0.35), Vector2(-0.16, 0.22), Vector2(-0.09, 0.23)], 0.045, col, Figure.CLOTH)
-				s.tube([[Vector3(0, 0.27, 0), 0.015, 0.09], [Vector3(0, 0.3, 0), 0.02, 0.1]], BRASS, Figure.STEEL, 6)
-			else:
-				s.tube([[Vector3(0, 0.28, 0), 0.018, 0.018], [Vector3(0, 0.33, 0), 0.028, 0.028], [Vector3(0, 0.35, 0), 0.006, 0.006]], BRASS, Figure.STEEL, 8)
+		"legionary":
+			# mail coif, and an iron cap with a nose guard over it
+			Figure._hood(s, Figure.RINGS, Figure.MAIL, 0.0)
+			var metal := Figure.IRON if lot < 3 else Figure.DULL
+			s.lathe([[0.15, 0.108, 0.124], [0.205, 0.102, 0.116], [0.27, 0.068, 0.078], [0.325, 0.004, 0.005]], metal, Figure.STEEL, 10)
+			s.lathe([[0.148, 0.114, 0.13], [0.174, 0.113, 0.129]], metal.darkened(0.3), Figure.STEEL, 14, 0.0, TAU, 0)
+			s.block(Vector3(0, 0.118, 0.122), Vector3(0.024, 0.09, 0.012), metal, Figure.STEEL)
+		"centurion":
+			Figure._aventail(s, 0.155)
+			# a rounded helm with a painted band and one plume, standing up and back
+			s.lathe([[0.14, 0.108, 0.124], [0.21, 0.104, 0.118], [0.27, 0.075, 0.087], [0.3, 0.015, 0.018]], Figure.IRON, Figure.STEEL, 12)
+			s.lathe([[0.168, 0.112, 0.128], [0.208, 0.109, 0.123]], col, Figure.HIDE, 14, 0.0, TAU, 0)
+			s.tube([[Vector3(0, 0.29, -0.01), 0.026, 0.026], [Vector3(0, 0.34, -0.012), 0.022, 0.022]], BRASS, Figure.STEEL, 8)
+			s.tube([[Vector3(0, 0.33, -0.012), 0.03, 0.03], [Vector3(0, 0.46, -0.02), 0.065, 0.07], [Vector3(0, 0.53, -0.1), 0.06, 0.075], [Vector3(0, 0.46, -0.23), 0.045, 0.06], [Vector3(0, 0.3, -0.31), 0.006, 0.01]], col.lightened(0.06), Figure.CLOTH, 9, 0.0, TAU, 3, 0.16)
 		"spearman":
-			# closed bronze helm: only the eyes and beard show
-			s.lathe([[0.155, 0.107, 0.122], [0.215, 0.102, 0.116], [0.265, 0.072, 0.085, -0.01], [0.305, 0.015, 0.02, -0.02]], BRONZE, Figure.STEEL, 12)
-			s.lathe([[0.02, 0.1, 0.105, -0.015], [0.09, 0.108, 0.12, -0.005], [0.16, 0.108, 0.123]], BRONZE, Figure.STEEL, 12, 0.55, TAU - 0.55, 0)
-			s.block(Vector3(0, 0.12, 0.121), Vector3(0.022, 0.1, 0.012), BRONZE.lightened(0.1), Figure.STEEL)
-			s.lathe([[0.15, 0.111, 0.126], [0.178, 0.11, 0.125]], BRONZE.lightened(0.12), Figure.STEEL, 14, 0.0, TAU, 0)
-			# a low stripe of horsehair front to back
-			s.cut([Vector2(0.09, 0.265), Vector2(0.02, 0.335), Vector2(-0.09, 0.325), Vector2(-0.15, 0.24), Vector2(-0.07, 0.27)], 0.022, col, Figure.CLOTH)
+			# a kettle hat with a wide brim over a cloth hood
+			Figure._hood(s, col, Figure.CLOTH, 0.01)
+			s.lathe([[0.17, 0.11, 0.125], [0.23, 0.098, 0.11], [0.29, 0.058, 0.066], [0.31, 0.012, 0.014]], Figure.IRON, Figure.STEEL, 12)
+			s.lathe([[0.14, 0.21, 0.22], [0.18, 0.11, 0.125]], Figure.IRON, Figure.STEEL, 14, 0.0, TAU, 0)
+			s.lathe([[0.133, 0.208, 0.218], [0.173, 0.108, 0.123]], Figure.DULL.darkened(0.4), Figure.STEEL, 14, 0.0, TAU, 0)
 		"netman":
-			s.lathe([[0.165, 0.096, 0.112], [0.198, 0.096, 0.112]], col, Figure.CLOTH, 12, 0.0, TAU, 0)
-			s.tube([[Vector3(0, 0.18, -0.11), 0.016, 0.012], [Vector3(0.04, 0.02, -0.17), 0.018, 0.008]], col, Figure.CLOTH, 4)
+			# a sailor's long knitted cap, flopped to one side
+			var knit := col.darkened(0.05)
+			s.tube([[Vector3(0, 0.17, 0), 0.108, 0.122], [Vector3(0.01, 0.25, -0.005), 0.098, 0.105], [Vector3(0.08, 0.31, -0.03), 0.065, 0.065], [Vector3(0.16, 0.28, -0.05), 0.042, 0.042], [Vector3(0.21, 0.17, -0.06), 0.022, 0.022]], knit, Figure.CLOTH, 11, 0.0, TAU, 3, 0.14)
+			s.lathe([[0.165, 0.112, 0.127], [0.195, 0.111, 0.126]], knit.darkened(0.3), Figure.CLOTH, 14, 0.0, TAU, 0, 0.3)
+			s.tube([[Vector3(0.21, 0.18, -0.06), 0.012, 0.012], [Vector3(0.22, 0.13, -0.062), 0.034, 0.034], [Vector3(0.22, 0.09, -0.062), 0.008, 0.008]], Figure.DEVICE[team], Figure.CLOTH, 8)
 		"drummer":
 			s.lathe([[0.17, 0.104, 0.118], [0.24, 0.098, 0.11], [0.3, 0.075, 0.085, -0.015], [0.33, 0.02, 0.025, -0.03]], col, Figure.CLOTH, 12)
 			s.lathe([[0.155, 0.112, 0.127], [0.2, 0.11, 0.124]], Color(0.56, 0.45, 0.3), Figure.CLOTH, 14, 0.0, TAU, 0, 0.3)
@@ -400,9 +373,6 @@ static func _head(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind: S
 			Figure._hood(s, Figure.LEATHER.darkened(0.15), Figure.HIDE, 0.012)
 			# scarf over the mouth against the smoke
 			s.lathe([[0.0, 0.07, 0.085, 0.015], [0.055, 0.086, 0.105, 0.012], [0.092, 0.092, 0.11, 0.004]], col, Figure.CLOTH, 10, -1.5, 1.5, 0)
-			s.lathe([[0.158, 0.11, 0.128], [0.182, 0.11, 0.127]], Figure.BLACK, Figure.HIDE, 14, 0.0, TAU, 0)
-			for x in [-1.0, 1.0]:
-				s.tube([[Vector3(x * 0.042, 0.17, 0.115), 0.032, 0.032], [Vector3(x * 0.042, 0.17, 0.14), 0.028, 0.028]], BRASS, Figure.STEEL, 9)
 
 # ---------------------------------------------------------------- what they hold
 # (grip at the origin, pointing +z)
@@ -412,26 +382,37 @@ static func _weapon(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, kind:
 	var haft := func(from: float, to: float, thick: float) -> void:
 		s.tube([[Vector3(0, 0, from), thick, thick], [Vector3(0, 0, to), thick, thick]], wood, Figure.HIDE, 7)
 	match kind:
-		"legionary", "centurion":
-			# the short broad sword
-			s.tube([[Vector3(0, 0, -0.07), 0.02, 0.02], [Vector3(0, 0, 0.06), 0.019, 0.019]], Figure.WOOD, Figure.HIDE, 6)
-			s.tube([[Vector3(0, 0, -0.13), 0.02, 0.02], [Vector3(0, 0, -0.095), 0.045, 0.036], [Vector3(0, 0, -0.065), 0.02, 0.018]], BRASS, Figure.STEEL, 8)
-			s.tube([[Vector3(0, 0, 0.055), 0.05, 0.028], [Vector3(0, 0, 0.095), 0.075, 0.025], [Vector3(0, 0, 0.11), 0.05, 0.014]], BRASS, Figure.STEEL, 8)
-			s.tube([[Vector3(0, 0, 0.1), 0.048, 0.012], [Vector3(0, 0, 0.42), 0.042, 0.011], [Vector3(0, 0, 0.55), 0.046, 0.011], [Vector3(0, 0, 0.7), 0.002, 0.002]], steel, Figure.STEEL, 4)
+		"legionary":
+			# an arming sword
+			s.tube([[Vector3(0, 0, -0.07), 0.018, 0.018], [Vector3(0, 0, 0.075), 0.017, 0.017]], Figure.LEATHER.darkened(0.3), Figure.HIDE, 6)
+			s.tube([[Vector3(0, 0, -0.125), 0.012, 0.012], [Vector3(0, 0, -0.095), 0.036, 0.024], [Vector3(0, 0, -0.065), 0.014, 0.012]], Figure.DULL, Figure.STEEL, 8)
+			s.tube([[Vector3(-0.12, 0, 0.105), 0.012, 0.012], [Vector3(0, 0, 0.09), 0.02, 0.022], [Vector3(0.12, 0, 0.105), 0.012, 0.012]], Figure.DULL, Figure.STEEL, 6)
+			s.tube([[Vector3(0, 0, 0.1), 0.032, 0.01], [Vector3(0, 0, 0.66), 0.026, 0.008], [Vector3(0, 0, 0.82), 0.002, 0.002]], steel, Figure.STEEL, 4)
+		"centurion":
+			# a flanged mace
+			haft.call(-0.12, 0.6, 0.022)
+			s.tube([[Vector3(0, 0, -0.09), 0.026, 0.026], [Vector3(0, 0, 0.1), 0.026, 0.026]], Figure.LEATHER, Figure.HIDE, 7)
+			s.tube([[Vector3(0, 0, 0.52), 0.03, 0.03], [Vector3(0, 0, 0.72), 0.03, 0.03], [Vector3(0, 0, 0.79), 0.003, 0.003]], Figure.DULL, Figure.STEEL, 8)
+			for i in 6:
+				var turn := Basis(Vector3(0, 0, 1), i * TAU / 6)
+				s.block(turn * Vector3(0.062, 0, 0) + Vector3(0, 0, 0.62), Vector3(0.07, 0.014, 0.13), Figure.IRON, Figure.STEEL, turn)
 		"spearman":
 			haft.call(-0.85, 1.75, 0.022)
-			s.tube([[Vector3(0, 0, -0.95), 0.004, 0.004], [Vector3(0, 0, -0.83), 0.03, 0.03]], BRONZE, Figure.STEEL, 6)
-			s.tube([[Vector3(0, 0, 1.72), 0.032, 0.032], [Vector3(0, 0, 1.82), 0.022, 0.022], [Vector3(0, 0, 1.94), 0.085, 0.014], [Vector3(0, 0, 2.2), 0.002, 0.002]], steel, Figure.STEEL, 4)
-			# a tassel in the army's colour below the head
-			s.tube([[Vector3(0, 0, 1.7), 0.03, 0.03], [Vector3(0, -0.11, 1.6), 0.055, 0.035], [Vector3(0, -0.19, 1.56), 0.008, 0.008]], Figure.TEAM[team], Figure.CLOTH, 7)
+			s.tube([[Vector3(0, 0, -0.95), 0.004, 0.004], [Vector3(0, 0, -0.83), 0.03, 0.03]], Figure.DULL, Figure.STEEL, 6)
+			s.tube([[Vector3(0, 0, 1.72), 0.032, 0.032], [Vector3(0, 0, 1.82), 0.022, 0.022], [Vector3(0, 0, 1.94), 0.07, 0.014], [Vector3(0, 0, 2.2), 0.002, 0.002]], steel, Figure.STEEL, 4)
+			# a small pennon in the army's colour below the head
+			for x in [-0.006, 0.006]:
+				s.flat([Vector3(x, -0.02, 1.7), Vector3(x, -0.02, 1.5), Vector3(x, -0.2, 1.34)], Vector3(signf(x), 0, 0), Figure.TEAM[team], Figure.CLOTH)
 		"netman":
+			# an eel spear: a long middle tine and two barbed ones close beside it
 			haft.call(-0.7, 1.3, 0.022)
-			s.tube([[Vector3(0, 0, -0.82), 0.004, 0.004], [Vector3(0, 0, -0.68), 0.032, 0.032]], BRONZE, Figure.STEEL, 6)
-			s.tube([[Vector3(0, 0, 1.24), 0.034, 0.034], [Vector3(0, 0, 1.36), 0.03, 0.03]], BRONZE, Figure.STEEL, 8)
-			s.tube([[Vector3(-0.17, 0, 1.4), 0.022, 0.022], [Vector3(0, 0, 1.34), 0.028, 0.028], [Vector3(0.17, 0, 1.4), 0.022, 0.022]], BRONZE, Figure.STEEL, 6)
-			for x: float in [-0.17, 0.0, 0.17]:
-				var tip := 1.86 if x == 0.0 else 1.76
-				s.tube([[Vector3(x, 0, 1.36), 0.02, 0.02], [Vector3(x, 0, tip - 0.14), 0.014, 0.014], [Vector3(x, 0, tip - 0.11), 0.034, 0.012], [Vector3(x, 0, tip), 0.002, 0.002]], steel, Figure.STEEL, 4)
+			s.tube([[Vector3(0, 0, 1.22), 0.032, 0.032], [Vector3(0, 0, 1.36), 0.028, 0.028]], ROPE, Figure.CLOTH, 8)
+			s.tube([[Vector3(-0.085, 0, 1.38), 0.018, 0.018], [Vector3(0, 0, 1.32), 0.024, 0.024], [Vector3(0.085, 0, 1.38), 0.018, 0.018]], Figure.DULL, Figure.STEEL, 6)
+			for x: float in [-0.085, 0.0, 0.085]:
+				var tip := 1.84 if x == 0.0 else 1.66
+				s.tube([[Vector3(x, 0, 1.34), 0.016, 0.016], [Vector3(x, 0, tip - 0.1), 0.012, 0.012], [Vector3(x, 0, tip), 0.002, 0.002]], Figure.IRON, Figure.STEEL, 4)
+				for barb: float in ([-1.0, 1.0] if x == 0.0 else [-signf(x)]):
+					s.tube([[Vector3(x, 0, tip - 0.04), 0.01, 0.01], [Vector3(x + barb * 0.045, 0, tip - 0.14), 0.002, 0.002]], Figure.IRON, Figure.STEEL, 4)
 		"drummer":
 			s.tube([[Vector3(0, 0, -0.08), 0.017, 0.017], [Vector3(0, 0, 0.3), 0.014, 0.014]], Figure.LINEN, Figure.HIDE, 6)
 			s.tube([[Vector3(0, 0, 0.27), 0.015, 0.015], [Vector3(0, 0, 0.31), 0.045, 0.045], [Vector3(0, 0, 0.36), 0.045, 0.045], [Vector3(0, 0, 0.39), 0.012, 0.012]], Figure.TEAM[team].lightened(0.15), Figure.CLOTH, 8)
@@ -456,13 +437,10 @@ static func _flame(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
 	s.tube([[Vector3(0, -0.03, 0), 0.03, 0.03], [Vector3(0, 0.02, 0), 0.075, 0.075, Color(1.0, 0.36, 0.04)], [Vector3(0.015, 0.11, 0), 0.05, 0.05, Color(1.0, 0.55, 0.06)], [Vector3(-0.02, 0.19, 0), 0.022, 0.022, Color(1.0, 0.75, 0.15)], [Vector3(0.01, 0.27, 0), 0.002, 0.002, Color(1.0, 0.9, 0.4)]], Color(1.0, 0.3, 0.03), m, 8)
 	s.tube([[Vector3(0.05, 0.01, 0.03), 0.035, 0.035], [Vector3(0.09, 0.1, 0.04), 0.002, 0.002]], Color(1.0, 0.6, 0.1), m, 6)
 
-static func _vine(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	s.tube([[Vector3(0, -0.3, -0.02), 0.02, 0.02], [Vector3(0.008, -0.05, 0.02), 0.026, 0.026], [Vector3(-0.006, 0.2, 0.05), 0.022, 0.022], [Vector3(0.01, 0.4, 0.07), 0.028, 0.028], [Vector3(0, 0.46, 0.08), 0.008, 0.008]], Color(0.52, 0.36, 0.17), Figure.HIDE, 7)
-
-static func _pilum(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
-	s.tube([[Vector3(0, -0.55, 0), 0.016, 0.016], [Vector3(0, 0.45, 0), 0.016, 0.016]], Figure.WOOD, Figure.HIDE, 6)
-	s.block(Vector3(0, 0.47, 0), Vector3(0.05, 0.07, 0.05), Figure.DULL, Figure.STEEL)
-	s.tube([[Vector3(0, 0.5, 0), 0.008, 0.008], [Vector3(0, 0.82, 0), 0.008, 0.008], [Vector3(0, 0.86, 0), 0.026, 0.008], [Vector3(0, 0.98, 0), 0.002, 0.002]], Figure.IRON, Figure.STEEL, 4)
+# a light throwing spear with a leaf head
+static func _dart(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	s.tube([[Vector3(0, -0.55, 0), 0.016, 0.016], [Vector3(0, 0.76, 0), 0.016, 0.016]], Figure.WOOD, Figure.HIDE, 6)
+	s.tube([[Vector3(0, 0.74, 0), 0.02, 0.02], [Vector3(0, 0.84, 0), 0.04, 0.01], [Vector3(0, 0.99, 0), 0.002, 0.002]], Figure.IRON, Figure.STEEL, 4)
 
 # a gathered throwing net hanging from the fist, leaded round the hem
 static func _net(s: Figure.Sculpt, _r: RandomNumberGenerator, team: int) -> void:
@@ -483,91 +461,82 @@ static func _net(s: Figure.Sculpt, _r: RandomNumberGenerator, team: int) -> void
 		s.block(p + Vector3(0, -0.02, 0), Vector3(0.035, 0.05, 0.035), Figure.DULL, Figure.STEEL)
 
 # ---------------------------------------------------------------- shields (face +z)
-# the legion's: a tall slab bent round the body
-static func _scutum(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, style: int) -> void:
+# the heavy man's: a tall wooden pavise, arched at the head, with a raised spine
+static func _pavise(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, style: int) -> void:
 	var field := banner(team, r)
+	var dev: Color = Figure.DEVICE[team]
 	var cols := 10
+	var w := 0.32
+	var foot := -0.56
+	var head := func(x: float) -> float:
+		return 0.42 + 0.15 * (1.0 - x * x)
+	var spot := func(x: float, y: float, back: float) -> Vector3:
+		var spine := 0.04 * maxf(0.0, 1.0 - absf(x) / 0.25)
+		return Vector3(x * w * (1.0 - 0.08 * clampf(-y / 0.56, 0.0, 1.0)), y, -0.05 * x * x + spine - back)
+	var normal := func(x: float) -> Vector3:
+		return Vector3(2.0 * 0.05 * x / w, 0, 1).normalized()
 	var rows := 8
-	var w := 0.34
-	var h := 0.56
-	var spot := func(i: float, j: float, back: float) -> Vector3:
-		var x := i / cols * 2.0 - 1.0
-		return Vector3(x * w, h - j / rows * h * 2.0, -0.17 * x * x - back)
-	var normal := func(i: float) -> Vector3:
-		var x := i / cols * 2.0 - 1.0
-		return Vector3(2.0 * 0.17 * x / w, 0, 1).normalized()
 	for i in cols:
+		var x0 := i / float(cols) * 2.0 - 1.0
+		var x1 := (i + 1) / float(cols) * 2.0 - 1.0
+		var top0: float = head.call(x0)
+		var top1: float = head.call(x1)
 		for j in rows:
+			var a := j / float(rows)
+			var b := (j + 1) / float(rows)
+			# for a chevron the lines between the boards of paint are peaked
+			var peak := func(x: float, t: float) -> float:
+				return (0.5 - absf(x)) * 0.2 if style == 3 and t > 0.0 and t < 1.0 else 0.0
+			var q := [[x0, lerpf(top0, foot, a) + peak.call(x0, a)], [x1, lerpf(top1, foot, a) + peak.call(x1, a)], [x1, lerpf(top1, foot, b) + peak.call(x1, b)], [x0, lerpf(top0, foot, b) + peak.call(x0, b)]]
+			var mx := absf((x0 + x1) * 0.5)
+			var two := false
+			match style:
+				0: two = mx < 0.3                                  # a pale down the middle
+				1: two = j == 2 or j == 3                          # a broad band
+				2: two = (x0 + x1 < 0.0) != (j < 4)                # quartered
+				_: two = j == 2 or j == 3                          # a chevron
 			var base := s.v.size()
-			for q in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
-				s.point(spot.call(q[0], q[1], 0.0), normal.call(q[0]), field, Figure.CLOTH)
+			for p in q:
+				s.point(spot.call(p[0], p[1], 0.0), normal.call(p[0]), dev if two else field, Figure.CLOTH)
 			s.quad(base, base + 1, base + 2, base + 3)
 			base = s.v.size()
-			for q in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
-				s.point(spot.call(q[0], q[1], 0.035), -normal.call(q[0]), Figure.wood_back(i), Figure.HIDE)
+			for p in q:
+				s.point(spot.call(p[0], p[1], 0.04), -normal.call(p[0]), Figure.wood_back(i), Figure.HIDE)
 			s.quad(base, base + 1, base + 2, base + 3)
-	# a shape on the face, corners as (across -1..1, up in metres)
-	var paint := func(pts: Array, col: Color) -> void:
-		var at := func(t: float, a: Vector2, b: Vector2) -> Array:
-			var p := a.lerp(b, t)
-			return [Vector3(p.x * w, p.y, -0.17 * p.x * p.x + 0.006), Vector3(2.0 * 0.17 * p.x / w, 0, 1).normalized()]
-		for k in 6:
-			var base := s.v.size()
-			for q in [at.call(k / 6.0, pts[0], pts[1]), at.call((k + 1) / 6.0, pts[0], pts[1]), at.call((k + 1) / 6.0, pts[3], pts[2]), at.call(k / 6.0, pts[3], pts[2])]:
-				s.point(q[0], q[1], col, Figure.HIDE)
-			s.quad(base, base + 1, base + 2, base + 3)
-	var bar := func(a: Vector2, b: Vector2, thick: float, col: Color) -> void:
-		var side := Vector2(-(b.y - a.y), (b.x - a.x) * w).normalized() * thick
-		side.x /= w
-		paint.call([a + side, b + side * 0.4, b - side * 0.4, a - side], col)
-	var gold := BRASS.lightened(0.2)
-	for x in [-1.0, 1.0]:
-		bar.call(Vector2(x * 0.91, h), Vector2(x * 0.91, -h), 0.035, BRASS)
-		for y in [-1.0, 1.0]:
-			if style == 0:
-				# wings spread from the boss, and thunderbolts
-				for f in 3:
-					bar.call(Vector2(x * 0.25, y * (0.02 + f * 0.025)), Vector2(x * (0.78 - f * 0.08), y * (0.07 + f * 0.085)), 0.03, gold)
-				bar.call(Vector2(0, y * 0.11), Vector2(x * 0.3, y * 0.28), 0.02, gold)
-				bar.call(Vector2(x * 0.3, y * 0.28), Vector2(x * 0.12, y * 0.3), 0.02, gold)
-				bar.call(Vector2(x * 0.12, y * 0.3), Vector2(x * 0.5, y * 0.46), 0.02, gold)
-			else:
-				bar.call(Vector2(x * 0.15, y * 0.08), Vector2(x * 0.7, y * 0.43), 0.052, WHITE)
-				bar.call(Vector2(x * 0.7, y * 0.43), Vector2(x * 0.25, y * 0.43), 0.036, WHITE)
-	for y in [-1.0, 1.0]:
-		paint.call([Vector2(-1, y * h), Vector2(1, y * h), Vector2(1, y * (h - 0.06)), Vector2(-1, y * (h - 0.06))], BRASS)
-		bar.call(Vector2(0, y * 0.1), Vector2(0, y * 0.46), 0.032, gold if style == 0 else WHITE)
-	for i in cols:
-		for j in [0, rows]:
-			s.flat([spot.call(i, j, 0.035), spot.call(i + 1, j, 0.035), spot.call(i + 1, j, -0.004), spot.call(i, j, -0.004)], Vector3(0, 1 if j == 0 else -1, 0), BRASS, Figure.STEEL)
-	for j in rows:
-		for i in [0, cols]:
-			s.flat([spot.call(i, j, 0.035), spot.call(i, j + 1, 0.035), spot.call(i, j + 1, -0.004), spot.call(i, j, -0.004)], Vector3(-1 if i == 0 else 1, 0, 0), BRASS, Figure.STEEL)
-	s.tube([[Vector3(0, 0, 0.0), 0.11, 0.11], [Vector3(0, 0, 0.03), 0.085, 0.085], [Vector3(0, 0, 0.085), 0.045, 0.045], [Vector3(0, 0, 0.1), 0.006, 0.006]], BRASS, Figure.STEEL, 12)
+		# rim along the arch and the foot
+		for end in [[top0, top1, 1.0], [foot, foot, -1.0]]:
+			s.flat([spot.call(x0, end[0], 0.045), spot.call(x1, end[1], 0.045), spot.call(x1, end[1], -0.008), spot.call(x0, end[0], -0.008)], Vector3(0, end[2], 0), Figure.DULL, Figure.STEEL)
+			s.tube([[spot.call(x0, end[0], -0.004), 0.018, 0.018], [spot.call(x1, end[1], -0.004), 0.018, 0.018]], Figure.DULL, Figure.STEEL, 5)
+	for x: float in [-1.0, 1.0]:
+		s.tube([[spot.call(x, head.call(x), -0.002), 0.018, 0.018], [spot.call(x, 0.0, -0.002), 0.018, 0.018], [spot.call(x, foot, -0.002), 0.018, 0.018]], Figure.DULL, Figure.STEEL, 5)
+	for y in [0.4, -0.42]:
+		s.tube([[Vector3(0, y, 0.035), 0.022, 0.022], [Vector3(0, y, 0.06), 0.006, 0.006]], Figure.IRON, Figure.STEEL, 8)
 
-# the spear wall's: a great round dish
-static func _aspis(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, style: int) -> void:
+# the spearman's: a round plank shield, iron rimmed
+static func _round(s: Figure.Sculpt, r: RandomNumberGenerator, team: int, style: int) -> void:
 	var field := banner(team, r)
-	var R := 0.45
+	var R := 0.42
 	var ring := func(z: float, f: float, c: Color) -> Array:
 		return [Vector3(0, 0, z), R * f, R * f, c]
-	s.tube([ring.call(-0.045, 1.0, BRONZE), ring.call(0.0, 1.0, BRONZE), ring.call(0.015, 0.87, BRONZE)], BRONZE, Figure.STEEL, 24, 0.0, TAU, 0)
-	s.tube([ring.call(0.012, 0.87, field), ring.call(0.05, 0.62, field), ring.call(0.07, 0.3, field), ring.call(0.076, 0.01, field)], field, Figure.CLOTH, 24, 0.0, TAU, 0)
-	s.tube([ring.call(-0.043, 0.98, Figure.WOOD), ring.call(-0.05, 0.02, Figure.WOOD)], Figure.WOOD, Figure.HIDE, 24, 0.0, TAU, 0)
+	s.tube([ring.call(-0.035, 1.0, Figure.DULL), ring.call(0.01, 1.0, Figure.DULL), ring.call(0.018, 0.9, Figure.DULL)], Figure.DULL, Figure.STEEL, 24, 0.0, TAU, 0)
+	s.tube([ring.call(0.016, 0.9, field), ring.call(0.04, 0.55, field), ring.call(0.05, 0.01, field)], field, Figure.CLOTH, 24, 0.0, TAU, 0)
+	s.tube([ring.call(-0.033, 0.98, Figure.WOOD), ring.call(-0.04, 0.02, Figure.WOOD)], Figure.WOOD, Figure.HIDE, 24, 0.0, TAU, 0)
 	var sign: Color = Figure.DEVICE[team].lightened(0.1)
 	var bar := func(a: Vector2, b: Vector2) -> void:
-		s.tube([[Vector3(a.x, a.y, 0.072), 0.035, 0.02], [Vector3(b.x, b.y, 0.072), 0.035, 0.02]], sign, Figure.HIDE, 6)
+		s.tube([[Vector3(a.x, a.y, 0.046), 0.045, 0.012], [Vector3(b.x, b.y, 0.046), 0.045, 0.012]], sign, Figure.HIDE, 6)
 	match style:
 		0:
-			bar.call(Vector2(-0.16, -0.17), Vector2(0, 0.19))
-			bar.call(Vector2(0.16, -0.17), Vector2(0, 0.19))
+			bar.call(Vector2(0, -0.34), Vector2(0, 0.34))
+			bar.call(Vector2(-0.34, 0), Vector2(0.34, 0))
 		1:
-			for i in 6:
-				var a := i * TAU / 6.0
-				bar.call(Vector2.ZERO, Vector2(sin(a), cos(a)) * 0.24)
+			bar.call(Vector2(-0.24, -0.24), Vector2(0.24, 0.24))
+			bar.call(Vector2(-0.24, 0.24), Vector2(0.24, -0.24))
 		2:
-			for y in [-0.09, 0.09]:
-				bar.call(Vector2(-0.2, y - 0.07), Vector2(0, y + 0.06))
-				bar.call(Vector2(0, y + 0.06), Vector2(0.2, y - 0.07))
+			bar.call(Vector2(-0.34, 0.09), Vector2(0.34, 0.09))
+			bar.call(Vector2(-0.34, -0.09), Vector2(0.34, -0.09))
 		_:
-			s.tube([ring.call(0.04, 0.5, sign), ring.call(0.062, 0.46, sign), ring.call(0.085, 0.01, sign)], sign, Figure.HIDE, 16, 0.0, TAU, 0)
+			# gyronny: every other eighth painted
+			for i in 4:
+				var a := i * TAU / 4.0
+				s.flat([Vector3(0, 0, 0.056), Vector3(sin(a) * 0.36, cos(a) * 0.36, 0.035), Vector3(sin(a + 0.78) * 0.36, cos(a + 0.78) * 0.36, 0.035)], Vector3(0, 0, 1), sign, Figure.CLOTH)
+	s.tube([ring.call(0.04, 0.22, Figure.IRON), ring.call(0.085, 0.17, Figure.IRON), ring.call(0.11, 0.02, Figure.IRON)], Figure.IRON, Figure.STEEL, 12)
