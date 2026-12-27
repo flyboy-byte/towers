@@ -65,6 +65,8 @@ The shape of the work comes from the [polish review](docs/audit/2026-12-27-polis
 
 Seen 2026-12-27: in the owner's own battle 40 of 145 men gave up and 100 died, after the rule was already tightened.
 
+Everything else the four audits found, with what is done and what is open: [docs/BACKLOG.md](docs/BACKLOG.md).
+
 ## Next, in order ([weekend audit](docs/audit/2026-12-27-weekend.md))
 
 0. **Look at the new graphics on the real screen.** If they stutter or hide what the men are doing, that comes first.
