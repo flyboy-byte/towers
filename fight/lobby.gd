@@ -11,7 +11,7 @@ signal led_by(who: Array)
 signal purse_picked(credits: int)
 signal summon(team: int, who: String)      # an AI general to be brought in, or "" to send it away
 
-const FIELD_MAPS := ["meadow", "ridge", "ford", "wood", "village"]
+const FIELD_MAPS := ["meadow", "ridge", "ford", "wood", "village", "bridge", "hillfort", "sunken_road"]
 const FIELD_MAP_LABELS := ["Meadow", "Ridge", "Ford", "Wood", "Village"]
 const FIELD_SIZES := ["small", "medium", "large"]
 const FIELD_SIZE_LABELS := ["Small", "Medium", "Large"]

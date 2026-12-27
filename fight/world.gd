@@ -12,7 +12,7 @@ const FORD_RIVER_HW := 4.2
 const BRIDGE_HALF_W := 3.2
 const BRIDGE_HALF_LEN := 6.5
 
-const VALID_MAPS := ["meadow", "ridge", "ford", "wood", "village"]
+const VALID_MAPS := ["meadow", "ridge", "ford", "wood", "village", "bridge", "hillfort", "sunken_road"]
 const VALID_SIZES := {
 	"small": Vector2(30.0, 30.0),
 	"medium": Vector2(55.0, 45.0),
@@ -64,6 +64,35 @@ static var _wood_base_x := -6.6
 static var _houses: Array = []   # [{name, x, z, w, d, yaw, variant}]
 static var _walls: Array = []    # [{name, x, z, w, d}]
 
+# Bridge map parameters (one stone bridge west-of-center, one far east ford)
+static var _bmap_river_hw := 5.0
+static var _bmap_bridge_x := -7.2
+static var _bmap_bridge_hw := 3.0
+static var _bmap_bridge_hl := 7.6
+static var _bmap_ford_x := 18.6
+static var _bmap_ford_hw := 4.6
+
+# Hillfort map parameters (mirrored earthen ringwork & four causeway gates)
+static var _hf_r := 9.5
+static var _hf_hw := 2.6
+static var _hf_ditch_r := 14.2
+static var _hf_ditch_hw := 2.6
+static var _hf_bank_h := 2.45
+static var _hf_inner_h := 1.05
+static var _hf_ditch_d := 0.65
+static var _hf_gate_ns := 3.4
+static var _hf_gate_ew := 2.6
+
+# Sunken road parameters (deep east-west hollowway, hedgerow banks & three gaps)
+static var _sr_lane_hw := 2.8
+static var _sr_depth := 1.55
+static var _sr_rim_z := 4.6
+static var _sr_rim_h := 0.55
+static var _sr_outer_z := 7.6
+static var _sr_c_gap := 3.8
+static var _sr_s_gap_x := 17.5
+static var _sr_s_gap := 3.2
+
 # ---------------------------------------------------------------- public API
 static func choose(name: String, size: String) -> void:
 	var m := name.to_lower().strip_edges()
@@ -83,11 +112,13 @@ static func choose(name: String, size: String) -> void:
 static func road_x(z: float) -> float:
 	if map == "meadow":
 		return -7.0 + sin(z * 0.055) * 9.0
+	if map == "bridge":
+		return _bmap_bridge_x
 	return 0.0
 
-# winding stream safely outside the fighting ground on meadow; straight z=0 on ford
+# winding stream safely outside the fighting ground on meadow; straight z=0 on ford/bridge
 static func stream_z(x: float) -> float:
-	if map == "ford":
+	if map == "ford" or map == "bridge":
 		var out := maxf(0.0, absf(x) - (half + 4.0))
 		return sin(out * 0.05) * minf(out * 0.08, 2.8)
 	return _stream_base_z + sin(x * 0.042 + 0.45) * 4.2 + clampf(x * 0.055, -3.5, 4.5)
@@ -95,10 +126,37 @@ static func stream_z(x: float) -> float:
 static func _bridge_center() -> Vector2:
 	if map == "ford":
 		return Vector2.ZERO
+	if map == "bridge":
+		return Vector2(_bmap_bridge_x, 0.0)
 	var x := -1.0
 	for _i in 4:
 		x = road_x(stream_z(x))
 	return Vector2(x, stream_z(x))
+
+static func _sr_gap_factor(x: float) -> float:
+	# 1.0 inside any of the 3 crossing gaps (center, west, east); 0.0 on hedgerow banks
+	var gc := 1.0 - _smoothstep(_sr_c_gap - 0.6, _sr_c_gap + 1.4, absf(x))
+	var gs := 1.0 - _smoothstep(_sr_s_gap - 0.6, _sr_s_gap + 1.4, minf(absf(x + _sr_s_gap_x), absf(x - _sr_s_gap_x)))
+	return maxf(gc, gs)
+
+static func _hf_gate_factor(x: float, z: float) -> float:
+	# 1.0 inside N/S or E/W gateway causeways; 0.0 along the rampart bank arcs
+	var gns := 1.0 - _smoothstep(_hf_gate_ns - 0.6, _hf_gate_ns + 1.6, absf(x))
+	var gew := 1.0 - _smoothstep(_hf_gate_ew - 0.6, _hf_gate_ew + 1.5, absf(z))
+	return maxf(gns, gew)
+
+static func _river_hw() -> float:
+	if map == "bridge":
+		return _bmap_river_hw
+	if map == "ford":
+		return FORD_RIVER_HW
+	return STREAM_HALF_W
+
+static func _river_y() -> float:
+	return RIVER_Y if (map == "ford" or map == "bridge") else STREAM_Y
+
+static func _has_river() -> bool:
+	return map == "meadow" or map == "ford" or map == "bridge"
 
 # O(1) bilinear terrain height lookup
 static func ground(x: float, z: float) -> float:
@@ -215,6 +273,84 @@ static func _configure_layout() -> void:
 	# Wood flank edge
 	_wood_base_x = -maxf(6.6, half * 0.22)
 
+	# Bridge parameters: deep river, one stone bridge west-of-center, one far east ford
+	_bmap_bridge_x = -half * 0.24
+	_bmap_ford_x = half * 0.62
+	if size_name == "small":
+		_bmap_river_hw = 5.0
+		_bmap_bridge_hw = 3.0
+		_bmap_ford_hw = 4.6
+	elif size_name == "medium":
+		_bmap_river_hw = 6.2
+		_bmap_bridge_hw = 3.5
+		_bmap_ford_hw = 6.2
+	else:
+		_bmap_river_hw = 7.2
+		_bmap_bridge_hw = 4.0
+		_bmap_ford_hw = 7.8
+	_bmap_bridge_hl = _bmap_river_hw + 2.6
+
+	# Hillfort parameters: turf ringwork with outer ditch and four smooth gateway causeways
+	if size_name == "small":
+		_hf_r = 9.5
+		_hf_hw = 2.6
+		_hf_ditch_r = 14.2
+		_hf_ditch_hw = 2.6
+		_hf_bank_h = 2.45
+		_hf_inner_h = 1.05
+		_hf_ditch_d = 0.65
+		_hf_gate_ns = 3.4
+		_hf_gate_ew = 2.6
+	elif size_name == "medium":
+		_hf_r = 14.8
+		_hf_hw = 3.2
+		_hf_ditch_r = 20.6
+		_hf_ditch_hw = 3.0
+		_hf_bank_h = 3.25
+		_hf_inner_h = 1.45
+		_hf_ditch_d = 0.85
+		_hf_gate_ns = 4.6
+		_hf_gate_ew = 3.5
+	else:
+		_hf_r = 21.5
+		_hf_hw = 3.8
+		_hf_ditch_r = 28.5
+		_hf_ditch_hw = 3.5
+		_hf_bank_h = 3.95
+		_hf_inner_h = 1.85
+		_hf_ditch_d = 1.05
+		_hf_gate_ns = 6.0
+		_hf_gate_ew = 4.6
+
+	# Sunken road parameters: deep east-west hollowway, hedgerow banks & 3 crossing gaps
+	if size_name == "small":
+		_sr_lane_hw = 2.8
+		_sr_depth = 1.55
+		_sr_rim_z = 4.6
+		_sr_rim_h = 0.55
+		_sr_outer_z = 7.6
+		_sr_c_gap = 3.8
+		_sr_s_gap_x = 17.5
+		_sr_s_gap = 3.2
+	elif size_name == "medium":
+		_sr_lane_hw = 4.0
+		_sr_depth = 1.95
+		_sr_rim_z = 6.6
+		_sr_rim_h = 0.70
+		_sr_outer_z = 11.4
+		_sr_c_gap = 4.8
+		_sr_s_gap_x = 31.0
+		_sr_s_gap = 4.2
+	else:
+		_sr_lane_hw = 4.8
+		_sr_depth = 2.25
+		_sr_rim_z = 8.0
+		_sr_rim_h = 0.80
+		_sr_outer_z = 13.8
+		_sr_c_gap = 6.0
+		_sr_s_gap_x = 50.0
+		_sr_s_gap = 5.2
+
 	# Village cottages & garden walls (strictly symmetric around z = 0)
 	if map == "village":
 		_build_village_layout()
@@ -262,6 +398,31 @@ static func _configure_layout() -> void:
 				_features.append({"name": h.name, "kind": "house", "x": h.x, "z": h.z, "w": h.w, "d": h.d})
 			for w: Dictionary in _walls:
 				_features.append({"name": w.name, "kind": "wall", "x": w.x, "z": w.z, "w": w.w, "d": w.d})
+		"bridge":
+			_features = [
+				{"name": "river", "kind": "river", "x": 0.0, "z": 0.0, "w": half * 2.0, "d": _bmap_river_hw * 2.0},
+				{"name": "stone_bridge", "kind": "bridge", "x": _bmap_bridge_x, "z": 0.0, "w": _bmap_bridge_hw * 2.0, "d": _bmap_bridge_hl * 2.0},
+				{"name": "far_ford", "kind": "ford", "x": _bmap_ford_x, "z": 0.0, "w": _bmap_ford_hw * 2.0, "d": _bmap_river_hw * 2.0},
+				{"name": "road", "kind": "road", "x": _bmap_bridge_x, "z": 0.0, "w": 4.8, "d": edge * 2.0},
+			]
+		"hillfort":
+			_features = [
+				{"name": "ring_fort", "kind": "hill", "x": 0.0, "z": 0.0, "w": _hf_ditch_r * 2.0, "d": _hf_ditch_r * 2.0},
+				{"name": "north_gate", "kind": "gap", "x": 0.0, "z": -_hf_r, "w": _hf_gate_ns * 2.0, "d": 6.0},
+				{"name": "south_gate", "kind": "gap", "x": 0.0, "z": _hf_r, "w": _hf_gate_ns * 2.0, "d": 6.0},
+				{"name": "west_gate", "kind": "gap", "x": -_hf_r, "z": 0.0, "w": 6.0, "d": _hf_gate_ew * 2.0},
+				{"name": "east_gate", "kind": "gap", "x": _hf_r, "z": 0.0, "w": 6.0, "d": _hf_gate_ew * 2.0},
+				{"name": "road", "kind": "road", "x": 0.0, "z": 0.0, "w": 4.8, "d": edge * 2.0},
+			]
+		"sunken_road":
+			_features = [
+				{"name": "sunken_lane", "kind": "road", "x": 0.0, "z": 0.0, "w": half * 2.0, "d": _sr_lane_hw * 2.0},
+				{"name": "center_gap", "kind": "gap", "x": 0.0, "z": 0.0, "w": _sr_c_gap * 2.0, "d": _sr_outer_z * 2.0},
+				{"name": "west_gap", "kind": "gap", "x": -_sr_s_gap_x, "z": 0.0, "w": _sr_s_gap * 2.0, "d": _sr_outer_z * 2.0},
+				{"name": "east_gap", "kind": "gap", "x": _sr_s_gap_x, "z": 0.0, "w": _sr_s_gap * 2.0, "d": _sr_outer_z * 2.0},
+				{"name": "north_hedge", "kind": "wood", "x": 0.0, "z": -_sr_rim_z, "w": half * 2.0, "d": 3.4},
+				{"name": "south_hedge", "kind": "wood", "x": 0.0, "z": _sr_rim_z, "w": half * 2.0, "d": 3.4},
+			]
 
 static func _add_house_pair(idx_ref: Array, tag: String, x: float, z: float, w: float, d: float, variant: int) -> void:
 	for sz in [-1.0, 1.0]:
@@ -401,6 +562,72 @@ static func _raw_ground(x: float, z: float) -> float:
 			# Nearly flat drained crossroads plateau inside the hamlet so houses & walls seat cleanly
 			var flat := 1.0 - _smoothstep(maxf(half, edge) * 0.62, maxf(half, edge) + 12.0, Vector2(x, nz).length())
 			h = h * lerpf(1.0, 0.20, flat)
+		"bridge":
+			# Level meadow approaches rising slightly along both riverbanks overlooking the deep channel
+			h = h * 0.48 + (0.65 if far > 0.0 else 0.0) * far
+			var rz := stream_z(x)
+			var sd := absf(z - rz)
+			if sd < _bmap_river_hw + 9.5:
+				var bank := 1.0 - _smoothstep(_bmap_river_hw + 1.1, _bmap_river_hw + 9.5, sd)
+				h = lerpf(h, RIVER_Y + 0.85, bank * 0.88)
+			if sd < _bmap_river_hw + 2.6:
+				var bed := 1.0 - _smoothstep(_bmap_river_hw * 0.42, _bmap_river_hw + 2.6, sd)
+				h = lerpf(h, RIVER_Y - 1.55, bed)
+			# Shallow gravel ramp across the single far eastern ford
+			var fd := absf(x - _bmap_ford_x)
+			if fd < _bmap_ford_hw + 3.4 and sd < _bmap_river_hw + 5.6:
+				var fx_t := 1.0 - _smoothstep(_bmap_ford_hw - 0.8, _bmap_ford_hw + 3.4, fd)
+				var fz_t := 1.0 - _smoothstep(_bmap_river_hw + 0.6, _bmap_river_hw + 5.6, sd)
+				h = lerpf(h, RIVER_Y - 0.14, fx_t * fz_t * 0.95)
+			# Smooth stone bridge approach ramps & arched masonry deck
+			var bx_d := absf(x - _bmap_bridge_x)
+			if bx_d <= _bmap_bridge_hw + 1.8 and sd <= _bmap_bridge_hl + 4.5:
+				var ramp_t := 1.0 - _smoothstep(_bmap_bridge_hl - 0.3, _bmap_bridge_hl + 4.5, sd)
+				var bx_blend := 1.0 - _smoothstep(_bmap_bridge_hw - 0.3, _bmap_bridge_hw + 1.8, bx_d)
+				h = lerpf(h, RIVER_Y + 0.85, ramp_t * bx_blend * 0.92)
+			if bx_d <= _bmap_bridge_hw + 0.2 and sd <= _bmap_bridge_hl:
+				var t := clampf(z / (_bmap_bridge_hl - 0.5), -1.0, 1.0)
+				var arch := (1.0 - t * t) * 1.15
+				var deck_y := RIVER_Y + 0.85 + arch
+				var edge_blend := 1.0 - _smoothstep(_bmap_bridge_hw - 0.25, _bmap_bridge_hw + 0.15, bx_d)
+				h = lerpf(h, deck_y, edge_blend)
+		"hillfort":
+			# Ancient turf-and-chalk ringwork: raised flat garth, steep earthen bank, shallow outer ditch
+			var r := Vector2(x, nz).length()
+			var flat_hf := 1.0 - _smoothstep(_hf_ditch_r + 3.0, _hf_ditch_r + 16.0, r)
+			h = h * lerpf(1.0, 0.26, flat_hf)
+			var gate := _hf_gate_factor(x, nz)
+			# Rampart & ditch profile without gate cut
+			var ring_h := 0.0
+			if r <= _hf_r - _hf_hw:
+				ring_h = _hf_inner_h
+			elif r <= _hf_r:
+				var t := _smoothstep(_hf_r - _hf_hw, _hf_r - 0.5, r)
+				ring_h = lerpf(_hf_inner_h, _hf_bank_h, t)
+			elif r <= _hf_ditch_r:
+				var t := _smoothstep(_hf_r + 0.55, _hf_ditch_r - 0.6, r)
+				ring_h = lerpf(_hf_bank_h, -_hf_ditch_d, t)
+			elif r <= _hf_ditch_r + _hf_ditch_hw * 1.65:
+				var t := _smoothstep(_hf_ditch_r + 0.5, _hf_ditch_r + _hf_ditch_hw * 1.65, r)
+				ring_h = lerpf(-_hf_ditch_d, 0.0, t)
+			# Smooth causeway profile through the 4 gateways
+			var cause_h := _hf_inner_h * (1.0 - _smoothstep(_hf_r - _hf_hw, _hf_ditch_r + _hf_ditch_hw * 1.4, r))
+			h += lerpf(ring_h, cause_h, gate)
+		"sunken_road":
+			# Deep east-west hollowway flanked by raised hedgerow banks, cut by 3 wide level gaps
+			var az := absf(z)
+			var flat_sr := 1.0 - _smoothstep(_sr_outer_z + 2.0, _sr_outer_z + 16.0, az)
+			h = h * lerpf(1.0, 0.30, flat_sr)
+			var gap := _sr_gap_factor(x)
+			if az < _sr_outer_z + 1.5:
+				var lane_t := 1.0 - _smoothstep(_sr_lane_hw - 0.5, _sr_lane_hw + 1.4, az)
+				var rim_up := _smoothstep(_sr_lane_hw - 0.2, _sr_rim_z - 0.4, az)
+				var rim_dn := 1.0 - _smoothstep(_sr_rim_z + 0.6, _sr_outer_z + 1.0, az)
+				var bank_prof := -_sr_depth * lane_t + _sr_rim_h * (rim_up * rim_dn)
+				# Inside gaps, ramp gently down from flat meadow to the sunken lane floor
+				var gap_t := 1.0 - _smoothstep(_sr_lane_hw - 0.5, _sr_outer_z + 0.6, az)
+				var gap_prof := -_sr_depth * gap_t
+				h += lerpf(bank_prof, gap_prof, gap)
 	# Gently sink extreme far corners of the terrain square below the mountain foothills
 	var outer_r := Vector2(x, z).length()
 	var sink_start := maxf(half, edge) + 86.0
@@ -422,6 +649,18 @@ static func _raw_water(x: float, z: float) -> float:
 		if absf(x + _ford_x) <= _ford_hw or absf(x - _ford_x) <= _ford_hw:
 			return 0.3
 		return 1.0
+	if map == "bridge":
+		var rz := stream_z(x)
+		var sd := absf(z - rz)
+		if sd > _bmap_river_hw + 0.35:
+			return 0.0
+		# Single arched stone bridge west of center is dry
+		if absf(x - _bmap_bridge_x) <= _bmap_bridge_hw:
+			return 0.0
+		# Single far shallow gravel ford on east flank
+		if absf(x - _bmap_ford_x) <= _bmap_ford_hw:
+			return 0.3
+		return 1.0
 	if map == "meadow":
 		if z > edge - 0.5 and absf(z - stream_z(x)) < STREAM_HALF_W:
 			var bc := _bridge_center()
@@ -437,7 +676,22 @@ static func _raw_wood(x: float, z: float) -> float:
 			return 0.0
 		var wx := _wood_edge_x(z)
 		return _smoothstep(wx + 2.0, wx - 4.8, x)
-	if map == "ridge":
+	if map == "sunken_road":
+		# Dense hawthorn hedgerows along both north & south rims outside the 3 crossing gaps
+		if absf(x) > half + 2.5:
+			return 0.0
+		var az := absf(z)
+		var band_in := _sr_lane_hw + 0.45
+		var band_out := _sr_rim_z + 1.55
+		if az < band_in or az > band_out:
+			return 0.0
+		if absf(x) < _sr_c_gap + 0.4:
+			return 0.0
+		if minf(absf(x + _sr_s_gap_x), absf(x - _sr_s_gap_x)) < _sr_s_gap + 0.4:
+			return 0.0
+		var rim_fade := _smoothstep(band_in, band_in + 0.85, az) * (1.0 - _smoothstep(band_out - 0.85, band_out, az))
+		return rim_fade * 0.92
+	if map == "ridge" or map == "hillfort":
 		# Light decorative flank copses only near extreme left/right borders
 		if absf(x) > half * 0.88 and absf(z) < edge * 0.9:
 			return _smoothstep(half * 0.88, half * 1.02, absf(x)) * 0.65
@@ -510,12 +764,17 @@ func _build_world() -> void:
 	_setup_environment()
 	_land_and_fields()
 	_build_road_ribbon()
-	if map == "village":
+	if map == "village" or map == "sunken_road":
 		_build_cross_road()
-	if map == "meadow" or map == "ford":
+	if map == "bridge":
+		_build_ford_tracks()
+	if _has_river():
 		_build_stream()
-		_build_bridge()
-	if map == "ford":
+		if map == "bridge":
+			_build_stone_bridge()
+		else:
+			_build_bridge()
+	if map == "ford" or map == "bridge":
 		_build_ford_markers()
 	if map == "meadow":
 		_build_farmstead(_farm_pos)
@@ -525,6 +784,10 @@ func _build_world() -> void:
 		_build_ridge_cairns()
 	elif map == "village":
 		_build_village()
+	elif map == "hillfort":
+		_build_hillfort_works()
+	elif map == "sunken_road":
+		_build_sunken_road_markers()
 	_build_boundaries()
 	_build_foliage()
 	_build_mountains()
@@ -697,6 +960,27 @@ func _land_and_fields() -> void:
 			var ew := 1.0 - _smoothstep(2.6, 5.0, absf(cz))
 			var plaza := 1.0 - _smoothstep(5.5, 9.5, Vector2(cx, cz).length())
 			c = c.lerp(plaza_col, maxf(maxf(ns, ew), plaza) * 0.52)
+		elif map == "hillfort":
+			var r_hf := Vector2(cx, cz).length()
+			var gate_hf := _hf_gate_factor(cx, cz)
+			var ditch_t := (1.0 - _smoothstep(0.6, _hf_ditch_hw * 1.15, absf(r_hf - _hf_ditch_r))) * (1.0 - gate_hf)
+			var crown_t := (1.0 - _smoothstep(0.5, _hf_hw * 0.95, absf(r_hf - _hf_r))) * (1.0 - gate_hf)
+			var garth_t := 1.0 - _smoothstep(_hf_r - _hf_hw * 1.1, _hf_r - 0.5, r_hf)
+			c = c.lerp(Color(0.16, 0.23, 0.10), ditch_t * 0.62)
+			c = c.lerp(Color(0.42, 0.40, 0.19), crown_t * 0.52)
+			c = c.lerp(Color(0.28, 0.35, 0.13), garth_t * 0.36)
+			# Exposed pale chalk/subsoil streaks on steep earthen scarp
+			if r_hf > _hf_r - 0.5 and r_hf < _hf_ditch_r + 1.0 and gate_hf < 0.7:
+				c = c.lerp(Color(0.55, 0.51, 0.40), _smoothstep(0.20, 0.48, slope) * 0.68)
+		elif map == "sunken_road":
+			var az_sr := absf(cz)
+			var gap_sr := _sr_gap_factor(cx)
+			var lane_c := 1.0 - _smoothstep(_sr_lane_hw - 0.6, _sr_lane_hw + 0.8, az_sr)
+			var hedge_c := (1.0 - _smoothstep(0.5, 2.0, absf(az_sr - _sr_rim_z))) * (1.0 - gap_sr)
+			c = c.lerp(mud_col, lane_c * 0.82)
+			c = c.lerp(forest_floor, hedge_c * 0.78)
+			if az_sr > _sr_lane_hw - 0.4 and az_sr < _sr_rim_z + 0.5 and gap_sr < 0.65:
+				c = c.lerp(Color(0.46, 0.39, 0.26), _smoothstep(0.22, 0.52, slope) * 0.72)
 
 		var rock_t := _smoothstep(0.36 if map == "ridge" else 0.26, 0.66 if map == "ridge" else 0.58, slope)
 		var rc := rock_col.lerp(rock_warm, clampf(macro.get_noise_2d(cx, nz) * 0.5 + 0.5, 0.0, 1.0))
@@ -712,17 +996,19 @@ func _land_and_fields() -> void:
 				c = c.lerp(mud_col, (1.0 - _smoothstep(STREAM_HALF_W - 0.3, STREAM_HALF_W + 2.2, sd)) * 0.92)
 			if sd < STREAM_HALF_W:
 				c = c.lerp(bed_col, (1.0 - _smoothstep(0.0, STREAM_HALF_W, sd)) * 0.75)
-		elif map == "ford":
+		elif map == "ford" or map == "bridge":
+			var rhw := _river_hw()
 			var sd := absf(cz - stream_z(cx))
-			if sd < 11.0:
-				c = c.lerp(bank_grass, (1.0 - _smoothstep(FORD_RIVER_HW + 1.0, 11.0, sd)) * 0.68)
-			if sd < FORD_RIVER_HW + 2.6:
-				c = c.lerp(mud_col, (1.0 - _smoothstep(FORD_RIVER_HW - 0.3, FORD_RIVER_HW + 2.6, sd)) * 0.9)
-			if sd < FORD_RIVER_HW:
-				c = c.lerp(bed_col, (1.0 - _smoothstep(0.0, FORD_RIVER_HW, sd)) * 0.78)
-			var fd := minf(absf(cx + _ford_x), absf(cx - _ford_x))
-			if fd < _ford_hw + 2.6 and sd < FORD_RIVER_HW + 4.0:
-				var ft := (1.0 - _smoothstep(_ford_hw - 0.6, _ford_hw + 2.6, fd)) * (1.0 - _smoothstep(FORD_RIVER_HW + 0.5, FORD_RIVER_HW + 4.0, sd))
+			if sd < rhw + 6.8:
+				c = c.lerp(bank_grass, (1.0 - _smoothstep(rhw + 1.0, rhw + 6.8, sd)) * 0.68)
+			if sd < rhw + 2.6:
+				c = c.lerp(mud_col, (1.0 - _smoothstep(rhw - 0.3, rhw + 2.6, sd)) * 0.9)
+			if sd < rhw:
+				c = c.lerp(bed_col, (1.0 - _smoothstep(0.0, rhw, sd)) * 0.78)
+			var fd := minf(absf(cx + _ford_x), absf(cx - _ford_x)) if map == "ford" else absf(cx - _bmap_ford_x)
+			var fhw := _ford_hw if map == "ford" else _bmap_ford_hw
+			if fd < fhw + 2.6 and sd < rhw + 4.0:
+				var ft := (1.0 - _smoothstep(fhw - 0.6, fhw + 2.6, fd)) * (1.0 - _smoothstep(rhw + 0.5, rhw + 4.0, sd))
 				c = c.lerp(ford_gravel, ft * 0.92)
 
 		var rd := absf(cx - road_x(cz))
@@ -779,12 +1065,12 @@ func _land_and_fields() -> void:
 func _build_road_ribbon() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var has_bridge := (map == "meadow" or map == "ford")
+	var has_bridge := _has_river()
 	var bc := _bridge_center()
 	var z_span := edge + 108.0
-	var segs := 280 if map == "ridge" else 180
+	var segs := 280 if (map == "ridge" or map == "sunken_road") else 180
 	var offsets := [-2.35, -1.65, -0.82, 0.0, 0.82, 1.65, 2.35]
-	var base_lift := 0.055 if map == "ridge" else 0.0
+	var base_lift := 0.055 if (map == "ridge" or map == "hillfort") else 0.0
 	var lifts := [-0.02 + base_lift, 0.05 + base_lift, 0.025 + base_lift, 0.06 + base_lift, 0.025 + base_lift, 0.05 + base_lift, -0.02 + base_lift]
 	var cols := [
 		Color(0.22, 0.16, 0.09),
@@ -802,7 +1088,11 @@ func _build_road_ribbon() -> void:
 		var za := lerpf(-z_span, z_span, float(s) / segs)
 		var zb := lerpf(-z_span, z_span, float(s + 1) / segs)
 		var zm := (za + zb) * 0.5
-		if has_bridge and absf(zm - bc.y) < (BRIDGE_HALF_LEN - 0.8 if map == "ford" else 5.1):
+		if has_bridge and absf(zm - bc.y) < ((_bmap_bridge_hl - 0.4) if map == "bridge" else (BRIDGE_HALF_LEN - 0.8 if map == "ford" else 5.1)):
+			continue
+		if map == "hillfort" and absf(zm) < _hf_r - _hf_hw * 0.9:
+			continue
+		if map == "sunken_road" and absf(zm) < _sr_lane_hw - 0.55:
 			continue
 		var xa := road_x(za)
 		var xb := road_x(zb)
@@ -833,15 +1123,24 @@ func _build_road_ribbon() -> void:
 	road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(road)
 
-# East-west market lane across the center of the village
+# East-west market lane (village) or worn hollowway floor (sunken_road)
 func _build_cross_road() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var x_span := half + 95.0
 	var segs := 140
-	var offsets := [-3.2, -2.0, -0.9, 0.0, 0.9, 2.0, 3.2]
-	var lifts := [-0.015, 0.045, 0.025, 0.055, 0.025, 0.045, -0.015]
+	var hw := (_sr_lane_hw - 0.25) if map == "sunken_road" else 3.2
+	var offsets := [-hw, -hw * 0.62, -hw * 0.28, 0.0, hw * 0.28, hw * 0.62, hw]
+	var lifts := [-0.01, 0.045, 0.025, 0.06, 0.025, 0.045, -0.01]
 	var cols := [
+		Color(0.20, 0.14, 0.08),
+		Color(0.32, 0.24, 0.14),
+		Color(0.24, 0.17, 0.10),
+		Color(0.41, 0.31, 0.18),
+		Color(0.24, 0.17, 0.10),
+		Color(0.32, 0.24, 0.14),
+		Color(0.20, 0.14, 0.08),
+	] if map == "sunken_road" else [
 		Color(0.22, 0.16, 0.09),
 		Color(0.36, 0.27, 0.16),
 		Color(0.28, 0.20, 0.11),
@@ -873,13 +1172,70 @@ func _build_cross_road() -> void:
 	lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lane)
 
+# Branching dirt cart tracks from the main road to the far eastern ford (bridge map)
+func _build_ford_tracks() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := _bmap_bridge_x
+	var x1 := _bmap_ford_x
+	var z_start := _bmap_bridge_hl + 8.5
+	var z_end := _bmap_river_hw + 0.55
+	var segs := 32
+	var offsets := [-1.95, -1.15, -0.45, 0.0, 0.45, 1.15, 1.95]
+	var lifts := [-0.03, 0.035, 0.02, 0.045, 0.02, 0.035, -0.03]
+	var cols := [
+		Color(0.24, 0.21, 0.11),
+		Color(0.36, 0.27, 0.16),
+		Color(0.29, 0.21, 0.12),
+		Color(0.45, 0.35, 0.21),
+		Color(0.29, 0.21, 0.12),
+		Color(0.36, 0.27, 0.16),
+		Color(0.24, 0.21, 0.11),
+	]
+	for sz in [-1.0, 1.0]:
+		for s in segs:
+			var ta := float(s) / segs
+			var tb := float(s + 1) / segs
+			var pa := Vector2(lerpf(x0, x1, ta), sz * (lerpf(z_start, z_end, _smoothstep(0.0, 1.0, ta)) + sin(ta * PI) * 2.2))
+			var pb := Vector2(lerpf(x0, x1, tb), sz * (lerpf(z_start, z_end, _smoothstep(0.0, 1.0, tb)) + sin(tb * PI) * 2.2))
+			var dir := (pb - pa).normalized()
+			var side := Vector2(dir.y, -dir.x)
+			# Taper width and height smoothly into main road and ford gravel at both ends
+			var ea := minf(_smoothstep(0.0, 0.12, ta), 1.0 - _smoothstep(0.84, 1.0, ta))
+			var eb := minf(_smoothstep(0.0, 0.12, tb), 1.0 - _smoothstep(0.84, 1.0, tb))
+			var wa := lerpf(0.68, 1.0, ea)
+			var wb := lerpf(0.68, 1.0, eb)
+			var ya_fade := lerpf(-0.04, 0.0, ea)
+			var yb_fade := lerpf(-0.04, 0.0, eb)
+			for k in offsets.size() - 1:
+				var o0: float = offsets[k]
+				var o1: float = offsets[k + 1]
+				var l0: float = lifts[k]
+				var l1: float = lifts[k + 1]
+				var p00 := pa + side * (o0 * wa)
+				var p10 := pa + side * (o1 * wa)
+				var p01 := pb + side * (o0 * wb)
+				var p11 := pb + side * (o1 * wb)
+				st.set_color(cols[k]); st.add_vertex(Vector3(p00.x, ground(p00.x, p00.y) + l0 + ya_fade, p00.y))
+				st.set_color(cols[k + 1]); st.add_vertex(Vector3(p10.x, ground(p10.x, p10.y) + l1 + ya_fade, p10.y))
+				st.set_color(cols[k]); st.add_vertex(Vector3(p01.x, ground(p01.x, p01.y) + l0 + yb_fade, p01.y))
+				st.set_color(cols[k + 1]); st.add_vertex(Vector3(p10.x, ground(p10.x, p10.y) + l1 + ya_fade, p10.y))
+				st.set_color(cols[k + 1]); st.add_vertex(Vector3(p11.x, ground(p11.x, p11.y) + l1 + yb_fade, p11.y))
+				st.set_color(cols[k]); st.add_vertex(Vector3(p01.x, ground(p01.x, p01.y) + l0 + yb_fade, p01.y))
+	st.generate_normals()
+	var tracks := MeshInstance3D.new()
+	tracks.mesh = st.commit()
+	tracks.material_override = _make_vcol_mat(0.95, 0.08)
+	tracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(tracks)
+
 func _build_stream() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 140 if size_name == "small" else 160
 	var x_span := half + 112.0
-	var river_hw := FORD_RIVER_HW if map == "ford" else STREAM_HALF_W
-	var water_y := RIVER_Y if map == "ford" else STREAM_Y
+	var river_hw := _river_hw()
+	var water_y := _river_y()
 	var hw := river_hw + 1.15
 	for i in segs:
 		var xa := lerpf(-x_span, x_span, float(i) / segs)
@@ -897,7 +1253,7 @@ func _build_stream() -> void:
 		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(Vector3(xa, water_y, za + hw))
 
 	var sh := Shader.new()
-	if map == "ford":
+	if map == "ford" or map == "bridge":
 		sh.code = """
 shader_type spatial;
 render_mode blend_mix, specular_schlick_ggx, cull_back;
@@ -908,11 +1264,12 @@ uniform vec3 sky_tint : source_color = vec3(0.55, 0.72, 0.88);
 uniform float ford_x = 16.8;
 uniform float ford_hw = 4.2;
 uniform float x_span = 142.0;
+uniform float two_fords = 1.0;
 
 void fragment() {
 	float wx = (UV.x / 24.0 * 2.0 - 1.0) * x_span;
 	float edge = abs(UV.y - 0.5) * 2.0;
-	float fd = min(abs(wx + ford_x), abs(wx - ford_x));
+	float fd = mix(abs(wx - ford_x), min(abs(wx + ford_x), abs(wx - ford_x)), two_fords);
 	float is_ford = 1.0 - smoothstep(ford_hw - 1.0, ford_hw + 1.0, fd);
 	float w1 = sin(UV.x * 5.2 + UV.y * 9.0 + TIME * 2.1);
 	float w2 = cos(UV.x * 8.4 - UV.y * 6.5 + TIME * 1.65);
@@ -957,9 +1314,10 @@ void fragment() {
 """
 	var wm := ShaderMaterial.new()
 	wm.shader = sh
-	if map == "ford":
-		wm.set_shader_parameter("ford_x", _ford_x)
-		wm.set_shader_parameter("ford_hw", _ford_hw)
+	if map == "ford" or map == "bridge":
+		wm.set_shader_parameter("ford_x", _ford_x if map == "ford" else _bmap_ford_x)
+		wm.set_shader_parameter("ford_hw", _ford_hw if map == "ford" else _bmap_ford_hw)
+		wm.set_shader_parameter("two_fords", 1.0 if map == "ford" else 0.0)
 		wm.set_shader_parameter("x_span", x_span)
 	var water_mesh := MeshInstance3D.new()
 	water_mesh.mesh = st.commit()
@@ -1036,7 +1394,81 @@ func _build_bridge() -> void:
 	bridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(bridge)
 
-# Weathered timber guide posts & pale gravel stepping boulders framing both shallow fords
+# Heavy medieval ashlar stone bridge with V-cutwater piers & stone parapets (bridge map)
+func _build_stone_bridge() -> void:
+	var root := Transform3D(Basis.IDENTITY, Vector3(_bmap_bridge_x, RIVER_Y, 0.0))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+
+	var stone := Color(0.49, 0.46, 0.40)
+	var stone_dark := Color(0.32, 0.30, 0.27)
+	var stone_moss := Color(0.30, 0.37, 0.25)
+	var cobble := Color(0.44, 0.41, 0.36)
+	var cobble_warm := Color(0.51, 0.46, 0.38)
+	var width := _bmap_bridge_hw * 2.0
+	var half_len := _bmap_bridge_hl
+	var arch_h := 1.15
+
+	# Splayed stone abutments anchoring both riverbanks
+	for s in [-1.0, 1.0]:
+		var az: float = s * (half_len - 1.1)
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, -0.45, az)), Vector3(width + 1.4, 2.2, 2.8), stone_dark)
+		for side in [-1.0, 1.0]:
+			var wing_b := Basis(Vector3.UP, side * s * 0.42)
+			_add_box(st, root * Transform3D(wing_b, Vector3(side * (width * 0.5 + 1.05), 0.35, az + s * 1.15)), Vector3(0.82, 1.45, 2.3), stone_dark)
+			_add_box(st, root * Transform3D(wing_b, Vector3(side * (width * 0.5 + 1.05), 1.12, az + s * 1.15)), Vector3(0.94, 0.18, 2.4), stone)
+			# Entrance bollard pier framing the stone bridge mouth
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(side * (width * 0.5 + 0.46), 1.42, az + s * 1.05)), Vector3(0.96, 1.55, 0.96), stone)
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(side * (width * 0.5 + 0.46), 2.28, az + s * 1.05)), Vector3(1.16, 0.22, 1.16), stone_dark)
+
+	# River cutwater piers splitting the east-west current (1 center on small, 2 on medium/large)
+	var pier_zs: Array = [0.0] if size_name == "small" else [-_bmap_river_hw * 0.38, _bmap_river_hw * 0.38]
+	for pz: float in pier_zs:
+		var t := clampf(pz / (half_len - 0.5), -1.0, 1.0)
+		var deck_y := 0.85 + (1.0 - t * t) * arch_h
+		var pier_top := deck_y - 0.16
+		var pier_bot := -1.8
+		var pier_h := pier_top - pier_bot
+		_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(0, (pier_top + pier_bot) * 0.5, pz)), Vector3(width + 1.0, pier_h, 1.32), stone_dark)
+		# Pointed V-shaped cutwaters on upstream/downstream flanks (-x and +x)
+		for side in [-1.0, 1.0]:
+			var cb := Basis(Vector3.UP, PI * 0.25)
+			_add_box(st, root * Transform3D(cb, Vector3(side * (width * 0.5 + 0.55), -0.05, pz)), Vector3(1.12, 2.05, 1.12), stone_moss)
+			_add_cyl(st, root * Transform3D(Basis.IDENTITY, Vector3(side * (width * 0.5 + 0.58), 1.12, pz)), 0.10, 0.64, 0.46, 4, stone)
+			# Small masonry refuge buttress along the parapet above each pier
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(side * (width * 0.5 + 0.50), deck_y + 0.58, pz)), Vector3(0.66, 1.28, 1.32), stone)
+			_add_box(st, root * Transform3D(Basis.IDENTITY, Vector3(side * (width * 0.5 + 0.50), deck_y + 1.28, pz)), Vector3(0.76, 0.18, 1.44), stone_dark)
+
+	# Arched cobblestone roadway, spandrel masonry & solid low stone parapets
+	var segs := 20
+	var dz_step := (half_len * 2.0 - 0.8) / float(segs)
+	for i in segs:
+		var t := (float(i) + 0.5) / segs * 2.0 - 1.0
+		var z := t * (half_len - 0.5)
+		var arch := (1.0 - t * t) * arch_h
+		var slope := -2.0 * t * arch_h / (half_len - 0.5)
+		var tilt := Basis(Vector3.RIGHT, -atan(slope))
+		var top_y := 0.94 + arch
+		_add_box(st, root * Transform3D(tilt, Vector3(0, top_y - 0.16, z)), Vector3(width + 0.16, 0.32, dz_step + 0.18), cobble if i % 2 == 0 else cobble_warm)
+		# Deep stone deck skirt / arch ring along both sides
+		for side in [-1.0, 1.0]:
+			var sx: float = side * (width * 0.5 + 0.34)
+			var wall_col := stone_moss if i % 4 == 0 else (stone if i % 2 == 0 else stone_dark)
+			_add_box(st, root * Transform3D(tilt, Vector3(sx, top_y - 0.62, z)), Vector3(0.56, 0.92, dz_step + 0.16), stone_dark)
+			# Solid low stone parapet with crenellated coping stones
+			_add_box(st, root * Transform3D(tilt, Vector3(sx, top_y + 0.40, z)), Vector3(0.62, 0.92, dz_step + 0.10), wall_col)
+			if i % 2 == 0:
+				_add_box(st, root * Transform3D(tilt, Vector3(sx, top_y + 0.94, z)), Vector3(0.72, 0.22, dz_step * 0.92), stone_dark)
+
+	st.generate_normals()
+	var bridge := MeshInstance3D.new()
+	bridge.mesh = st.commit()
+	bridge.material_override = _make_vcol_mat(0.93, 0.10)
+	bridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(bridge)
+
+# Weathered timber guide posts & pale gravel stepping boulders framing shallow fords
 func _build_ford_markers() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1044,11 +1476,14 @@ func _build_ford_markers() -> void:
 	var oak := Color(0.36, 0.25, 0.14)
 	var cap := Color(0.76, 0.68, 0.48)
 	var stone := Color(0.56, 0.52, 0.43)
-	for fx in [-_ford_x, _ford_x]:
+	var rhw := _river_hw()
+	var fhw := _ford_hw if map == "ford" else _bmap_ford_hw
+	var fxs: Array = [-_ford_x, _ford_x] if map == "ford" else [_bmap_ford_x]
+	for fx: float in fxs:
 		for sx in [-1.0, 1.0]:
-			var px: float = fx + sx * (_ford_hw + 0.35)
+			var px: float = fx + sx * (fhw + 0.35)
 			for sz in [-1.0, 1.0]:
-				var pz: float = sz * (FORD_RIVER_HW + 1.05)
+				var pz: float = sz * (rhw + 1.05)
 				var py := ground(px, pz)
 				_add_box(st, Transform3D(Basis.IDENTITY, Vector3(px, py + 0.72, pz)), Vector3(0.26, 2.0, 0.26), oak)
 				_add_box(st, Transform3D(Basis.IDENTITY, Vector3(px, py + 1.62, pz)), Vector3(0.36, 0.22, 0.36), cap)
@@ -1058,6 +1493,91 @@ func _build_ford_markers() -> void:
 	var markers := MeshInstance3D.new()
 	markers.mesh = st.commit()
 	markers.material_override = _make_vcol_mat(0.93, 0.10)
+	markers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(markers)
+
+# Turf-and-timber gateway posts, scarp revetment boulders, and central hearth stones (hillfort)
+func _build_hillfort_works() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var stone := Color(0.47, 0.45, 0.40)
+	var stone_dark := Color(0.32, 0.30, 0.27)
+	var stone_moss := Color(0.30, 0.37, 0.23)
+	var oak := Color(0.34, 0.23, 0.13)
+	var oak_dark := Color(0.24, 0.16, 0.09)
+	var ash := Color(0.22, 0.20, 0.18)
+
+	# Heavy timber gateway cheek-posts flanking the 4 causeway openings (outside walkable gap)
+	for sz in [-1.0, 1.0]:
+		for sx in [-1.0, 1.0]:
+			var px: float = sx * (_hf_gate_ns + 0.85)
+			var pz: float = sz * (_hf_r + 0.4)
+			var py := ground(px, pz)
+			_add_cyl(st, Transform3D(Basis.IDENTITY, Vector3(px, py + 1.1, pz)), 0.22, 0.28, 2.7, 6, oak)
+			_add_cyl(st, Transform3D(Basis.IDENTITY, Vector3(px, py + 2.52, pz)), 0.08, 0.24, 0.35, 6, oak_dark)
+			_add_box(st, Transform3D(Basis(Vector3.UP, 0.3 * sx), Vector3(px + sx * 0.65, py + 0.22, pz)), Vector3(1.1, 0.72, 0.9), stone_moss)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var px: float = sx * (_hf_r + 0.4)
+			var pz: float = sz * (_hf_gate_ew + 0.85)
+			var py := ground(px, pz)
+			_add_cyl(st, Transform3D(Basis.IDENTITY, Vector3(px, py + 0.95, pz)), 0.20, 0.26, 2.35, 6, oak)
+			_add_box(st, Transform3D(Basis(Vector3.UP, 0.5 * sz), Vector3(px, py + 0.18, pz + sz * 0.62)), Vector3(0.85, 0.65, 1.0), stone_dark)
+
+	# Low half-buried weathered dry-stone revetment slabs hugging the outer scarp
+	var slabs := 24 if size_name == "small" else (32 if size_name == "medium" else 40)
+	for i in slabs:
+		var ang := float(i) / slabs * TAU
+		var sx := cos(ang) * (_hf_r + 1.55)
+		var sz := sin(ang) * (_hf_r + 1.55)
+		if _hf_gate_factor(sx, sz) > 0.25:
+			continue
+		var sy := ground(sx, sz)
+		var tilt := Basis(Vector3.FORWARD, -0.52)
+		var b := Basis(Vector3.UP, -ang) * tilt
+		b = b.scaled(Vector3(0.62, 0.48, 1.75 + float(i % 3) * 0.25))
+		var col := stone_moss if i % 3 == 0 else (stone if i % 2 == 0 else stone_dark)
+		_add_box(st, Transform3D(b, Vector3(sx, sy - 0.02, sz)), Vector3.ONE, col)
+
+	# Flat mossy beacon-hearth flagstone ring at exact heart of the enclosure
+	var cy := ground(0.0, 0.0)
+	_add_cyl(st, Transform3D(Basis.IDENTITY, Vector3(0, cy + 0.02, 0)), 2.15, 2.35, 0.14, 10, stone_dark)
+	_add_cyl(st, Transform3D(Basis.IDENTITY, Vector3(0, cy + 0.05, 0)), 0.95, 1.15, 0.12, 8, ash)
+	for i in 8:
+		var a := float(i) / 8.0 * TAU
+		_add_box(st, Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * 1.15, cy + 0.10, sin(a) * 1.15)), Vector3(0.42, 0.22, 0.58), stone if i % 2 == 0 else stone_moss)
+
+	st.generate_normals()
+	var works := MeshInstance3D.new()
+	works.mesh = st.commit()
+	works.material_override = _make_vcol_mat(0.95, 0.08)
+	works.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(works)
+
+# Weathered gate posts & dry-stone bank piers framing the 3 crossing gaps (sunken_road)
+func _build_sunken_road_markers() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var oak := Color(0.35, 0.24, 0.13)
+	var stone := Color(0.46, 0.44, 0.39)
+	var stone_moss := Color(0.31, 0.36, 0.24)
+	var gaps := [[0.0, _sr_c_gap], [-_sr_s_gap_x, _sr_s_gap], [_sr_s_gap_x, _sr_s_gap]]
+	for g in gaps:
+		var gx: float = g[0]
+		var ghw: float = g[1]
+		for sx in [-1.0, 1.0]:
+			var px: float = gx + sx * (ghw + 0.45)
+			for sz in [-1.0, 1.0]:
+				var pz: float = sz * (_sr_lane_hw + 1.15)
+				var py := ground(px, pz)
+				_add_box(st, Transform3D(Basis.IDENTITY, Vector3(px, py + 0.65, pz)), Vector3(0.28, 1.8, 0.28), oak)
+				_add_box(st, Transform3D(Basis(Vector3.UP, 0.2 * sx), Vector3(px + sx * 0.65, py + 0.28, pz)), Vector3(1.15, 0.78, 0.85), stone_moss if sz < 0.0 else stone)
+	st.generate_normals()
+	var markers := MeshInstance3D.new()
+	markers.mesh = st.commit()
+	markers.material_override = _make_vcol_mat(0.94, 0.08)
 	markers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(markers)
 
@@ -1325,9 +1845,9 @@ func _build_boundaries() -> void:
 			var mid := (p0 + p1) * 0.5
 			if absf(mid.x - road_x(mid.y)) < 3.8:
 				continue
-			if map == "ford" and absf(mid.y) < FORD_RIVER_HW + 2.5:
+			if (map == "ford" or map == "bridge") and absf(mid.y) < _river_hw() + 2.5:
 				continue
-			if map == "village" and absf(mid.y) < 5.0:
+			if (map == "village" or map == "sunken_road") and absf(mid.y) < (_sr_lane_hw + 2.0 if map == "sunken_road" else 5.0):
 				continue
 			var y0 := ground(p0.x, p0.y)
 			var y1 := ground(p1.x, p1.y)
@@ -1353,9 +1873,9 @@ func _build_boundaries() -> void:
 				continue
 			if map == "meadow" and mid.distance_to(_farm_pos) < 9.5:
 				continue
-			if map == "ford" and absf(mid.y) < FORD_RIVER_HW + 2.5:
+			if (map == "ford" or map == "bridge") and absf(mid.y) < _river_hw() + 2.5:
 				continue
-			if map == "village" and absf(mid.y) < 5.0:
+			if (map == "village" or map == "sunken_road") and absf(mid.y) < (_sr_lane_hw + 2.0 if map == "sunken_road" else 5.0):
 				continue
 			var y := ground(mid.x, mid.y)
 			var d := p1 - p0
@@ -1464,7 +1984,7 @@ func _build_foliage() -> void:
 				continue
 			add_tree.call(px, pz, randf_range(0.92, 1.58), 0.52)
 			placed += 1
-	elif map == "ridge":
+	elif map == "ridge" or map == "hillfort":
 		# Light decorative edge copses on far flanks
 		for _i in 120:
 			var side := -1.0 if randf() < 0.5 else 1.0
@@ -1472,6 +1992,17 @@ func _build_foliage() -> void:
 			var pz := randf_range(-edge + 2.0, edge - 2.0)
 			if wood(px, pz) > 0.15:
 				add_tree.call(px, pz, randf_range(0.78, 1.25), 0.62)
+	elif map == "sunken_road":
+		# Gnarled boundary oaks silhouetted along the hedgerow banks (outside gaps & lane)
+		var oak_step := 12.5 if size_name == "small" else (14.5 if size_name == "medium" else 17.0)
+		var x_cur := -half + 4.0
+		while x_cur <= half - 4.0:
+			for sz in [-1.0, 1.0]:
+				var tx := x_cur + randf_range(-2.2, 2.2)
+				var tz: float = sz * (_sr_rim_z + randf_range(0.05, 0.85))
+				if wood(tx, tz) > 0.45:
+					add_tree.call(tx, tz, randf_range(0.95, 1.38), 0.0)
+			x_cur += oak_step
 
 	# Outer framing woods around the battlefield perimeter
 	var outer_span := maxf(half, edge) + 102.0
@@ -1483,11 +2014,11 @@ func _build_foliage() -> void:
 			continue
 		if absf(px - road_x(pz)) < 4.2:
 			continue
-		if map == "village" and absf(pz) < 5.5:
+		if (map == "village" or map == "sunken_road") and absf(pz) < (_sr_lane_hw + 3.0 if map == "sunken_road" else 5.5):
 			continue
 		if map == "meadow" and pz > edge - 1.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 3.2:
 			continue
-		if map == "ford" and absf(pz - stream_z(px)) < FORD_RIVER_HW + 3.4:
+		if (map == "ford" or map == "bridge") and absf(pz - stream_z(px)) < _river_hw() + 3.4:
 			continue
 		if map == "meadow":
 			if Vector2(px, pz).distance_to(_farm_pos) < 11.5:
@@ -1524,9 +2055,9 @@ func _build_foliage() -> void:
 			var p := a.lerp(b, (float(i) + randf_range(-0.3, 0.3)) / n)
 			if absf(p.x - road_x(p.y)) < 4.5:
 				continue
-			if map == "ford" and absf(p.y) < FORD_RIVER_HW + 2.5:
+			if (map == "ford" or map == "bridge") and absf(p.y) < _river_hw() + 2.5:
 				continue
-			if map == "village" and absf(p.y) < 5.5:
+			if (map == "village" or map == "sunken_road") and absf(p.y) < (_sr_lane_hw + 2.5 if map == "sunken_road" else 5.5):
 				continue
 			if map == "meadow" and (p.distance_to(_farm_pos) < 10.5 or p.distance_to(_ruin_pos) < 7.0):
 				continue
@@ -1542,6 +2073,19 @@ func _build_foliage() -> void:
 			var sc := randf_range(0.65, 1.15)
 			bush_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) - 0.08, pz)))
 			bush_col.append(bush_pal.pick_random())
+	elif map == "sunken_road":
+		# Dense hawthorn hedgerows crowning both north & south sunken-lane rims (skipping 3 gaps)
+		var hedge_step := 1.65 if size_name == "small" else (1.85 if size_name == "medium" else 2.2)
+		var hx_cur := -half
+		while hx_cur <= half:
+			for sz in [-1.0, 1.0]:
+				var px := hx_cur + randf_range(-0.32, 0.32)
+				var pz: float = sz * (_sr_rim_z + randf_range(-0.42, 0.42))
+				if wood(px, pz) > 0.35:
+					var sc := randf_range(0.88, 1.38)
+					bush_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(sc * 1.18, sc * randf_range(0.95, 1.28), sc * 0.92)), Vector3(px, ground(px, pz) - 0.06, pz)))
+					bush_col.append(bush_pal.pick_random())
+			hx_cur += hedge_step
 	for _i in 200:
 		var px := randf_range(-(half + 62.0), half + 62.0)
 		var pz := randf_range(-(edge + 58.0), edge + 62.0)
@@ -1549,7 +2093,7 @@ func _build_foliage() -> void:
 			continue
 		if absf(px - road_x(pz)) < 3.8:
 			continue
-		if (map == "meadow" or map == "ford") and absf(pz - stream_z(px)) < (FORD_RIVER_HW if map == "ford" else STREAM_HALF_W) + 1.8:
+		if _has_river() and absf(pz - stream_z(px)) < _river_hw() + 1.8:
 			continue
 		var sc := randf_range(0.7, 1.6)
 		bush_xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc), Vector3(px, ground(px, pz) - 0.1, pz)))
@@ -1567,7 +2111,7 @@ func _build_foliage() -> void:
 			continue
 		if map == "village" and solid(px, pz):
 			continue
-		if map == "ford" and absf(pz) < FORD_RIVER_HW + 1.0:
+		if (map == "ford" or map == "bridge") and absf(pz) < _river_hw() + 1.0:
 			continue
 		var in_arena := absf(px) < half and absf(pz) < edge - 1.0
 		var sc := randf_range(0.10, 0.26) if in_arena else randf_range(0.35, 1.35)
@@ -1586,12 +2130,14 @@ func _build_foliage() -> void:
 			var b := Basis.from_euler(Vector3(randf() * 0.4, randf() * TAU, randf() * 0.4)).scaled(Vector3(sc * 1.4, sc * 0.5, sc * 1.1))
 			rock_xf.append(Transform3D(b, Vector3(px, ground(px, pz) + 0.04, pz)))
 			rock_col.append(rock_pal.pick_random())
-	if map == "meadow" or map == "ford":
-		var rhw := FORD_RIVER_HW if map == "ford" else STREAM_HALF_W
+	if _has_river():
+		var rhw := _river_hw()
 		var rspan := half + 48.0
 		for _i in 180:
 			var px := randf_range(-rspan, rspan)
 			if map == "ford" and absf(px) < BRIDGE_HALF_W + 0.8:
+				continue
+			if map == "bridge" and absf(px - _bmap_bridge_x) < _bmap_bridge_hw + 0.8:
 				continue
 			var side := -1.0 if randf() < 0.5 else 1.0
 			var pz := stream_z(px) + side * randf_range(rhw - 0.6, rhw + 2.4)
@@ -1602,11 +2148,11 @@ func _build_foliage() -> void:
 	_make_multimesh(rock_mesh, rock_xf, rock_col, foliage_mat, false, 115.0 if size_name == "large" else 0.0)
 
 	# Stream / river reeds & cattails (with clear openings at bridge & fords)
-	if map == "meadow" or map == "ford":
+	if _has_river():
 		var reed_xf: Array[Transform3D] = []
 		var reed_col: Array[Color] = []
 		var reed_pal := [Color(0.24, 0.34, 0.13), Color(0.33, 0.38, 0.15), Color(0.45, 0.39, 0.17)]
-		var rhw := FORD_RIVER_HW if map == "ford" else STREAM_HALF_W
+		var rhw := _river_hw()
 		var rspan := half + 46.0
 		for _i in 260:
 			var px := randf_range(-rspan, rspan)
@@ -1616,6 +2162,11 @@ func _build_foliage() -> void:
 				if absf(px) < BRIDGE_HALF_W + 1.4:
 					continue
 				if absf(px + _ford_x) < _ford_hw + 0.8 or absf(px - _ford_x) < _ford_hw + 0.8:
+					continue
+			if map == "bridge":
+				if absf(px - _bmap_bridge_x) < _bmap_bridge_hw + 1.6:
+					continue
+				if absf(px - _bmap_ford_x) < _bmap_ford_hw + 0.9:
 					continue
 			var side := -1.0 if randf() < 0.5 else 1.0
 			var pz := stream_z(px) + side * randf_range(rhw - 0.4, rhw + 1.5)
@@ -1651,7 +2202,9 @@ func _build_foliage() -> void:
 			return
 		if map == "meadow" and pz > edge - 1.0 and absf(pz - stream_z(px)) < STREAM_HALF_W + 0.65:
 			return
-		if map == "ford" and absf(pz - stream_z(px)) < FORD_RIVER_HW + 0.8:
+		if (map == "ford" or map == "bridge") and absf(pz - stream_z(px)) < _river_hw() + 0.8:
+			return
+		if map == "sunken_road" and absf(pz) < _sr_lane_hw + 0.4:
 			return
 		if map == "meadow":
 			var pos2 := Vector2(px, pz)
@@ -1685,8 +2238,8 @@ func _build_foliage() -> void:
 			add_tuft.call(gp.x, gp.y, randf_range(0.95, 1.45), randf_range(0.9, 1.25), grass_dry_pal if randf() < 0.32 else grass_meadow_pal)
 
 	# 2) Lush taller grass drifts lining water banks
-	if map == "meadow" or map == "ford":
-		var rhw := FORD_RIVER_HW if map == "ford" else STREAM_HALF_W
+	if _has_river():
+		var rhw := _river_hw()
 		var rspan := half + 42.0
 		for _i in 320:
 			var px := randf_range(-rspan, rspan)
@@ -1741,7 +2294,9 @@ func _build_foliage() -> void:
 		var cz := randf_range(-(edge + 10.0), edge + 18.0)
 		if absf(cx - road_x(cz)) < 3.0:
 			continue
-		if (map == "meadow" or map == "ford") and absf(cz - stream_z(cx)) < (FORD_RIVER_HW if map == "ford" else STREAM_HALF_W) + 1.0:
+		if _has_river() and absf(cz - stream_z(cx)) < _river_hw() + 1.0:
+			continue
+		if map == "sunken_road" and absf(cz) < _sr_lane_hw + 1.2:
 			continue
 		if map == "village" and (absf(cz) < 4.5 or solid(cx, cz)):
 			continue
