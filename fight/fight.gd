@@ -34,6 +34,7 @@ var shots: Array = []
 var winner := -1
 var quick := false
 var grid: Grid              # who is where, rebuilt every tick
+var lod := Lod.new()        # how much of each man is drawn
 var up := [0, 0]            # standing() as of the end of the last tick
 var _centres := {}          # "team:group" -> centre(), good for one tick
 var _centres_at := -1
@@ -398,6 +399,7 @@ func _load_army(path: String) -> Dictionary:
 # entries are {"type", "group", "x", "z", "count", "gap"}: x runs along the line, z is
 # how far back from the middle of the field.
 func _dismiss(team: int) -> void:
+	lod.forget()
 	for u in men.duplicate():
 		if u.team == team:
 			men.erase(u)
@@ -954,10 +956,13 @@ func _act(u: Unit, delta: float) -> void:
 			else:
 				v = Vector3.ZERO
 	u.vel = v
-	u.position += v * delta
-	u.position.x = clampf(u.position.x, -World.half - 2, World.half + 2)
+	var was := u.position
+	var next := was + v * delta
+	next.x = clampf(next.x, -World.half - 2, World.half + 2)
 	if u.state != "flee":
-		u.position.z = clampf(u.position.z, -World.edge, World.edge)
+		next.z = clampf(next.z, -World.edge, World.edge)
+	if next != was:
+		u.position = next
 
 func _separate(delta: float) -> void:
 	var give := minf(1.0, delta * 9.0) * 0.5   # shoulder past, don't bounce
@@ -1030,12 +1035,10 @@ func _process(delta: float) -> void:
 			orders_timer = 0.5
 			if war:
 				war.poll()
-	if step > 0.0:
-		Unit.eye = cam.global_position
-		Unit.now = clock
-		for u in men:
-			u.pose(step)
 	cam.follow(minf(delta, 0.05) if not shot_dir else step, men, clock, not over)
+	Unit.eye = cam.global_position
+	Unit.now = clock
+	lod.draw(men, cam, step)
 	for team in 2:
 		if up[team] != armies[team].get("shown", -1):
 			armies[team].shown = up[team]
@@ -1098,7 +1101,10 @@ func _tick() -> void:
 	_separate(TICK)
 	for u in men:
 		if u.alive():
-			u.position.y = World.ground(u.position.x, u.position.z)
+			var at := u.position
+			var y := World.ground(at.x, at.z)
+			if y != at.y:
+				u.position.y = y
 	combat.fly(TICK)
 	up = [standing(0), standing(1)]
 	if fighting and not over:
