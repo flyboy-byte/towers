@@ -5,7 +5,7 @@ Agents sit as lords. A lord nobody commands, or who runs out of time, is played 
 import time
 
 from . import bots
-from .fightroom import HOW, KINDS, MUSTER, PLACES, FightRoom
+from .fightroom import HOW, KINDS, FightRoom
 from .realm import ARMY_ROOM, PACT_SEASONS, SEASONS, Realm
 from .warroom import SIDES, Bell, text
 
@@ -190,7 +190,7 @@ class RealmRoom(Bell):
 
     def briefing(self, lord):
         self.led[lord] = True
-        return {"you": lord, "how": RULES + HOW, "types": KINDS, "most_of_type": MUSTER, "places_of_type": PLACES,
+        return {"you": lord, "how": RULES + HOW, "types": KINDS, 
                 "seconds": {"council": COUNCIL * self.pace, "deploy": DEPLOY * self.pace}, "realm": self.realm.view(lord)}
 
     def view(self, lord):

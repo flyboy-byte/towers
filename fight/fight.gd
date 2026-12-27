@@ -149,8 +149,14 @@ func _open_lobby() -> void:
 		_tell_lobby(team))
 	lobby.fight.connect(_go)
 
+static func price(kind: String) -> int:
+	if shop.is_empty():
+		shop = JSON.parse_string(FileAccess.get_file_as_string("res://prices.json"))
+	return int(shop.prices.get(kind, 0))
+static var shop := {}
+
 func _tell_lobby(team: int) -> void:
-	lobby.show_side(team, {"name": armies[team].name, "says": armies[team].says, "men": armies[team].men, "ai": led[team]})
+	lobby.show_side(team, {"name": armies[team].name, "says": armies[team].says, "men": armies[team].men, "cost": armies[team].cost, "ai": led[team]})
 
 func _go() -> void:
 	if started:
@@ -389,6 +395,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 	_dismiss(team)
 	Luck.start(luck_seed + 1)       # the same luck in men for both sides
 	var count := 0
+	var cost := 0
 	var asked := 0
 	var had := {}
 	var side := -1.0 if team == 0 else 1.0
@@ -399,13 +406,14 @@ func _deploy(team: int, army: Dictionary) -> void:
 		var gap := clampf(float(e.get("gap", 1.3)), 0.9, 6.0)
 		asked += many
 		for i in many:
-			if count >= MAX_MEN or had.get(e.type, 0) >= Unit.KINDS[e.type].get("most", MAX_MEN):
+			if count >= MAX_MEN:
 				break
 			count += 1
+			cost += price(e.type)
 			had[e.type] = had.get(e.type, 0) + 1
 			var u := Unit.new()
 			add_child(u)
-			u.build(team, e.type)
+			u.build(team, e.type, had[e.type])
 			u.group = str(e.get("group", "main")).left(16)
 			var x := clampf(float(e.get("x", 0.0)) + (i - (many - 1) / 2.0) * gap, -World.half, World.half)
 			var z := clampf(float(e.get("z", 8.0)), 3.0, 28.0)
@@ -425,7 +433,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			companies[key].men.append(u)
 			command.wing[u] = Command.wing_of(x)
 	if count < asked:
-		print("LEFT OUT %d of %d men: too many of a kind, or over %d" % [asked - count, asked, MAX_MEN])
+		print("LEFT OUT %d of %d men: at most %d a side" % [asked - count, asked, MAX_MEN])
 	for c in companies.values():
 		if c.team == team:
 			var mean := 0.0
@@ -434,7 +442,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			for u: Unit in c.men:
 				u.depth = absf(u.position.z) - mean
 	var name := str(army.get("commander", "Unnamed")).left(40)
-	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(160), "men": count, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0}
+	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(160), "men": count, "cost": cost, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0}
 	command.learn(team, army.get("rules"))
 
 # ---------------------------------------------------------------- orders
@@ -505,7 +513,7 @@ func _muster() -> void:
 		var sum := []
 		for u in men:
 			sum.append([u.position if u.alive() else Vector3.ZERO, u.hp, u.morale, u.stamina, u.state, u.order, u.heard])
-		print("CHECK ", ticks, " ", hash([sum, command.runners.size(), combat.arrows.size(), Luck.mark()]))
+		print("CHECK ", ticks, " ", hash([sum, command.runners.size(), combat.arrows.size()]))
 	if quick and int(clock * 2.0) % 40 == 0:
 		var now := {}
 		for u in men:
@@ -605,7 +613,7 @@ func _decide(u: Unit) -> void:
 	if u.morale < 0.36 - u.nerve * 0.12 and u.foes > 0:
 		if u.state != "waver":
 			u.state = "waver"
-			u.timer = Luck.between(1.0, 2.5)
+			u.timer = u.vary(1.0, 2.5)
 		elif u.timer <= 0.0:
 			u.state = "flee"
 		return

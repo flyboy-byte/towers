@@ -73,7 +73,7 @@ func show_side(team: int, info: Dictionary) -> void:
 	var count := int(info.get("men", 0))
 	var is_ai := bool(info.get("ai", false))
 	_names[team].text = commander
-	_men[team].text = "%d %s" % [count, "man" if count == 1 else "men"]
+	_men[team].text = "%d %s · %d credits" % [count, "man" if count == 1 else "men", int(info.get("cost", 0))]
 	if says != "":
 		_quotes[team].text = "“%s”" % says
 	else:

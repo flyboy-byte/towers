@@ -61,13 +61,28 @@ static func clean(r: Dictionary) -> Dictionary:
 		# x is to the general's right, y is past the middle of the field
 		"spot": Vector2(clampf(float(r.get("side", 0.0)), -World.half - 2.0, World.half + 2.0), clampf(float(r.get("ahead", -8.0)), -World.edge + 2.0, World.edge - 2.0))}
 
+# a runner takes longer to men who are further from the middle of the army
+func _ride(team: int, who: Array) -> float:
+	var middle := Vector3.ZERO
+	var there := Vector3.ZERO
+	var n := 0
+	var m := 0
+	for u: Unit in game.men:
+		if u.team == team and u.alive():
+			middle += u.position
+			n += 1
+			if listens(u, who):
+				there += u.position
+				m += 1
+	return clampf(0.7 + (middle / n).distance_to(there / m) * 0.06, 0.7, 2.5) if m else 0.7
+
 func send(team: int, o: Dictionary) -> void:
 	if o.do not in DO:
 		return
 	sent_count += 1
 	o = o.duplicate()
 	o.no = sent_count
-	runners.append([game.clock + Luck.between(0.7, 2.0), team, o])
+	runners.append([game.clock + _ride(team, o.who), team, o])
 	sent.emit(team, o)
 	if o.say.strip_edges() != "" and not (o.say == _said[team][0] and game.clock - _said[team][1] < 4.0):
 		_said[team] = [o.say, game.clock]
@@ -118,7 +133,7 @@ func _arrive(team: int, o: Dictionary) -> void:
 			to = middle + Vector3(across(team, o.spot.x), 0, ahead(team, o.spot.y)) - Vector3(all.x, 0, all.z)
 		if o.do == "feign":
 			for u in men:
-				u.feign_until = game.clock + Luck.between(5.0, 6.5)
+				u.feign_until = game.clock + u.vary(5.0, 6.5)
 			continue
 		if o.do == "guard":
 			for u in men:
@@ -154,7 +169,7 @@ func _rally(team: int, who: Array) -> void:
 		names[u.group] = true
 		rallied[u] = true
 		u.morale += 0.3 if game.banner_near(u, 14.0) else 0.18
-		if u.state in ["flee", "waver"] and Luck.roll() < 0.45 + u.nerve * 0.4 + (0.2 if game.banner_near(u, 14.0) else 0.0):
+		if u.state in ["flee", "waver"] and u.due("rally", 0.45 + u.nerve * 0.4 + (0.2 if game.banner_near(u, 14.0) else 0.0)):
 			u.state = "waver"
 			u.morale = maxf(u.morale, 0.62)
 			u.timer = 1.2

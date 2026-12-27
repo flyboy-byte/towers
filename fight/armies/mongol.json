@@ -1,92 +1,21 @@
 {
- "commander": "Khan Temur",
- "says": "Run from them. Then turn round.",
- "expects": "They chase, their line stretches, and we ride back through it.",
- "units": [
-  {
-   "type": "horse",
-   "group": "bait",
-   "x": 0,
-   "z": 8,
-   "count": 10,
-   "gap": 2.0
-  },
-  {
-   "type": "horse",
-   "group": "jaws",
-   "x": -20,
-   "z": 12,
-   "count": 5,
-   "gap": 2.0
-  },
-  {
-   "type": "horse",
-   "group": "jaws",
-   "x": 20,
-   "z": 12,
-   "count": 5,
-   "gap": 2.0
-  },
-  {
-   "type": "archer",
-   "group": "bows",
-   "x": 0,
-   "z": 16,
-   "count": 12,
-   "gap": 1.8
-  },
-  {
-   "type": "javelin",
-   "group": "darts",
-   "x": 0,
-   "z": 12,
-   "count": 11,
-   "gap": 1.8
-  }
- ],
- "rules": [
-  {
-   "who": "bait",
-   "do": "advance",
-   "why": "Give them something to chase."
-  },
-  {
-   "who": "jaws",
-   "do": "hold",
-   "why": "The wings wait until they are strung out."
-  },
-  {
-   "who": "bows",
-   "do": "skirmish"
-  },
-  {
-   "who": "darts",
-   "do": "skirmish"
-  },
-  {
-   "who": "bait",
-   "do": "feign",
-   "when": {
-    "enemy_within": 7
-   },
-   "say": "Run! Make them believe it!",
-   "why": "A line that chases is no longer a line."
-  },
-  {
-   "who": "jaws",
-   "do": "charge",
-   "when": {
-    "time": 16
-   },
-   "say": "Now close the jaws!",
-   "why": "They have broken ranks to follow."
-  },
-  {
-   "who": "darts",
-   "do": "charge",
-   "when": {
-    "time": 24
-   }
-  }
- ]
+  "commander": "Khan Temur",
+  "says": "Run from them. Then turn round.",
+  "expects": "They chase, their line stretches, and we ride back through it.",
+  "units": [
+    {"type": "horse", "group": "bait", "x": 0, "z": 8, "count": 9, "gap": 2.0},
+    {"type": "horse", "group": "jaws", "x": -20, "z": 12, "count": 5, "gap": 2.0},
+    {"type": "horse", "group": "jaws", "x": 20, "z": 12, "count": 5, "gap": 2.0},
+    {"type": "archer", "group": "bows", "x": 0, "z": 16, "count": 9, "gap": 1.8},
+    {"type": "javelin", "group": "darts", "x": 0, "z": 12, "count": 10, "gap": 1.8}
+  ],
+  "rules": [
+    {"who": "bait", "do": "advance", "why": "Give them something to chase."},
+    {"who": "jaws", "do": "hold", "why": "The wings wait until they are strung out."},
+    {"who": "bows", "do": "skirmish"},
+    {"who": "darts", "do": "skirmish"},
+    {"who": "bait", "do": "feign", "when": {"enemy_within": 7}, "say": "Run! Make them believe it!", "why": "A line that chases is no longer a line."},
+    {"who": "jaws", "do": "charge", "when": {"time": 16}, "say": "Now close the jaws!", "why": "They have broken ranks to follow."},
+    {"who": "darts", "do": "charge", "when": {"time": 24}}
+  ]
 }

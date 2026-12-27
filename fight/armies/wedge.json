@@ -1,84 +1,19 @@
 {
- "commander": "Duke Osric",
- "says": "One point, one blow, straight at the middle.",
- "expects": "Their centre splits and the halves never meet again.",
- "units": [
-  {
-   "type": "lancer",
-   "group": "lance",
-   "x": 0,
-   "z": 9,
-   "count": 6,
-   "gap": 2.0
-  },
-  {
-   "type": "knight",
-   "group": "fist",
-   "x": 0,
-   "z": 13,
-   "count": 5,
-   "gap": 1.5
-  },
-  {
-   "type": "axe",
-   "group": "fist",
-   "x": 0,
-   "z": 15,
-   "count": 11,
-   "gap": 1.3
-  },
-  {
-   "type": "sword",
-   "group": "follow",
-   "x": 0,
-   "z": 18,
-   "count": 16,
-   "gap": 1.2
-  },
-  {
-   "type": "standard",
-   "group": "fist",
-   "x": 0,
-   "z": 16,
-   "count": 1,
-   "gap": 2
-  }
- ],
- "rules": [
-  {
-   "who": "lance",
-   "do": "charge",
-   "form": "wedge",
-   "say": "Wedge! Through them!",
-   "why": "The lancers open the hole."
-  },
-  {
-   "who": "fist",
-   "do": "advance",
-   "form": "wedge",
-   "why": "The knights go in where the hole is."
-  },
-  {
-   "who": "follow",
-   "do": "guard",
-   "target": "fist",
-   "why": "Protect the back of the wedge."
-  },
-  {
-   "who": "fist",
-   "do": "charge",
-   "when": {
-    "enemy_within": 9
-   },
-   "say": "Break them!"
-  },
-  {
-   "who": "follow",
-   "do": "charge",
-   "when": {
-    "time": 22
-   },
-   "why": "Everyone in before it closes."
-  }
- ]
+  "commander": "Duke Osric",
+  "says": "One point, one blow, straight at the middle.",
+  "expects": "Their centre splits and the halves never meet again.",
+  "units": [
+    {"type": "lancer", "group": "lance", "x": 0, "z": 9, "count": 6, "gap": 2.0},
+    {"type": "knight", "group": "fist", "x": 0, "z": 13, "count": 5, "gap": 1.5},
+    {"type": "axe", "group": "fist", "x": 0, "z": 15, "count": 11, "gap": 1.3},
+    {"type": "sword", "group": "follow", "x": 0, "z": 18, "count": 12, "gap": 1.2},
+    {"type": "standard", "group": "fist", "x": 0, "z": 16, "count": 1, "gap": 2}
+  ],
+  "rules": [
+    {"who": "lance", "do": "charge", "form": "wedge", "say": "Wedge! Through them!", "why": "The lancers open the hole."},
+    {"who": "fist", "do": "advance", "form": "wedge", "why": "The knights go in where the hole is."},
+    {"who": "follow", "do": "guard", "target": "fist", "why": "Protect the back of the wedge."},
+    {"who": "fist", "do": "charge", "when": {"enemy_within": 9}, "say": "Break them!"},
+    {"who": "follow", "do": "charge", "when": {"time": 22}, "why": "Everyone in before it closes."}
+  ]
 }

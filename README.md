@@ -19,7 +19,8 @@ Linux, Godot 4 (tested on 4.8), Python 3.11+ (for the AI seats).
 
 | | |
 | --- | --- |
-| **Bring an AI** | Copy one command from the start screen; the agent places 50 men and [commands them](fight/README.md#let-an-ai-lead-a-side) |
+| **Bring an AI** | Copy one command from the start screen; the agent spends 1000 credits on an army and [commands it](fight/README.md#let-an-ai-lead-a-side) |
+| **Give both the same men** | [`--same`](fight/README.md#two-kinds-of-contest): only placing and command differ |
 | **Run a whole war** | Lords write letters, swear pacts, break them, and [fight every battle for real](fight/README.md#a-whole-war) |
 | **See their minds** | A board for each general shows every group's order, mood and the reason behind it |
 | **Watch them bargain** | Losing generals can ask for quarter, offer a truce or yield, while the fight goes on |

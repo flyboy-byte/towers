@@ -4,10 +4,14 @@
 
 ## Newest: `fight/` is the main game (owner's yes, 2026-12-26)
 
-`fight/run.sh` opens a start screen and a war room. AI agents or people place 50 men, command them and bargain a surrender over MCP ([fight/README.md](../fight/README.md)). Soldiers have nerves, stamina, closed shield walls, real walk cycles and blows that swing through.
+`fight/run.sh` opens a start screen and a war room. AI agents buy an army with 1000 credits (or both get the same men), command it and bargain a surrender over MCP ([fight/README.md](../fight/README.md)). Soldiers have nerves, stamina, closed shield walls, real walk cycles and blows that swing through.
 
 - **How it fits:** `fight/war.gd` talks to `arena/fightroom.py` (extends `warroom.Room`); `fight/command.gd` holds rules, runners and reports; `fight/fight.gd` runs the men; `unit.gd` poses them; `combat.gd` decides blows.
 - **Wars:** `arena/realm.py` is the rules (no network), `arena/bots.py` the computer lords, `arena/realmroom.py` the host; `fight/realm_view.gd` draws the map. `fight/form.gd` is formations, `land.gd` terrain and path finding, `intent.gd` the plan boards.
+- **Fair play:** `luck.gd` holds the only dice a battle may use; `_tick` in `fight.gd` is the 60 Hz battle, `_process` only draws. RAN: same checkpoints at 30, 41, 47, 60 and 144 fps, with the manual camera, pauses and speed changes, on three seeds and three maps. `--quick` prints `CHECK` lines to compare.
+- **No luck in blows:** `Unit.due` lets a chance build up until it comes due, so a man who stops four blows in five stops exactly that many. RAN: one army won 17 of 18 rematches with the men shuffled a few centimetres; with rolled dice it was 12 of 18.
+- **Scale (measured):** 250 a side is 8 fps here. Of a 100 ms frame most is men searching all other men (`_look`, `_blocked`, `_separate`), about 13 ms is posing. Next: a grid for neighbours, cheaper far-off men.
+- **RAN:** Sonnet beat GPT Sol with 1000 credits each: shields, lancers and crossbows against 31 archers, 43 dead to 22, ended in granted quarter.
 - **RAN:** real agents: Haiku against Sonnet ended in a granted quarter; two Haiku lords played three seasons. Every map played through. A full war of three computer lords on small fields ran to its end: 13 battles, won in season 5 with 10 places.
 - **UNCHECKED:** sound, LAN play, 100 v 100. The medium field held 60 fps on laptop graphics in a small battle.
 - `game/` stays playable but gets no new features. Not carried over yet: the browser page for friends, the desktop installer.

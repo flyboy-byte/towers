@@ -1,77 +1,18 @@
 {
- "commander": "Sister Aldith",
- "says": "Stand in a ring. Let them wear themselves out.",
- "expects": "Horses will not ride onto points, and they tire before we do.",
- "units": [
-  {
-   "type": "pike",
-   "group": "ring",
-   "x": 0,
-   "z": 10,
-   "count": 18,
-   "gap": 1.1
-  },
-  {
-   "type": "shield",
-   "group": "ring",
-   "x": 0,
-   "z": 8.5,
-   "count": 12,
-   "gap": 1.1
-  },
-  {
-   "type": "crossbow",
-   "group": "bolts",
-   "x": 0,
-   "z": 13,
-   "count": 16,
-   "gap": 1.4
-  },
-  {
-   "type": "standard",
-   "group": "ring",
-   "x": 0,
-   "z": 11,
-   "count": 1,
-   "gap": 1
-  },
-  {
-   "type": "halberd",
-   "group": "reserve",
-   "x": 0,
-   "z": 17,
-   "count": 3,
-   "gap": 1.4
-  }
- ],
- "rules": [
-  {
-   "who": "ring",
-   "do": "hold",
-   "form": "ring",
-   "say": "Ring! Points out!",
-   "why": "No flank to turn if there is no flank."
-  },
-  {
-   "who": "bolts",
-   "do": "hold",
-   "why": "They go through plate; I have time."
-  },
-  {
-   "who": "reserve",
-   "do": "guard",
-   "target": "bolts",
-   "why": "Someone has to keep riders off the crossbows."
-  },
-  {
-   "who": "ring",
-   "do": "advance",
-   "form": "wall",
-   "when": {
-    "enemy_wavering": true
-   },
-   "say": "They are done. Forward!",
-   "why": "They are tired and frightened."
-  }
- ]
+  "commander": "Sister Aldith",
+  "says": "Stand in a ring. Let them wear themselves out.",
+  "expects": "Horses will not ride onto points, and they tire before we do.",
+  "units": [
+    {"type": "pike", "group": "ring", "x": 0, "z": 10, "count": 15, "gap": 1.1},
+    {"type": "shield", "group": "ring", "x": 0, "z": 8.5, "count": 12, "gap": 1.1},
+    {"type": "crossbow", "group": "bolts", "x": 0, "z": 13, "count": 16, "gap": 1.4},
+    {"type": "standard", "group": "ring", "x": 0, "z": 11, "count": 1, "gap": 1},
+    {"type": "halberd", "group": "reserve", "x": 0, "z": 17, "count": 3, "gap": 1.4}
+  ],
+  "rules": [
+    {"who": "ring", "do": "hold", "form": "ring", "say": "Ring! Points out!", "why": "No flank to turn if there is no flank."},
+    {"who": "bolts", "do": "hold", "why": "They go through plate; I have time."},
+    {"who": "reserve", "do": "guard", "target": "bolts", "why": "Someone has to keep riders off the crossbows."},
+    {"who": "ring", "do": "advance", "form": "wall", "when": {"enemy_wavering": true}, "say": "They are done. Forward!", "why": "They are tired and frightened."}
+  ]
 }

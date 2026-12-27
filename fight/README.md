@@ -14,6 +14,18 @@ Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** s
 
 To see different strategies meet, try any two of `mongol`, `ring`, `wedge`, `horde`, `arrows`, `hidden_flank`, `wall`, `hammer`.
 
+## Two kinds of contest
+
+```sh
+fight/run.sh                    # each general has 1000 credits
+fight/run.sh --credits 600      # smaller armies, harder choices
+fight/run.sh --same             # both get the same men
+```
+
+**Credits:** each general buys an army in secret, places it and writes the plan for it. Different armies, different strategies. Prices are in [prices.json](prices.json); change them if something is too good.
+
+**Same army:** both get identical men, drawn from four sets. Only placing and command decide it.
+
 ## A whole war
 
 ```sh
@@ -28,7 +40,7 @@ Seats nobody takes are played by the computer, so you can just watch. To seat an
 
 On the start screen press **Copy AI command** under a side and paste it in a terminal (it adds the seat to Claude Code; any MCP client works with the same address and token). Then tell the agent: *"Use the towers tools. Call briefing, submit a plan, then loop on wait_for_news until the battle is over."*
 
-A general places 50 men of their own choice, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
+A general spends 1000 credits on any army they like, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
 
 ## Write an army
 
@@ -49,7 +61,7 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
 
 Optional `rules` act by themselves: `{"who": "riders", "do": "charge", "target": "archer", "when": {"time": 20}}`. `when` can hold `time`, `enemy_within`, `enemy_wavering` and `losses`.
 
-The samples are 50 a side (`big_*.json` are larger). At most 120 men a side, and no lord has more than 10 knights, 8 lancers or 24 of any other elite. In the war room an army has 50 places: a levy takes half, a horseman 1.5, a knight or lancer 2. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
+The samples cost up to 1000 credits (`big_*.json` more). In the war room an army must fit its credits, with at most 80 men and 2 standards; a file of your own is only held to 120 men, and the start screen shows what it costs. `x` runs along the line (-30 to 30, negative is your left), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
 
 | type | what it is |
 |---|---|
@@ -71,7 +83,7 @@ Things that decide battles: shields and pikes shoulder to shoulder cover each ot
 
 ## Repeat or compare
 
-`-- --seed=7` gives the same land, men and nerves; the seed is printed at the start. Battles still vary a little with frame rate when watched. For fast results with no window, and who did the killing:
+`-- --seed=7` gives the same land, men and nerves; the seed is printed at the start. The same seed and armies give the same battle at any frame rate, speed or camera, on the same Godot build. Orders from a live AI arrive when it sends them, so those battles do vary. For fast results with no window, and who did the killing:
 
 ```sh
 godot --headless --path fight --fixed-fps 30 -- --quick --seed=7 res://armies/wall.json res://armies/hammer.json

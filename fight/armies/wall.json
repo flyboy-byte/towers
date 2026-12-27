@@ -5,7 +5,7 @@
   "orders": {},
   "expects": "They tire on the shields while the pikes do the killing.",
   "units": [
-    {"type": "shield", "x": 0, "z": 7, "count": 12, "gap": 1.05, "group": "wall"},
+    {"type": "shield", "x": 0, "z": 7, "count": 11, "gap": 1.05, "group": "wall"},
     {"type": "pike", "x": 0, "z": 8.3, "count": 12, "gap": 1.05, "group": "wall"},
     {"type": "archer", "x": 0, "z": 12.5, "count": 10, "gap": 1.6, "group": "archers"},
     {"type": "halberd", "x": -9, "z": 8.5, "count": 2, "group": "left foot"},

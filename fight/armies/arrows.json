@@ -1,68 +1,17 @@
 {
- "commander": "Lord Fenwick",
- "says": "They have to walk to us. Make them pay for every step.",
- "expects": "Half of them never arrive.",
- "units": [
-  {
-   "type": "archer",
-   "group": "bows",
-   "x": 0,
-   "z": 14,
-   "count": 18,
-   "gap": 1.6
-  },
-  {
-   "type": "crossbow",
-   "group": "bolts",
-   "x": 0,
-   "z": 11,
-   "count": 10,
-   "gap": 1.8
-  },
-  {
-   "type": "pike",
-   "group": "screen",
-   "x": 0,
-   "z": 8.5,
-   "count": 12,
-   "gap": 1.05
-  },
-  {
-   "type": "shield",
-   "group": "screen",
-   "x": 0,
-   "z": 7,
-   "count": 10,
-   "gap": 1.15
-  }
- ],
- "rules": [
-  {
-   "who": "screen",
-   "do": "hold",
-   "form": "wall",
-   "say": "Close up. Nobody passes.",
-   "why": "The shooters are the army; the wall is their fence."
-  },
-  {
-   "who": "bows",
-   "do": "hold",
-   "form": "loose"
-  },
-  {
-   "who": "bolts",
-   "do": "charge",
-   "target": "knight",
-   "why": "Bolts for the men arrows do not stop."
-  },
-  {
-   "who": "screen",
-   "do": "guard",
-   "target": "bows",
-   "when": {
-    "time": 18
-   },
-   "why": "Stay between them and the bows."
-  }
- ]
+  "commander": "Lord Fenwick",
+  "says": "They have to walk to us. Make them pay for every step.",
+  "expects": "Half of them never arrive.",
+  "units": [
+    {"type": "archer", "group": "bows", "x": 0, "z": 14, "count": 21, "gap": 1.6},
+    {"type": "crossbow", "group": "bolts", "x": 0, "z": 11, "count": 10, "gap": 1.8},
+    {"type": "pike", "group": "screen", "x": 0, "z": 8.5, "count": 12, "gap": 1.05},
+    {"type": "shield", "group": "screen", "x": 0, "z": 7, "count": 10, "gap": 1.15}
+  ],
+  "rules": [
+    {"who": "screen", "do": "hold", "form": "wall", "say": "Close up. Nobody passes.", "why": "The shooters are the army; the wall is their fence."},
+    {"who": "bows", "do": "hold", "form": "loose"},
+    {"who": "bolts", "do": "charge", "target": "knight", "why": "Bolts for the men arrows do not stop."},
+    {"who": "screen", "do": "guard", "target": "bows", "when": {"time": 18}, "why": "Stay between them and the bows."}
+  ]
 }

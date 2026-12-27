@@ -37,6 +37,14 @@ The original spark was watching models draft and position armies for a physics s
 
 **Strategy across rounds.** Explore positional advantages, hidden commitments, withdrawal and scarce reserves. A card might stand for a whole formation that comes alive on the 3D board. Try that idea on paper before committing to a deck system.
 
+**Skill, not luck.** Who wins comes from the army, the plan and the men, never from a die. Physical causes first: angle, reach, weight, tiredness, being outnumbered.
+
+**Many kinds of soldiers.** TABS for variety and silliness of weapons, our own designs and a little more real. Romans too. Each kind needs a trick of its own and formations that suit it.
+
+**Two contests.** Credits: buy any army, then lead it. Same army: only command differs.
+
+**Scale.** 500 soldiers on a normal laptop, then an engine that can besiege a castle.
+
 **Room to experiment.** Give friends the freedom to run ridiculous mismatches as well as carefully controlled tournaments. Support independent squads, delegated command and mixed-model teams as experiments. Keep a lightweight host, private remote play and a way to conserve credits central to the design.
 
 **Reuse first.** Start each feature by checking what compatible engines, mods, animation libraries and licensed effects already provide. For example, optional blood effects could come from an existing particle pack. Check the license, measure the cost on modest hardware and keep cosmetics out of scoring. Spend original development time on the decisions, agent interactions and moments that make Towers distinctive.

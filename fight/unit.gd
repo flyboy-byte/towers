@@ -11,15 +11,26 @@ const KINDS := {
 	"sword": {"label": "Swordsman", "hp": 160.0, "dmg": [16, 28], "reach": 1.5, "pause": 1.0, "speed": 1.6, "block": 0.45},
 	"pike": {"label": "Pikeman", "hp": 144.0, "dmg": [20, 32], "reach": 3.0, "pause": 1.15, "speed": 1.2, "block": 0.1},
 	"archer": {"label": "Archer", "hp": 112.0, "dmg": [22, 36], "reach": 38.0, "range": 38.0, "pause": 2.5, "speed": 1.5, "block": 0.05},
-	"halberd": {"label": "Halberdier", "hp": 240.0, "dmg": [32, 52], "reach": 2.4, "pause": 1.7, "speed": 1.3, "block": 0.25, "most": 24},
-	"horse": {"label": "Horseman", "hp": 368.0, "dmg": [16, 27], "charge": [50, 80], "reach": 2.1, "pause": 1.3, "speed": 2.2, "block": 0.35, "most": 24, "places": 1.5},
-	"knight": {"label": "Knight", "hp": 672.0, "dmg": [30, 48], "reach": 1.8, "pause": 1.1, "speed": 1.35, "block": 0.65, "nerve": 0.25, "most": 10, "places": 2.0},
-	"crossbow": {"label": "Crossbowman", "like": "archer", "hp": 128.0, "dmg": [44, 64], "reach": 32.0, "range": 32.0, "pause": 7.0, "speed": 1.35, "block": 0.05, "pierce": true, "most": 24},
+	"halberd": {"label": "Halberdier", "hp": 240.0, "dmg": [32, 52], "reach": 2.4, "pause": 1.7, "speed": 1.3, "block": 0.25},
+	"horse": {"label": "Horseman", "hp": 368.0, "dmg": [16, 27], "charge": [50, 80], "reach": 2.1, "pause": 1.3, "speed": 2.2, "block": 0.35, "places": 1.5},
+	"knight": {"label": "Knight", "hp": 672.0, "dmg": [30, 48], "reach": 1.8, "pause": 1.1, "speed": 1.35, "block": 0.65, "nerve": 0.25, "places": 2.0},
+	"crossbow": {"label": "Crossbowman", "like": "archer", "hp": 128.0, "dmg": [44, 64], "reach": 32.0, "range": 32.0, "pause": 7.0, "speed": 1.35, "block": 0.05, "pierce": true},
 	"javelin": {"label": "Javelin man", "like": "sword", "hp": 136.0, "dmg": [14, 24], "reach": 1.5, "range": 15.0, "shots": 6, "throw": [30, 46], "pause": 1.1, "speed": 1.9, "block": 0.4},
-	"axe": {"label": "Axeman", "like": "halberd", "hp": 184.0, "dmg": [36, 54], "reach": 1.9, "pause": 1.25, "speed": 1.75, "block": 0.12, "nerve": 0.2, "most": 24},
-	"lancer": {"label": "Lancer", "like": "horse", "hp": 420.0, "dmg": [12, 20], "charge": [95, 145], "reach": 2.3, "pause": 1.5, "speed": 2.35, "block": 0.3, "nerve": 0.1, "most": 8, "places": 2.0},
+	"axe": {"label": "Axeman", "like": "halberd", "hp": 184.0, "dmg": [36, 54], "reach": 1.9, "pause": 1.25, "speed": 1.75, "block": 0.12, "nerve": 0.2},
+	"lancer": {"label": "Lancer", "like": "horse", "hp": 420.0, "dmg": [12, 20], "charge": [95, 145], "reach": 2.3, "pause": 1.5, "speed": 2.35, "block": 0.3, "nerve": 0.1, "places": 2.0},
 	"levy": {"label": "Levy", "like": "sword", "hp": 104.0, "dmg": [12, 20], "reach": 1.5, "pause": 1.25, "speed": 1.5, "block": 0.2, "nerve": -0.15, "places": 0.5},
-	"standard": {"label": "Standard bearer", "like": "sword", "hp": 224.0, "dmg": [14, 24], "reach": 1.5, "pause": 1.2, "speed": 1.4, "block": 0.55, "nerve": 0.35, "most": 2},
+	"standard": {"label": "Standard bearer", "like": "sword", "hp": 224.0, "dmg": [14, 24], "reach": 1.5, "pause": 1.2, "speed": 1.4, "block": 0.55, "nerve": 0.35},
+	# not for sale in the war room until their own looks and tricks are in
+	"legionary": {"label": "Legionary", "like": "shield", "hp": 216.0, "dmg": [18, 28], "reach": 1.4, "range": 12.0, "shots": 2, "throw": [34, 50], "pause": 1.05, "speed": 1.35, "block": 0.75, "nerve": 0.1},
+	"centurion": {"label": "Centurion", "like": "sword", "hp": 300.0, "dmg": [24, 38], "reach": 1.5, "pause": 1.0, "speed": 1.45, "block": 0.6, "nerve": 0.3},
+	"spearman": {"label": "Spearman", "like": "shield", "hp": 190.0, "dmg": [18, 30], "reach": 2.3, "pause": 1.2, "speed": 1.3, "block": 0.65},
+	"netman": {"label": "Net fighter", "like": "sword", "hp": 150.0, "dmg": [22, 34], "reach": 2.2, "range": 6.0, "shots": 1, "throw": [0, 0], "pause": 1.1, "speed": 1.8, "block": 0.25},
+	"drummer": {"label": "Drummer", "like": "sword", "hp": 130.0, "dmg": [8, 14], "reach": 1.2, "pause": 1.6, "speed": 1.4, "block": 0.1, "nerve": 0.1},
+	"hound": {"label": "War hound", "like": "sword", "hp": 70.0, "dmg": [14, 22], "reach": 1.2, "pause": 0.9, "speed": 3.2, "block": 0.0, "nerve": 0.15},
+	"berserker": {"label": "Berserker", "like": "halberd", "hp": 210.0, "dmg": [34, 50], "reach": 1.7, "pause": 0.95, "speed": 2.0, "block": 0.05, "nerve": 0.45},
+	"firepot": {"label": "Fire-pot thrower", "like": "sword", "hp": 110.0, "dmg": [10, 18], "reach": 1.3, "range": 14.0, "shots": 4, "throw": [20, 30], "pause": 1.5, "speed": 1.6, "block": 0.05},
+	"ballista": {"label": "Ballista", "like": "archer", "hp": 260.0, "dmg": [110, 150], "reach": 55.0, "range": 55.0, "pause": 9.0, "speed": 0.5, "block": 0.0, "pierce": true},
+	"elephant": {"label": "War elephant", "like": "horse", "hp": 2600.0, "dmg": [50, 80], "charge": [120, 180], "reach": 2.8, "pause": 1.8, "speed": 1.7, "block": 0.0, "nerve": 0.1},
 }
 
 # A pose is one flat row of numbers. Everything on screen is eased toward such a
@@ -217,14 +228,31 @@ func reach() -> float:
 func feigning() -> bool:
 	return feign_until > 0.0
 
-func build(t: int, what: String) -> void:
+# Nothing here is left to luck. A man who stops four blows in five stops exactly
+# that many: each chance adds up until it comes due, and then it happens.
+const GOLD := 0.6180339887
+var _owing := {}
+var _turns := 0
+func due(what: String, chance: float) -> bool:
+	var sum: float = _owing.get(what, fposmod(number * GOLD, 1.0)) + chance
+	_owing[what] = sum - 1.0 if sum >= 1.0 else sum
+	return sum >= 1.0
+
+# somewhere from a to b, a different place each time, evenly spread
+func vary(a: float, b: float) -> float:
+	_turns += 1
+	return lerpf(a, b, fposmod(number * 0.7548776662 + _turns * GOLD, 1.0))
+
+func build(t: int, what: String, nth := 0) -> void:
 	team = t
 	kind = what
 	k = KINDS[what]
 	hp = k.hp
 	like = k.get("like", what)
 	shots = k.get("shots", 0)
-	nerve = clampf(Luck.bell(0.55 + k.get("nerve", 0.0), 0.18), 0.05, 1.0)
+	# every company has its brave and its timid in the same measure, on both sides
+	var q := clampf(fposmod(0.5 + nth * GOLD, 1.0), 0.02, 0.98)
+	nerve = clampf(0.55 + k.get("nerve", 0.0) + log(q / (1.0 - q)) * 0.1, 0.05, 1.0)
 	dress(t, like, what)
 	_hand = weapon.position
 	if shield_node:
