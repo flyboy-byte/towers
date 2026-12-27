@@ -759,11 +759,11 @@ def main():
     parser.add_argument("--fast", action="store_true", help="short councils, for trying things out")
     parser.add_argument("--size", default="medium", choices=("small", "medium", "large"), help="how big the battlefields of a war are")
     parser.add_argument("--fight", action="store_true", help="serve the Godot fight (started by fight/run.sh)")
-    parser.add_argument("--credits", type=int, default=1000, help="what each general of the fight may spend, 200 to 4000")
+    parser.add_argument("--credits", type=int, default=1000, help="what each general of the fight may spend, 200 to 5000")
     parser.add_argument("--same", action="store_true", help="both generals of the fight get the same men")
     args = parser.parse_args()
-    if not 200 <= args.credits <= 4000:
-        parser.error("credits go from 200 to 4000")
+    if not 200 <= args.credits <= 5000:
+        parser.error("credits go from 200 to 5000")
     if not args.fight and not args.realm and not (GAME / "dist/index.html").is_file():
         raise SystemExit("Build the game first: game/play.sh")
     join_host = lan_address() if args.lan else "127.0.0.1"

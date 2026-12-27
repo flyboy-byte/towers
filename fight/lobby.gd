@@ -57,7 +57,7 @@ var _who: Array[OptionButton] = []
 static var leads := [1, 0]      # you against the computer; kept when another field is picked
 var _sure := false               # asked once whether to fight without a general
 var hired := ["", ""]             # what the war room says about a called general
-const PURSES := [1000, 1500, 2000, 3000, 4000]
+const PURSES := [1000, 1500, 2000, 3000, 4000, 5000]
 static var purse := 1000
 var _purse_box: HBoxContainer
 var _purse_pick: OptionButton

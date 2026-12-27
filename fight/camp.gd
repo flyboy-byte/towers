@@ -1148,7 +1148,7 @@ func _build() -> void:
 	left.add_child(col)
 	col.add_child(text(["YOUR CAMP", "YOU HOLD THE KEEP", "YOU STORM THE KEEP"][team + 1 if Siege.on else 0], 18, Lobby.GOLD_BRIGHT))
 	if Siege.on:
-		var goal := text("Hold out %d minutes. The engines are theirs." % int(Siege.LIMIT / 60.0) if team == Siege.DEF else "Hold the courtyard %d s within %d minutes. You have more credits: buy a ram, siege towers and mantlets below; your men push them." % [int(Siege.HOLD), int(Siege.LIMIT / 60.0)], 12, Lobby.INK_MUTED)
+		var goal := text("Hold out %d minutes. The engines are theirs." % int(Siege.LIMIT / 60.0) if team == Siege.DEF else "Hold the courtyard %d s within %d minutes. Buy a ram, siege towers and mantlets below; your men push them." % [int(Siege.HOLD), int(Siege.LIMIT / 60.0)], 12, Lobby.INK_MUTED)
 		goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(goal)
 	_purse = text("", 16, Lobby.INK)

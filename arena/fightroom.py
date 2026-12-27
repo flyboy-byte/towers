@@ -76,12 +76,12 @@ ENGINES = ("ram", "belfry")
 SIEGE_WORKS = 400      # credits for engines when both have the same men
 SIEGE_RULES = {
     "attack": "THE KEEP: you storm it. You win by holding the courtyard (see land.siege.courtyard: stand 3 or more there, more than the defenders, for hold_seconds); "
-              "if time_limit seconds of battle pass first, the defenders win. You have more credits than they do. Buy engines as works: ram (breaks the gate), "
+              "if time_limit seconds of battle pass first, the defenders win. Buy engines as works: ram (breaks the gate), "
               "belfry (becomes a way up the wall), mantlet (on this side your men roll it forward and shoot from behind it). Your men crew them by themselves; "
               "engines can be hacked or shot to pieces. Order your foot to advance and they make for the courtyard by any way in. Horses get in only through a broken gate.",
     "defend": "THE KEEP: you hold it. You win if the attackers have not held the courtyard (land.siege.courtyard) for hold_seconds when time_limit seconds of battle "
               "have passed, or if none are left. The walls, gate and towers cost you nothing. Place your men on and behind the wall (land.siege.your_z). The enemy has "
-              "more credits and may bring a ram against the gate, siege towers against the wall and rolling mantlets: kill the crews, hack the engines, keep a reserve for the yard.",
+              "may bring a ram against the gate, siege towers against the wall and rolling mantlets: kill the crews, hack the engines, keep a reserve for the yard.",
 }
 WORKS_MOST = 12
 WORKS_BOUNDS = {"z": (0, 28, 6), "length": (2, 20, 4), "turn": (-90, 90, 0)}
@@ -105,7 +105,7 @@ def _champions_kept():
 
 PACE, LOBBY_NAP = 15.0, 50.0     # seconds between a called general's turns: in battle, and waiting to begin
 GENERAL_HOLD = 45.0     # longest a called general is held waiting for news
-PURSES = (1000, 1500, 2000, 3000, 4000)      # to choose from on the start screen
+PURSES = (1000, 1500, 2000, 3000, 4000, 5000)      # to choose from on the start screen
 MOST_ENTRIES = 96     # companies or rules in one plan; a purse of 4000 buys a few hundred men
 SAME_WORKS = 80        # credits for works when both have the same men
 FORMS = {
