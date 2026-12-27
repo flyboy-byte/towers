@@ -1,0 +1,87 @@
+{
+ "commander": "Wat the Miller",
+ "says": "There are more of us than you have arrows.",
+ "expects": "They cannot kill us all before we get round them.",
+ "units": [
+  {
+   "type": "levy",
+   "group": "mob",
+   "x": 0,
+   "z": 9,
+   "count": 36,
+   "gap": 1.1
+  },
+  {
+   "type": "levy",
+   "group": "mob",
+   "x": 0,
+   "z": 11,
+   "count": 24,
+   "gap": 1.2
+  },
+  {
+   "type": "axe",
+   "group": "mad",
+   "x": -14,
+   "z": 10,
+   "count": 9,
+   "gap": 1.4
+  },
+  {
+   "type": "axe",
+   "group": "mad",
+   "x": 14,
+   "z": 10,
+   "count": 9,
+   "gap": 1.4
+  },
+  {
+   "type": "standard",
+   "group": "mob",
+   "x": 0,
+   "z": 12,
+   "count": 2,
+   "gap": 8
+  }
+ ],
+ "rules": [
+  {
+   "who": "mob",
+   "do": "advance",
+   "form": "loose",
+   "why": "Spread out until the arrows stop."
+  },
+  {
+   "who": "mad",
+   "do": "move",
+   "side": 0,
+   "ahead": -6
+  },
+  {
+   "who": "mob",
+   "do": "charge",
+   "when": {
+    "enemy_within": 10
+   },
+   "say": "Now! All of us!",
+   "why": "Numbers only count when they all arrive together."
+  },
+  {
+   "who": "mad",
+   "do": "charge",
+   "when": {
+    "time": 10
+   },
+   "say": "Aaaargh!"
+  },
+  {
+   "who": "mob",
+   "do": "rally",
+   "when": {
+    "losses": 0.35
+   },
+   "say": "Stand! STAND!",
+   "why": "Farmers run once. I can turn them once."
+  }
+ ]
+}

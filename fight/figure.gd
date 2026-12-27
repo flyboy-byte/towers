@@ -359,7 +359,7 @@ static func cloth_of(team: int, r: RandomNumberGenerator) -> Color:
 	return col.darkened(r.randf_range(0.0, 0.18))
 
 # ---------------------------------------------------------------- putting him together
-func dress(team_id: int, what: String) -> void:
+func dress(team_id: int, what: String, _calling := "") -> void:
 	mounted = what == "horse"
 	seat = 1.62 if mounted else 0.94
 	var face := randi() % 4                              # skin and hair go together on head and hands

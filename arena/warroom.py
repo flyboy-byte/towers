@@ -504,11 +504,12 @@ def build_mcp(room, hosts):
         """Sleep until phase changes, news arrives, or visibility/mood shifts. Pass since_seq from the last observe/wait_for_news call to avoid missing events. timeout_seconds is clamped to 0.1-30.0; woke=false means timeout with current state."""
         return await room.wait_for_news(principal.get(), timeout_seconds, since_seq)
 
-    @mcp.tool(description="During battle: send one order by runner. who: all, left, centre, right, a soldier type, or a group you named (string or list; captains: own wing only). do: hold, advance, charge, fall_back, move. target: an enemy soldier type, only with charge. side and ahead: where to go in metres, only with move. say: short battle cry the audience sees." if fight else None)
-    async def order(who: list[str] | str, do: str, say: str, target: str | None = None, side: float | None = None, ahead: float | None = None) -> dict:
+    @mcp.tool(description="During battle: send one order by runner. who: all, left, centre, right, a soldier type, or a group you named (string or list; captains: own wing only). do: advance, hold, charge, fall_back, move, guard, feign, skirmish, rally. form: line, wall, loose, wedge, ring, column (optional, any order). target: an enemy soldier type with charge, or your own group with guard. side and ahead: metres, only with move. why: one sentence of your reasoning, shown to the audience and never to the enemy. say: short battle cry the audience sees." if fight else None)
+    async def order(who: list[str] | str, do: str, say: str, target: str | None = None, side: float | None = None, ahead: float | None = None,
+                    form: str | None = None, why: str | None = None) -> dict:
         """During battle: queue one order (sent on the next host report, ~1 s). who: string or list from all, knights, squires, horse, infantry, crossbows, reserve, left, right, centre (captains: own wing only). do: hold, advance, charge, fall_back. target: 'archers' or 'horse' (only with do='charge'; omit or null otherwise). say: short battle cry shown on the host screen."""
         return room.order(principal.get(), {"who": who, "do": do, "say": say, "target": target,
-                                            **{k: v for k, v in (("side", side), ("ahead", ahead)) if v is not None}})
+                                            **{k: v for k, v in (("side", side), ("ahead", ahead), ("form", form), ("why", why)) if v is not None}})
 
     if fight:
         @mcp.tool()

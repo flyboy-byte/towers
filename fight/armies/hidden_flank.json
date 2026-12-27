@@ -1,0 +1,90 @@
+{
+ "commander": "Marshal Ines",
+ "says": "Look at the front. Please keep looking at the front.",
+ "expects": "The blow that matters comes from their right, behind them.",
+ "units": [
+  {
+   "type": "shield",
+   "group": "front",
+   "x": 0,
+   "z": 8,
+   "count": 12,
+   "gap": 1.05
+  },
+  {
+   "type": "pike",
+   "group": "front",
+   "x": 0,
+   "z": 9.4,
+   "count": 10,
+   "gap": 1.05
+  },
+  {
+   "type": "horse",
+   "group": "hook",
+   "x": 22,
+   "z": 14,
+   "count": 10,
+   "gap": 1.9
+  },
+  {
+   "type": "sword",
+   "group": "hook2",
+   "x": 24,
+   "z": 18,
+   "count": 8,
+   "gap": 1.3
+  },
+  {
+   "type": "javelin",
+   "group": "darts",
+   "x": 0,
+   "z": 13,
+   "count": 10,
+   "gap": 1.6
+  }
+ ],
+ "rules": [
+  {
+   "who": "front",
+   "do": "hold",
+   "form": "wall",
+   "why": "Hold them here, that is all the centre must do."
+  },
+  {
+   "who": "darts",
+   "do": "skirmish"
+  },
+  {
+   "who": "hook",
+   "do": "move",
+   "side": 28,
+   "ahead": 10,
+   "form": "column",
+   "why": "Wide of their line, out of reach."
+  },
+  {
+   "who": "hook2",
+   "do": "move",
+   "side": 26,
+   "ahead": 2
+  },
+  {
+   "who": "hook",
+   "do": "charge",
+   "target": "archer",
+   "when": {
+    "time": 15
+   },
+   "say": "Into their backs!",
+   "why": "Behind them now: a blow from behind is worth two."
+  },
+  {
+   "who": "hook2",
+   "do": "charge",
+   "when": {
+    "time": 17
+   }
+  }
+ ]
+}

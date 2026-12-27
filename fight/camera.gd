@@ -66,9 +66,9 @@ func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
 				"laststand": v += 6.0
 				"strike", "duel": v += 1.5
 				"waver": v += 2.0
-			if u.mounted and u.run_up > 0.4:
+			if u.state == "ride" or u.mounted and u.run_up > 0.4:
 				v += 5.0
-			if u.kind in ["knight", "halberd"]:
+			if u.kind in ["knight", "halberd", "axe", "standard"]:
 				v += 0.8
 			if v > best:
 				best = v

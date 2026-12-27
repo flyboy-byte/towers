@@ -3,11 +3,15 @@ extends Node
 # Generals and their men: rules agreed before the battle, orders sent by runner
 # during it, and what each general can see. team 0 is red, 1 is blue.
 
-const DO := ["advance", "hold", "charge", "fall_back", "move"]
+signal sent(team: int, order: Dictionary)
+
+const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally"]
+const SIDE := 32.0          # how far an order can send men, from the middle
+const DEEP := 28.0
 
 var game                    # fight.gd
 var rules := [[], []]
-var runners: Array = []     # [arrives, team, who, do, target, spot]
+var runners: Array = []     # [arrives, team, order]
 var heard := [[], []]       # recent news each side's general has had
 var wing := {}              # man -> "left", "centre" or "right", as his own general sees it
 
@@ -23,6 +27,7 @@ static func wing_of(side: float) -> String:
 func clear(team: int) -> void:
 	rules[team] = []
 	heard[team] = []
+	rallied.clear()
 	runners = runners.filter(func(r: Array) -> bool: return r[1] != team)
 
 func learn(team: int, raw: Variant) -> void:
@@ -32,7 +37,10 @@ func learn(team: int, raw: Variant) -> void:
 	for r in raw.slice(0, 24):
 		if typeof(r) == TYPE_DICTIONARY and r.get("do") in DO:
 			var when = r.get("when", {})
-			rules[team].append({"who": _list(r.get("who", "all")), "do": r.do, "target": str(r.get("target", "")), "say": str(r.get("say", "")).left(160), "spot": spot_of(r), "when": when if typeof(when) == TYPE_DICTIONARY else {}, "done": false})
+			var o := clean(r)
+			o.when = when if typeof(when) == TYPE_DICTIONARY else {}
+			o.done = false
+			rules[team].append(o)
 
 static func _list(who: Variant) -> Array:
 	return who if typeof(who) == TYPE_ARRAY else [str(who)]
@@ -40,16 +48,103 @@ static func _list(who: Variant) -> Array:
 func listens(u: Unit, who: Array) -> bool:
 	return "all" in who or u.group in who or u.kind in who or wing.get(u, "") in who
 
-# where a "move" goes: x is to the general's right, y is past the middle of the field
-static func spot_of(r: Dictionary) -> Vector2:
-	return Vector2(clampf(float(r.get("side", 0.0)), -32.0, 32.0), clampf(float(r.get("ahead", -8.0)), -28.0, 28.0))
+# one order as the men will hear it, from a rule, an agent or a file
+static func clean(r: Dictionary) -> Dictionary:
+	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "say": str(r.get("say", "")).left(160), "why": str(r.get("why", "")).left(160),
+		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "",
+		# x is to the general's right, y is past the middle of the field
+		"spot": Vector2(clampf(float(r.get("side", 0.0)), -SIDE, SIDE), clampf(float(r.get("ahead", -8.0)), -DEEP, DEEP))}
 
-func send(team: int, who: Array, what: String, target: String, words: String, spot := Vector2.ZERO) -> void:
-	if what not in DO:
+func send(team: int, o: Dictionary) -> void:
+	if o.do not in DO:
 		return
-	runners.append([game.clock + randf_range(0.7, 2.0), team, who, what, target, spot])
-	if words.strip_edges() != "":
-		game.hud.say(team, game.armies[team].name, words.left(160), "order")
+	runners.append([game.clock + randf_range(0.7, 2.0), team, o])
+	sent.emit(team, o)
+	if o.say.strip_edges() != "":
+		game.hud.say(team, game.armies[team].name, o.say, "order")
+
+# ---------------------------------------------------------------- the runner arrives
+func _arrive(team: int, o: Dictionary) -> void:
+	var told := {}          # company -> the men of it who are meant
+	for u: Unit in game.men:
+		if u.team == team and u.alive() and listens(u, o.who):
+			if o.do == "rally":
+				continue
+			u.order = o.do
+			u.hunt = o.target if o.do == "charge" else ""
+			u.charge_of = o.target if o.do == "guard" else ""
+			u.feign_until = 0.0
+			if u.state == "flee":
+				continue
+			told.get_or_add(u.group, [] as Array[Unit]).append(u)
+	if o.do == "rally":
+		_rally(team, o.who)
+		return
+	var all := Vector3.ZERO
+	var n := 0
+	for g in told:
+		for u: Unit in told[g]:
+			all += u.position
+			n += 1
+	if n == 0:
+		return
+	all /= n
+	var right := across(team, 1.0)      # +1 or -1: which way his right is
+	for g in told:
+		var men: Array[Unit] = told[g]
+		var middle := Vector3.ZERO
+		for u in men:
+			middle += u.position
+		middle /= men.size()
+		var to := middle
+		if o.do == "move":
+			to = middle + Vector3(across(team, o.spot.x), 0, ahead(team, o.spot.y)) - Vector3(all.x, 0, all.z)
+		if o.do == "feign":
+			for u in men:
+				u.feign_until = game.clock + randf_range(5.0, 6.5)
+			continue
+		if o.do == "guard":
+			for u in men:
+				u.goal = u.position - game.centre(team, o.target)
+			continue
+		if o.form:
+			var places := Form.assign(men, o.form, right)
+			var mean := 0.0
+			for u in men:
+				mean += places[u].y / men.size()
+			var far := 0.0
+			for u in men:
+				var p: Vector2 = places[u]
+				u.form = o.form
+				u.depth = p.y - mean
+				u.goal = game.on_field(to + Vector3(p.x * right, 0, ahead(team, -u.depth)))
+				far = maxf(far, u.position.distance_to(u.goal) / u.k.speed)
+			for u in men:
+				u.form_until = 0.0 if o.do == "move" else game.clock + minf(9.0, far * 1.25 + 0.4)
+				game.lane[u] = u.goal.x
+		elif o.do == "move":
+			for u in men:
+				u.goal = game.on_field(u.position + to - middle)
+
+# once a battle for each company: the captain stands in front of the runaways
+var rallied := {}
+func _rally(team: int, who: Array) -> void:
+	var back := 0
+	var names := {}
+	for u: Unit in game.men:
+		if u.team != team or not listens(u, who) or not u.alive() or rallied.has("%d:%s" % [team, u.group]):
+			continue
+		names[u.group] = true
+		u.morale += 0.3 if game.banner_near(u, 14.0) else 0.18
+		if u.state in ["flee", "waver"] and randf() < 0.45 + u.nerve * 0.4 + (0.2 if game.banner_near(u, 14.0) else 0.0):
+			u.state = "waver"
+			u.morale = maxf(u.morale, 0.62)
+			u.timer = 1.2
+			u.order = "hold"
+			back += 1
+	for g in names:
+		rallied["%d:%s" % [team, g]] = true
+	news(team, "rally: %d turned back" % back if names else "rally: they have been rallied once already")
 
 func news(team: int, words: String) -> void:
 	heard[team].append("%ds: %s" % [int(game.battle_time()), words])
@@ -61,27 +156,12 @@ func tick() -> void:
 		if game.clock < r[0]:
 			continue
 		runners.remove_at(i)
-		var told: Array[Unit] = []
-		var middle := Vector3.ZERO
-		for u: Unit in game.men:
-			if u.team == r[1] and u.alive() and listens(u, r[2]):
-				u.order = r[3]
-				u.hunt = r[4]
-				told.append(u)
-				middle += u.position
-		if r[3] == "move" and told:
-			# the whole body shifts, each man keeping his place in it
-			middle /= told.size()
-			var by := Vector3(across(r[1], r[5].x) - middle.x, 0, ahead(r[1], r[5].y) - middle.z)
-			for u in told:
-				u.goal = u.position + by
-				u.goal.x = clampf(u.goal.x, -34.0, 34.0)
-				u.goal.z = clampf(u.goal.z, -28.0, 28.0)
+		_arrive(r[1], r[2])
 	for team in 2:
 		for rule in rules[team]:
 			if not rule.done and _now(team, rule):
 				rule.done = true
-				send(team, rule.who, rule.do, rule.target, rule.say, rule.spot)
+				send(team, rule)
 				if game.battle_time() > 1.0:
 					news(team, "your rule acts: %s %s" % [", ".join(rule.who), rule.do])
 
@@ -135,7 +215,7 @@ func report(team: int) -> Dictionary:
 	var coming := []
 	for r in runners:
 		if r[1] == team:
-			coming.append("%s: %s" % [", ".join(r[2]), r[3]])
+			coming.append("%s: %s" % [", ".join(r[2].who), r[2].do])
 	return {"time": int(game.battle_time()), "on_the_way": coming, "own": own, "enemy": enemy, "news": heard[team]}
 
 func _company(team: int, c: Dictionary) -> Dictionary:
@@ -148,16 +228,18 @@ func _company(team: int, c: Dictionary) -> Dictionary:
 	var kinds := {}
 	var wings := {}
 	var order := ""
+	var form := ""
 	for u: Unit in c.men:
 		kinds[u.kind] = kinds.get(u.kind, 0) + (1 if u.alive() else 0)
 		wings[wing.get(u, "centre")] = wings.get(wing.get(u, "centre"), 0) + 1
 		if not u.alive():
 			continue
-		if u.state == "flee":
+		if u.state == "flee" and not u.feigning():
 			running += 1
 			continue
 		up += 1
 		order = u.order
+		form = u.form
 		nerve += u.morale
 		wind += u.stamina
 		at += u.position
@@ -171,5 +253,5 @@ func _company(team: int, c: Dictionary) -> Dictionary:
 	wind /= n
 	var mood := "destroyed" if up + running == 0 else ("running" if running > up else ("wavering" if nerve < 0.42 else ("uneasy" if nerve < 0.55 else "steady")))
 	return {"name": c.name, "wing": most, "kinds": kinds, "men": up, "of": c.men.size(), "running": running, "mood": mood,
-		"breath": "spent" if wind < 0.35 else ("tired" if wind < 0.65 else "fresh"), "order": order if order else "own judgement",
+		"breath": "spent" if wind < 0.35 else ("tired" if wind < 0.65 else "fresh"), "order": order if order else "own judgement", "form": form if form else "as placed",
 		"fighting": busy > up * 0.3, "ahead": roundi(ahead(team, at.z / n)), "side": roundi(across(team, at.x / n))}

@@ -4,8 +4,7 @@ extends Node3D
 
 const MAX_MEN := 120        # per side, for frame rate
 const HALF := World.HALF
-# no lord has more than this; the same for both sides
-const MUSTER := {"knight": 10, "horse": 24, "halberd": 24}
+const EDGE := 30.0          # how far back the field goes
 
 var men: Array[Unit] = []
 var armies: Array = []
@@ -18,6 +17,7 @@ var speed := 1.0
 var hud: Hud
 var lobby: Lobby
 var command: Command
+var intent: Intent
 var war: War
 var started := false
 var over := false
@@ -66,9 +66,18 @@ func _ready() -> void:
 	combat.men = men
 	combat.fx = fx
 	add_child(combat)
+	combat.banner_down.connect(func(v: Unit) -> void:
+		var fate := "%s's standard has fallen!" % armies[v.team].name
+		hud.say(v.team, "", fate, "event")
+		for team in 2:
+			command.news(team, fate))
 	command = Command.new()
 	command.game = self
 	add_child(command)
+	intent = Intent.new()
+	intent.game = self
+	add_child(intent)
+	command.sent.connect(intent.heard)
 	hud = Hud.new()
 	add_child(hud)
 	armies = [{}, {}]
@@ -116,6 +125,7 @@ func _go() -> void:
 	if started:
 		return
 	started = true
+	intent.visible = not quick
 	if lobby:
 		lobby.queue_free()
 		lobby = null
@@ -124,7 +134,7 @@ func _go() -> void:
 	for team in 2:
 		if armies[team].says:
 			hud.say(team, armies[team].name, armies[team].says, "order")
-	hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause")
+	hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans")
 
 # ---------------------------------------------------------------- the war room
 func _plans(red: Variant, blue: Variant) -> void:
@@ -152,7 +162,7 @@ func _answer(orders: Dictionary, parley: Array) -> void:
 		if not led[team]:
 			continue
 		for o in orders.get(War.SIDE[team], []):
-			command.send(team, Command._list(o.who), str(o.do), str(o.get("target", "")), str(o.say), Command.spot_of(o))
+			command.send(team, Command.clean(o))
 			print("ORDER t=%d %s: %s %s \"%s\"" % [battle_time(), armies[team].name, o.who, o.do, o.say])
 	for p in parley:
 		var team := War.SIDE.find(p.side)
@@ -164,13 +174,32 @@ func _answer(orders: Dictionary, parley: Array) -> void:
 			_finish(War.SIDE.find(p.end.winner) if p.end.winner else -1, str(p.end.how))
 			return
 
+# the middle of a company still on its feet
+func centre(team: int, group: String) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for u in men:
+		if u.team == team and u.group == group and u.alive() and u.state != "flee":
+			sum += u.position
+			n += 1
+	return sum / n if n else Vector3(0, 0, -12.0 if team == 0 else 12.0)
+
+func on_field(at: Vector3) -> Vector3:
+	return Vector3(clampf(at.x, -HALF - 2.0, HALF + 2.0), 0, clampf(at.z, -EDGE + 2.0, EDGE - 2.0))
+
+func banner_near(u: Unit, far: float) -> bool:
+	for o in men:
+		if o.kind == "standard" and o.team == u.team and o.alive() and o.state != "flee" and o.position.distance_to(u.position) < far:
+			return true
+	return false
+
 func battle_time() -> float:
 	return maxf(0.0, clock - 4.0)
 
 func standing(team: int) -> int:
 	var n := 0
 	for u in men:
-		if u.team == team and u.alive() and u.state != "flee":
+		if u.team == team and u.alive() and (u.state != "flee" or u.feigning()):
 			n += 1
 	return n
 
@@ -192,7 +221,7 @@ func _causes(lost: int) -> Array:
 		out.append("%s's deadliest: %s, %d killed." % [armies[1 - lost].name, PLURAL[best], kills[best]])
 	return out
 
-const PLURAL := {"shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights"}
+const PLURAL := {"shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights", "crossbow": "crossbows", "javelin": "javelins", "axe": "axemen", "lancer": "lancers", "levy": "levies", "standard": "standard bearers"}
 var first_break := {}       # team -> [company, seconds]
 
 # how: "field" (nobody left to fight), "surrender", "quarter" (let go) or "truce"
@@ -282,7 +311,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 		var many := clampi(int(e.get("count", 1)), 1, 40)
 		var gap := clampf(float(e.get("gap", 1.3)), 0.9, 6.0)
 		for i in many:
-			if count >= MAX_MEN or had.get(e.type, 0) >= MUSTER.get(e.type, MAX_MEN):
+			if count >= MAX_MEN or had.get(e.type, 0) >= Unit.KINDS[e.type].get("most", MAX_MEN):
 				break
 			count += 1
 			had[e.type] = had.get(e.type, 0) + 1
@@ -303,6 +332,13 @@ func _deploy(team: int, army: Dictionary) -> void:
 				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false}
 			companies[key].men.append(u)
 			command.wing[u] = Command.wing_of(x)
+	for c in companies.values():
+		if c.team == team:
+			var mean := 0.0
+			for u: Unit in c.men:
+				mean += absf(u.position.z) / c.men.size()
+			for u: Unit in c.men:
+				u.depth = absf(u.position.z) - mean
 	var name := str(army.get("commander", "Unnamed")).left(40)
 	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(160), "men": count, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0}
 	command.learn(team, army.get("rules"))
@@ -324,8 +360,11 @@ func _read_orders() -> void:
 			continue        # half-written file: look again next second
 		a.stamp = stamp
 		for group in data.orders:
-			var order := str(data.orders[group])
-			command.send(team, [str(group)], order, "", "%s, %s!" % [str(group).left(16), order.replace("_", " ")])
+			var o = data.orders[group]
+			var full: Dictionary = o if typeof(o) == TYPE_DICTIONARY else {"do": str(o)}
+			full.who = str(group).left(16)
+			full.say = str(full.get("say", "%s, %s!" % [full.who, str(full.get("do", "")).replace("_", " ")]))
+			command.send(team, Command.clean(full))
 
 # ---------------------------------------------------------------- minds
 func _think(delta: float) -> void:
@@ -357,7 +396,7 @@ func _muster() -> void:
 		var up := 0
 		var sum := 0.0
 		for u: Unit in c.men:
-			if u.alive() and u.state != "flee":
+			if u.alive() and (u.state != "flee" or u.feigning()):
 				up += 1
 				sum += u.position.z
 		c.front = sum / maxi(up, 1)
@@ -396,17 +435,19 @@ func _look(u: Unit) -> void:
 			if v < score:
 				score = v
 				best = o
-	if best and (now == null or not now.alive() or u.position.distance_to(now.position) > u.k.reach + 0.6):
+	if best and (now == null or not now.alive() or u.position.distance_to(now.position) > u.reach() + 0.6):
 		if now != best:
 			if best:
 				best.attackers += 1
 			u.target = best
 	var goal: float = 0.45 + u.nerve * 0.45 + clampf((u.allies - u.foes) * 0.05, -0.3, 0.2) - (1.0 - u.hp / u.k.hp) * 0.3 - (1.0 - u.stamina) * 0.12
+	if banner_near(u, 9.0):
+		goal += 0.12
 	goal -= minf(0.18, running * 0.045) * (1.3 - u.nerve)      # fear is catching
 	u.morale = lerpf(u.morale, goal, 0.12)
 
 func _decide(u: Unit) -> void:
-	if u.state in ["strike", "down", "laststand"]:
+	if u.state in ["strike", "down", "laststand", "ride"]:
 		return
 	var e := u.target
 	if e == null or not e.alive():
@@ -417,6 +458,15 @@ func _decide(u: Unit) -> void:
 		u.state = "laststand"
 		u.morale = 1.0
 		return
+	if u.feigning():
+		if clock < u.feign_until and absf(u.position.z) < EDGE - 5.0:
+			u.state = "flee"
+			return
+		# round, and into whoever came after them
+		u.feign_until = 0.0
+		u.state = "march"
+		u.order = "charge"
+		u.morale = maxf(u.morale, 0.7)
 	if u.state == "flee":
 		if u.foes == 0 and u.morale > 0.5 and u.allies >= 3:
 			u.state = "waver"
@@ -431,10 +481,33 @@ func _decide(u: Unit) -> void:
 		return
 	if u.state == "waver" and u.timer > 0.0:
 		return
-	if u.order == "fall_back" and absf(u.position.z) < 26.0:
-		u.state = "back"
+	if u.order == "fall_back":
+		if absf(u.position.z) < EDGE - 4.0:
+			u.state = "back"
+			return
+		u.order = "hold"
+		lane[u] = u.position.x
+	# still taking his place in the formation
+	if clock < u.form_until and d > 7.0:
+		var place := u.goal - u.position
+		place.y = 0.0
+		if place.length() > 0.5:
+			slide[u] = place
+			u.state = "form"
+		else:
+			u.state = "hold"
 		return
-	if u.order == "move" and d > maxf(5.0, u.k.reach + 0.5 if u.kind != "archer" else 6.0):
+	if u.order == "guard" and d > maxf(6.0, minf(u.reach(), 14.0) + 0.5):
+		var post := on_field(centre(u.team, u.charge_of) + u.goal) - u.position
+		post.y = 0.0
+		if post.length() > 1.2 and e.position.distance_to(centre(u.team, u.charge_of)) > 9.0:
+			slide[u] = post
+			u.state = "form"
+			return
+		if e.position.distance_to(centre(u.team, u.charge_of)) > 9.0:
+			u.state = "hold"
+			return
+	if u.order == "move" and d > maxf(5.0, u.reach() + 0.5 if not u.shoots() else 6.0):
 		var way := u.goal - u.position
 		way.y = 0.0
 		if way.length() < 0.6:
@@ -444,20 +517,27 @@ func _decide(u: Unit) -> void:
 			u.state = "hold"
 		else:
 			slide[u] = way
-			u.state = "march"
+			u.state = "form"
 		return
-	if u.kind == "archer":
+	if u.shoots():
 		# shoot from the line, give ground to anyone who gets close
-		var near := 14.0 if u.order in ["advance", "charge"] else u.k.reach as float
-		u.state = "back" if d < 6.0 else ("shoot" if d < near else ("hold" if u.order == "hold" else "march"))
+		var near := minf(14.0, u.reach()) if u.order in ["advance", "charge"] else u.reach()
+		var shy := 11.0 if u.order == "skirmish" else (4.0 if u.k.has("shots") else 6.0)
+		var room := absf(u.position.z) < EDGE - 3.0
+		u.state = "back" if d < shy and room else ("shoot" if d < near else ("hold" if u.order == "hold" else "march"))
 		return
 	slide.erase(u)
-	if d <= u.k.reach + (0.7 if u.state == "duel" else 0.15):
+	if u.mounted and u.run_up > 1.0 and d <= 3.4:
+		u.state = "ride"
+		u.timer = 1.7
+		u.ridden = []
+		return
+	if d <= u.reach() + (0.7 if u.state == "duel" else 0.15):
 		u.state = "duel"
 		return
 	var since: float = clock - armies[u.team].advance
 	# holding is not being stupid: an enemy close by gets an answer
-	var holding := u.order == "hold" or (u.order == "" and since < 0.0)
+	var holding := u.order in ["hold", "guard"] or (u.order == "" and since < 0.0)
 	# and horsemen never take a charge standing still
 	if holding and d > (18.0 if u.mounted else 5.0):
 		u.state = "hold"
@@ -475,7 +555,7 @@ func _decide(u: Unit) -> void:
 func _blocked(u: Unit, e: Unit) -> bool:
 	if u.mounted:
 		return false
-	if u.kind == "pike" and u.position.distance_to(e.position) <= u.k.reach + 0.4:
+	if u.like == "pike" and u.position.distance_to(e.position) <= u.reach() + 0.4:
 		return false
 	var dir := (e.position - u.position).normalized()
 	for o in men:
@@ -517,13 +597,10 @@ func _act(u: Unit, delta: float) -> void:
 	var go := Vector3.ZERO        # the velocity he is after
 	match u.state:
 		"march":
-			if u.order == "move" and slide.has(u):
-				go = (slide[u] as Vector3).normalized() * u.k.speed * fresh * (0.7 if u.mounted else 0.85)
-				u.face(u.position + go, delta, 4.0)
-			elif has:
+			if has:
 				var d := u.position.distance_to(e.position)
 				var near := 15.0 if u.mounted else 7.0
-				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.kind not in ["shield", "pike"]
+				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.like not in ["shield", "pike"] and u.form != "wall"
 				var aim := e.position - u.position
 				var v: float = u.k.speed * fresh
 				if d > near + 2.0 and u.order != "charge" and absf(aim.z) > absf(aim.x):
@@ -536,7 +613,7 @@ func _act(u: Unit, delta: float) -> void:
 					# shields and pikes close as a wall: hold your place in it
 					aim.x = lerpf(aim.x, lane[u] - u.position.x, 0.6)
 				if not u.mounted and not rush:
-					var ahead: float = (u.position.z - companies["%d:%s" % [u.team, u.group]].front) * (1.0 if u.team == 0 else -1.0)
+					var ahead: float = (u.position.z - companies["%d:%s" % [u.team, u.group]].front) * (1.0 if u.team == 0 else -1.0) + u.depth
 					v *= clampf(1.0 - (ahead - 0.8) * 0.35, 0.55, 1.3)
 				if slide.has(u):
 					aim = slide[u]
@@ -548,28 +625,50 @@ func _act(u: Unit, delta: float) -> void:
 					u.run_up += delta
 				if rush:
 					u.stamina = maxf(0.0, u.stamina - 0.03 * delta)
+		"form":
+			# to his place in the ranks, or wherever the company was sent
+			if slide.has(u):
+				var way: Vector3 = slide[u]
+				var pace: float = u.k.speed * fresh * (0.8 if u.mounted else (1.25 if u.order == "skirmish" else 0.95))
+				go = way.limit_length(1.0) * pace
+				u.face(u.position + go if way.length() > 1.5 or not has else e.position, delta, 4.0)
+		"ride":
+			# straight through them and out the other side
+			go = fwd * u.k.speed * 1.8
+			for o in men:
+				if o.team != u.team and o.alive() and o not in u.ridden and o.position.distance_squared_to(u.position + fwd * 0.6) < 1.7:
+					u.ridden.append(o)
+					if not combat.ride_down(u, o):
+						u.timer = 0.0
+						break
+			if not u.alive():
+				return
+			if u.timer <= 0.0:
+				u.run_up = 0.0
+				u.cooldown = 0.4
+				u.state = "march"
 		"duel", "laststand":
 			if has:
 				u.face(e.position, delta)
 				var d := u.position.distance_to(e.position)
 				var to := (e.position - u.position).normalized()
-				if d > u.k.reach + 0.1:
+				if d > u.reach() + 0.1:
 					go = to * u.k.speed * 0.8
-				elif u.kind == "pike" or u.mounted:
-					if d < (1.3 if u.kind == "pike" else 0.9):
+				elif u.like == "pike" or u.mounted:
+					if d < (1.3 if u.like == "pike" else 0.9):
 						go = -to * 0.6
 				else:
 					# out of reach to breathe, back in to strike, and round him all the while
-					var part: float = u.k.reach * lerpf(0.72, 0.98, clampf(u.cooldown * 1.6, 0.0, 1.0))
+					var part: float = u.reach() * lerpf(0.72, 0.98, clampf(u.cooldown * 1.6, 0.0, 1.0))
 					go = to * clampf((d - part) * 3.0, -1.1, 1.4)
-					if u.kind != "shield":
+					if u.like != "shield" and u.form != "wall":
 						go += to.rotated(Vector3.UP, PI / 2) * sin(clock * 0.9 + u.nerve * 17.0) * 0.55
-				if u.cooldown <= 0.0 and d <= u.k.reach + 0.3:
+				if u.cooldown <= 0.0 and d <= u.reach() + 0.3:
 					combat.attack(u)
 		"strike":
 			if has:
 				u.face(e.position, delta, 4.0)
-				if u.position.distance_to(e.position) > u.k.reach * 0.8:
+				if u.position.distance_to(e.position) > u.reach() * 0.8:
 					go = (e.position - u.position).normalized() * 0.7
 			if u.timer <= 0.0:
 				u.state = "duel"
@@ -581,7 +680,7 @@ func _act(u: Unit, delta: float) -> void:
 		"back":
 			if has:
 				u.face(e.position, delta)
-			go = -fwd * u.k.speed * fresh
+			go = Vector3(0, 0, -1.0 if u.team == 0 else 1.0) * u.k.speed * fresh * 1.1 if u.order == "fall_back" or u.shoots() else -fwd * u.k.speed * fresh
 		"waver":
 			if has:
 				u.face(e.position, delta, 4.0)
@@ -611,11 +710,15 @@ func _act(u: Unit, delta: float) -> void:
 	if u.state == "down":
 		vel[u] = Vector3.ZERO
 		return
+	if u.mounted and u.state != "ride" and (vel[u] as Vector3).length() < 2.0:
+		u.run_up = maxf(0.0, u.run_up - delta * 1.5)      # no gallop, no charge
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
 	var v: Vector3 = vel[u].move_toward(go, pull * delta)
 	vel[u] = v
 	u.position += v * delta
 	u.position.x = clampf(u.position.x, -HALF - 2, HALF + 2)
+	if u.state != "flee":
+		u.position.z = clampf(u.position.z, -EDGE, EDGE)
 
 func _separate(delta: float) -> void:
 	var give := minf(1.0, delta * 9.0) * 0.5   # shoulder past, don't bounce
@@ -641,6 +744,8 @@ func _separate(delta: float) -> void:
 			if d2 >= 2.89 or d2 <= 0.0001:
 				continue
 			var room := 1.7 if wide or up[j].mounted else 0.85
+			if up[i].state == "ride" or up[j].state == "ride":
+				room = 0.7
 			if d2 < room * room:
 				var d := sqrt(d2)
 				var push := Vector3(dx, 0, dz) / d * (room - d) * give
@@ -655,6 +760,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_R: get_tree().reload_current_scene()
 			KEY_C: cam.manual = false
+			KEY_TAB: intent.visible = started and not intent.visible
 			KEY_SPACE: speed = 0.0 if speed > 0.0 else 1.0
 			KEY_1: speed = 0.3
 			KEY_2: speed = 1.0

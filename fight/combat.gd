@@ -7,6 +7,8 @@ const SPARK := Color(1.0, 0.85, 0.45)
 # where a guard has to be to meet each blow (the attacker's right is your left)
 const GUARD := {"slash_r": "left", "slash_l": "right", "sweep": "left", "overhead": "high", "chop": "high", "mslash": "high", "thrust": "front", "pike": "front", "bash": "front", "trample": "high"}
 
+signal banner_down(bearer: Unit)
+
 var men: Array[Unit]
 var fx: Fx
 var seen := {}              # where each man stood last tick, to lead a shot
@@ -15,7 +17,7 @@ var arrows: Array = []      # [node, from, to, t, duration, damage, victim, shoo
 
 func _pick(u: Unit, e: Unit) -> String:
 	var r := randf()
-	match u.kind:
+	match u.like:
 		"shield": return "bash" if r < 0.35 else "thrust"
 		"pike": return "pike"
 		"halberd": return "chop" if r < 0.55 else ("sweep" if r < 0.8 else "pike")
@@ -32,7 +34,7 @@ func attack(u: Unit) -> void:
 	u.cooldown = u.k.pause * randf_range(0.8, 1.6) / (0.6 + 0.4 * u.stamina) + 0.6
 	if last:
 		u.cooldown *= 0.7
-	if u.kind == "archer":
+	if u.shoots():
 		_loose(u, e)
 		return
 	# a frightened or winded man starts a blow and thinks better of it
@@ -54,9 +56,8 @@ func attack(u: Unit) -> void:
 	if not last:
 		u.state = "strike"
 	# whoever sees it coming gets something in the way, and does not swing into it
-	var charge := u.mounted and u.run_up > 1.0
-	if not charge and _can_guard(e, u):
-		var chance: float = e.k.block * (0.7 + 0.3 * e.stamina) * (0.6 if u.kind == "halberd" else 1.0)
+	if _can_guard(e, u):
+		var chance: float = e.k.block * (0.7 + 0.3 * e.stamina) * (0.6 if u.like == "halberd" else 1.0)
 		if _in_wall(e):
 			chance = minf(0.9, chance + 0.35)
 		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, e.attackers - 1))      # nobody guards three ways
@@ -86,40 +87,18 @@ func _flat(v: Vector3) -> Vector3:
 
 func _land(u: Unit) -> void:
 	var v := u.target
-	if u.kind == "archer" or v == null or not v.alive() or u.position.distance_to(v.position) > u.k.reach + 0.7:
+	if u.shoots() or v == null or not v.alive() or u.position.distance_to(v.position) > u.reach() + 0.7:
 		return
 	v.fx = fx
 	var away := _flat(v.position - u.position)
 	var front := v.basis.z.normalized().dot(-away) > 0.2
-	var charge := u.mounted and u.run_up > 1.0
-	u.run_up = 0.0
-	if charge:
-		fx.sound("charge", v.position)
-		if v.kind == "pike" and front:
-			v.fx = fx
-			v.begin("pike", 0.12)
-			fx.sound("hit", u.position + Vector3(0, 1.2, 0))
-			_wound(u, 270.0, -away, v, "pike")
-			return
-		_wound(v, randf_range(65, 105), away, u, "charge")
-		if v.alive() and not v.mounted:
-			v.knock_down(2.4)
-		# the horse does not stop at one
-		var ridden := 0
-		for o in men:
-			if ridden < 1 and o != v and o.team != u.team and o.alive() and not o.mounted and o.kind not in ["knight", "shield"] and o.position.distance_to(v.position) < 1.4:
-				o.fx = fx
-				o.jolt(_flat(o.position - u.position), 0.6, 1.0)
-				o.knock_down(2.0)
-				ridden += 1
-		return
 	var height := 1.6 if u.move in ["overhead", "chop", "mslash"] else 1.15
 	if u.expect_block and v.strike < 0.0 and v.state != "down":
 		var at := v.position + Vector3(0, height * v.scale.y, 0) - away * 0.45
 		u.blocked = true
 		u.cooldown += 0.35
 		v.stamina = maxf(0.0, v.stamina - 0.05)
-		var heavy := u.kind in ["halberd", "knight"] or u.move == "bash"
+		var heavy := u.like in ["halberd", "knight"] or u.move == "bash"
 		v.knock += away * (1.8 if heavy else 0.6)
 		u.knock -= away * 0.5
 		fx.burst(at, -away, 6, SPARK, 3.0, 0.018)
@@ -135,19 +114,42 @@ func _land(u: Unit) -> void:
 		damage *= 1.5      # what it was made for
 	if v.state == "down":
 		damage *= 1.4
+	if not front:
+		v.morale -= 0.08 * (1.3 - v.nerve)      # nothing frightens like a blow from behind
 	fx.sound("hit", v.position + Vector3(0, height, 0))
 	_wound(v, damage, away, u, u.move)
+
+# A horse at the gallop meets a man. True if it can keep going.
+func ride_down(u: Unit, v: Unit) -> bool:
+	u.fx = fx
+	v.fx = fx
+	var away := _flat(v.position - u.position)
+	var front := v.basis.z.normalized().dot(-away) > 0.2
+	fx.sound("charge", v.position)
+	if v.like == "pike" and front and v.state not in ["down", "flee"]:
+		v.begin("pike", 0.12)
+		fx.sound("hit", u.position + Vector3(0, 1.2, 0))
+		_wound(u, 270.0, -away, v, "pike")
+		return false
+	u.begin("mslash", 0.14)
+	var walled := front and _in_wall(v)
+	var weight := pow(0.75, u.ridden.size()) * (0.45 if walled else 1.0)
+	_wound(v, randf_range(u.k.charge[0], u.k.charge[1]) * weight, away, u, "charge")
+	if v.alive() and not v.mounted and not walled:
+		v.knock_down(2.2)
+	# a closed wall, another horse or plate stops him; loose men do not
+	return not (walled or v.mounted or v.like == "knight") and u.ridden.size() < (5 if u.form == "wedge" else 3)
 
 func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> void:
 	away = _flat(away)
 	v.fx = fx
-	var who := "%d %s" % [1 - v.team, by.kind + (" charge" if how == "charge" else "") if by else "archer"]
+	var who := "%d %s" % [by.team, by.kind + (" charge" if how == "charge" else "")]
 	var t: Array = tally.get_or_add(who, [0, 0])
 	t[0] += int(minf(damage, v.hp))
 	t[1] += 1 if v.hp <= damage else 0
 	v.hp -= damage
 	var armoured := v.kind == "knight" or v.mounted
-	var heavy := how in ["chop", "sweep", "bash", "charge", "trample"] or (by and by.kind == "knight")
+	var heavy := how in ["chop", "sweep", "bash", "charge", "trample"] or (by.kind == "knight" and how != "arrow")
 	var push := 0.08 if armoured else (0.45 if heavy else 0.18)
 	var height := 1.55 if how in ["overhead", "chop", "mslash"] else 1.1
 	var at := v.position + Vector3(0, height * v.scale.y, 0)
@@ -163,7 +165,7 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 		v.strike = -1.0
 		v.move = ""
 		v.cooldown = maxf(v.cooldown, 0.7)
-	if by and (heavy or by.kind == "halberd") and randf() < (0.18 if v.kind != "knight" else (0.14 if by.kind == "halberd" or v.attackers > 2 else 0.0)) and not v.mounted and v.state != "laststand":
+	if how != "arrow" and (heavy or by.like == "halberd") and randf() < (0.18 if v.kind != "knight" else (0.14 if by.like == "halberd" or v.attackers > 2 else 0.0)) and not v.mounted and v.state != "laststand":
 		v.knock_down(2.0)
 
 func _death_for(v: Unit, how: String, over: float, heavy: bool) -> String:
@@ -196,9 +198,11 @@ func _kill(v: Unit, away: Vector3, at: Vector3, how: String, over: float, heavy:
 	fx.burst(at, away + Vector3(0, 0.3, 0), 14 if heavy else 8, BLOOD, 5.0 if heavy else 3.5, 0.035)
 	if randf() < 0.75:
 		disarm(v, away)
+	if v.kind == "standard":
+		banner_down.emit(v)
 	for o in men:
-		if o.alive() and o.position.distance_to(v.position) < 5.0:
-			o.morale += (-0.1 if v.kind != "knight" else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
+		if o.alive() and o.position.distance_to(v.position) < (14.0 if v.kind == "standard" else 5.0):
+			o.morale += (-0.1 if v.kind not in ["knight", "standard"] else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
 
 func disarm(v: Unit, away := Vector3.ZERO) -> void:
 	var w := v.drop_weapon()
@@ -214,19 +218,23 @@ func disarm(v: Unit, away := Vector3.ZERO) -> void:
 
 # ---------------------------------------------------------------- arrows
 func _loose(u: Unit, e: Unit) -> void:
-	var draw: float = Unit.MOVES.shoot.hit * randf_range(0.9, 1.2)
-	u.begin("shoot", draw)
-	u.timer = draw * Unit.MOVES.shoot.end
+	var how := "throw" if u.k.has("shots") else "shoot"
+	var draw: float = Unit.MOVES[how].hit * randf_range(0.9, 1.2)
+	u.begin(how, draw)
+	u.timer = draw * Unit.MOVES[how].end
+	u.shots -= 1 if u.k.has("shots") else 0
+	if how == "throw":
+		u.cooldown = randf_range(2.2, 3.4)
 	u.stamina = maxf(0.0, u.stamina - 0.03)
 	var a := MeshInstance3D.new()
-	a.mesh = Unit.box(0.03, 0.03, 0.7)
+	a.mesh = Unit.box(0.03, 0.03, 1.3 if how == "throw" else (0.45 if u.k.has("pierce") else 0.7))
 	a.material_override = Unit.mat(Color(0.25, 0.18, 0.1))
 	a.visible = false
 	add_child(a)
 	var from := u.position + Vector3(0, 1.45, 0)
 	var spread := u.position.distance_to(e.position) * 0.04
 	var to := e.position + Vector3(randf_range(-spread, spread), 1.6 if e.mounted else 1.0, randf_range(-spread, spread))
-	arrows.append([a, from, to, -draw, maxf(0.35, from.distance_to(to) / 26.0), randf_range(u.k.dmg[0], u.k.dmg[1]), e, u])
+	arrows.append([a, from, to, -draw, maxf(0.35, from.distance_to(to) / 26.0), randf_range(u.k.get("throw", u.k.dmg)[0], u.k.get("throw", u.k.dmg)[1]), e, u])
 
 func fly(delta: float) -> void:
 	for i in range(arrows.size() - 1, -1, -1):
@@ -236,7 +244,7 @@ func fly(delta: float) -> void:
 		a[3] += delta
 		if waiting:
 			var shooter: Unit = a[7]
-			if not shooter.alive() or shooter.move != "shoot":
+			if not shooter.alive() or shooter.move not in ["shoot", "throw"]:
 				node.queue_free()      # he never got it off
 				arrows.remove_at(i)
 				continue
@@ -262,31 +270,48 @@ func fly(delta: float) -> void:
 			node.look_at_from_position(next, next + (next - node.position).normalized(), Vector3.UP)
 		node.position = next
 		if t >= 1.0:
-			_arrive(node, a[6], from, to, a[5])
+			_arrive(node, _under(a[6], to, a[7]), from, to, a[5], a[7])
 			arrows.remove_at(i)
 	for u in men:
 		seen[u] = u.position
 
-func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: float) -> void:
-	if not v.alive() or Vector2(v.position.x - to.x, v.position.z - to.z).length() >= (1.0 if v.mounted else 0.55):
+# whoever is standing where it comes down: a crowd is easier to hit than one man,
+# and now and then it is your own
+func _under(mark: Unit, at: Vector3, from: Unit) -> Unit:
+	var best: Unit = null
+	var least := 1e9
+	for o in men:
+		if o == from or not o.alive():
+			continue
+		var d := Vector2(o.position.x - at.x, o.position.z - at.z).length() - (0.45 if o.mounted else 0.0) - (0.1 if o == mark else 0.0)
+		if d < 0.5 and d < least and (o.team != from.team or randf() < 0.3):
+			least = d
+			best = o
+	return best
+
+func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: float, by: Unit) -> void:
+	if v == null:
 		node.position.y = World.ground(node.position.x, node.position.z) + 0.2
 		node.rotation.x = -1.0  # stuck in the ground
 		get_tree().create_timer(8.0).timeout.connect(node.queue_free)
 		return
 	v.fx = fx
 	var front := v.basis.z.dot(from - v.position) > 0
-	if v.shield_node and front and randf() < v.k.block:
+	if v.shield_node and front and randf() < v.k.block * (0.6 if by.k.has("pierce") else 1.0):
 		v.jolt(_flat(to - from), 0.04, 0.3)
 		fx.sound("hit", node.position)
 		node.reparent(v.shield_node)
 		return
-	if v.kind == "knight" and randf() < 0.6:
+	if v.kind == "knight" and randf() < (0.15 if by.k.has("pierce") else 0.6):
 		fx.burst(node.position, _flat(from - to), 4, SPARK, 2.5, 0.015)
 		fx.sound("clang", node.position)
 		node.queue_free()
 		return
 	# and it stays in him
 	node.position -= node.basis.z * -0.1
-	node.reparent(v.torso)
-	fx.sound("hit", node.global_position)
-	_wound(v, damage, to - from, null, "arrow")
+	if v.torso.get_child_count() < 7:
+		node.reparent(v.torso)
+	else:
+		node.queue_free()
+	fx.sound("hit", v.position + Vector3(0, 1.2, 0))
+	_wound(v, damage, to - from, by, "arrow")

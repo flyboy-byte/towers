@@ -3,15 +3,23 @@
 class_name Unit
 extends Figure
 
-# hp, damage, reach, pause, speed, block chance
+# hp, damage, reach, pause, speed, block chance. "like" is whose body and moves he
+# has. "range" and "shots" are for men who shoot or throw; "places" is how much of an
+# army's room he takes; "most" is the limit a side may bring.
 const KINDS := {
 	"shield": {"label": "Shield bearer", "hp": 208.0, "dmg": [13, 22], "reach": 1.5, "pause": 1.2, "speed": 1.25, "block": 0.8},
 	"sword": {"label": "Swordsman", "hp": 160.0, "dmg": [16, 28], "reach": 1.5, "pause": 1.0, "speed": 1.6, "block": 0.45},
 	"pike": {"label": "Pikeman", "hp": 144.0, "dmg": [20, 32], "reach": 3.0, "pause": 1.15, "speed": 1.2, "block": 0.1},
-	"archer": {"label": "Archer", "hp": 112.0, "dmg": [18, 30], "reach": 38.0, "pause": 3.0, "speed": 1.5, "block": 0.05},
-	"halberd": {"label": "Halberdier", "hp": 240.0, "dmg": [32, 52], "reach": 2.4, "pause": 1.7, "speed": 1.3, "block": 0.25},
-	"horse": {"label": "Horseman", "hp": 368.0, "dmg": [16, 27], "reach": 2.1, "pause": 1.3, "speed": 2.2, "block": 0.35},
-	"knight": {"label": "Knight", "hp": 672.0, "dmg": [30, 48], "reach": 1.8, "pause": 1.1, "speed": 1.35, "block": 0.65},
+	"archer": {"label": "Archer", "hp": 112.0, "dmg": [18, 30], "reach": 38.0, "range": 38.0, "pause": 3.0, "speed": 1.5, "block": 0.05},
+	"halberd": {"label": "Halberdier", "hp": 240.0, "dmg": [32, 52], "reach": 2.4, "pause": 1.7, "speed": 1.3, "block": 0.25, "most": 24},
+	"horse": {"label": "Horseman", "hp": 368.0, "dmg": [16, 27], "charge": [60, 95], "reach": 2.1, "pause": 1.3, "speed": 2.2, "block": 0.35, "most": 24},
+	"knight": {"label": "Knight", "hp": 672.0, "dmg": [30, 48], "reach": 1.8, "pause": 1.1, "speed": 1.35, "block": 0.65, "nerve": 0.25, "most": 10},
+	"crossbow": {"label": "Crossbowman", "like": "archer", "hp": 128.0, "dmg": [44, 64], "reach": 32.0, "range": 32.0, "pause": 7.0, "speed": 1.35, "block": 0.05, "pierce": true, "most": 24},
+	"javelin": {"label": "Javelin man", "like": "sword", "hp": 136.0, "dmg": [14, 24], "reach": 1.5, "range": 15.0, "shots": 6, "throw": [30, 46], "pause": 1.1, "speed": 1.9, "block": 0.4},
+	"axe": {"label": "Axeman", "like": "halberd", "hp": 184.0, "dmg": [36, 54], "reach": 1.9, "pause": 1.25, "speed": 1.75, "block": 0.12, "nerve": 0.2, "most": 24},
+	"lancer": {"label": "Lancer", "like": "horse", "hp": 420.0, "dmg": [12, 20], "charge": [110, 165], "reach": 2.3, "pause": 1.5, "speed": 2.35, "block": 0.3, "nerve": 0.1, "most": 8},
+	"levy": {"label": "Levy", "like": "sword", "hp": 104.0, "dmg": [12, 20], "reach": 1.5, "pause": 1.25, "speed": 1.5, "block": 0.2, "nerve": -0.15, "places": 0.5},
+	"standard": {"label": "Standard bearer", "like": "sword", "hp": 224.0, "dmg": [14, 24], "reach": 1.5, "pause": 1.2, "speed": 1.4, "block": 0.55, "nerve": 0.35, "most": 2},
 }
 
 # A pose is one flat row of numbers. Everything on screen is eased toward such a
@@ -69,6 +77,10 @@ const MOVES := {
 		[0.4, {LX: -1.55, LZ: 0.05, RX: -1.45, RY: 0.55, TWIST: -0.5}],
 		[0.95, {LX: -1.58, LZ: 0.05, RX: -1.55, RY: -0.25, RZ: -0.55, TWIST: -0.65, LEAN: -0.08, HEADY: 0.5}],
 		[1.1, {LX: -1.45, LZ: 0.05, RX: -0.9, RY: -0.5, RZ: -1.0, TWIST: -0.55}]]},
+	"throw": {"hit": 0.6, "end": 1.6, "keys": [
+		[0.62, {RX: -2.7, RZ: -0.35, WP: -0.15, TWIST: -0.65, LEAN: -0.22, LX: -1.3, HIP0: 0.35, HIP1: -0.35, KNEE1: 0.3}],
+		[1.0, {RX: -1.7, RY: 0.2, WP: 0.0, TWIST: 0.35, LEAN: 0.35, LX: -0.4, HIP1: -0.6, KNEE1: 0.6, HIP0: 0.4}],
+		[1.3, {RX: -0.6, RY: 0.4, WP: 0.6, TWIST: 0.5, LEAN: 0.45, HIP1: -0.6, KNEE1: 0.6, HIP0: 0.35}]]},
 	# he means to, and does not: half a windup and back behind his guard
 	"feint": {"hit": 0.45, "end": 1.4, "keys": [
 		[0.6, {RX: -1.5, WP: -1.4, LEAN: -0.15, TWIST: -0.2}],
@@ -108,6 +120,14 @@ const DEATHS := {
 
 var team := 0
 var kind := "sword"
+var like := "sword"     # whose body and moves he has
+var shots := 0
+var form := ""
+var depth := 0.0        # how far behind the middle of his company he belongs
+var form_until := 0.0
+var feign_until := 0.0  # until then his flight is a trick
+var charge_of := ""     # the friends he was told to guard
+var ridden := []        # the men this charge has already gone over
 var group := "main"
 var order := ""
 var goal := Vector3.ZERO    # where a "move" order sends him
@@ -178,13 +198,25 @@ var _grip := 0.0         # how firmly the left hand holds the shaft
 func alive() -> bool:
 	return state != "dead" and state != "gone"
 
+# he has something to shoot or throw
+func shoots() -> bool:
+	return k.has("range") and (shots > 0 or not k.has("shots"))
+
+func reach() -> float:
+	return k.range if shoots() else k.reach
+
+func feigning() -> bool:
+	return feign_until > 0.0
+
 func build(t: int, what: String) -> void:
 	team = t
 	kind = what
 	k = KINDS[what]
 	hp = k.hp
-	nerve = clampf(randfn(0.55 + (0.25 if what == "knight" else 0.0), 0.18), 0.05, 1.0)
-	dress(t, what)
+	like = k.get("like", what)
+	shots = k.get("shots", 0)
+	nerve = clampf(randfn(0.55 + k.get("nerve", 0.0), 0.18), 0.05, 1.0)
+	dress(t, like, what)
 	_hand = weapon.position
 	if shield_node:
 		_shield_at = shield_node.position
@@ -278,7 +310,7 @@ func _stance() -> PackedFloat32Array:
 	p[RB] = 0.5
 	p[LB] = 0.45
 	var fighting := state in ["duel", "strike", "wait", "laststand", "waver"]
-	match kind:
+	match like:
 		"pike":
 			p[RX] = -0.35
 			p[RB] = 1.0
@@ -337,7 +369,7 @@ func _walking(p: PackedFloat32Array) -> void:
 	p[LB] += run * 0.6
 	p[TWIST] -= s * span * fore * 0.16
 	p[DROP] += (absf(cos(walk)) - 0.7) * span * (0.16 if mounted else 0.1)
-	if kind in ["sword", "horse", "knight"] and state == "march":
+	if like in ["sword", "horse", "knight"] and state == "march":
 		p[RX] += s * span * 0.35
 
 func _mood(p: PackedFloat32Array) -> void:
@@ -345,11 +377,11 @@ func _mood(p: PackedFloat32Array) -> void:
 	var tired := clampf((0.6 - stamina) / 0.6, 0.0, 1.0)
 	p[LEAN] += tired * 0.3 + sin(_clock * (2.2 + tired * 4.0)) * (0.012 + tired * 0.05)
 	p[HEADX] += tired * 0.2
-	if kind != "pike":
+	if like != "pike":
 		p[WP] += tired * 0.55
 	var wound := clampf(1.0 - hp / (k.hp * 0.45), 0.0, 1.0)
 	p[LEAN] += wound * 0.22
-	if wound > 0.3 and not shield_node and kind != "pike" and state != "strike":
+	if wound > 0.3 and not shield_node and like != "pike" and state != "strike":
 		p[LX] = -0.75
 		p[LY] = -0.8
 	# afraid: leaning away, shoulders up, looking round for a way out
@@ -411,7 +443,7 @@ static func _through(before: float, after: float) -> float:
 func _attack_pose(p: PackedFloat32Array) -> void:
 	var m: Dictionary = MOVES[move]
 	var t := swing / move_hit
-	if not _swung and t > 0.72 and move not in ["shoot", "feint"]:
+	if not _swung and t > 0.72 and move not in ["shoot", "feint", "throw"]:
 		_swung = true
 		if fx:
 			fx.sound("swing", position + Vector3(0, 1.3, 0))
@@ -447,9 +479,9 @@ func _bend(p: PackedFloat32Array, t: float, end: float) -> void:
 
 # make the weapon arrive where the man is: step in if short, slide the shaft if long
 func _aim(p: PackedFloat32Array, t: float) -> void:
-	if target == null or move in ["shoot", "feint", "trample"]:
+	if target == null or move in ["shoot", "feint", "trample", "throw"]:
 		return
-	var tip: float = {"pike": 2.8, "halberd": 1.7, "knight": 1.0, "horse": 1.0}.get(kind, 0.75)
+	var tip: float = {"pike": 2.8, "halberd": 1.7, "knight": 1.0, "horse": 1.0}.get(like, 0.75)
 	var lean := 0.4
 	var reach := 0.5 * sin(lean) + 0.62 * 0.95 + tip * 0.95
 	if move == "bash":
@@ -461,7 +493,7 @@ func _aim(p: PackedFloat32Array, t: float) -> void:
 	if mounted:
 		p[LEAN] += clampf(want, 0.0, 0.8) * 0.4 * w
 		return
-	if kind == "pike" or kind == "halberd":
+	if like == "pike" or like == "halberd":
 		p[EXT] += clampf(want, -1.4, 0.0) * w
 		p[LUNGE] += clampf(want, 0.0, 0.7) * w
 	else:
@@ -482,7 +514,7 @@ func _guard_pose(p: PackedFloat32Array, delta: float) -> void:
 		g[RX] = -0.4
 		g[WP] = -1.2
 		g[HEADX] += 0.2
-	elif kind == "pike" or kind == "halberd":
+	elif like == "pike" or like == "halberd":
 		# the shaft across the line of the blow
 		g[RX] = -2.2 if guard == "high" else -1.2
 		g[RB] = 0.8
@@ -793,7 +825,7 @@ func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
 			aim = weapon.basis.orthonormalized().slerp(Basis.from_euler(Vector3(PI / 2, 0, 0)), w * 0.5)
 		weapon.basis = aim
 		weapon.position = _hand + aim.z * q[EXT]
-	if kind == "pike" or kind == "halberd":
+	if like == "pike" or like == "halberd":
 		_hold_shaft(delta)
 	if shield_node and alive():
 		# the shield stays square to the front, and only tips to cover the head
