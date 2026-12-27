@@ -39,7 +39,7 @@ The original spark was watching models draft and position armies for a physics s
 
 **Skill, not luck.** Who wins comes from the army, the plan and the men, never from a die. Physical causes first: angle, reach, weight, tiredness, being outnumbered.
 
-**Many kinds of soldiers.** TABS for variety and silliness of weapons, our own designs and a little more real. Romans too. Each kind needs a trick of its own and formations that suit it.
+**Many kinds of soldiers.** TABS for variety and silliness of weapons, our own designs and a little more real. Romans too. Each kind needs a trick of its own and formations that suit it. People and horses only: no other animals.
 
 **Two contests.** Credits: buy any army, then lead it. Same army: only command differs.
 
