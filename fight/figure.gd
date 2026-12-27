@@ -46,6 +46,7 @@ var shield_node: Node3D
 var mounted := false
 var hooves: Array[Node3D] = []
 var seat := 0.94
+var rig: Rig                       # whatever he has that moves besides himself
 
 # ---- plain primitives (scenery, arrows, blood use these)
 static func mat(color: Color, metal := 0.0) -> StandardMaterial3D:
@@ -361,6 +362,12 @@ static func cloth_of(team: int, r: RandomNumberGenerator) -> Color:
 
 # ---------------------------------------------------------------- putting him together
 func dress(team_id: int, what: String, calling := "") -> void:
+	if calling in LooksMen.KINDS:
+		LooksMen.dress(self, team_id, calling)
+		return
+	if calling == "ballista":
+		LooksEngine.dress(self, team_id)
+		return
 	var role := calling if calling in ["crossbow", "javelin", "axe", "lancer", "levy", "standard"] else what
 	mounted = what == "horse"
 	seat = 1.62 if mounted else 0.94
@@ -767,27 +774,7 @@ static func _head(s: Sculpt, r: RandomNumberGenerator, team: int, what: String, 
 		"standard": ["bascinet", "sallet", "nasal", "bascinet", "sallet", "bascinet", "nasal", "sallet"],
 	}
 	var hat: String = hats[what][lot]
-	s.lathe([[-0.07, 0.056, 0.06, -0.005], [0.03, 0.05, 0.055, 0.0], [0.08, 0.052, 0.055, 0.0]], skin.darkened(0.12), SKIN, 8, 0.0, TAU, 0)
-	if hat != "great":
-		s.lathe([[0.022, 0.028, 0.03, 0.052], [0.05, 0.064, 0.072, 0.018], [0.1, 0.082, 0.095, 0.006], [0.145, 0.087, 0.1], [0.195, 0.078, 0.092], [0.232, 0.045, 0.055], [0.243, 0.012, 0.015]], skin, SKIN, 10)
-		s.tube([[Vector3(0, 0.138, 0.096), 0.009, 0.006], [Vector3(0, 0.095, 0.116), 0.015, 0.012], [Vector3(0, 0.082, 0.102), 0.011, 0.007]], skin.lightened(0.04), SKIN, 5)
-		for side in [-1.0, 1.0]:
-			s.block(Vector3(0.031 * side, 0.122, 0.0985), Vector3(0.016, 0.009, 0.008), BLACK, SKIN)
-			s.block(Vector3(0.033 * side, 0.139, 0.097), Vector3(0.038, 0.008, 0.012), hair.darkened(0.2), CLOTH)
-			s.tube([[Vector3(0.086 * side, 0.09, -0.005), 0.006, 0.012], [Vector3(0.094 * side, 0.135, -0.008), 0.01, 0.02]], skin.darkened(0.08), SKIN, 5)
-		s.block(Vector3(0, 0.06, 0.092), Vector3(0.038, 0.009, 0.008), skin.darkened(0.4), SKIN)
-		var beard := 0 if hat == "wild" and r.randf() < 0.75 else r.randi() % 4
-		if beard == 0:
-			s.lathe([[-0.015, 0.02, 0.02, 0.065], [0.03, 0.058, 0.06, 0.034], [0.052, 0.07, 0.078, 0.018], [0.09, 0.083, 0.096, 0.004]], hair, CLOTH, 8, -1.4, 1.4, 1, 0.12)
-		elif beard == 1:
-			s.lathe([[0.02, 0.035, 0.04, 0.052], [0.05, 0.068, 0.077, 0.018]], hair, CLOTH, 8, -1.3, 1.3, 0)
-		if beard < 2:
-			s.block(Vector3(0, 0.072, 0.099), Vector3(0.062, 0.014, 0.014), hair, CLOTH)
-		# hair round the back and sides
-		var long := 0.02 if r.randf() < 0.4 else 0.09
-		s.lathe([[long, 0.085, 0.09, -0.012], [0.11, 0.092, 0.104, -0.004], [0.165, 0.093, 0.107], [0.2, 0.085, 0.099]], hair, CLOTH, 10, 1.45, TAU - 1.45, 0, 0.1)
-		if hat in ["bare", "nasal", "kettle", "sallet", "headband", "wild", "straw"]:
-			s.lathe([[0.19, 0.088, 0.103], [0.228, 0.066, 0.08], [0.252, 0.015, 0.02]], hair, CLOTH, 10, 0.0, TAU, 0, 0.08)
+	_face(s, r, hat, face, hair)
 	var steel: Color = IRON if r.randf() < 0.6 else DULL.lerp(Color(0.3, 0.22, 0.16), r.randf() * 0.5)
 	match hat:
 		"nasal":
@@ -862,6 +849,31 @@ static func _head(s: Sculpt, r: RandomNumberGenerator, team: int, what: String, 
 				s.tube([[Vector3(sx, 0.24, 0.01), 0.045, 0.04], [Vector3(sx * 1.45, 0.315 + (i % 2) * 0.03, -0.09), 0.03, 0.025], [Vector3(sx * 1.75, 0.255, -0.18), 0.01, 0.01]], hair.lightened(0.06), CLOTH, 5)
 			for sx in [-1.0, 1.0]:
 				s.tube([[Vector3(sx * 0.088, 0.15, -0.02), 0.038, 0.035], [Vector3(sx * 0.145, 0.04, -0.07), 0.04, 0.032], [Vector3(sx * 0.165, -0.05, -0.1), 0.014, 0.014]], hair.darkened(0.08), CLOTH, 6)
+
+# neck, face, beard and hair; the hat goes over it
+static func _face(s: Sculpt, r: RandomNumberGenerator, hat: String, face: int, hair: Color) -> void:
+	var skin: Color = SKINS[face]
+	s.lathe([[-0.07, 0.056, 0.06, -0.005], [0.03, 0.05, 0.055, 0.0], [0.08, 0.052, 0.055, 0.0]], skin.darkened(0.12), SKIN, 8, 0.0, TAU, 0)
+	if hat != "great":
+		s.lathe([[0.022, 0.028, 0.03, 0.052], [0.05, 0.064, 0.072, 0.018], [0.1, 0.082, 0.095, 0.006], [0.145, 0.087, 0.1], [0.195, 0.078, 0.092], [0.232, 0.045, 0.055], [0.243, 0.012, 0.015]], skin, SKIN, 10)
+		s.tube([[Vector3(0, 0.138, 0.096), 0.009, 0.006], [Vector3(0, 0.095, 0.116), 0.015, 0.012], [Vector3(0, 0.082, 0.102), 0.011, 0.007]], skin.lightened(0.04), SKIN, 5)
+		for side in [-1.0, 1.0]:
+			s.block(Vector3(0.031 * side, 0.122, 0.0985), Vector3(0.016, 0.009, 0.008), BLACK, SKIN)
+			s.block(Vector3(0.033 * side, 0.139, 0.097), Vector3(0.038, 0.008, 0.012), hair.darkened(0.2), CLOTH)
+			s.tube([[Vector3(0.086 * side, 0.09, -0.005), 0.006, 0.012], [Vector3(0.094 * side, 0.135, -0.008), 0.01, 0.02]], skin.darkened(0.08), SKIN, 5)
+		s.block(Vector3(0, 0.06, 0.092), Vector3(0.038, 0.009, 0.008), skin.darkened(0.4), SKIN)
+		var beard := 0 if hat == "wild" and r.randf() < 0.75 else r.randi() % 4
+		if beard == 0:
+			s.lathe([[-0.015, 0.02, 0.02, 0.065], [0.03, 0.058, 0.06, 0.034], [0.052, 0.07, 0.078, 0.018], [0.09, 0.083, 0.096, 0.004]], hair, CLOTH, 8, -1.4, 1.4, 1, 0.12)
+		elif beard == 1:
+			s.lathe([[0.02, 0.035, 0.04, 0.052], [0.05, 0.068, 0.077, 0.018]], hair, CLOTH, 8, -1.3, 1.3, 0)
+		if beard < 2:
+			s.block(Vector3(0, 0.072, 0.099), Vector3(0.062, 0.014, 0.014), hair, CLOTH)
+		# hair round the back and sides
+		var long := 0.02 if r.randf() < 0.4 else 0.09
+		s.lathe([[long, 0.085, 0.09, -0.012], [0.11, 0.092, 0.104, -0.004], [0.165, 0.093, 0.107], [0.2, 0.085, 0.099]], hair, CLOTH, 10, 1.45, TAU - 1.45, 0, 0.1)
+		if hat in ["bare", "nasal", "kettle", "sallet", "headband", "wild", "straw"]:
+			s.lathe([[0.19, 0.088, 0.103], [0.228, 0.066, 0.08], [0.252, 0.015, 0.02]], hair, CLOTH, 10, 0.0, TAU, 0, 0.08)
 
 static func _aventail(s: Sculpt, top: float) -> void:
 	s.lathe([[-0.075, 0.175, 0.135], [-0.01, 0.105, 0.1], [0.07, 0.09, 0.1, -0.004], [top, 0.097, 0.112]], RINGS, MAIL, 12, 0.95, TAU - 0.95, 0)
