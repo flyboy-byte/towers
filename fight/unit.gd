@@ -26,11 +26,9 @@ const KINDS := {
 	"spearman": {"label": "Spearman", "like": "shield", "hp": 190.0, "dmg": [18, 30], "reach": 2.3, "pause": 1.2, "speed": 1.3, "block": 0.65},
 	"netman": {"label": "Net fighter", "like": "sword", "hp": 150.0, "dmg": [22, 34], "reach": 2.2, "range": 6.0, "shots": 1, "throw": [0, 0], "pause": 1.1, "speed": 1.8, "block": 0.25},
 	"drummer": {"label": "Drummer", "like": "sword", "hp": 130.0, "dmg": [8, 14], "reach": 1.2, "pause": 1.6, "speed": 1.4, "block": 0.1, "nerve": 0.1},
-	"hound": {"label": "War hound", "like": "sword", "hp": 70.0, "dmg": [14, 22], "reach": 1.2, "pause": 0.9, "speed": 3.2, "block": 0.0, "nerve": 0.15},
 	"berserker": {"label": "Berserker", "like": "halberd", "hp": 210.0, "dmg": [34, 50], "reach": 1.7, "pause": 0.95, "speed": 2.0, "block": 0.05, "nerve": 0.45},
 	"firepot": {"label": "Fire-pot thrower", "like": "sword", "hp": 110.0, "dmg": [10, 18], "reach": 1.3, "range": 14.0, "shots": 4, "throw": [20, 30], "pause": 1.5, "speed": 1.6, "block": 0.05},
 	"ballista": {"label": "Ballista", "like": "archer", "hp": 260.0, "dmg": [110, 150], "reach": 55.0, "range": 55.0, "pause": 9.0, "speed": 0.5, "block": 0.0, "pierce": true},
-	"elephant": {"label": "War elephant", "like": "horse", "hp": 2600.0, "dmg": [50, 80], "charge": [120, 180], "reach": 2.8, "pause": 1.8, "speed": 1.7, "block": 0.0, "nerve": 0.1},
 }
 
 # A pose is one flat row of numbers. Everything on screen is eased toward such a
