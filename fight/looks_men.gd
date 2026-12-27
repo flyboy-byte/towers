@@ -21,7 +21,7 @@ static func dress(u: Figure, team: int, kind: String) -> void:
 	var k := "%s%d%d" % [kind, team, lot]
 	u.mounted = false
 	u.seat = 0.94
-	u.body = Figure.joint(u, Vector3.ZERO)
+	u.body = Figure.joint(u.rig, Vector3.ZERO)
 	legs(u, team, kind, face, Vector3.ZERO)
 	u.torso = Figure.piece(u.body, Vector3(0, 0.94, 0), Figure.made("t" + k + str(face), _torso.bind(team, kind, lot, face)))
 	u.head = Figure.piece(u.torso, Vector3(0, 0.64, 0), Figure.made("h" + k + str(face), _head.bind(team, kind, lot, face)))
@@ -33,35 +33,35 @@ static func dress(u: Figure, team: int, kind: String) -> void:
 	match kind:
 		"legionary":
 			_shield(u, Vector3(0.02, -0.5, 0.21), Figure.made("scutum%d%d" % [team, lot % 2], _scutum.bind(team, lot % 2)))
-			u.rig = Rig.new(kind)
+			u.gear = Gear.new(kind)
 			# two throwing spears across his back, gone as he throws them
 			for i in 2:
 				var p := Figure.piece(u.torso, Vector3(-0.09 + i * 0.13, 0.25, -0.2 - i * 0.02), Figure.made("pilum", _pilum))
 				p.rotation = Vector3(-0.06, 0, -0.3 - i * 0.14)
-				u.rig.spare.append(p)
+				u.gear.spare.append(p)
 		"spearman":
 			_shield(u, Vector3(0.06, -0.54, 0.19), Figure.made("aspis%d%d" % [team, lot], _aspis.bind(team, lot)))
 		"netman":
-			u.rig = Rig.new(kind)
-			u.rig.spare.append(Figure.piece(u.elbow_l, Vector3(0, -0.6, 0.02) - u.elbow_l.position, Figure.made("net%d" % team, _net.bind(team))))
+			u.gear = Gear.new(kind)
+			u.gear.spare.append(Figure.piece(u.elbow_l, Vector3(0, -0.6, 0.02) - u.elbow_l.position, Figure.made("net%d" % team, _net.bind(team))))
 		"centurion":
 			# the vine stick, mark of his rank
 			Figure.piece(u.elbow_l, Vector3(0, -0.6, 0) - u.elbow_l.position, Figure.made("vine", _vine))
 			tall *= 1.08
 		"drummer":
-			u.rig = Rig.new(kind)
-			u.rig.spare.append(Figure.piece(u.elbow_l, Vector3(0, -0.6, 0) - u.elbow_l.position, Figure.made("w" + k, _weapon.bind(team, kind, lot))))
+			u.gear = Gear.new(kind)
+			u.gear.spare.append(Figure.piece(u.elbow_l, Vector3(0, -0.6, 0) - u.elbow_l.position, Figure.made("w" + k, _weapon.bind(team, kind, lot))))
 		"berserker":
 			tall *= 1.12
 		"firepot":
-			u.rig = Rig.new(kind)
+			u.gear = Gear.new(kind)
 			var flame := MeshInstance3D.new()
 			flame.mesh = Figure.made("flame", _flame)
 			flame.material_override = fire()
 			flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			flame.position = Vector3(0, 0.15, 0)
 			u.weapon.add_child(flame)
-			u.rig.flame = flame
+			u.gear.flame = flame
 	u.scale = Vector3(tall * 1.14, tall * 1.02, tall * 1.14)
 
 static func fire() -> StandardMaterial3D:

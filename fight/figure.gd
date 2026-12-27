@@ -46,7 +46,7 @@ var shield_node: Node3D
 var mounted := false
 var hooves: Array[Node3D] = []
 var seat := 0.94
-var rig: Rig                       # whatever he has that moves besides himself
+var gear: Gear                     # whatever he has that moves besides himself
 
 # ---- plain primitives (scenery, arrows, blood use these)
 static func mat(color: Color, metal := 0.0) -> StandardMaterial3D:
@@ -362,6 +362,8 @@ static func cloth_of(team: int, r: RandomNumberGenerator) -> Color:
 
 # ---------------------------------------------------------------- putting him together
 func dress(team_id: int, what: String, calling := "") -> void:
+	rig = joint(self, Vector3.ZERO)
+	rig.top_level = true
 	if calling in LooksMen.KINDS:
 		LooksMen.dress(self, team_id, calling)
 		return
@@ -375,8 +377,6 @@ func dress(team_id: int, what: String, calling := "") -> void:
 	var k := "%d%s" % [team_id, role]
 	var outfit := randi() % 6
 	var legwear := randi() % 6
-	rig = joint(self, Vector3.ZERO)
-	rig.top_level = true
 	body = joint(rig, Vector3.ZERO)
 	for i in 2:
 		var side := i * 2 - 1

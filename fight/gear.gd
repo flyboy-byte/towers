@@ -1,4 +1,4 @@
-class_name Rig
+class_name Gear
 extends RefCounted
 # The odd extra for a man who carries something that moves: a drum to beat, a
 # net to throw, a flame, an engine to wind. Looks only: nothing here may change

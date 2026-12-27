@@ -660,8 +660,8 @@ func _pose(delta: float) -> void:
 		position += knock * delta
 		knock *= exp(-7.0 * delta)
 	_ground(delta)
-	if rig:
-		rig.tick(self, delta)
+	if gear:
+		gear.tick(self, delta)
 	if state == "dead":
 		_die_on(delta)
 		return
@@ -706,8 +706,8 @@ func _pose(delta: float) -> void:
 	if mounted:
 		_charge_sound()
 	_apply(p, delta, rate)
-	if rig:
-		rig.after(self)
+	if gear:
+		gear.after(self)
 
 func _charge_sound() -> void:
 	if run_up > 0.8 and not _charging:

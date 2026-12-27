@@ -1,14 +1,14 @@
 class_name LooksEngine
 extends RefCounted
 # The bolt thrower and the man behind it. He is posed like any other man; the
-# engine hangs beside him and Rig winds it. He keeps every joint a man has.
+# engine hangs beside him and Gear winds it. He keeps every joint a man has.
 
 static func dress(u: Figure, team: int) -> void:
 	var face := randi() % 4
 	u.mounted = false
 	u.seat = 0.94
-	u.rig = Rig.new("ballista")
-	u.body = Figure.joint(u, Vector3.ZERO)
+	u.gear = Gear.new("ballista")
+	u.body = Figure.joint(u.rig, Vector3.ZERO)
 	var back := Vector3(0, 0, -0.95)
 	LooksMen.legs(u, team, "crew", face, back)
 	u.torso = Figure.piece(u.body, back + Vector3(0, 0.94, 0), Figure.made("tcrew%d" % team, Figure._torso.bind(team, "crossbow", 5)))
@@ -16,15 +16,15 @@ static func dress(u: Figure, team: int) -> void:
 	LooksMen.arms(u, team, "crew", 0, face)
 	u.weapon = Figure.joint(u.elbow_r, Vector3.ZERO)      # his hands are empty
 
-	var machine := Figure.joint(u, Vector3(0, 0, 0.1))
-	u.rig.machine = machine
+	var machine := Figure.joint(u.rig, Vector3(0, 0, 0.1))
+	u.gear.machine = machine
 	Figure.piece(machine, Vector3.ZERO, Figure.made("ballista%d" % team, _frame.bind(team)))
 	for x in [-1.0, 1.0]:
-		u.rig.wheels.append(Figure.piece(machine, Vector3(0.66 * x, 0.52, 0.42), Figure.made("bwheel%d" % team, _wheel.bind(team))))
+		u.gear.wheels.append(Figure.piece(machine, Vector3(0.66 * x, 0.52, 0.42), Figure.made("bwheel%d" % team, _wheel.bind(team))))
 		# the two halves of the string run from the arm tips to the slider
-		u.rig.strings.append(Figure.piece(machine, Vector3(1.12 * x, 1.12, 0.62), Figure.made("bstring", _string), false))
-	u.rig.slider = Figure.piece(machine, Vector3(0, 1.12, 0.62), Figure.made("bclaw", _claw), false)
-	Figure.piece(u.rig.slider, Vector3.ZERO, Figure.made("bbolt%d" % team, _bolt.bind(team)), false)
+		u.gear.strings.append(Figure.piece(machine, Vector3(1.12 * x, 1.12, 0.62), Figure.made("bstring", _string), false))
+	u.gear.slider = Figure.piece(machine, Vector3(0, 1.12, 0.62), Figure.made("bclaw", _claw), false)
+	Figure.piece(u.gear.slider, Vector3.ZERO, Figure.made("bbolt%d" % team, _bolt.bind(team)), false)
 	u.scale = Vector3.ONE * 1.12
 
 static func _wheel(s: Figure.Sculpt, _r: RandomNumberGenerator, team: int) -> void:
