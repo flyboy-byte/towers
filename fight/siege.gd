@@ -1,0 +1,225 @@
+class_name Siege
+extends RefCounted
+# The keep as a siege: red holds it, blue storms it. Where each may stand, the engines
+# the attackers push (mantlets, a battering ram, a siege tower), and how it is won:
+# blue holds the courtyard for HOLD seconds, or red holds out until LIMIT.
+
+static var on := false
+const DEF := 0
+const ATK := 1
+const LIMIT := 240.0      # seconds of battle
+const HOLD := 10.0        # seconds the courtyard must be held
+const RADIUS := 8.0
+const PURSE := 1.6        # the attacker's credits against the defender's
+# metres a second, and how many men it takes to push at that
+const ENGINES := {"mantlet": {"speed": 1.0, "full": 2, "crew": 3}, "ram": {"speed": 0.9, "full": 6, "crew": 8}, "belfry": {"speed": 0.8, "full": 6, "crew": 8}}
+
+var game                    # fight.gd
+var engines: Array = []     # pieces of Works still to be pushed or swung
+var crew := {}              # man -> [piece, place]
+var held := 0.0
+var inside := 0             # attackers in the courtyard
+
+# how far back from its own line a side may stand: not mirror images
+static func zone(team: int) -> Dictionary:
+	if not on:
+		return {"lo": 3.0, "hi": 28.0, "half": World.half}
+	if team == DEF:      # on the walls and behind them
+		return {"lo": 4.5, "hi": 28.0, "half": minf(World.half, World._keep_hw - 1.0)}
+	return {"lo": maxf(3.0, 9.5 - 2.0 * Land.gap()), "hi": 28.0, "half": World.half}
+
+static func centre() -> Vector3:
+	return Vector3(0.0, 0.0, (World._keep_wall_z + World._keep_donjon_z) * 0.5)
+
+static func role(team: int) -> String:
+	return "" if not on else ("defend" if team == DEF else "attack")
+
+func begin() -> void:
+	crew.clear()
+	held = 0.0
+	engines = Works.pieces.filter(func(p: Dictionary) -> bool: return p.get("moves", false))
+
+func _gate() -> Dictionary:
+	for p in Works.pieces:
+		if p.type == "gate" and p.get("keep", false):
+			return p
+	return {}
+
+func gate_open() -> bool:
+	var g := _gate()
+	return not g.is_empty() and g.broken
+
+# where an engine is bound, or INF when its work is done
+func _goal(p: Dictionary) -> Vector2:
+	if p.broken:
+		return Vector2.INF
+	match p.type:
+		"mantlet":
+			# up to bowshot of the wall, and stand there
+			return Vector2(p.x, World._keep_wall_z + 15.0) if p.z > World._keep_wall_z + 15.3 else Vector2.INF
+		"ram":
+			var g := _gate()
+			return Vector2.INF if g.is_empty() or g.broken else Vector2(g.x, g.z + g.deep + p.deep - 0.4)
+		"belfry":
+			var best := Vector2.INF
+			for w in Works.pieces:
+				if w.broken or w.type not in ["wall", "tower"] or not w.get("keep", false) or absf(w.along.y) > 0.5:
+					continue
+				var to := Vector2(clampf(p.x, w.x - w.half + 1.8, w.x + w.half - 1.8), w.z + w.deep + p.deep)
+				if best == Vector2.INF or absf(to.x - p.x) < absf(best.x - p.x):
+					best = to
+			return best
+	return Vector2.INF
+
+# every tick: the engines roll, and the ram swings
+func tick(delta: float) -> void:
+	for p in engines:
+		var goal := _goal(p)
+		var at: int = p.get("at", 0)
+		if goal == Vector2.INF or at == 0:
+			continue
+		var spec: Dictionary = ENGINES[p.type]
+		var strength := minf(1.0, float(at) / spec.full)
+		var here := Vector2(p.x, p.z)
+		if here.distance_to(goal) > 0.3:
+			here = here.move_toward(goal, spec.speed * strength * delta)
+			p.x = here.x
+			p.z = here.y
+		elif p.type == "ram":
+			var g := _gate()
+			p.swing = game.clock
+			if Works.strike(g, 30.0 * strength * delta):
+				game._down(g)
+		elif p.type == "belfry":
+			_lean(p)
+
+# the siege tower is at the wall: its bridge drops and it becomes a way up
+func _lean(p: Dictionary) -> void:
+	p.moves = false
+	p.belfry = true
+	p.type = "ladder"
+	p.cover = 0.0
+	p.half = 1.8
+	p.deep = float(Works.KINDS.ladder.deep) * 0.5
+	Works._snap_ladder(p)
+	Works._measure()
+	_say("The siege tower is at the wall!")
+
+func _say(words: String) -> void:
+	game.hud.say(ATK, "", words, "event")
+	for team in 2:
+		game.command.news(team, words)
+
+func _fit(u: Unit) -> bool:
+	return u.alive() and not u.safe and u.state not in ["flee", "waver"] and u.order != "fall_back" and not game.care.rest.has(u)
+
+# twice a second: who pushes what, who is in the courtyard, and whether it is over
+func slow(delta: float) -> void:
+	for u: Unit in crew.keys():
+		var p: Dictionary = crew[u][0]
+		if not _fit(u) or _goal(p) == Vector2.INF:
+			crew.erase(u)
+	for p in engines.duplicate():
+		if p.broken:
+			engines.erase(p)
+			_say("The %s is wrecked!" % ("siege tower" if p.type == "belfry" else p.type))
+		elif p.type == "ladder":
+			engines.erase(p)
+	for p in engines:
+		if _goal(p) == Vector2.INF:
+			p.at = 0
+			continue
+		var spec: Dictionary = ENGINES[p.type]
+		var taken := {}
+		for u: Unit in crew:
+			if crew[u][0] == p:
+				taken[crew[u][1]] = true
+		var at := Vector3(p.x, 0, p.z)
+		for place in int(spec.crew):
+			if taken.has(place):
+				continue
+			var best: Unit = null
+			var least := 1e9
+			for u: Unit in game.men:
+				if u.team != ATK or u.mounted or crew.has(u) or not _fit(u) or u.kind in ["ballista", "surgeon", "carpenter", "drummer", "standard", "sergeant"]:
+					continue
+				# bowmen shelter behind the mantlets; armoured foot take the heavy work
+				var score := u.position.distance_to(at) + (0.0 if u.shoots() == (p.type == "mantlet") else 25.0)
+				if score < least:
+					least = score
+					best = u
+			if best:
+				crew[best] = [p, place]
+		var there := 0
+		for u: Unit in crew:
+			if crew[u][0] == p and u.position.distance_to(_station(p, crew[u][1])) < 3.0:
+				there += 1
+		p.at = there
+		# defenders who get to it hack at it
+		var foes := 0
+		for i in game.grid.near(at, 3.0, DEF):
+			if game.men[i].alive() and game.men[i].state != "flee":
+				foes += 1
+		if foes and Works.strike(p, 18.0 * foes * delta):
+			game._down(p)
+	_court(delta)
+
+# behind it, in two files
+func _station(p: Dictionary, place: int) -> Vector3:
+	var side := 0.6 if place % 2 else -0.6
+	var back := 0.9 + (place / 2) * 0.9
+	if p.type == "ram":
+		back -= 2.0       # under its roof
+	return Vector3(p.x + side, 0.0, p.z + back)
+
+func _court(delta: float) -> void:
+	var here := centre()
+	var up := [0, 0]
+	for u: Unit in game.men:
+		if u.alive() and not u.safe and u.state != "flee" and Vector2(u.position.x - here.x, u.position.z - here.z).length() < RADIUS:
+			up[u.team] += 1
+	if up[ATK] > 0 and inside == 0:
+		_say("The attackers are in the courtyard!")
+	inside = up[ATK]
+	held = held + delta if up[ATK] >= 3 and up[ATK] > up[DEF] else maxf(0.0, held - delta)
+	var left := maxi(0, int(LIMIT - game.battle_time()))
+	game.hud.hint("KEEP: blue must hold the courtyard %d s (%d) · red wins in %d:%02d" % [int(HOLD), int(held), left / 60, left % 60])
+	if held >= HOLD:
+		game._finish(ATK, "keep")
+	elif game.battle_time() >= LIMIT:
+		game._finish(DEF, "time")
+
+# True if the siege has settled what he does
+func decide(u: Unit, e: Unit, d: float) -> bool:
+	if u.order == "fall_back":
+		return false
+	if crew.has(u):
+		var p: Dictionary = crew[u][0]
+		if d < 2.4:
+			return false
+		var way := _station(p, crew[u][1]) - u.position
+		way.y = 0.0
+		if u.shoots() and way.length() < 1.6 and d < u.reach():
+			u.slide = Vector3.ZERO
+			u.state = "shoot"
+		elif way.length() > 0.3:
+			u.slide = way
+			u.state = "form"
+		else:
+			u.slide = Vector3.ZERO
+			u.state = "hold"
+		return true
+	if u.shoots() or u.kind in ["surgeon", "carpenter", "drummer"]:
+		return false
+	# the storming side makes for the courtyard; a captain-less garrison turns out to meet them there
+	var storm: bool = u.team == ATK and u.order in ["", "advance", "charge"] and (not u.mounted or gate_open())
+	var turn_out: bool = u.team == DEF and inside > 0 and not game.led[DEF] and u.order in ["", "hold", "guard"]
+	if not storm and not turn_out:
+		return false
+	var to := centre() - u.position
+	to.y = 0.0
+	if to.length() < 4.0 or d < 6.0 and not Works.between(u.position, e.position) or d <= u.reach() + 0.3:
+		return false
+	u.slide = to
+	u.state = "form"
+	return true

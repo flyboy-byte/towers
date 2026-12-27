@@ -42,6 +42,7 @@ var grid: Grid              # who is where, rebuilt every tick
 var camp: Camp              # open while the player places his men
 var reins: Reins            # his orders during the battle
 var care: Care              # hurt men, and the friends who see to them
+var siege: Siege            # the keep: who storms it, their engines, and how it is won
 var accord: Accord          # the rules of war the two sides have sworn: tents, quarter, exchange
 var lull: Lull
 var lod := Lod.new()        # how much of each man is drawn
@@ -95,6 +96,13 @@ func _ready() -> void:
 	if fight:
 		field = [str(fight.map), str(fight.size)]
 	World.choose(field[0], field[1])
+	Siege.on = field[0] == "keep" and not fight
+	# the keep has its own two ready armies: one to hold it, one to storm it
+	for team in 2:
+		if team >= n and Siege.on:
+			files[team] = "res://armies/siege_%s.json" % ("hold" if team == Siege.DEF else "storm")
+		elif team >= n and files[team].get_file().begins_with("siege_"):
+			files[team] = ["res://armies/wall.json", "res://armies/hammer.json"][team]
 	Works.clear()
 	Land.survey()
 	add_child(WorksView.new())
@@ -119,6 +127,8 @@ func _ready() -> void:
 	care = Care.new()
 	care.game = self
 	combat.care = care
+	siege = Siege.new()
+	siege.game = self
 	accord = Accord.new()
 	accord.game = self
 	accord.unasked = terms
@@ -228,7 +238,7 @@ func _open_front(found: Array) -> void:
 	front.go.connect(func(leads: Array) -> void:
 		Lobby.leads.assign(leads)
 		# another field and other opponents each time, unless one was chosen
-		var ready := found.filter(func(f: String) -> bool: return not f.get_file().begins_with("big_") and not f.get_file().begins_with("horde"))
+		var ready := found.filter(func(f: String) -> bool: return not f.get_file().begins_with("big_") and not f.get_file().begins_with("horde") and not f.get_file().begins_with("siege_"))
 		ready.shuffle()
 		for team in 2:
 			if leads[team] == 0:
@@ -335,7 +345,7 @@ static var shop := {}
 
 static func works_price(w: Dictionary) -> int:
 	price("")
-	return ceili(float(shop.works.get(w.get("type"), 0)) * (1.0 if w.get("type") in ["mantlet", "ladder"] else float(w.get("length", 4.0))))
+	return ceili(float(shop.works.get(w.get("type"), 0)) * (1.0 if w.get("type") in ["mantlet", "ladder", "ram", "belfry"] else float(w.get("length", 4.0))))
 
 func _tell_lobby(team: int) -> void:
 	lobby.show_side(team, {"name": armies[team].name, "says": armies[team].says, "men": armies[team].men, "cost": armies[team].cost, "ai": led[team]})
@@ -350,6 +360,7 @@ func _go() -> void:
 		men[i].number = i
 	grid.build()
 	accord.begin()
+	siege.begin()
 	up = [standing(0), standing(1)]
 	began = up.duplicate()
 	lull.begin()
@@ -580,7 +591,7 @@ func _finish(won: int, how: String) -> void:
 			u.state = "flee"
 	var title: String = {"truce": "Truce", "draw": "Nobody wins"}.get(how, "No battle") if won < 0 else armies[won].name + " wins"
 	var lost: String = armies[1 - maxi(won, 0)].name
-	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "draw": "Nobody is left standing on either side", "standoff": "Neither side would come on, and both went home"}[how]
+	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "draw": "Nobody is left standing on either side", "standoff": "Neither side would come on, and both went home", "keep": "The courtyard is taken: the keep has fallen", "time": "The keep has held out"}[how]
 	var cost := "%d dead under %s, %d under %s" % [dead[0], armies[0].name, dead[1], armies[1].name]
 	var causes := _causes(1 - won) if won >= 0 else []
 	var told := [why + ". " + cost + "."] + causes + accord.story()
@@ -629,7 +640,7 @@ func _grown(army: Dictionary) -> Dictionary:
 	var worth := 0
 	for e in army.units:
 		worth += price(str(e.get("type"))) * int(e.get("count", 1))
-	if Lobby.purse <= 1000 or worth > 1050 or not lobby:
+	if Lobby.purse <= 1000 or worth > (1700 if army.get("siege") else 1050) or not lobby:
 		return army
 	var out := army.duplicate(true)
 	for e in army.units:
@@ -669,6 +680,7 @@ func _dismiss(team: int) -> void:
 func _deploy(team: int, army: Dictionary) -> void:
 	_dismiss(team)
 	Luck.start(luck_seed + 1)       # the same luck in men for both sides
+	var zone := Siege.zone(team)
 	var count := 0
 	var cost := 0
 	var asked := 0
@@ -687,8 +699,8 @@ func _deploy(team: int, army: Dictionary) -> void:
 		var gap := clampf(float(e.get("gap", 1.3)), 0.9, 6.0)
 		asked += many
 		# more than the field is wide stands in ranks, and nobody is put off the end of it
-		var cols := clampi(int(World.half * 2.0 / gap) + 1, 1, many)
-		var spare := maxf(World.half - (cols - 1) * gap / 2.0, 0.0)
+		var cols := clampi(int(zone.half * 2.0 / gap) + 1, 1, many)
+		var spare := maxf(zone.half - (cols - 1) * gap / 2.0, 0.0)
 		var middle := clampf(float(e.get("x", 0.0)), -spare, spare)
 		for i in many:
 			if count >= MAX_MEN:
@@ -701,8 +713,8 @@ func _deploy(team: int, army: Dictionary) -> void:
 			u.build(team, e.type, had[e.type])
 			u.group = str(e.get("group", "main")).left(16)
 			var rank := i / cols
-			var x := clampf(middle + (i % cols - (mini(cols, many - rank * cols) - 1) / 2.0) * gap, -World.half, World.half)
-			var z := minf(clampf(float(e.get("z", 8.0)), 3.0, 28.0) + rank * gap, maxf(28.0, World.edge - Land.gap() - 1.0))
+			var x := clampf(middle + (i % cols - (mini(cols, many - rank * cols) - 1) / 2.0) * gap, -zone.half, zone.half)
+			var z := minf(clampf(float(e.get("z", 8.0)), zone.lo, zone.hi) + rank * gap, maxf(28.0, World.edge - Land.gap() - 1.0))
 			u.position = Land.open_near(Vector3(x * side + Luck.between(-0.08, 0.08), 0, side * (z + Land.gap()) + Luck.between(-0.08, 0.08)), u.mounted)
 			u.position.y = _floor(u.position)
 			u.at = u.position
@@ -787,14 +799,14 @@ func _stare(passed: float) -> void:
 	combat.quiet += passed
 	if combat.quiet == 20.0:
 		# with no general to ask, the captains of the stronger side see there is no point in waiting
-		var team := 0 if up[0] >= up[1] else 1
+		var team := Siege.ATK if Siege.on else (0 if up[0] >= up[1] else 1)
 		if not led[team]:
 			command.send(team, Command.clean({"who": "all", "do": "advance", "say": "They will not come. Then we go to them.", "why": "Nobody is fighting and we are the stronger."}))
 	if combat.quiet == 40.0:
 		hud.say(0, "", "Neither side will come on", "event")
 		for team in 2:
 			command.news(team, "nobody has struck a blow for 40 seconds; if nobody does for another 40, both armies go home")
-	elif combat.quiet >= 80.0:
+	elif combat.quiet >= 80.0 and not Siege.on:      # a siege has its own end
 		_finish(-1, "standoff")
 
 # river, house or wall in the way: go round by the nearest crossing
@@ -1096,6 +1108,8 @@ func _decide(u: Unit) -> void:
 			u.runs += 1
 		return
 	if u.state == "waver" and u.timer > 0.0:
+		return
+	if Siege.on and siege.decide(u, e, d):
 		return
 	if tricks.decide(u, e, d) or care.decide(u, e, d):
 		return
@@ -1578,6 +1592,8 @@ func _tick() -> void:
 			accord.tick(0.5)
 			lull.tick(0.5)
 			command.tick()
+			if Siege.on and not over:
+				siege.slow(0.5)
 		elif war and ticks % 15 == 7:
 			# on a tick of its own: the half-second's work is felt when it all lands on one frame
 			war.report(command.report(0), command.report(1), battle_time())
@@ -1590,6 +1606,8 @@ func _tick() -> void:
 		u.carry(TICK)
 	if fighting:
 		tricks.tick(TICK)
+		if Siege.on and not over:
+			siege.tick(TICK)
 	if Works.pieces:
 		if ticks % 8 == 0:
 			_tread()

@@ -5,8 +5,30 @@ extends Node3D
 var _seen := -1
 var _made: Array = []
 
+# the courtyard the attackers must take: a ring of stones and a flag
+func _ready() -> void:
+	if not Siege.on:
+		return
+	var here := Siege.centre()
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = Siege.RADIUS - 0.25
+	torus.outer_radius = Siege.RADIUS
+	ring.mesh = torus
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = GOLD
+	ring.material_override = paint
+	ring.scale.y = 0.2
+	ring.position = Vector3(here.x, World.ground(here.x, here.z) + 0.08, here.z)
+	add_child(ring)
+
 func _process(_delta: float) -> void:
 	if _seen == Works.version:
+		# the engines roll
+		for i in mini(_made.size(), Works.pieces.size()):
+			var p: Dictionary = Works.pieces[i]
+			if p.get("moves", false) and not p.broken:
+				_made[i].position = Vector3(p.x, World.ground(p.x, p.z), p.z)
 		return
 	_seen = Works.version
 	for n: Node in _made:
@@ -250,6 +272,34 @@ func _piece(p: Dictionary) -> Node3D:
 					_board(_on(0, y, 0.1 - (0.95 - y) * 0.2), Vector3(1.9, 0.13, 0.07), lean, WOOD.darkened(0.2))
 				for x: float in [-0.65, 0.65]:
 					_log(_on(x, 0.02, 0.95), _on(x, 1.25, 0.12), 0.05, 0.05, WOOD, RAW)
+		"ram":
+			var lift := 0.18 if broken else 0.0
+			for x: float in [-half, half]:
+				for z: float in [-1.7, 1.7]:
+					_wheel(_on(x, 0.45 - lift, z), Vector3.RIGHT, 0.45)
+					_log(_on(x * 0.85, 0.4, z), _on(x * 0.85, 0.7 if broken else 2.0, z), 0.09, 0.08, WOOD_DARK, RAW)
+				_log(_on(x * 0.85, 0.45, -2.3), _on(x * 0.85, 0.45, 2.3), 0.11, 0.11, WOOD, RAW)
+			if not broken:
+				for side: float in [-1.0, 1.0]:
+					_face([_on(0, 2.75, -2.4), _on(0, 2.75, 2.4), _on(side * (half + 0.2), 1.9, 2.4), _on(side * (half + 0.2), 1.9, -2.4)] if side > 0 else [_on(side * (half + 0.2), 1.9, -2.4), _on(side * (half + 0.2), 1.9, 2.4), _on(0, 2.75, 2.4), _on(0, 2.75, -2.4)], WOOD.darkened(0.1))
+				# the great beam on its chains, iron head to the gate (local -z)
+				_log(_on(0, 1.15, 2.2), _on(0, 1.15, -2.6), 0.28, 0.28, WOOD.lightened(0.1), RAW, 10)
+				_log(_on(0, 1.15, -2.6), _on(0, 1.15, -3.2), 0.33, 0.14, IRON, IRON, 8)
+				for z: float in [-1.0, 1.0]:
+					_log(_on(0, 2.7, z), _on(0, 1.4, z), 0.04, 0.04, IRON)
+			_banner(0.0, 2.7, 2.3, 0.9, p.team)
+		"belfry":
+			var top := 1.3 if broken else 4.6
+			for x: float in [-half, half]:
+				for z: float in [-1.4, 1.4]:
+					_wheel(_on(x, 0.5, z), Vector3.RIGHT, 0.5)
+					_log(_on(x * 0.9, 0.5, z), _on(x * 0.75, top, z * 0.75), 0.13, 0.1, WOOD_DARK, RAW)
+			for y in 5:
+				if y * 0.85 + 0.9 < top:
+					_board(_on(0, y * 0.85 + 0.9, -1.25 + y * 0.05), Vector3(half * 1.9 - y * 0.1, 0.8, 0.12), Basis.IDENTITY, WOOD.lightened(0.08 * (y % 3)))
+			if not broken:
+				_board(_on(0, top, 0), Vector3(half * 1.8, 0.16, 2.4), Basis.IDENTITY, WOOD)
+				_banner(0.0, top, 0.6, 1.2, p.team)
 		"wagons":
 			var many := maxi(1, int(long / 3.0))
 			for i in many:
@@ -428,6 +478,17 @@ func _piece(p: Dictionary) -> Node3D:
 						_board(_on(dx, ry, -0.31), Vector3(clear_w * 0.48, 0.14, 0.08), Basis.IDENTITY, IRON)
 					# Iron ring knocker
 					_log(_on(sx * 0.35, 1.45, -0.36), _on(sx * 0.35, 1.25, -0.36), 0.11, 0.11, IRON, IRON, 8)
+		"ladder" when p.get("belfry", false):
+			var h: float = p.height + 0.15
+			for x: float in [-half, half]:
+				for z: float in [-deep, -0.2]:
+					_wheel(_on(x, 0.5, z), Vector3.RIGHT, 0.5)
+					_log(_on(x, 0.4, z), _on(x * 0.85, h + 1.4, z), 0.13, 0.1, WOOD_DARK, RAW)
+				_log(_on(x, h + 1.0, -deep), _on(x, h + 1.0, deep - 0.6), 0.07, 0.07, WOOD, RAW)
+			for k in 10:
+				var t := (k + 0.5) / 10.0
+				_board(_on(0, t * h, -deep + t * deep * 2.0), Vector3(half * 1.9, 0.12, deep * 0.22), Basis.IDENTITY, WOOD.lightened(0.1 * (k % 2)))
+			_banner(0.0, h + 1.2, -0.2, 1.1, p.team)
 		"ladder":
 			var lh: float = p.height
 			if broken:
@@ -452,7 +513,7 @@ func _piece(p: Dictionary) -> Node3D:
 				# Cross-lashings tying the twin assault ladders together
 				for t: float in [0.22, 0.55, 0.88]:
 					_log(_on(-1.08, t * lh + 0.06, lerpf(-deep - 0.26, deep - 0.20, t)), _on(1.08, t * lh + 0.06, lerpf(-deep - 0.26, deep - 0.20, t)), 0.052, 0.052, ROPE, ROPE, 5)
-	if p.type not in ["caltrops", "wall", "tower", "gate", "ladder"] and not broken:
+	if p.type not in ["caltrops", "wall", "tower", "gate", "ladder", "ram", "belfry"] and not broken:
 		_log(_on(half, 0, 0.4), _on(half, 2.5, 0.4), 0.035, 0.025, WOOD, RAW, 5)
 		_face([_on(half, 2.45, 0.4), _on(half - 0.75, 2.27, 0.46), _on(half, 2.0, 0.4)], TEAM[p.team])
 	var m := MeshInstance3D.new()

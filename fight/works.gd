@@ -20,6 +20,9 @@ const KINDS := {
 	"tower": {"deep": 5.0, "tough": 1600.0, "cover": 0.72, "foot": 0.0, "horse": 0.0, "height": 3.4, "ramp": 4.2, "breach_h": 0.75},
 	"gate": {"deep": 2.8, "tough": 380.0, "cover": 0.0, "foot": 0.0, "horse": 0.0},
 	"ladder": {"deep": 4.0, "tough": 160.0, "cover": 0.0, "foot": 0.62, "horse": 0.0, "height": 3.0},
+	# siege engines: pushed by the men, roofed against arrows, and nobody is stopped by them
+	"ram": {"deep": 4.6, "tough": 600.0, "cover": 0.8, "foot": 1.0, "horse": 1.0},
+	"belfry": {"deep": 3.2, "tough": 900.0, "cover": 0.75, "foot": 1.0, "horse": 1.0},
 }
 const BANK := 1.6          # behind a ditch, metres of earth thrown up
 const WALL_FACE := 0.85    # solid outer parapet face on walls and towers (m)
@@ -54,10 +57,13 @@ static func _make(raw: Dictionary, team: int, is_keep := false, world_coords := 
 	match kind:
 		"mantlet": long = 2.0
 		"ladder": long = LADDER_W
+		"ram": long = 2.6
+		"belfry": long = 3.2
 		"gate": long = clampf(float(raw.get("length", 6.0)), 4.0, 10.0)
 		"tower": long = clampf(float(raw.get("length", 6.0)), 4.0, 10.0)
 		"wall": long = clampf(float(raw.get("length", 10.0)), 3.0, 20.0)
-	var tough: float = k.tough if kind == "ladder" else (k.tough * long / 4.0)
+	var moves: bool = Siege.on and not is_keep and team == Siege.ATK and Siege.ENGINES.has(kind)
+	var tough: float = k.tough if kind == "ladder" or moves else (k.tough * long / 4.0)
 	var px: float
 	var pz: float
 	var along: Vector2
@@ -70,7 +76,7 @@ static func _make(raw: Dictionary, team: int, is_keep := false, world_coords := 
 	else:
 		var z_raw := float(raw.get("z", 6.0))
 		# Attackers may place a ladder right against the enemy's wall across the centre line
-		var z_clamped := clampf(z_raw, -28.0, 28.0) if kind == "ladder" else clampf(z_raw, 0.0, 28.0)
+		var z_clamped := clampf(z_raw, -28.0, 28.0) if kind == "ladder" else clampf(z_raw, Siege.zone(team).lo if moves else 0.0, 28.0)
 		px = clampf(float(raw.get("x", 0.0)), -World.half, World.half) * side
 		pz = (z_clamped + Land.gap()) * side
 		along = Vector2(cos(turn), sin(turn))
@@ -87,6 +93,10 @@ static func _make(raw: Dictionary, team: int, is_keep := false, world_coords := 
 		"foot": float(k.get("foot", 1.0)),
 		"horse": float(k.get("horse", 1.0)),
 	}
+	if moves:
+		p.moves = true
+		p.foot = 1.0
+		p.horse = 1.0
 	if kind == "ladder":
 		_snap_ladder(p)
 	return p
@@ -123,7 +133,7 @@ static func _snap_ladder(l: Dictionary) -> void:
 # as written in a plan, from that side's own point of view
 static func add(raw: Dictionary, team: int) -> bool:
 	var kind: Variant = raw.get("type")
-	if not KINDS.has(kind):
+	if not KINDS.has(kind) or kind in ["ram", "belfry"] and not (Siege.on and team == Siege.ATK):
 		return false
 	var bought := 0
 	for p in pieces:
@@ -169,7 +179,7 @@ static func _measure() -> void:
 			# Broken gate still has solid flanking stone piers
 			_bars.append(p)
 		var extra: float = BANK + float(p.get("ramp", 0.0)) + 3.0
-		var r: float = p.half + p.deep + extra
+		var r: float = p.half + p.deep + extra + (200.0 if p.get("moves", false) else 0.0)
 		var b := Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0)
 		_box = b if _box.size == Vector2.ZERO else _box.merge(b)
 
@@ -228,10 +238,12 @@ static func pace(x: float, z: float, mounted: bool, team := -1) -> float:
 		return 1.0
 	for l in _ladders:
 		if not mounted and _in(l, x, z):
-			return 0.8 if l.team == team else 0.62
+			return 0.85 if l.get("belfry", false) else (0.8 if l.team == team else 0.62)
 	var rubble := 1.0
 	for p in pieces:
 		var t: String = p.type
+		if p.get("moves", false):
+			continue
 		if p.broken:
 			if (t == "wall" or t == "tower") and _in(p, x, z, 0.5):
 				rubble = minf(rubble, 0.35 if mounted else 0.65)
@@ -312,7 +324,10 @@ static func cover(from: Vector3, to: Vector3) -> Variant:
 			if absf(dt.dot(p.along)) <= p.half and to_ac >= -p.deep + 0.45 and to_ac <= p.deep + 1.0 and from_ac < -p.deep + 0.45:
 				best = p
 			continue
-		if _crosses(p, Vector2(to.x, to.z), back):
+		# under the roof of a ram or a siege tower
+		if (p.type == "ram" or p.type == "belfry") and _in(p, to.x, to.z, 0.6) and not _in(p, from.x, from.z, 0.6):
+			best = p
+		elif _crosses(p, Vector2(to.x, to.z), back):
 			best = p
 	return best
 
@@ -331,7 +346,7 @@ static func between(a: Vector3, b: Vector3) -> bool:
 		return false
 	var step := Vector2(b.x - a.x, b.z - a.z)
 	for p in pieces:
-		if not p.broken and p.type != "caltrops" and p.type != "ladder" and _crosses(p, Vector2(a.x, a.z), step):
+		if not p.broken and p.type != "caltrops" and p.type != "ladder" and not p.get("moves", false) and _crosses(p, Vector2(a.x, a.z), step):
 			return true
 	return false
 

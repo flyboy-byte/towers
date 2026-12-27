@@ -246,6 +246,8 @@ func _batch_size(kind: String) -> int:
 func _fits(army_data: Dictionary) -> bool:
 	if typeof(army_data.get("units")) != TYPE_ARRAY or army_data.units.size() > ENTRIES:
 		return false
+	if offer.has("works_limits") and not army_data.get("works", []).all(func(w: Dictionary) -> bool: return offer.works_price_per_metre.has(w.get("type"))):
+		return false
 	var was := [units, works]
 	units = army_data.units
 	works = army_data.get("works", [])
@@ -717,6 +719,10 @@ func _send() -> void:
 
 # ---------------------------------------------------------------- on the field
 func _show() -> void:
+	var zone := Siege.zone(team)
+	for u in units:
+		u.z = clampf(float(u.z), zone.lo, zone.hi)
+		u.x = clampf(float(u.x), -zone.half, zone.half)
 	game._deploy(team, army())
 	_crew.clear()
 	var mine: Array = game.men.filter(func(u: Unit) -> bool: return u.team == team)
@@ -1140,7 +1146,11 @@ func _build() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	left.add_child(col)
-	col.add_child(text("YOUR CAMP", 18, Lobby.GOLD_BRIGHT))
+	col.add_child(text(["YOUR CAMP", "YOU HOLD THE KEEP", "YOU STORM THE KEEP"][team + 1 if Siege.on else 0], 18, Lobby.GOLD_BRIGHT))
+	if Siege.on:
+		var goal := text("Hold out %d minutes. The engines are theirs." % int(Siege.LIMIT / 60.0) if team == Siege.DEF else "Hold the courtyard %d s within %d minutes. You have more credits: buy a ram, siege towers and mantlets below; your men push them." % [int(Siege.HOLD), int(Siege.LIMIT / 60.0)], 12, Lobby.INK_MUTED)
+		goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(goal)
 	_purse = text("", 16, Lobby.INK)
 	col.add_child(_purse)
 	_purse_bar = ProgressBar.new()
@@ -1553,6 +1563,9 @@ func _draw_over() -> void:
 		if p != Vector2.INF and was != Vector2.INF and i % 2:
 			_over.draw_line(was, p, Color(Lobby.GOLD, 0.72), 2.0)
 		was = p
+	if Siege.on:
+		var zone := Siege.zone(team)
+		_draw_ground_rect(cam, Rect2(-zone.half, zone.lo, zone.half * 2.0, zone.hi - zone.lo), Color(Lobby.GOLD, 0.05), Color(Lobby.GOLD, 0.8), 2.0)
 	var front_mid := _world(0.0, 1.0)
 	if not cam.is_position_behind(front_mid):
 		var fp := cam.unproject_position(front_mid)

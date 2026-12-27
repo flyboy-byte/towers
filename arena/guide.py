@@ -98,6 +98,7 @@ MAPS = {
     "village": "Mirrored crossroads hamlet of cottages and solid yard walls. Use column through lanes, watch tight flanks, horses lose room.",
     "bridge": "Mirrored deep river (10-14.4 m wide) at z=0. ONLY one arched stone bridge west of centre (x=-0.24*half, 6-8 m wide, dry) and one far east gravel ford (x=+0.62*half, 9.2-15.6 m wide, ~0.58x wade). Hold the masonry chokepoint with shields/pikes/fire or flank hard through the east ford.",
     "hillfort": "Mirrored central turf ringwork: raised flat inner garth (+1.05 to +1.85 m), steep bank (+2.45 to +3.95 m), outer ditch (-0.65 to -1.05 m), 4 causeway gates (N/S wider than E/W). Bank gives max melee height bonus (+25% / -20%), and steep scarp breaks enemy hedge formations.",
+    "keep": "Siege, not mirrored: red holds wall, gate and towers, blue (more credits, rams, siege towers, rolling mantlets) must hold the courtyard behind the gate 10 s within 240 s of battle.",
     "sunken_road": "Mirrored deep east-west hollowway along z=0 (-1.55 to -2.25 m) with raised banks and dense hawthorn hedges (wood 0.92: hides still men past 12 m, stops ~55% arrows, slows horse 46%). Only 3 open crossing gaps: centre and x=+/-17.5 (small), +/-31 (medium), +/-50 (large). Ambush on rim; don't get caught inside.",
 }
 
@@ -113,6 +114,8 @@ GROUND = {
 }
 
 WORKS = {
+    "ram": f"{PRICES['works']['ram']} cr. Keep attacker only. 8 foot push it (6 for full pace, 0.9 m/s); roof stops most arrows; breaks the gate in about 25 s. Tough 600.",
+    "belfry": f"{PRICES['works']['belfry']} cr. Keep attacker only. 8 foot push it (0.8 m/s); at the wall it becomes a wide way up that falls only if the wall does. Tough 900.",
     "wall": f"{PRICES['works']['wall']} cr/m. 3 m stone wall with stairs on the builder's side, cover 0.65 for defenders. Breaks to a walkable breach; ballistae break it far faster.",
     "gate": f"{PRICES['works']['gate']} cr/m. Oak doors in a gatehouse; broken doors leave a 4.3 m way in.",
     "tower": f"{PRICES['works']['tower']} cr/m. Fighting deck with cover 0.72; shooters' post.",
