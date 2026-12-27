@@ -1,6 +1,6 @@
 # Towers · the plan
 
-**2026-12-27.** It plays, it is pushed, and the owner enjoys it. The engineering holds up. **What comes next is polish: flow, clarity and finishing what is there.** [What the owner wants](docs/INTENT.md) outranks everything here; every audit finding and its status is in [docs/BACKLOG.md](docs/BACKLOG.md).
+**2026-12-27.** It plays, it is pushed, and the owner enjoys it. The engineering holds up, and it is not finished. **The direction now is polish: flow, clarity and completeness, engineered stage by stage down this plan.** [What the owner wants](docs/INTENT.md) outranks everything here; every audit finding and its status is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## The game we are polishing toward
 
