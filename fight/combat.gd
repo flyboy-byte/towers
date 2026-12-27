@@ -459,13 +459,24 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 		get_tree().create_timer(8.0).timeout.connect(node.queue_free)
 		return
 	v.fx = fx
+	if v.ducks() and v.shield_node == null:
+		# down behind a friend, whose shield is in the way
+		var friend: Unit = care.screen(v)
+		if friend and friend.ducks():
+			v = friend
+			v.fx = fx
 	var front := v.basis.z.dot(from - v.position) > 0
 	var cover: float = v.k.block * (0.6 if by.k.has("pierce") else 1.0) * tricks.shield(v)
+	if v.ducks():
+		# he is behind it, not beside it: up to half of what got past does not, while his arm lasts
+		cover += (1.0 - cover) * (0.25 if by.k.has("pierce") else 0.5) * v.stamina * tricks.shield(v)
 	var roof := v.form == "roof" and v.kind in Tricks.BIG and v.state not in ["flee", "down"] and _in_wall(v)
 	if roof:
 		cover = 0.65 if by.k.has("pierce") else 0.95      # from any side
 	if v.shield_node and (front or roof) and v.due("shield", cover):
 		v.jolt(_flat(to - from), 0.04, 0.3)
+		if v.ducks():
+			v.stamina = maxf(0.0, v.stamina - 0.05)
 		fx.sound("hit", node.position)
 		Missiles.lodge(node, v.shield_node)
 		if by.kind == "heavy_spear":

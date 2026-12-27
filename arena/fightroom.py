@@ -133,7 +133,7 @@ FORMS = {
 }
 ORDERS = {
     "advance": "go forward in formation and fight",
-    "hold": "stand; still answers anyone who comes within 5 m",
+    "hold": "stand; still answers anyone who comes within 5 m; under arrows men get down behind shields, and shooters step up to 10 m to shoot back",
     "charge": "run at them; target may name an enemy soldier type to go for",
     "fall_back": "give ground facing them, then hold",
     "move": "walk to side/ahead in formation, then hold",

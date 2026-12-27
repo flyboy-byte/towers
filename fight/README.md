@@ -175,7 +175,7 @@ The samples cost up to 1000 credits (`big_*.json` and `horde.json` more). In the
 
 Formations for them: `roof` (big shields overhead against arrows; slow, weak to heavy blows and fire), `hedge` (deep points, strong in front, weak at the sides and on rough ground), `checker` (blocks with gaps; tired men fall back through). The order `relieve` with a `target` group of your own swaps a tired group for a fresh one. The order `withdraw` (whole army, once) calls everyone back to the start line: if the enemy lets them go, both sides get up to 50 s to heal, rest and mend works.
 
-Things that decide battles: shields and pikes shoulder to shoulder cover each other, and lose that when the line opens. Nobody can guard three ways. Horse needs a run-up and is weak standing still. Halberds open knights. Fear spreads from men who run. Badly hurt men leave the line to bind their wounds and come back if they can; standing under arrows, men look for cover.
+Things that decide battles: shields and pikes shoulder to shoulder cover each other, and lose that when the line opens. Nobody can guard three ways. Horse needs a run-up and is weak standing still. Halberds open knights. Fear spreads from men who run. Badly hurt men leave the line to bind their wounds and come back if they can; standing under arrows, men look for cover. Men told to hold keep their line, but get down behind their shields or a friend's until their arms tire, and shooters step up as much as 10 m from their spot to shoot back.
 
 ## Repeat or compare
 

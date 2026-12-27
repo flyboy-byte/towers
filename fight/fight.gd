@@ -735,7 +735,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			var key := "%d:%s" % [team, u.group]
 			if not companies.has(key):
 				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false,
-					"face": Vector3(0, 0, 1.0 if team == 0 else -1.0), "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "turn": {}, "gone": -1}
+					"face": Vector3(0, 0, 1.0 if team == 0 else -1.0), "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "fire": -99.0, "alarm": false, "turn": {}, "gone": -1}
 			companies[key].men.append(u)
 			of[u] = companies[key]
 			u.wing = Command.wing_of(x)
@@ -1362,7 +1362,7 @@ func _act(u: Unit, delta: float) -> void:
 			if has and not over:
 				u.state = "march"
 	if u.state in ["hold", "wait", "cheer"]:
-		u.stamina = minf(1.0, u.stamina + 0.02 * delta)
+		u.stamina = minf(1.0, u.stamina + (0.005 if u.ducks() else 0.02) * delta)
 		if has:
 			u.face(e.position, delta, 3.0)
 	if u.state == "down":

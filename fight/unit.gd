@@ -172,6 +172,7 @@ var kind := "sword"
 var like := "sword"     # whose body and moves he has
 var shots := 0
 var hidden := false     # standing still among trees
+var duck := false       # told to hold, and arrows are coming
 var form := ""
 var depth := 0.0        # how far behind the middle of his company he belongs
 var form_until := 0.0
@@ -304,6 +305,10 @@ func alive() -> bool:
 # he has something to shoot or throw
 func shoots() -> bool:
 	return _at_range > 0.0 and (shots > 0 or _endless)
+
+# down behind his shield, or behind a friend's
+func ducks() -> bool:
+	return duck and state in ["hold", "wait"]
 
 func reach() -> float:
 	return _at_range if shoots() else _at_arm
@@ -594,7 +599,29 @@ func _stance() -> PackedFloat32Array:
 			p[LB] = 0.68
 	elif not mounted and form != "" and state not in ["flee", "cheer", "yield", "down"]:
 		_formation_pose(p)
+	if ducks():
+		_duck_pose(p)
 	return p
+
+# low, head down, and whatever shield there is up in front of it
+func _duck_pose(p: PackedFloat32Array) -> void:
+	p[LEAN] = 0.24
+	p[HEADX] = 0.32
+	if shield_node:
+		p[DROP] = -0.2
+		p[HIP1] = -0.95
+		p[KNEE1] = 1.0
+		p[HIP0] = 0.05
+		p[KNEE0] = 0.85
+		p[LX] = -1.5
+		p[LY] = -0.42
+		p[LB] = 0.75
+	else:
+		p[DROP] = -0.43
+		p[HIP1] = -1.42
+		p[KNEE1] = 1.48
+		p[HIP0] = 0.1
+		p[KNEE0] = 1.55
 
 # read-only visual rank inside tight formations (0 = front row, 1 = second, 2+ = rear)
 func _form_rank() -> int:

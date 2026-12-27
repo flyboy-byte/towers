@@ -2,12 +2,15 @@ class_name Care
 extends RefCounted
 # How men look after themselves and each other without being told: the badly hurt
 # leave the line and bind their wounds, a friend goes with them, a man on the ground
-# is pulled up, and those standing under arrows get behind something.
+# is pulled up, and those told to hold under arrows raise their shields, get behind
+# something, or step up until they can shoot back.
 
 const HURT := 0.35         # of his strength: time to go
 const MENDED := 0.5        # as good as a bandage and a rest will make him
 const TENDED := 0.85       # with a surgeon at him
 const AWAY := 9.0          # metres back from where he stood
+const FIRE := 5.0          # seconds a company stays down after the last arrow
+const STEP := 10.0         # as far as a shooter leaves the spot he was told to hold
 
 var game                    # fight.gd
 var rest := {}              # man -> {spot, from, until, there}
@@ -17,6 +20,8 @@ var from := {}              # helper -> where he stood
 var shot_at := {}           # man -> when an arrow last came his way
 var tended := {}            # man -> when a surgeon last had his hands on him
 var hid := {}               # man -> not before then again
+var post := {}              # shooter -> [the order he had, where he held]
+var stepped := {}           # companies whose shooters have been seen to step up
 
 static func back(team: int) -> float:
 	return -1.0 if team == 0 else 1.0
@@ -58,7 +63,33 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 		if spot != Vector3.ZERO:
 			game.tricks.shift[u] = [spot, game.clock + 6.0]
 			return game.tricks.decide(u, e, d)
-	return false
+	return _step_up(u, e, d)
+
+# Told to hold, with arrows falling on him or his neighbours and the enemy just out of
+# his reach: forward as far as it takes to answer, and no more than STEP from his spot.
+func _step_up(u: Unit, e: Unit, d: float) -> bool:
+	if u.order != "hold" or d < u.reach() or d > u.reach() + STEP or not u.shoots() or not game.of[u].alarm or u.form in Form.TIGHT or game.clock < u.form_until:
+		return false
+	# not out of cover, nor down from a wall
+	if u.hidden or Works.between(u.position, e.position) or Works.height(u.position.x, u.position.z) > 0.5:
+		return false
+	if not post.has(u) or post[u][0] != u.heard:
+		post[u] = [u.heard, u.position]
+	var way := e.position - u.position
+	way.y = 0.0
+	way = way.normalized() * (d - u.reach() + 0.8)
+	var to := u.position + way
+	if to.distance_to(post[u][1]) > STEP or Land.shut(to.x, to.z, u.mounted, u.team):
+		return false
+	u.slide = way
+	u.state = "form"
+	var c: Dictionary = game.of[u]
+	if not stepped.has(c.name + str(u.team)):
+		stepped[c.name + str(u.team)] = true
+		var words := "%s's %s step up to shoot back" % [game.armies[u.team].name, c.name]
+		game.hud.say(u.team, "", words, "event")
+		game.command.news(u.team, words)
+	return true
 
 func _go(u: Unit) -> void:
 	been[u] = true
@@ -112,6 +143,7 @@ func resting(team: int, group: String) -> int:
 
 # twice a second
 func tick(passed: float) -> void:
+	_under_fire()
 	for u: Unit in rest.keys():
 		if not u.alive():
 			rest.erase(u)
@@ -193,6 +225,34 @@ func _tend(u: Unit, passed: float) -> void:
 			tended[v] = game.clock
 			v.hp = minf(v.k.hp * TENDED, v.hp + v.k.hp * 0.035 * passed)
 
+# which companies the arrows are falling on, and who of the men told to hold gets down
+func _under_fire() -> void:
+	var companies: Array = game.companies.values()
+	for c: Dictionary in companies:
+		for u: Unit in c.men:
+			c.fire = maxf(c.fire, shot_at.get(u, -99.0))
+	for c: Dictionary in companies:
+		c.alarm = companies.any(func(o: Dictionary) -> bool: return o.team == c.team and o.fire > game.clock - FIRE * 2.0 and o.mid.distance_to(c.mid) < 20.0)
+		for u: Unit in c.men:
+			u.duck = c.fire > game.clock - FIRE and u.order in ["hold", "guard"] and u.state in ["hold", "wait"] and u.foes == 0 and u.form != "roof" \
+					and not u.mounted and not u.safe and (u.shield_node != null or screen(u) != null)
+
+# the friend whose shield is between him and the enemy he faces
+func screen(u: Unit) -> Unit:
+	var ahead := u.basis.z.normalized()
+	var best: Unit = null
+	var least := 1.8
+	for i in game.grid.near(u.position, least, u.team):
+		var o: Unit = game.men[i]
+		if o == u or o.shield_node == null or o.mounted or not o.alive() or o.safe or o.state not in ["hold", "wait"]:
+			continue
+		var to := o.position - u.position
+		var along := to.x * ahead.x + to.z * ahead.z
+		if along > 0.4 and along < least and absf(to.x * ahead.z - to.z * ahead.x) < 0.6:
+			least = along
+			best = o
+	return best
+
 # somewhere near that will stop an arrow
 func _shelter(u: Unit, e: Unit) -> Vector3:
 	var best := Vector3.ZERO
@@ -212,4 +272,16 @@ func _shelter(u: Unit, e: Unit) -> Vector3:
 				var spot: Vector3 = u.position + Vector3(ring, 0, 0).rotated(Vector3.UP, TAU * i / 8.0)
 				if World.wood(spot.x, spot.z) > 0.5 and not Land.shut(spot.x, spot.z):
 					return Vector3(spot.x, 0, spot.z)
+	if best == Vector3.ZERO and not u.shoots() and screen(u) == null:
+		# nothing to hide behind but a friend with a shield
+		least = 6.0
+		for i in game.grid.near(u.position, least, u.team):
+			var o: Unit = game.men[i]
+			var far := o.position.distance_to(u.position)
+			if o == u or far >= least or o.shield_node == null or o.mounted or not o.alive() or o.safe or o.state != "hold":
+				continue
+			var spot := o.position - o.basis.z.normalized() * 0.95
+			if not game.grid.any_within(u.team, spot, 0.5):
+				least = far
+				best = Vector3(spot.x, 0, spot.z)
 	return best

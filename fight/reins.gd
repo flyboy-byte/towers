@@ -5,7 +5,7 @@ extends CanvasLayer
 # Every order travels the exact same war-room road and limits as an AI general.
 
 const DO := [
-	["Hold", "hold", "Stand ground; still fights anyone who comes close."],
+	["Hold", "hold", "Stand ground; still fights anyone who comes close. Under arrows they get down behind shields and shoot back."],
 	["Advance", "advance", "Walk forward in formation and fight."],
 	["Charge", "charge", "Run at the enemy. Uses Target and Wing if set."],
 	["Fall back", "fall_back", "Give ground while facing the enemy, then hold."],
