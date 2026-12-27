@@ -118,9 +118,24 @@ var _last_marched_sig := ""
 var _last_pacts_sig := ""
 var _last_battle_sig := ""
 var _place_flash: Dictionary = {} # place_name -> flash age remaining
+var _pledge_flash: Dictionary = {} # place_name -> {"t": float, "kept": bool}
+var _last_pledge_status: Dictionary = {} # pledge_id -> status String
 var _last_owners: Dictionary = {} # place_name -> owner String
+var _events_by_id: Dictionary = {} # event_id -> {season, kind, place}
 var _march_reveal := 1.0
 var _battle_reveal := 1.0
+
+# End-of-war story panel
+var _story_panel: PanelContainer
+var _story_headline_lbl: Label
+var _story_note_box: PanelContainer
+var _story_note_lbl: Label
+var _story_promise_lbl: Label
+var _story_promise_bar: ColorRect
+var _story_order_lbl: Label
+var _story_mercy_lbl: Label
+var _story_timeline_row: HBoxContainer
+var _story_sig := ""
 
 
 static func lord_color(index: int) -> Color:
@@ -161,9 +176,11 @@ func show_realm(data: Dictionary) -> void:
 
 	_update_header()
 	_update_lord_cards(first)
+	_index_events()
 	_diff_map_state(first)
 	_diff_chronicle(first)
 	_diff_letters(first)
+	_update_story()
 
 	if _map_canvas != null:
 		_map_canvas.sync_data(_data, _lord_order, _lord_indices)
@@ -203,8 +220,17 @@ func _process(delta: float) -> void:
 	for p in expired:
 		_place_flash.erase(p)
 
+	var pf_expired: Array[String] = []
+	for p: String in _pledge_flash.keys():
+		var info: Dictionary = _pledge_flash[p]
+		info.t = float(info.t) - dt
+		if float(info.t) <= 0.0:
+			pf_expired.append(p)
+	for p in pf_expired:
+		_pledge_flash.erase(p)
+
 	if _map_canvas != null:
-		_map_canvas.tick(_time, _march_reveal, _battle_reveal, _place_flash)
+		_map_canvas.tick(_time, _march_reveal, _battle_reveal, _place_flash, _pledge_flash)
 
 	# Smoothly fade in newly appended chronicle entries.
 	for i in range(_chronicle_anim_nodes.size() - 1, -1, -1):
@@ -228,6 +254,22 @@ func _process(delta: float) -> void:
 # Diffing helpers (never restart unchanged animations or queues)
 # ---------------------------------------------------------------------------
 
+func _index_events() -> void:
+	var events := _get_array(_data, "events")
+	for raw in events:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = raw
+		var eid := str(d.get("id", ""))
+		if eid == "":
+			continue
+		_events_by_id[eid] = {
+			"season": int(d.get("season", 0)),
+			"kind": str(d.get("kind", "note")),
+			"place": str(d.get("place", "")) if d.get("place", null) != null else "",
+		}
+
+
 func _diff_map_state(first: bool) -> void:
 	var places: Dictionary = _get_dict(_data, "places")
 	var places_sig_parts: PackedStringArray = PackedStringArray()
@@ -246,6 +288,22 @@ func _diff_map_state(first: bool) -> void:
 	var places_sig := "|".join(places_sig_parts)
 	if places_sig != _last_places_sig:
 		_last_places_sig = places_sig
+
+	# Flash gold/crimson rings when a public pledge resolves
+	var pledges := _get_array(_data, "pledges")
+	for raw in pledges:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var pl: Dictionary = raw
+		var pid := str(pl.get("id", ""))
+		var status := str(pl.get("status", "open"))
+		var pplace := str(pl.get("place", ""))
+		if not first and pid != "" and _last_pledge_status.has(pid):
+			var prev_status := str(_last_pledge_status[pid])
+			if prev_status == "open" and status in ["kept", "broken"] and pplace != "":
+				_pledge_flash[pplace] = {"t": 2.4, "kept": status == "kept"}
+		if pid != "":
+			_last_pledge_status[pid] = status
 
 	var marched_sig := JSON.stringify(_get_array(_data, "marched"))
 	if marched_sig != _last_marched_sig:
@@ -275,8 +333,11 @@ func _diff_chronicle(first: bool) -> void:
 		var d: Dictionary = raw
 		var s := int(d.get("season", 0))
 		var w := str(d.get("words", ""))
-		new_keys.append("%d|%s" % [s, w])
-		clean_entries.append({"season": s, "words": w})
+		var eid := str(d.get("id", ""))
+		var kind := str(d.get("kind", "note"))
+		var links := _get_array(d, "links")
+		new_keys.append("%s|%d|%s" % [eid, s, w])
+		clean_entries.append({"season": s, "words": w, "id": eid, "kind": kind, "links": links})
 
 	if new_keys == _chronicle_keys:
 		return
@@ -309,7 +370,8 @@ func _diff_chronicle(first: bool) -> void:
 			_chronicle_list.add_child(sep)
 		prev_season = season
 
-		var row := _make_chronicle_row(season, words)
+		var link_note := _format_link_note(_get_array(entry, "links"))
+		var row := _make_chronicle_row(season, words, str(entry.get("kind", "note")), link_note)
 		row.set_meta("season", season)
 		_chronicle_list.add_child(row)
 		if not first:
@@ -325,6 +387,30 @@ func _diff_chronicle(first: bool) -> void:
 	call_deferred("_scroll_chronicle_to_end")
 
 
+func _format_link_note(links: Array) -> String:
+	if links.is_empty():
+		return ""
+	var labels: Array[String] = []
+	for raw_id in links:
+		var lid := str(raw_id)
+		if not _events_by_id.has(lid):
+			continue
+		var info: Dictionary = _events_by_id[lid]
+		var kind_name := str(info.get("kind", "")).replace("_", " ")
+		if kind_name == "pledge kept":
+			kind_name = "vow kept"
+		elif kind_name == "pledge broken":
+			kind_name = "vow broken"
+		var tag := "S%d %s" % [int(info.get("season", 0)), kind_name]
+		if not labels.has(tag):
+			labels.append(tag)
+		if labels.size() >= 2:
+			break
+	if labels.is_empty():
+		return ""
+	return "↳ " + " · ".join(labels)
+
+
 func _scroll_chronicle_to_end() -> void:
 	if is_instance_valid(_chronicle_scroll):
 		var bar := _chronicle_scroll.get_v_scroll_bar()
@@ -333,6 +419,13 @@ func _scroll_chronicle_to_end() -> void:
 
 
 func _diff_letters(first: bool) -> void:
+	# Once the war ends, clear the letter overlay so the Story of the War is unobstructed.
+	if str(_data.get("phase", "")).to_lower() == "over":
+		_letter_queue.clear()
+		_letter_phase = "idle"
+		if _letter_layer != null:
+			_letter_layer.visible = false
+		return
 	var raw_letters := _get_array(_data, "letters")
 	var new_keys: Array[String] = []
 	var parsed: Array[Dictionary] = []
@@ -541,7 +634,7 @@ func _update_header() -> void:
 		phase_text = "WAR"
 	elif phase == "over":
 		phase_color = Color(0.62, 0.44, 0.14)
-		phase_text = "VICTORY"
+		phase_text = "DRAW" if _data.get("draw", []) else "VICTORY"
 	_phase_label.text = phase_text
 	_phase_badge.add_theme_stylebox_override("panel", _pill_style(phase_color, BRASS_BRIGHT, 12, 4))
 
@@ -577,11 +670,12 @@ func _update_lord_cards(force: bool) -> void:
 	for name in _lord_order:
 		var info: Dictionary = _get_dict(lords_dict, name)
 		var model := str(led_dict.get(name, "")).strip_edges()
-		sig_parts.append("%s|%d|%d|%d|%s|%s|%s" % [
+		sig_parts.append("%s|%d|%d|%d|%d|%s|%s|%s" % [
 			name,
 			int(info.get("places", 0)),
 			int(info.get("men", 0)),
 			int(info.get("oaths_broken", 0)),
+			int(info.get("oaths_kept", 0)),
 			str(bool(info.get("out", false))),
 			str(bool(info.get("ready", false))),
 			model,
@@ -608,6 +702,7 @@ func _update_lord_cards(force: bool) -> void:
 		var places_n := int(info.get("places", 0))
 		var men_n := int(info.get("men", 0))
 		var broken := int(info.get("oaths_broken", 0))
+		var kept := int(info.get("oaths_kept", 0))
 		var is_out := bool(info.get("out", false))
 		var is_ready := bool(info.get("ready", false))
 		var raw_model := str(led_dict.get(lname, "")).strip_edges()
@@ -619,6 +714,8 @@ func _update_lord_cards(force: bool) -> void:
 		var status_lbl: Label = card.status_lbl
 		var oath_badge: Control = card.oath_badge
 		var oath_lbl: Label = card.oath_lbl
+		var kept_badge: Control = card.kept_badge
+		var kept_lbl: Label = card.kept_lbl
 		var root_panel: PanelContainer = card.root
 
 		name_lbl.text = lname
@@ -637,6 +734,12 @@ func _update_lord_cards(force: bool) -> void:
 		else:
 			status_lbl.text = ""
 			root_panel.modulate.a = 1.0
+
+		if kept > 0:
+			kept_badge.visible = true
+			kept_lbl.text = "✓ %d" % kept
+		else:
+			kept_badge.visible = false
 
 		if broken > 0:
 			oath_badge.visible = true
@@ -805,6 +908,9 @@ func _build_ui() -> void:
 	# Dramatic wax-sealed letter overlay
 	_build_letter_overlay()
 
+	# End-of-war story epilogue overlay
+	_build_story_overlay()
+
 
 func _build_lord_card(lname: String, color: Color) -> Dictionary:
 	var panel := PanelContainer.new()
@@ -848,6 +954,15 @@ func _build_lord_card(lname: String, color: Color) -> Dictionary:
 	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	top.add_child(name_lbl)
 
+	var kept_badge := PanelContainer.new()
+	kept_badge.visible = false
+	kept_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kept_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	kept_badge.add_theme_stylebox_override("panel", _pill_style(Color(0.18, 0.44, 0.27), Color(0.84, 0.72, 0.36), 6, 1))
+	var kept_lbl := _mk_label("✓ 1", 10, PARCH_LIGHT, _body_font, HORIZONTAL_ALIGNMENT_CENTER)
+	kept_badge.add_child(kept_lbl)
+	top.add_child(kept_badge)
+
 	var oath_badge := PanelContainer.new()
 	oath_badge.visible = false
 	oath_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -883,6 +998,8 @@ func _build_lord_card(lname: String, color: Color) -> Dictionary:
 		"status_lbl": status_lbl,
 		"oath_badge": oath_badge,
 		"oath_lbl": oath_lbl,
+		"kept_badge": kept_badge,
+		"kept_lbl": kept_lbl,
 	}
 
 
@@ -991,22 +1108,251 @@ func _make_chronicle_sep() -> Control:
 	return c
 
 
-func _make_chronicle_row(season: int, words: String) -> Control:
+static func _kind_color(kind: String) -> Color:
+	match kind:
+		"pledge":
+			return Color(0.68, 0.48, 0.14)
+		"pledge_kept":
+			return Color(0.16, 0.46, 0.26)
+		"pledge_broken", "oath_break":
+			return Color(0.64, 0.13, 0.12)
+		"mercy":
+			return Color(0.38, 0.48, 0.22)
+		"battle":
+			return Color(0.56, 0.18, 0.14)
+		"order":
+			return Color(0.20, 0.30, 0.52)
+		"capture":
+			return Color(0.42, 0.28, 0.14)
+		_:
+			return Color(0.55, 0.39, 0.20)
+
+
+func _make_chronicle_row(season: int, words: String, kind: String = "note", link_note: String = "") -> Control:
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 6)
 
-	var tag := _mk_label("S%d" % season, 10, Color(0.55, 0.39, 0.20), _title_font, HORIZONTAL_ALIGNMENT_RIGHT)
-	tag.custom_minimum_size = Vector2(22, 0)
+	var bar := ColorRect.new()
+	bar.color = _kind_color(kind)
+	bar.custom_minimum_size = Vector2(3, 0)
+	bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(bar)
+
+	var tag := _mk_label("S%d" % season, 10, _kind_color(kind), _title_font, HORIZONTAL_ALIGNMENT_RIGHT)
+	tag.custom_minimum_size = Vector2(20, 0)
 	tag.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	h.add_child(tag)
+
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 1)
+	h.add_child(col)
 
 	var lbl := _mk_label(words, 12, INK, _body_font, HORIZONTAL_ALIGNMENT_LEFT)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.add_theme_constant_override("line_spacing", 2)
-	h.add_child(lbl)
+	col.add_child(lbl)
+
+	if link_note != "":
+		var l_lbl := _mk_label(link_note, 10, INK_SOFT, _italic_font, HORIZONTAL_ALIGNMENT_LEFT)
+		l_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(l_lbl)
 	return h
+
+
+func _build_story_overlay() -> void:
+	_story_panel = PanelContainer.new()
+	_story_panel.visible = false
+	_story_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story_panel.add_theme_stylebox_override("panel", _parch_panel_style(Color(0.96, 0.91, 0.80, 0.99), Color(0.32, 0.22, 0.12, 0.95), 2, 6, 22, 16))
+	_root.add_child(_story_panel)
+
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 8)
+	_story_panel.add_child(col)
+
+	var eyebrow := _mk_label("THE WAR IS OVER", 10, BRASS.darkened(0.15), _body_font, HORIZONTAL_ALIGNMENT_CENTER)
+	col.add_child(eyebrow)
+
+	var title := _mk_label("STORY OF THE WAR", 24, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER)
+	col.add_child(title)
+
+	var rule := ColorRect.new()
+	rule.color = BRASS
+	rule.custom_minimum_size = Vector2(0, 2)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(rule)
+
+	_story_headline_lbl = _mk_label("", 15, INK_MID, _italic_font, HORIZONTAL_ALIGNMENT_CENTER)
+	_story_headline_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_story_headline_lbl)
+
+	_story_note_box = PanelContainer.new()
+	_story_note_box.visible = false
+	_story_note_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story_note_box.add_theme_stylebox_override("panel", _pill_style(Color(0.86, 0.79, 0.64, 0.85), Color(0.55, 0.43, 0.28, 0.7), 12, 6))
+	col.add_child(_story_note_box)
+	_story_note_lbl = _mk_label("", 12, INK_MID, _italic_font, HORIZONTAL_ALIGNMENT_CENTER)
+	_story_note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_story_note_box.add_child(_story_note_lbl)
+
+	var rows := VBoxContainer.new()
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_theme_constant_override("separation", 8)
+	col.add_child(rows)
+
+	var p_row := _make_story_entry("PROMISE", Color(0.68, 0.48, 0.14))
+	_story_promise_bar = p_row.bar
+	_story_promise_lbl = p_row.lbl
+	rows.add_child(p_row.root)
+
+	var o_row := _make_story_entry("ORDER", Color(0.20, 0.30, 0.52))
+	_story_order_lbl = o_row.lbl
+	rows.add_child(o_row.root)
+
+	var m_row := _make_story_entry("MERCY", Color(0.32, 0.46, 0.22))
+	_story_mercy_lbl = m_row.lbl
+	rows.add_child(m_row.root)
+
+	var t_rule := ColorRect.new()
+	t_rule.color = Color(0.42, 0.30, 0.18, 0.35)
+	t_rule.custom_minimum_size = Vector2(0, 1)
+	t_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(t_rule)
+
+	var t_head := _mk_label("LINKED TIMELINE", 10, INK_SOFT, _body_font, HORIZONTAL_ALIGNMENT_CENTER)
+	col.add_child(t_head)
+
+	_story_timeline_row = HBoxContainer.new()
+	_story_timeline_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story_timeline_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_story_timeline_row.add_theme_constant_override("separation", 6)
+	col.add_child(_story_timeline_row)
+
+
+func _make_story_entry(heading: String, bar_col: Color) -> Dictionary:
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_stylebox_override("panel", _pill_style(Color(0.92, 0.86, 0.72, 0.72), Color(0.50, 0.38, 0.24, 0.35), 0, 0))
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 10)
+	box.add_child(h)
+	var bar := ColorRect.new()
+	bar.color = bar_col
+	bar.custom_minimum_size = Vector2(5, 0)
+	bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(bar)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_right", 12)
+	pad.add_theme_constant_override("margin_top", 7)
+	pad.add_theme_constant_override("margin_bottom", 7)
+	h.add_child(pad)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 2)
+	pad.add_child(v)
+	var head := _mk_label(heading, 10, bar_col.darkened(0.15), _title_font, HORIZONTAL_ALIGNMENT_LEFT)
+	v.add_child(head)
+	var lbl := _mk_label("", 13, INK, _body_font, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(lbl)
+	return {"root": box, "bar": bar, "lbl": lbl}
+
+
+func _update_story() -> void:
+	if _story_panel == null:
+		return
+	var phase := str(_data.get("phase", "")).to_lower()
+	var story_val: Variant = _data.get("story", null)
+	if phase != "over" or typeof(story_val) != TYPE_DICTIONARY:
+		_story_panel.visible = false
+		return
+	var story: Dictionary = story_val
+	var sig := JSON.stringify(story)
+	if sig == _story_sig:
+		_story_panel.visible = true
+		return
+	_story_sig = sig
+	_story_panel.visible = true
+
+	_story_headline_lbl.text = str(story.get("headline", ""))
+	var dramatic := bool(story.get("dramatic", false))
+	var note_val: Variant = story.get("note", null)
+	if not dramatic and note_val != null and str(note_val) != "":
+		_story_note_box.visible = true
+		_story_note_lbl.text = str(note_val)
+	else:
+		_story_note_box.visible = false
+
+	var promise_val: Variant = story.get("promise", null)
+	if typeof(promise_val) == TYPE_DICTIONARY:
+		var pr: Dictionary = promise_val
+		var st := str(pr.get("status", "open"))
+		_story_promise_bar.color = Color(0.16, 0.46, 0.26) if st == "kept" else (Color(0.64, 0.13, 0.12) if st == "broken" else Color(0.68, 0.48, 0.14))
+		_story_promise_lbl.text = str(pr.get("words", ""))
+	else:
+		_story_promise_bar.color = INK_SOFT
+		_story_promise_lbl.text = "No pledge was sworn during this war."
+
+	var order_val: Variant = story.get("order", null)
+	if typeof(order_val) == TYPE_DICTIONARY:
+		var od: Dictionary = order_val
+		var otxt := str(od.get("words", ""))
+		var outcome := str(od.get("outcome", "")).strip_edges()
+		if outcome != "":
+			otxt += " — " + outcome
+		_story_order_lbl.text = otxt
+	else:
+		_story_order_lbl.text = "No battle order stood out."
+
+	var mercy_val: Variant = story.get("mercy", null)
+	if typeof(mercy_val) == TYPE_DICTIONARY:
+		_story_mercy_lbl.text = str((mercy_val as Dictionary).get("words", ""))
+	else:
+		_story_mercy_lbl.text = "No quarter was granted."
+
+	_clear_children(_story_timeline_row)
+	var timeline := _get_array(story, "timeline")
+	if timeline.is_empty():
+		var empty_lbl := _mk_label("No linked turning points recorded.", 11, INK_SOFT, _italic_font, HORIZONTAL_ALIGNMENT_CENTER)
+		_story_timeline_row.add_child(empty_lbl)
+	else:
+		var shown := mini(timeline.size(), 6)
+		for i in shown:
+			var item: Variant = timeline[i]
+			if typeof(item) != TYPE_DICTIONARY:
+				continue
+			var d: Dictionary = item
+			var k := str(d.get("kind", "note"))
+			var s := int(d.get("season", 0))
+			var pretty := k.replace("_", " ").capitalize()
+			if k == "pledge_kept":
+				pretty = "Kept"
+			elif k == "pledge_broken":
+				pretty = "Broken"
+			elif k == "war_end":
+				pretty = "End"
+			var pill := PanelContainer.new()
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.add_theme_stylebox_override("panel", _pill_style(_kind_color(k), BRASS_BRIGHT, 8, 3))
+			var plbl := _mk_label("S%d %s" % [s, pretty], 10, PARCH_LIGHT, _title_font, HORIZONTAL_ALIGNMENT_CENTER)
+			pill.add_child(plbl)
+			_story_timeline_row.add_child(pill)
+			if i < shown - 1:
+				var arr := _mk_label("→", 11, BRASS.darkened(0.1), _title_font, HORIZONTAL_ALIGNMENT_CENTER)
+				_story_timeline_row.add_child(arr)
+	_update_story_geometry()
 
 
 func _update_layout() -> void:
@@ -1051,7 +1397,31 @@ func _update_layout() -> void:
 	_letter_body_lbl.add_theme_font_size_override("font_size", int(round(20.0 * _ui_scale)))
 
 	_update_letter_geometry()
+	_update_story_geometry()
 	_backdrop.queue_redraw()
+
+
+func _update_story_geometry() -> void:
+	if _story_panel == null:
+		return
+	var sw := clampf(_map_rect.size.x * 0.74, 460.0, 740.0)
+	_story_panel.custom_minimum_size = Vector2(sw, 0.0)
+	_story_panel.size = Vector2(sw, 0.0)
+	# Defer re-center so PanelContainer shrinks cleanly to wrapped label content height.
+	call_deferred("_recenter_story_panel", sw)
+
+
+func _recenter_story_panel(sw: float) -> void:
+	if not is_instance_valid(_story_panel):
+		return
+	var min_h := _story_panel.get_combined_minimum_size().y
+	var max_h := maxf(220.0, _map_rect.size.y - 24.0)
+	var sh := minf(min_h, max_h)
+	_story_panel.size = Vector2(sw, sh)
+	_story_panel.position = Vector2(
+		_map_rect.position.x + (_map_rect.size.x - sw) * 0.5,
+		_map_rect.position.y + (_map_rect.size.y - sh) * 0.5,
+	)
 
 
 func _update_letter_geometry() -> void:
@@ -1282,6 +1652,7 @@ class _MapCanvas extends Control:
 	var _march_reveal := 1.0
 	var _battle_reveal := 1.0
 	var _place_flash: Dictionary = {}
+	var _pledge_flash: Dictionary = {}
 	var _s := 1.0
 
 	func _init(tf: Font, bf: Font, itf: Font) -> void:
@@ -1299,11 +1670,12 @@ class _MapCanvas extends Control:
 		_lord_indices = indices
 		queue_redraw()
 
-	func tick(t: float, march_rev: float, battle_rev: float, flash: Dictionary) -> void:
+	func tick(t: float, march_rev: float, battle_rev: float, flash: Dictionary, pledge_flash: Dictionary) -> void:
 		_time = t
 		_march_reveal = march_rev
 		_battle_reveal = battle_rev
 		_place_flash = flash
+		_pledge_flash = pledge_flash
 		queue_redraw()
 
 	func _lord_col(name: String) -> Color:
@@ -1390,6 +1762,10 @@ class _MapCanvas extends Control:
 			var broken := int(RealmView._get_dict(lords, owner).get("oaths_broken", 0)) if owner != "" else 0
 			var is_winner := (str(_data.get("winner", "")) == owner and owner != "")
 			_draw_place(pname, pos_map[pname], p, owner, broken, is_winner)
+
+		# 7b. Public pledge vow tags & spared-men home markers
+		_draw_spared_marks(pos_map)
+		_draw_pledges(pos_map)
 
 		# 8. Crossed swords clash emblem on active battle place
 		_draw_battle(pos_map)
@@ -1504,6 +1880,14 @@ class _MapCanvas extends Control:
 				var prog := 1.0 - clampf(left / 1.6, 0.0, 1.0)
 				var lc := _lord_col(owner) if owner != "" else BRASS_BRIGHT
 				draw_arc(pos, (24.0 + prog * 44.0) * _s, 0.0, TAU, 36, Color(lc.r, lc.g, lc.b, (1.0 - prog) * 0.72), 2.8 * _s, true)
+
+			# Flash ring when a pledge naming this place is kept (emerald/gold) or broken (crimson)
+			if _pledge_flash.has(pname):
+				var pf: Dictionary = _pledge_flash[pname]
+				var pleft := float(pf.get("t", 0.0))
+				var pprog := 1.0 - clampf(pleft / 2.4, 0.0, 1.0)
+				var pcol := Color(0.18, 0.56, 0.30) if bool(pf.get("kept", false)) else WAX_RED
+				draw_arc(pos, (20.0 + pprog * 52.0) * _s, 0.0, TAU, 40, Color(pcol.r, pcol.g, pcol.b, (1.0 - pprog) * 0.85), 3.2 * _s, true)
 
 	func _draw_blob(center: Vector2, rx: float, ry: float, seed_v: int, col: Color) -> void:
 		var pts := PackedVector2Array()
@@ -1929,6 +2313,78 @@ class _MapCanvas extends Control:
 			var fs := int(round(10.0 * sc))
 			var tw := _body_font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
 			draw_string(_body_font, Vector2(center.x - tw * 0.5, center.y + fs * 0.32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PARCH_LIGHT)
+
+	func _draw_pledges(pos_map: Dictionary) -> void:
+		var pledges := RealmView._get_array(_data, "pledges")
+		if pledges.is_empty() or _body_font == null:
+			return
+		var stacks: Dictionary = {}
+		for raw in pledges:
+			if typeof(raw) != TYPE_DICTIONARY:
+				continue
+			var pl: Dictionary = raw
+			var status := str(pl.get("status", "open"))
+			if status != "open":
+				continue
+			var pname := str(pl.get("place", ""))
+			if not pos_map.has(pname):
+				continue
+			var idx := int(stacks.get(pname, 0))
+			stacks[pname] = idx + 1
+			var lord := str(pl.get("lord", ""))
+			var kind := str(pl.get("kind", "take"))
+			var by_s := int(pl.get("by_season", 0))
+			var col := _lord_col(lord)
+			var tag := "%s S%d" % [kind.capitalize(), by_s]
+			var fs := int(round(9.5 * _s))
+			var tw := _body_font.get_string_size(tag, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
+			var pw := tw + 18.0 * _s
+			var ph := 15.0 * _s
+			var base: Vector2 = pos_map[pname]
+			var px := clampf(base.x + 12.0 * _s, 4.0, maxf(4.0, size.x - pw - 4.0))
+			var py := clampf(base.y - 34.0 * _s - float(idx) * (ph + 3.0 * _s), 4.0, maxf(4.0, size.y - ph - 4.0))
+			var rect := Rect2(px, py, pw, ph)
+			# Subtle leader line down to the place
+			if idx == 0:
+				draw_line(Vector2(rect.position.x + 4.0 * _s, rect.end.y), base + Vector2(8.0 * _s, -10.0 * _s), Color(col.r, col.g, col.b, 0.55), 1.1 * _s, true)
+			draw_rect(rect, Color(0.96, 0.91, 0.80, 0.94))
+			draw_rect(rect, col, false, 1.4 * _s)
+			# Tiny wax seal dot on left edge
+			draw_circle(Vector2(rect.position.x + 6.5 * _s, rect.position.y + ph * 0.5), 3.6 * _s, col)
+			draw_circle(Vector2(rect.position.x + 6.5 * _s, rect.position.y + ph * 0.5), 1.4 * _s, BRASS_BRIGHT)
+			draw_string(_body_font, Vector2(rect.position.x + 13.0 * _s, rect.end.y - 3.6 * _s), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+
+	func _draw_spared_marks(pos_map: Dictionary) -> void:
+		var spared := RealmView._get_array(_data, "spared")
+		if spared.is_empty() or _body_font == null:
+			return
+		var totals: Dictionary = {}
+		for raw in spared:
+			if typeof(raw) != TYPE_DICTIONARY:
+				continue
+			var s: Dictionary = raw
+			if str(s.get("status", "")) != "home":
+				continue
+			var where := RealmView._get_dict(s, "where")
+			for pname_raw in where.keys():
+				var pname := str(pname_raw)
+				var cnt := int(where[pname_raw])
+				if cnt > 0 and pos_map.has(pname):
+					totals[pname] = int(totals.get(pname, 0)) + cnt
+		for pname: String in totals.keys():
+			var n := int(totals[pname])
+			var base: Vector2 = pos_map[pname]
+			var txt := "spared %d" % n
+			var fs := int(round(8.8 * _s))
+			var tw := _body_font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
+			var pw := tw + 10.0 * _s
+			var ph := 13.0 * _s
+			var px := clampf(base.x - pw * 0.5, 4.0, maxf(4.0, size.x - pw - 4.0))
+			var py := clampf(base.y + 30.0 * _s, 4.0, maxf(4.0, size.y - ph - 4.0))
+			var rect := Rect2(px, py, pw, ph)
+			draw_rect(rect, Color(0.28, 0.42, 0.21, 0.88))
+			draw_rect(rect, Color(0.88, 0.78, 0.45, 0.85), false, 1.0 * _s)
+			draw_string(_body_font, Vector2(rect.position.x + 5.0 * _s, rect.end.y - 3.0 * _s), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PARCH_LIGHT)
 
 	func _draw_battle(pos_map: Dictionary) -> void:
 		var battle_val: Variant = _data.get("battle", null)
