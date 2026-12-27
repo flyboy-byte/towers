@@ -91,6 +91,18 @@ WORKS_OFFER = {
     "works_price_per_metre": WORKS_PRICE,
     "works_limits": {"pieces": WORKS_MOST, "bounds": WORKS_BOUNDS, "fixed_lengths": WORKS_FIXED_LENGTH},
 }
+def _memory_file():
+    return _BATTLES.parent / "memory.json"
+
+
+def _memory_kept():
+    try:
+        kept = json.loads(_memory_file().read_text())
+        return {side: [b for b in kept.get(side, []) if isinstance(b, dict)][-3:] for side in SIDES}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {side: [] for side in SIDES}
+
+
 def _champions_file():
     return _BATTLES.parent / "champions"
 
@@ -291,7 +303,7 @@ class FightRoom(Room):
         self.credits = credits
         self.same = same
         self.allowed = {}
-        self.past = {s: [] for s in SIDES}
+        self.past = _memory_kept() if journal else {s: [] for s in SIDES}     # outlives the war room
         self.study = True
         self.champions_count = _champions_kept() if journal else 0    # Haiku champions a side; the last pick is kept
         self.wakes = {}
@@ -440,6 +452,9 @@ class FightRoom(Room):
                     "your_men": _roll(mine["units"]), "their_men": _roll(theirs["units"]),
                     "their_works": sorted({w["type"] for w in theirs.get("works", [])}), "they_said": theirs["says"],
                 }][-3:]
+        if self.journal:
+            _memory_file().parent.mkdir(parents=True, exist_ok=True)
+            _memory_file().write_text(json.dumps(self.past))
 
     def about(self, data):
         """From the game on this computer only: who leads, the field, both armies, and how it ended."""
