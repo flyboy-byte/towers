@@ -78,10 +78,10 @@ SIEGE_RULES = {
     "attack": "THE KEEP: you storm it. You win by holding the courtyard (see land.siege.courtyard: stand 3 or more there, more than the defenders, for hold_seconds); "
               "if time_limit seconds of battle pass first, the defenders win. Buy engines as works: ram (breaks the gate), "
               "belfry (becomes a way up the wall), mantlet (on this side your men roll it forward and shoot from behind it). Your men crew them by themselves; "
-              "engines can be hacked or shot to pieces. Order your foot to advance and they make for the courtyard by any way in. Horses get in only through a broken gate.",
+              "arrows do engines no harm and bolts only a little; hacking wrecks them (four men at once, also from the wall above), so protect yours and clear the wall over the gate. Order your foot to advance and they make for the courtyard by any way in. Horses get in only through a broken gate.",
     "defend": "THE KEEP: you hold it. You win if the attackers have not held the courtyard (land.siege.courtyard) for hold_seconds when time_limit seconds of battle "
-              "have passed, or if none are left. The walls, gate and towers cost you nothing. Place your men on and behind the wall (land.siege.your_z). The enemy has "
-              "may bring a ram against the gate, siege towers against the wall and rolling mantlets: kill the crews, hack the engines, keep a reserve for the yard.",
+              "have passed, or if none are left. The walls, gate and towers cost you nothing. Place your men on and behind the wall (land.siege.your_z). The enemy "
+              "may bring a ram against the gate, siege towers against the wall and rolling mantlets: kill the crews, hack the engines (four men at once, even from the wall above; arrows are useless against them), keep a reserve for the yard.",
 }
 WORKS_MOST = 12
 WORKS_BOUNDS = {"z": (0, 28, 6), "length": (2, 20, 4), "turn": (-90, 90, 0)}
