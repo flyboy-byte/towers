@@ -50,6 +50,7 @@ func _process(delta: float) -> void:
 	if step <= 0.0:
 		return
 	_drip_cooldown = maxf(0.0, _drip_cooldown - step)
+	_update_loose(step)
 	_update_stains(step)
 	_update_blood(step)
 	_update_sparks(step)
@@ -87,6 +88,63 @@ func burst(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: floa
 func sound(kind: String, at: Vector3) -> void:
 	if snd != null:
 		snd.play(kind, at)
+
+# something of weight has hit the ground
+func thud(at: Vector3, mass: float) -> void:
+	for i in 3:
+		var from := at + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+		from.y = _surface_y(from.x, from.z) + 0.15
+		_spawn_dust(from, Vector3(randf_range(-0.5, 0.5), 0.4, randf_range(-0.5, 0.5)), 0.2, 0.7 * mass, randf_range(0.6, 1.0), 0.28)
+
+# ---------------------------------------------------------------- the fallen, heaped
+const CELL := 0.55
+var _heap := {}          # cell -> how high the bodies lie there
+
+func pile_at(at: Vector3) -> float:
+	return _heap.get(Vector2i(floori(at.x / CELL), floori(at.z / CELL)), 0.0)
+
+func heap(at: Vector3, high: float) -> void:
+	var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+	_heap[cell] = minf(maxf(_heap.get(cell, 0.0), high), 0.9)
+
+# ---------------------------------------------------------------- things knocked loose
+var _loose: Array[Dictionary] = []
+
+# let go of a weapon, shield or helmet: it flies, tumbles, skips and lies flat
+func toss(node: Node3D, vel: Vector3, thick: float, lie: Vector3) -> void:
+	node.reparent(self)
+	var spin := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
+	_loose.append({"node": node, "vel": vel, "axis": spin, "rate": randf_range(4.0, 11.0), "thick": thick,
+		"lie": Basis.from_euler(Vector3(lie.x, randf() * TAU, lie.z)).get_rotation_quaternion()})
+
+func _update_loose(delta: float) -> void:
+	for i in range(_loose.size() - 1, -1, -1):
+		var g := _loose[i]
+		var node: Node3D = g.node
+		if not is_instance_valid(node):
+			_loose.remove_at(i)
+			continue
+		var vel: Vector3 = g.vel
+		vel.y -= 11.0 * delta
+		var at := node.position + vel * delta
+		var floor_y := _surface_y(at.x, at.z) + float(g.thick) + pile_at(at) * 0.6
+		var size := node.basis.get_scale()
+		var turn := node.basis.get_rotation_quaternion()
+		if at.y > floor_y:
+			turn = Quaternion(g.axis, float(g.rate) * delta) * turn
+		else:
+			at.y = floor_y
+			if vel.y < -1.6:
+				vel = Vector3(vel.x * 0.55, -vel.y * 0.3, vel.z * 0.55)
+				g.rate = float(g.rate) * 0.6
+			else:
+				vel = Vector3(vel.x, 0, vel.z) * maxf(0.0, 1.0 - 9.0 * delta)
+				turn = turn.slerp(g.lie, 1.0 - exp(-12.0 * delta))
+				if vel.length_squared() < 0.01 and turn.angle_to(g.lie) < 0.03:
+					_loose.remove_at(i)
+		g.vel = vel
+		node.basis = Basis(turn).scaled_local(size)
+		node.position = at
 
 # ---------------------------------------------------------------- stains
 func _build_stains() -> void:
@@ -296,7 +354,7 @@ func _spawn_blood_spray(at: Vector3, dir: Vector3, n: int, color: Color, v: floa
 		var vel := (spray_dir + jitter).normalized() * v * randf_range(0.55, 1.35)
 		p["pos"] = at + Vector3(randf_range(-0.08, 0.08), randf_range(-0.08, 0.14), randf_range(-0.08, 0.08))
 		p["vel"] = vel
-		p["size"] = size * randf_range(0.8, 1.55)
+		p["size"] = size * randf_range(0.5, 1.05)
 		p["max_life"] = randf_range(0.45, 0.78)
 		p["life"] = float(p["max_life"])
 		p["drag"] = randf_range(0.5, 1.4)

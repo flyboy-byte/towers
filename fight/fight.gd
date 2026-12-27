@@ -1031,6 +1031,8 @@ func _process(delta: float) -> void:
 			if war:
 				war.poll()
 	if step > 0.0:
+		Unit.eye = cam.global_position
+		Unit.now = clock
 		for u in men:
 			u.pose(step)
 	cam.follow(minf(delta, 0.05) if not shot_dir else step, men, clock, not over)

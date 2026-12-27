@@ -175,6 +175,8 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 	t[0] += int(minf(damage, v.hp))
 	t[1] += 1 if v.hp <= damage else 0
 	v.hp -= damage
+	v.hit_how = how
+	v.hit_y = 1.55 if how in ["overhead", "chop", "mslash"] else 1.1
 	var armoured := v.kind == "knight" or v.mounted
 	var heavy := how in ["chop", "sweep", "bash", "charge", "trample"] or (by.kind == "knight" and how != "arrow")
 	var push := 0.0 if how == "fire" else 0.08 if armoured else (0.45 if heavy else 0.18)
@@ -236,14 +238,8 @@ func _kill(v: Unit, away: Vector3, at: Vector3, how: String, over: float, heavy:
 func disarm(v: Unit, away := Vector3.ZERO) -> void:
 	var w := v.drop_weapon()
 	if w:
-		var land := v.position + away * randf_range(-0.2, 0.7) + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
-		land.y = World.ground(land.x, land.z) + 0.04
-		w.reparent(self)
-		var tween := create_tween().set_parallel()
-		tween.tween_property(w, "position:x", land.x, 0.55)
-		tween.tween_property(w, "position:z", land.z, 0.55)
-		tween.tween_property(w, "position:y", land.y, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
-		tween.tween_property(w, "rotation", Vector3(0, randf() * TAU, 0), 0.55)
+		var vel := away * randf_range(0.3, 2.2) + Vector3(randf_range(-1.5, 1.5), randf_range(1.2, 3.0), randf_range(-1.5, 1.5))
+		fx.toss(w, vel, 0.04, Vector3.ZERO)
 
 # ---------------------------------------------------------------- arrows
 func _loose(u: Unit, e: Unit) -> void:
@@ -256,8 +252,12 @@ func _loose(u: Unit, e: Unit) -> void:
 		u.cooldown = u.vary(2.2, 3.4)
 	u.stamina = maxf(0.0, u.stamina - 0.03)
 	var a := MeshInstance3D.new()
-	a.mesh = Unit.box(0.03, 0.03, 1.3 if how == "throw" else (0.45 if u.k.has("pierce") else 0.7))
-	a.material_override = Unit.mat(Color(0.25, 0.18, 0.1))
+	if how == "throw" and u.kind not in ["firepot", "netman"]:
+		a.mesh = Figure.made("thrownspear", _spear)
+		a.material_override = Figure.skin_material()
+	else:
+		a.mesh = Unit.box(0.03, 0.03, 0.45 if u.k.has("pierce") else 0.7)
+		a.material_override = Unit.mat(Color(0.25, 0.18, 0.1))
 	match u.kind:
 		"firepot":
 			a.mesh = Unit.box(0.24, 0.24, 0.24)
@@ -270,6 +270,11 @@ func _loose(u: Unit, e: Unit) -> void:
 	var spread := u.position.distance_to(e.position) * 0.04
 	var to := e.position + Vector3(u.vary(-spread, spread), 1.6 if e.mounted else 1.0, u.vary(-spread, spread))
 	arrows.append([a, from, to, -draw, maxf(0.35, from.distance_to(to) / 26.0), u.vary(u.k.get("throw", u.k.dmg)[0], u.k.get("throw", u.k.dmg)[1]), e, u])
+
+# nose along -z, the way a node looks
+static func _spear(s: Figure.Sculpt, _r: RandomNumberGenerator) -> void:
+	s.tube([[Vector3(0, 0, 0.7), 0.014, 0.014], [Vector3(0, 0, -0.55), 0.016, 0.016]], Figure.WOOD, Figure.HIDE, 5)
+	s.tube([[Vector3(0, 0, -0.55), 0.016, 0.016], [Vector3(0, 0, -0.64), 0.04, 0.012], [Vector3(0, 0, -0.84), 0.002, 0.002]], Figure.IRON, Figure.STEEL, 4)
 
 func fly(delta: float) -> void:
 	for i in range(arrows.size() - 1, -1, -1):
