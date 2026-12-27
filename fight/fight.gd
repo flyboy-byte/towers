@@ -9,6 +9,7 @@ var armies: Array = []
 var cam: StoryCamera
 var fx: Fx
 var combat: Combat
+var tricks: Tricks
 var clock := 0.0
 var fighting := false
 var speed := 1.0
@@ -89,6 +90,12 @@ func _ready() -> void:
 	grid = Grid.new(men)
 	combat.grid = grid
 	add_child(combat)
+	tricks = Tricks.new()
+	tricks.game = self
+	tricks.combat = combat
+	tricks.fx = fx
+	combat.tricks = tricks
+	add_child(tricks)
 	combat.banner_down.connect(func(v: Unit) -> void:
 		var fate := "%s's standard has fallen!" % armies[v.team].name
 		hud.say(v.team, "", fate, "event")
@@ -325,7 +332,7 @@ func _causes(lost: int) -> Array:
 		out.append("%s's deadliest: %s, %d killed." % [armies[1 - lost].name, PLURAL.get(best, best), kills[best]])
 	return out
 
-const PLURAL := {"shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights", "crossbow": "crossbows", "javelin": "javelins", "axe": "axemen", "lancer": "lancers", "levy": "levies", "standard": "standard bearers", "legionary": "legionaries", "centurion": "centurions", "spearman": "spearmen", "netman": "net fighters", "drummer": "drummers", "berserker": "berserkers", "firepot": "fire-pot throwers", "ballista": "ballistas"}
+const PLURAL := {"shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights", "crossbow": "crossbows", "javelin": "javelins", "axe": "axemen", "lancer": "lancers", "levy": "levies", "standard": "standard bearers", "legionary": "legionaries", "centurion": "centurions", "spearman": "spearmen", "netman": "net fighters", "drummer": "drummers", "berserker": "berserkers", "firepot": "fire-pot throwers", "ballista": "ballistae"}
 var first_break := {}       # team -> [company, seconds]
 
 # how: "field" (nobody left to fight), "surrender", "quarter" (let go) or "truce"
@@ -615,7 +622,7 @@ func _choose(u: Unit) -> Unit:
 	_pick_best = -1
 	_pick_score = 1e9
 	# the most a man's worth can come out under his distance
-	var favour := 1.5 + (12.0 if u.hunt != "" else 0.0)
+	var favour := 1.5 + (12.0 if u.hunt != "" else 0.0) + tricks.favour(u)
 	_search(u, found[first], favour)
 	for j in n:
 		if j != first and gaps[j] - favour <= _pick_score:
@@ -630,10 +637,11 @@ func _search(u: Unit, b: int, favour: float) -> void:
 			_weigh(u, c)
 
 func _weigh(u: Unit, c: int) -> void:
+	var favour := tricks.favour(u)
 	var at := u.position
 	var now := u.target
 	var hunt := u.hunt
-	for i in grid.close(c, at.x, at.z, _pick_score + (1.5 if hunt == "" else 13.5)):
+	for i in grid.close(c, at.x, at.z, _pick_score + (1.5 if hunt == "" else 13.5) + favour):
 		var o := men[i]
 		if not o.alive():
 			continue
@@ -641,13 +649,14 @@ func _weigh(u: Unit, c: int) -> void:
 		if o.hidden and d > 12.0:
 			continue
 		# stick with the man already chosen unless another is clearly better
-		var v := d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == now else 0.0) - (12.0 if o.kind == hunt else 0.0)
+		var v := d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == now else 0.0) - (12.0 if o.kind == hunt else 0.0) + tricks.taste(u, o)
 		if v < _pick_score or v == _pick_score and i < _pick_best:
 			_pick_score = v
 			_pick_best = i
 
 func _decide(u: Unit) -> void:
-	if u.state in ["strike", "down", "laststand", "ride"]:
+	tricks.temper(u)
+	if u.state in ["strike", "down", "laststand", "ride"] or tricks.held(u):
 		return
 	var e := u.target
 	if e == null or not e.alive():
@@ -661,7 +670,7 @@ func _decide(u: Unit) -> void:
 			u.state = "form"
 		return
 	var d := u.position.distance_to(e.position)
-	if u.foes >= 3 and u.allies == 0 and u.nerve > 0.6 and u.hp < u.k.hp * 0.6:
+	if u.foes >= 3 and u.allies == 0 and u.kind not in ["drummer", "ballista"] and u.nerve > 0.6 and u.hp < u.k.hp * 0.6:
 		u.state = "laststand"
 		u.morale = 1.0
 		return
@@ -687,6 +696,8 @@ func _decide(u: Unit) -> void:
 			u.state = "flee"
 		return
 	if u.state == "waver" and u.timer > 0.0:
+		return
+	if tricks.decide(u, e, d):
 		return
 	if u.order == "fall_back":
 		if absf(u.position.z) < World.edge - 4.0:
@@ -747,7 +758,7 @@ func _decide(u: Unit) -> void:
 	var holding := u.order in ["hold", "guard"] or (u.order == "" and since < 0.0)
 	# and horsemen never take a charge standing still
 	# a wall or a ring lets them come; step out and there is no wall
-	var answer := 18.0 if u.mounted else (u.reach() + 0.9 if u.form in ["wall", "ring"] or u.like in ["shield", "pike"] else 5.0)
+	var answer := 18.0 if u.mounted else (u.reach() + 0.9 if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)
 	if holding and d > answer:
 		u.state = "hold"
 	elif d < 8.0 and _blocked(u, e):
@@ -764,7 +775,7 @@ func _decide(u: Unit) -> void:
 func _blocked(u: Unit, e: Unit) -> bool:
 	if u.mounted:
 		return false
-	if u.like == "pike" and u.position.distance_to(e.position) <= u.reach() + 0.4:
+	if (u.like == "pike" or u.kind == "spearman") and u.position.distance_to(e.position) <= u.reach() + 0.4:
 		return false
 	var dir := (e.position - u.position).normalized()
 	for i in grid.near(u.position, 1.3, u.team):
@@ -811,7 +822,7 @@ func _act(u: Unit, delta: float) -> void:
 			if has:
 				var d := u.position.distance_to(e.position)
 				var near := 15.0 if u.mounted else 7.0
-				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.like not in ["shield", "pike"] and u.form != "wall"
+				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.like not in ["shield", "pike"] and u.form not in ["wall", "testudo", "phalanx"]
 				var aim := e.position - u.position
 				var v: float = u.k.speed * fresh
 				if d > near + 2.0 and u.order != "charge" and absf(aim.z) > absf(aim.x):
@@ -842,7 +853,7 @@ func _act(u: Unit, delta: float) -> void:
 				var way := u.slide
 				var pace: float = u.k.speed * fresh * (0.8 if u.mounted else (1.25 if u.order == "skirmish" else 0.95))
 				go = way.limit_length(1.0) * pace
-				u.face(u.position + go if way.length() > 1.5 or not has else e.position, delta, 4.0)
+				u.face(u.position + go if (way.length() > 1.5 and not tricks.shift.has(u)) or not has else e.position, delta, 4.0)
 		"ride":
 			# straight through them and out the other side
 			go = fwd * u.k.speed * 1.8
@@ -889,7 +900,7 @@ func _act(u: Unit, delta: float) -> void:
 		"shoot":
 			if has:
 				u.face(e.position, delta)
-				if u.cooldown <= 0.0:
+				if u.cooldown <= 0.0 and u.shoots():
 					combat.attack(u)
 		"back":
 			if has:
@@ -926,6 +937,7 @@ func _act(u: Unit, delta: float) -> void:
 		return
 	if u.mounted and u.state != "ride" and u.vel.length() < 2.0:
 		u.run_up = maxf(0.0, u.run_up - delta * 1.5)      # no gallop, no charge
+	go = tricks.steer(u, go)
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
 	if Land.rough or Land.woods:
 		go *= Land.pace(u.position, u.mounted)
@@ -1078,6 +1090,8 @@ func _tick() -> void:
 		if fighting:
 			_act(u, TICK)
 		u.carry(TICK)
+	if fighting:
+		tricks.tick(TICK)
 	_separate(TICK)
 	for u in men:
 		if u.alive():

@@ -1,0 +1,21 @@
+{
+  "commander": "Legate Corvina",
+  "says": "Spears, then swords. Tired men back, fresh men up.",
+  "advance_after": 6,
+  "orders": {},
+  "expects": "Their front breaks on the second spear and we outlast what is left.",
+  "units": [
+    {"type": "legionary", "group": "first", "x": 0, "z": 8, "count": 16, "gap": 1.2},
+    {"type": "legionary", "group": "second", "x": 0, "z": 10.5, "count": 10, "gap": 1.2},
+    {"type": "centurion", "group": "first", "x": 0, "z": 8.6, "count": 1, "gap": 6.0},
+    {"type": "spearman", "group": "flank", "x": -13, "z": 9.5, "count": 4, "gap": 1.1},
+    {"type": "spearman", "group": "flank2", "x": 13, "z": 9.5, "count": 4, "gap": 1.1},
+    {"type": "ballista", "group": "engine", "x": 0, "z": 17, "count": 1, "gap": 2.0},
+    {"type": "drummer", "group": "second", "x": 0, "z": 14, "count": 1, "gap": 1.2}
+  ],
+  "rules": [
+    {"who": ["first", "second"], "do": "advance", "form": "checker", "why": "Blocks let tired men fall back."},
+    {"who": ["flank", "flank2"], "do": "advance", "form": "line"},
+    {"who": "engine", "do": "hold"}
+  ]
+}

@@ -14,14 +14,16 @@ from .warroom import rule as base_rule
 SHOP = json.loads((Path(__file__).parents[1] / "fight/prices.json").read_text())      # the game shows the same prices
 PRICES, CREDITS = SHOP["prices"], SHOP["credits"]
 MEN_MAX = 80        # a side, for frame rate
-BANNERS = 2
 # "same army" battles: both generals get one of these, and only placing and command differ
 SAME = {
     "the mixed host": {"shield": 10, "pike": 8, "sword": 10, "archer": 8, "halberd": 4, "horse": 5, "knight": 1, "standard": 1},
     "the raiders": {"horse": 12, "javelin": 12, "axe": 10, "archer": 6, "standard": 1},
     "the knights and their farmhands": {"knight": 5, "levy": 32, "crossbow": 8, "pike": 10, "standard": 1},
     "the hedge and the bows": {"pike": 18, "archer": 18, "shield": 8, "lancer": 4, "standard": 1},
+    "two legions": {"legionary": 26, "centurion": 2, "spearman": 8, "drummer": 1, "ballista": 1},
+    "the arena school": {"netman": 10, "spearman": 16, "berserker": 8, "firepot": 4},
 }
+MOST = {"standard": 2, "centurion": 4, "drummer": 2, "firepot": 8, "ballista": 3}      # a side, when buying
 KINDS = {
     "shield": "tower shield; hard to hurt; covers the men beside him in a closed line",
     "sword": "quick; good at getting round a flank",
@@ -36,6 +38,14 @@ KINDS = {
     "horse": "a gallop carries him right through loose men; stopped by closed walls, other horses and pikes",
     "lancer": "the heaviest charge there is; poor once stopped",
     "knight": "very hard to kill, tires in his armour, his death shakes everyone near",
+    "legionary": "big shield and short sword; throws two heavy spears just before contact, and one caught in an enemy shield drags it down",
+    "centurion": "men near him tire slower, and in his company a spent front man changes places with a fresh one behind",
+    "spearman": "shield and spear; strikes over the shoulder of the man in front; shoulder to shoulder he stops horses",
+    "netman": "throws one net that tangles a man or horse for a few seconds, then fights with a trident",
+    "drummer": "keeps behind his company; friends in earshot march faster, get breath back and hear orders sooner; hardly fights",
+    "berserker": "never runs, faster and wilder the more he is hurt, worn out once the fighting round him stops; almost no guard",
+    "firepot": "throws pots that leave ground burning for a few seconds; it hurts anyone, friends too, and breaks formations",
+    "ballista": "very long range, very slow to load, barely moves; the bolt goes through a whole file of men; helpless if reached",
 }
 FORMS = {
     "line": "two ranks; the usual",
@@ -44,6 +54,9 @@ FORMS = {
     "wedge": "a point that drives in; mounted, it rides through more men",
     "ring": "faces every way, shooters inside; for when you are surrounded or caught by horses",
     "column": "three wide; quick through a gap",
+    "testudo": "shields (shield, legionary, spearman) make a roof that stops nearly all arrows; slow; weak to heavy blows and fire",
+    "phalanx": "pikes and spearmen deep; very strong in front; cannot turn to the sides, and falls apart on rough ground",
+    "checker": "Roman blocks with gaps, so tired blocks fall back and fresh ones come through",
 }
 ORDERS = {
     "advance": "go forward in formation and fight",
@@ -55,6 +68,7 @@ ORDERS = {
     "feign": "pretend to run for about 6 seconds, then turn and charge whoever followed; may frighten friends close by",
     "skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed",
     "rally": "once per group: call runaways back; works best near your standard",
+    "relieve": "who is your tired group, target a fresh one of yours; they change places in good order",
 }
 GROUP = re.compile(r"[a-z][a-z0-9_ ]{0,15}")
 PARLEY = ("talk", "ask_quarter", "demand_surrender", "offer_truce", "accept", "refuse", "yield")
@@ -137,8 +151,9 @@ def army(raw, allowed=None, half=30, credits=CREDITS):
         raise ValueError(f"that army costs {spent} credits; you have {credits}")
     if sum(by_kind.values()) > MEN_MAX:
         raise ValueError(f"at most {MEN_MAX} men")
-    if by_kind.get("standard", 0) > BANNERS:
-        raise ValueError(f"at most {BANNERS} standards")
+    for kind, most in MOST.items():
+        if by_kind.get(kind, 0) > most:
+            raise ValueError(f"at most {most} of {kind}")
     return out
 
 
@@ -192,12 +207,12 @@ class FightRoom(Room):
         if "why" in extra:
             extra["why"] = text(extra["why"], "why", 160)
         target = extra.get("target")
-        if do == "guard":
+        if do in ("guard", "relieve"):
             own = set(names or self._names(side)) - {"all", *WINGS, *KINDS}
             if not isinstance(target, str) or target not in own:
-                raise ValueError(f"guard needs target: one of your groups {sorted(own)}")
+                raise ValueError(f"{do} needs target: one of your groups {sorted(own)}")
         elif target is not None and (do != "charge" or not isinstance(target, str) or target not in KINDS):
-            raise ValueError(f"target goes with charge (an enemy type from {sorted(KINDS)}) or guard (your own group)")
+            raise ValueError(f"target goes with charge (an enemy type from {sorted(KINDS)}), or guard or relieve (your own group)")
         if not raw.get("say"):
             out["say"] = ""         # a silent order
         return {**out, **extra}
@@ -256,7 +271,7 @@ class FightRoom(Room):
         if self.allowed.get(side):
             return {"mode": "same army", "men": self.allowed[side],
                     "note": "Your enemy has exactly the same men. Where you put them and how you lead them is all the difference."}
-        return {"mode": "credits", "credits": self.credits, "prices": PRICES, "men_max": MEN_MAX, "standards_max": BANNERS,
+        return {"mode": "credits", "credits": self.credits, "prices": PRICES, "men_max": MEN_MAX, "most_of_a_kind": MOST,
                 "note": "Buy any army you like. Your enemy has the same credits and cannot see what you buy. Have an idea first, then buy the men for it."}
 
     def briefing(self, seat):

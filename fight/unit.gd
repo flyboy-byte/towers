@@ -20,14 +20,13 @@ const KINDS := {
 	"lancer": {"label": "Lancer", "like": "horse", "hp": 420.0, "dmg": [12, 20], "charge": [95, 145], "reach": 2.3, "pause": 1.5, "speed": 2.35, "block": 0.3, "nerve": 0.1, "places": 2.0},
 	"levy": {"label": "Levy", "like": "sword", "hp": 104.0, "dmg": [12, 20], "reach": 1.5, "pause": 1.25, "speed": 1.5, "block": 0.2, "nerve": -0.15, "places": 0.5},
 	"standard": {"label": "Standard bearer", "like": "sword", "hp": 224.0, "dmg": [14, 24], "reach": 1.5, "pause": 1.2, "speed": 1.4, "block": 0.55, "nerve": 0.35},
-	# not for sale in the war room until their own looks and tricks are in
-	"legionary": {"label": "Legionary", "like": "shield", "hp": 216.0, "dmg": [18, 28], "reach": 1.4, "range": 12.0, "shots": 2, "throw": [34, 50], "pause": 1.05, "speed": 1.35, "block": 0.75, "nerve": 0.1},
+	"legionary": {"label": "Legionary", "like": "shield", "hp": 224.0, "dmg": [21, 33], "reach": 1.5, "shots": 2, "throw": [40, 58], "pause": 1.0, "speed": 1.35, "block": 0.75, "nerve": 0.1},
 	"centurion": {"label": "Centurion", "like": "sword", "hp": 300.0, "dmg": [24, 38], "reach": 1.5, "pause": 1.0, "speed": 1.45, "block": 0.6, "nerve": 0.3},
 	"spearman": {"label": "Spearman", "like": "shield", "hp": 190.0, "dmg": [18, 30], "reach": 2.3, "pause": 1.2, "speed": 1.3, "block": 0.65},
-	"netman": {"label": "Net fighter", "like": "sword", "hp": 150.0, "dmg": [22, 34], "reach": 2.2, "range": 6.0, "shots": 1, "throw": [0, 0], "pause": 1.1, "speed": 1.8, "block": 0.25},
+	"netman": {"label": "Net fighter", "like": "sword", "hp": 150.0, "dmg": [22, 34], "reach": 2.2, "shots": 1, "throw": [0, 0], "pause": 1.1, "speed": 1.8, "block": 0.25},
 	"drummer": {"label": "Drummer", "like": "sword", "hp": 130.0, "dmg": [8, 14], "reach": 1.2, "pause": 1.6, "speed": 1.4, "block": 0.1, "nerve": 0.1},
 	"berserker": {"label": "Berserker", "like": "halberd", "hp": 210.0, "dmg": [34, 50], "reach": 1.7, "pause": 0.95, "speed": 2.0, "block": 0.05, "nerve": 0.45},
-	"firepot": {"label": "Fire-pot thrower", "like": "sword", "hp": 110.0, "dmg": [10, 18], "reach": 1.3, "range": 14.0, "shots": 4, "throw": [20, 30], "pause": 1.5, "speed": 1.6, "block": 0.05},
+	"firepot": {"label": "Fire-pot thrower", "like": "sword", "hp": 110.0, "dmg": [10, 18], "reach": 1.3, "range": 14.0, "shots": 3, "throw": [20, 30], "pause": 1.5, "speed": 1.6, "block": 0.05},
 	"ballista": {"label": "Ballista", "like": "archer", "hp": 260.0, "dmg": [110, 150], "reach": 55.0, "range": 55.0, "pause": 9.0, "speed": 0.5, "block": 0.0, "pierce": true},
 }
 

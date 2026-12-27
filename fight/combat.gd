@@ -12,12 +12,16 @@ signal banner_down(bearer: Unit)
 var men: Array[Unit]
 var fx: Fx
 var grid: Grid
+var tricks: Tricks
 var quiet := 0.0            # seconds since anyone was hurt
 var tally := {}             # "team kind" -> [damage dealt, kills], for --quick
 var arrows: Array = []      # [node, from, to, t, duration, damage, victim, shooter]
 
 func _pick(u: Unit, e: Unit) -> String:
 	var r := u.vary(0.0, 1.0)
+	match u.kind:
+		"spearman", "netman": return "thrust"
+		"berserker": return "chop" if r < 0.5 else "sweep"
 	match u.like:
 		"shield": return "bash" if r < 0.35 else "thrust"
 		"pike": return "pike"
@@ -35,12 +39,21 @@ func attack(u: Unit) -> void:
 	u.cooldown = u.k.pause * u.vary(0.8, 1.6) / (0.6 + 0.4 * u.stamina) + 0.6
 	if last:
 		u.cooldown *= 0.7
+	u.cooldown *= 1.0 - 0.45 * tricks.rage(u)
+	if u.form == "testudo":
+		u.cooldown *= 1.3
 	if u.shoots():
+		if not tricks.clear_shot(u, e):
+			u.cooldown = 0.6
+			return
 		_loose(u, e)
 		return
 	# a frightened or winded man starts a blow and thinks better of it
 	var doubt := maxf(0.0, 0.55 - u.morale) * 1.4 + maxf(0.0, 0.3 - u.stamina) - u.nerve * 0.1
-	if not last and not u.mounted and u.due("doubt", doubt):
+	if u.form == "phalanx" and tricks.phalanx(u) and u.basis.z.normalized().dot(_flat(e.position - u.position)) < 0.4:
+		u.cooldown = 0.4        # his point is the wrong way
+		return
+	if not last and not u.mounted and u.kind != "berserker" and u.due("doubt", doubt):
 		u.begin("feint", 0.45)
 		u.state = "strike"
 		u.timer = 0.65
@@ -58,9 +71,13 @@ func attack(u: Unit) -> void:
 		u.state = "strike"
 	# whoever sees it coming gets something in the way, and does not swing into it
 	if _can_guard(e, u):
-		var chance: float = e.k.block * (0.7 + 0.3 * e.stamina) * (0.6 if u.like == "halberd" else 1.0)
+		var chance: float = e.k.block * (0.7 + 0.3 * e.stamina) * (0.6 if u.like == "halberd" else 1.0) * tricks.shield(e)
 		if _in_wall(e):
 			chance = minf(0.9, chance + 0.35)
+		if tricks.phalanx(e):
+			chance = minf(0.9, chance + 0.35)      # the points keep him off
+		if e.form == "testudo" and u.like in ["halberd", "knight"]:
+			chance *= 0.4      # a heavy blow goes through a roof held up by tired arms
 		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, e.attackers - 1))      # nobody guards three ways
 		if e.due("guard", chance):
 			e.raise_guard(GUARD[what], seconds)
@@ -69,17 +86,17 @@ func attack(u: Unit) -> void:
 
 # a shield bearer at your shoulder is worth more than your own arm; lose the line and it is gone
 func _in_wall(v: Unit) -> bool:
-	if v.kind not in ["shield", "pike"]:
+	if v.kind not in Tricks.BIG and v.kind != "pike":
 		return false
 	var beside := 0
 	for i in grid.near(v.position, 1.71, v.team):
 		var o := men[i]
-		if o != v and (o.kind == "shield" or v.form in ["wall", "ring"] and o.form == v.form and o.kind == "pike") and o.alive() and o.state not in ["flee", "down", "waver"] and o.position.distance_squared_to(v.position) < 2.9:
+		if o != v and (o.kind in Tricks.BIG or v.form in Form.TIGHT and o.form == v.form and o.kind == "pike") and o.alive() and o.state not in ["flee", "down", "waver"] and o.position.distance_squared_to(v.position) < 2.9:
 			beside += 1
 	return beside >= 2 or (v.kind == "pike" and beside >= 1)
 
 func _can_guard(v: Unit, from: Unit) -> bool:
-	if v.state not in ["duel", "strike", "wait", "hold", "waver", "laststand", "march"] or v.strike >= 0.0:
+	if v.state not in ["duel", "strike", "wait", "hold", "waver", "laststand", "march", "form"] or v.strike >= 0.0 or tricks.netted.has(v):
 		return false
 	return v.basis.z.normalized().dot((from.position - v.position).normalized()) > 0.2
 
@@ -112,6 +129,11 @@ func _land(u: Unit) -> void:
 	var damage := u.vary(u.k.dmg[0], u.k.dmg[1]) * (1.0 if front else 1.5)
 	if u.move == "bash":
 		damage *= 0.6
+	damage *= 1.0 + 0.4 * tricks.rage(u)
+	if u.kind == "spearman" and v.mounted:
+		damage *= 1.4
+	if v.form == "testudo" and u.like in ["halberd", "knight"]:
+		damage *= 1.3
 	if u.kind == "halberd" and v.kind == "knight":
 		damage *= 1.5      # what it was made for
 	if v.state == "down":
@@ -129,10 +151,11 @@ func ride_down(u: Unit, v: Unit) -> bool:
 	var away := _flat(v.position - u.position)
 	var front := v.basis.z.normalized().dot(-away) > 0.2
 	fx.sound("charge", v.position)
-	if v.like == "pike" and front and v.state not in ["down", "flee"]:
-		v.begin("pike", 0.12)
+	var spears := v.kind == "spearman" and (_in_wall(v) or tricks.phalanx(v))
+	if (v.like == "pike" or spears) and front and v.state not in ["down", "flee"] and not tricks.netted.has(v):
+		v.begin("thrust" if spears else "pike", 0.12)
 		fx.sound("hit", u.position + Vector3(0, 1.2, 0))
-		_wound(u, 270.0, -away, v, "pike")
+		_wound(u, 200.0 if spears else 270.0, -away, v, "pike")
 		return false
 	u.begin("mslash", 0.14)
 	var walled := front and _in_wall(v)
@@ -154,11 +177,12 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 	v.hp -= damage
 	var armoured := v.kind == "knight" or v.mounted
 	var heavy := how in ["chop", "sweep", "bash", "charge", "trample"] or (by.kind == "knight" and how != "arrow")
-	var push := 0.08 if armoured else (0.45 if heavy else 0.18)
+	var push := 0.0 if how == "fire" else 0.08 if armoured else (0.45 if heavy else 0.18)
 	var height := 1.55 if how in ["overhead", "chop", "mslash"] else 1.1
 	var at := v.position + Vector3(0, height * v.scale.y, 0)
-	fx.burst(at, away, 8 + int(damage * 0.15), BLOOD, 3.5, 0.03)
-	if randf() < 0.3:
+	if how != "fire":
+		fx.burst(at, away, 8 + int(damage * 0.15), BLOOD, 3.5, 0.03)
+	if how != "fire" and randf() < 0.3:
 		fx.stain(v.position + away * randf_range(0.3, 0.9), randf_range(0.2, 0.45))
 	if v.hp <= 0.0:
 		_kill(v, away, at, how, -v.hp, heavy)
@@ -169,7 +193,7 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 		v.strike = -1.0
 		v.move = ""
 		v.cooldown = maxf(v.cooldown, 0.7)
-	if how != "arrow" and (heavy or by.like == "halberd") and not v.mounted and v.state != "laststand" and by.due("floor", (0.18 if v.kind != "knight" else (0.14 if by.like == "halberd" or v.attackers > 2 else 0.0))):
+	if how not in ["arrow", "fire"] and (heavy or by.like == "halberd") and not v.mounted and v.state != "laststand" and by.due("floor", (0.18 if v.kind != "knight" else (0.14 if by.like == "halberd" or v.attackers > 2 else 0.0))):
 		v.knock_down(2.0)
 
 func _death_for(v: Unit, how: String, over: float, heavy: bool) -> String:
@@ -207,7 +231,7 @@ func _kill(v: Unit, away: Vector3, at: Vector3, how: String, over: float, heavy:
 	for i in grid.near(v.position, 14.0 if v.kind == "standard" else 5.0):
 		var o := men[i]
 		if o.alive() and o.position.distance_to(v.position) < (14.0 if v.kind == "standard" else 5.0):
-			o.morale += (-0.1 if v.kind not in ["knight", "standard"] else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
+			o.morale += (-0.1 if v.kind not in ["knight", "standard", "centurion"] else -0.22) * (1.2 - o.nerve) if o.team == v.team else 0.04
 
 func disarm(v: Unit, away := Vector3.ZERO) -> void:
 	var w := v.drop_weapon()
@@ -234,6 +258,12 @@ func _loose(u: Unit, e: Unit) -> void:
 	var a := MeshInstance3D.new()
 	a.mesh = Unit.box(0.03, 0.03, 1.3 if how == "throw" else (0.45 if u.k.has("pierce") else 0.7))
 	a.material_override = Unit.mat(Color(0.25, 0.18, 0.1))
+	match u.kind:
+		"firepot":
+			a.mesh = Unit.box(0.24, 0.24, 0.24)
+			a.material_override = Unit.mat(Color(0.75, 0.3, 0.08))
+		"netman": a.mesh = Unit.box(0.8, 0.04, 0.8)
+		"ballista": a.mesh = Unit.box(0.08, 0.08, 1.6)
 	a.visible = false
 	add_child(a)
 	var from := u.position + Vector3(0, 1.45, 0)
@@ -259,7 +289,7 @@ func fly(delta: float) -> void:
 			# he aims where the man will be, and misses more the further off and faster he is
 			var mark: Unit = a[6]
 			var gap := shooter.position.distance_to(mark.position)
-			a[4] = maxf(0.35, gap / 26.0)
+			a[4] = maxf(0.35, gap / (45.0 if shooter.kind == "ballista" else 26.0))
 			var going: Vector3 = (mark.position - mark.was_at) / maxf(delta, 0.001)
 			var stray := gap * 0.022 + going.length() * 0.12
 			a[2] = mark.position + going.limit_length(6.0) * a[4] + Vector3(shooter.vary(-stray, stray), 1.6 if mark.mounted else 1.0, shooter.vary(-stray, stray))
@@ -305,7 +335,47 @@ func _under(mark: Unit, at: Vector3, from: Unit) -> Unit:
 			best = o
 	return best
 
+# straight down the file: one man after another until it is spent
+func _bolt(node: MeshInstance3D, from: Vector3, to: Vector3, damage: float, by: Unit) -> void:
+	var dir := _flat(to - from)
+	var far := Vector2(to.x - from.x, to.z - from.z).length()
+	var hit: Array = []
+	for o in men:
+		if o == by or not o.alive():
+			continue
+		var x := o.position.x - from.x
+		var z := o.position.z - from.z
+		var along := x * dir.x + z * dir.z
+		# it flies over heads until it is nearly there
+		if along > far - 4.0 and along < far + 9.0 and absf(x * dir.z - z * dir.x) < 0.55:
+			hit.append([along, o])
+	hit.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var left := damage
+	for i in mini(hit.size(), 7):
+		var v: Unit = hit[i][1]
+		v.fx = fx
+		_wound(v, left, dir, by, "arrow")
+		if v.alive():
+			v.morale -= 0.1 * (1.2 - v.nerve)
+		left *= 0.8
+	node.queue_free()
+	fx.sound("hit", to)
+
 func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: float, by: Unit) -> void:
+	match by.kind:
+		"ballista":
+			_bolt(node, from, to, damage, by)
+			return
+		"firepot":
+			node.queue_free()
+			tricks.burn(to, by)
+			return
+		"netman":
+			node.queue_free()
+			if v:
+				v.fx = fx
+				tricks.tangle(v)
+			return
 	if v and Land.woods and by.due("tree", World.wood(to.x, to.z) * 0.6):
 		v = null      # into a tree
 	if v == null:
@@ -315,10 +385,16 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 		return
 	v.fx = fx
 	var front := v.basis.z.dot(from - v.position) > 0
-	if v.shield_node and front and v.due("shield", v.k.block * (0.6 if by.k.has("pierce") else 1.0)):
+	var cover: float = v.k.block * (0.6 if by.k.has("pierce") else 1.0) * tricks.shield(v)
+	var roof := v.form == "testudo" and v.kind in Tricks.BIG and v.state not in ["flee", "down"] and _in_wall(v)
+	if roof:
+		cover = 0.65 if by.k.has("pierce") else 0.95      # from any side
+	if v.shield_node and (front or roof) and v.due("shield", cover):
 		v.jolt(_flat(to - from), 0.04, 0.3)
 		fx.sound("hit", node.position)
 		node.reparent(v.shield_node)
+		if by.kind == "legionary":
+			tricks.stick(v, node)
 		return
 	if v.kind == "knight" and v.due("plate", 0.15 if by.k.has("pierce") else 0.6):
 		fx.burst(node.position, _flat(from - to), 4, SPARK, 2.5, 0.015)

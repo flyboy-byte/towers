@@ -5,7 +5,7 @@ extends Node
 
 signal sent(team: int, order: Dictionary)
 
-const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally"]
+const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally", "relieve"]
 
 const WINGS := ["left", "centre", "right"]
 
@@ -73,7 +73,13 @@ func _ride(team: int, who: Array) -> float:
 			if listens(u, who):
 				there += u.position
 				m += 1
-	return clampf(0.7 + (middle / n).distance_to(there / m) * 0.06, 0.7, 2.5) if m else 0.7
+	if m == 0:
+		return 0.7
+	var takes := clampf(0.7 + (middle / n).distance_to(there / m) * 0.06, 0.7, 2.5)
+	for u: Unit in game.men:
+		if u.team == team and u.kind == "drummer" and u.alive() and u.state != "flee" and u.position.distance_to(there / m) < 14.0:
+			return takes * 0.55      # the drum says it before the runner does
+	return takes
 
 func send(team: int, o: Dictionary) -> void:
 	if o.do not in DO:
@@ -88,7 +94,45 @@ func send(team: int, o: Dictionary) -> void:
 		game.hud.say(team, game.armies[team].name, o.say, "order")
 
 # ---------------------------------------------------------------- the runner arrives
+# the two companies walk through each other: the fresh one takes the tired one's place and work
+func _relieve(team: int, o: Dictionary) -> void:
+	var fresh: Array[Unit] = []
+	var tired: Array[Unit] = []
+	for u: Unit in game.men:
+		if u.team != team or not u.alive() or u.state == "flee":
+			continue
+		if listens(u, [o.target]):
+			fresh.append(u)
+		elif listens(u, o.who):
+			tired.append(u)
+	if fresh.is_empty() or tired.is_empty():
+		news(team, "relieve: there is nobody to change places")
+		return
+	var to := Vector3.ZERO
+	var from := Vector3.ZERO
+	for u in tired:
+		to += u.position / tired.size()
+	for u in fresh:
+		from += u.position / fresh.size()
+	var way := Vector3(to.x - from.x, 0, to.z - from.z)
+	var work := tired[0].order if tired[0].order in ["advance", "charge", "hold"] else "advance"
+	for u in fresh + tired:
+		var coming := u in fresh
+		if u.heard > o.no:
+			continue
+		u.heard = o.no
+		u.order = work if coming else "hold"
+		u.hunt = ""
+		u.feign_until = 0.0
+		u.form_until = 0.0
+		var goal: Vector3 = game.on_field(u.position + (way if coming else -way))
+		game.tricks.shift[u] = [goal, game.clock + way.length() / u.k.speed * 1.6 + 2.0]
+		u.lane = goal.x
+
 func _arrive(team: int, o: Dictionary) -> void:
+	if o.do == "relieve":
+		_relieve(team, o)
+		return
 	var stale := 0
 	var told := {}          # company -> the men of it who are meant
 	for u: Unit in game.men:

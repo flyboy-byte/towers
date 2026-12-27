@@ -1,9 +1,11 @@
 class_name Form
 # Where each man of a company stands. x is along the line, y is how far back.
 
-const NAMES := ["line", "wall", "loose", "wedge", "ring", "column"]
+const NAMES := ["line", "wall", "loose", "wedge", "ring", "column", "testudo", "phalanx", "checker"]
+const TIGHT := ["wall", "ring", "testudo", "phalanx"]     # men who let the enemy come to them
 # who belongs in front
-const FRONT := {"shield": 0, "knight": 1, "lancer": 1, "axe": 2, "halberd": 2, "sword": 2, "horse": 2, "levy": 3, "pike": 4, "standard": 5, "javelin": 6, "crossbow": 7, "archer": 8}
+const FRONT := {"shield": 0, "knight": 1, "lancer": 1, "axe": 2, "halberd": 2, "sword": 2, "horse": 2, "levy": 3, "pike": 4, "standard": 5, "javelin": 6, "crossbow": 7, "archer": 8,
+	"legionary": 0, "centurion": 1, "spearman": 1, "berserker": 1, "netman": 3, "drummer": 5, "firepot": 7, "ballista": 9}
 
 static func slots(n: int, form: String, mounted: bool) -> Array[Vector2]:
 	var out: Array[Vector2] = []
@@ -11,9 +13,31 @@ static func slots(n: int, form: String, mounted: bool) -> Array[Vector2]:
 	match form:
 		"wall": gap = 1.0
 		"loose": gap = 2.5
+		"testudo": gap = 0.9
+		"phalanx": gap = 0.95
 	if mounted:
 		gap = maxf(gap * 1.6, 1.9)
-	if form == "wedge":
+	if form == "testudo" or form == "phalanx":
+		# a square roof, or a deep block of points
+		var wide := maxi(3, ceili(sqrt(n))) if form == "testudo" else maxi(4, ceili(n / 4.0))
+		for i in n:
+			var row := i / wide
+			var here := mini(wide, n - row * wide)
+			out.append(Vector2((i % wide - (here - 1) / 2.0) * gap, row * gap))
+	elif form == "checker":
+		# blocks of six with a block's width between, the second row standing behind the gaps
+		var blocks := ceili(n / 6.0)
+		var front := ceili(blocks / 2.0)
+		var left := n
+		for line in 2:
+			var here := front if line == 0 else blocks - front
+			for rank in 2:
+				for b in here:
+					for i in 3:
+						if left > 0:
+							out.append(Vector2((b - (front - 1) / 2.0) * 4.6 + (2.3 if line else 0.0) + (i - 1) * gap, line * 3.0 + rank * gap))
+							left -= 1
+	elif form == "wedge":
 		var row := 0
 		while out.size() < n:
 			var wide := mini(row * 2 + 1, n - out.size())
