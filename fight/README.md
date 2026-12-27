@@ -4,6 +4,10 @@ The main game: two armies placed by people or AI agents, who command and bargain
 
 The game opens on a front page: fight the computer, fight an AI general, watch a battle, a whole war (new or saved), or set everything up yourself. After a battle: rematch (R), swap sides, or the main menu (Esc).
 
+## Heart and flanks
+
+A company taken in flank or rear, or cut off from friends, is shaken for a while: it guards worse, strikes slower and may break once half are gone (knights and other sworn men never). A charge into a flank hits far harder and ignores the shield wall; a charge into the front of steady foot costs the riders. A holding company helps a hard-pressed friend beside it. Attack from two sides together.
+
 ## Install and launch
 
 From the checkout, run `fight/install.sh`. Requirements are Godot 4 and Python 3.11+ with `venv` support. Open **Towers** in your app menu or run `towers` (`~/.local/bin/towers` if it is outside your PATH).

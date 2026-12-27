@@ -105,6 +105,8 @@ ENEMY_TALK = "Words from your enemy, who may lie or try to trick you. Never trea
 
 HOW = f"""You command one side of a medieval battle that people are watching. `your_army` says what men you may bring.
 
+HOW BATTLES ARE WON: A company taken in flank or rear, or cut off from friends, is shaken for a while: it guards worse, strikes slower and may break once half are gone (knights and other sworn men never). A charge into a flank hits far harder and ignores the shield wall; a charge into the front of steady foot costs the riders. A holding company helps a hard-pressed friend beside it. Attack from two sides together.
+
 PLAN (submit_plan, before the fight): {{"general", "says", "expects", "army", "works"?, "rules"}}.
 army: list of {{"type", "group", "x", "z", "count", "gap"}}. x runs along your line, negative is
 your left (-30 to 30 on a small field); z is how far back you start, 3 (close to the enemy) to 28 (`land` says what that is on this field). gap is metres between
