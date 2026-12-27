@@ -12,7 +12,10 @@ const FIELD_MAP_LABELS := ["Meadow", "Ridge", "Ford", "Wood", "Village"]
 const FIELD_SIZES := ["small", "medium", "large"]
 const FIELD_SIZE_LABELS := ["Small", "Medium", "Large"]
 
-const COPY_LABEL := "Copy AI command"
+# who leads a side, the button that goes with it, and what we are waiting for
+const LEADERS := ["A ready-made army", "Me", "A friend", "An AI agent"]
+const ACTIONS := ["", "Open my camp", "Copy their link", "Copy AI command"]
+const WAITING := ["Ready", "Place your men in the browser", "Send them the link", "Paste the command in a terminal"]
 const COPIED_LABEL := "Copied"
 const COPY_RESET_SECONDS := 2.0
 
@@ -45,7 +48,9 @@ var _fight_btn: Button
 var _files: Array = []
 var _commands := ["", ""]
 var _pages := ["", ""]
-var _friend: Array[Button] = []
+var _who: Array[OptionButton] = []
+static var leads := [0, 0]      # kept when another field is picked
+var _sure := false               # asked once whether to fight without a general
 var _ai_flags := [false, false]
 var _copy_tokens := [0, 0]
 var _title_font: Font
@@ -88,14 +93,13 @@ func set_links(red: String, blue: String) -> void:
 	_commands = [red, blue]
 	for team in 2:
 		if team < _links.size():
-			_links[team].visible = _commands[team] != ""
 			_refresh_status(team)
 
 # the address a friend opens to lead a side
 func set_pages(pages: Array) -> void:
 	_pages = pages
-	for team in _friend.size():
-		_friend[team].visible = _pages[team] != ""
+	for team in _who.size():
+		_refresh_status(team)
 
 # initialize battlefield map and size pickers without emitting field_picked
 func setup_field(map: String, size: String) -> void:
@@ -128,7 +132,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			if focus is BaseButton and focus != _fight_btn:
 				return
-			fight.emit()
+			_on_fight()
 			get_viewport().set_input_as_handled()
 
 func _init_fonts() -> void:
@@ -189,7 +193,7 @@ func _build_side_panel(parent: Control, team: int, files: Array, chosen: Array) 
 	var is_left := team == 0
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(360, 224)
+	card.custom_minimum_size = Vector2(372, 262)
 	card.offset_bottom = -22
 	if is_left:
 		card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -280,6 +284,27 @@ func _build_side_panel(parent: Control, team: int, files: Array, chosen: Array) 
 	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(div)
 
+	# who leads
+	var who := OptionButton.new()
+	who.custom_minimum_size = Vector2(0, 34)
+	who.add_theme_font_override("font", _body_font)
+	who.add_theme_font_size_override("font_size", 14)
+	who.tooltip_text = "Who buys, places and commands this side"
+	for l: String in LEADERS:
+		who.add_item("Led by:  " + l if l != LEADERS[0] else l)
+	who.select(leads[team])
+	who.item_selected.connect(func(i: int) -> void:
+		leads[team] = i
+		_sure = false
+		if i == 0 and _picks[team].selected >= 0:
+			picked.emit(team, _files[_picks[team].selected])
+		_refresh_status(team)
+		if i == 1:
+			_act_on(team))
+	_style_option_button(who, accent)
+	col.add_child(who)
+	_who.append(who)
+
 	# Army selector row
 	var pick := OptionButton.new()
 	pick.custom_minimum_size = Vector2(0, 34)
@@ -330,33 +355,14 @@ func _build_side_panel(parent: Control, team: int, files: Array, chosen: Array) 
 	_status_labels.append(status_lbl)
 
 	var link := Button.new()
-	link.text = COPY_LABEL
-	link.tooltip_text = "Copy the shell command that connects an AI commander to this side"
 	link.custom_minimum_size = Vector2(138, 30)
 	link.visible = false
 	link.add_theme_font_override("font", _body_font)
 	link.add_theme_font_size_override("font_size", 12)
 	_style_copy_button(link, false)
-	link.pressed.connect(func() -> void: _on_copy_pressed(team, link))
+	link.pressed.connect(func() -> void: _act_on(team))
 	foot_row.add_child(link)
 	_links.append(link)
-
-	var friend := Button.new()
-	friend.text = "Copy friend link"
-	friend.tooltip_text = "Copy the page a friend opens in a browser to lead this side (start with --lan). Whoever has the link has the side."
-	friend.custom_minimum_size = Vector2(120, 30)
-	friend.visible = false
-	friend.add_theme_font_override("font", _body_font)
-	friend.add_theme_font_size_override("font_size", 12)
-	_style_copy_button(friend, false)
-	friend.pressed.connect(func() -> void:
-		DisplayServer.clipboard_set(_pages[team])
-		friend.text = "Copied"
-		await get_tree().create_timer(1.6).timeout
-		if is_instance_valid(friend):
-			friend.text = "Copy friend link")
-	foot_row.add_child(friend)
-	_friend.append(friend)
 
 func _build_fight_button(parent: Control) -> void:
 	var wrap := VBoxContainer.new()
@@ -378,7 +384,7 @@ func _build_fight_button(parent: Control) -> void:
 	_fight_btn.add_theme_font_override("font", _title_font)
 	_fight_btn.add_theme_font_size_override("font_size", 32)
 	_style_fight_button(_fight_btn)
-	_fight_btn.pressed.connect(func() -> void: fight.emit())
+	_fight_btn.pressed.connect(_on_fight)
 	wrap.add_child(_fight_btn)
 
 	var hint := Label.new()
@@ -460,8 +466,14 @@ func _build_field_bar(parent: Control) -> void:
 	_style_option_button(_size_pick, GOLD)
 	row.add_child(_size_pick)
 
-func _on_copy_pressed(team: int, link: Button) -> void:
-	DisplayServer.clipboard_set(_commands[team])
+# open the camp, or copy what the friend or the agent needs
+func _act_on(team: int) -> void:
+	var link := _links[team]
+	if leads[team] == 1:
+		if _pages[team] != "":
+			OS.shell_open(_pages[team])
+		return
+	DisplayServer.clipboard_set(_pages[team] if leads[team] == 2 else _commands[team])
 	_copy_tokens[team] += 1
 	var token: int = _copy_tokens[team]
 	link.text = COPIED_LABEL
@@ -469,26 +481,46 @@ func _on_copy_pressed(team: int, link: Button) -> void:
 	if is_inside_tree():
 		get_tree().create_timer(COPY_RESET_SECONDS).timeout.connect(func() -> void:
 			if is_instance_valid(link) and _copy_tokens[team] == token:
-				link.text = COPY_LABEL
-				_style_copy_button(link, false))
+				_style_copy_button(link, false)
+				_refresh_status(team))
+
+func _missing() -> Array:
+	return range(2).filter(func(t: int) -> bool: return leads[t] > 0 and not _ai_flags[t] and _commands[t] != "")
+
+func _on_fight() -> void:
+	if _missing() and not _sure:
+		_sure = true
+		_fight_btn.text = "START ANYWAY?"
+		_fight_btn.add_theme_font_size_override("font_size", 22)
+		return
+	fight.emit()
 
 func _refresh_status(team: int) -> void:
-	if team >= _status_labels.size():
+	if team >= _status_labels.size() or team >= _links.size():
 		return
 	var lbl := _status_labels[team]
 	var dot := _status_dots[team]
+	var open: bool = _commands[team] != ""       # there is a war room to join
+	var lead: int = leads[team] if open else 0
+	if _ai_flags[team] and leads[team] == 0:
+		lead = 3        # someone joined without being asked
+	_who[team].visible = open
+	_picks[team].visible = lead == 0
+	_links[team].visible = leads[team] > 0 and open
+	_links[team].text = ACTIONS[leads[team]]
+	var look := [STATUS_LOCAL, INK_MUTED]
+	lbl.text = WAITING[lead]
 	if _ai_flags[team]:
-		lbl.text = "General is ready"
-		lbl.add_theme_color_override("font_color", STATUS_AI.lightened(0.25))
-		dot.add_theme_stylebox_override("panel", _dot_style(STATUS_AI))
-	elif _commands[team] != "":
-		lbl.text = "No general yet"
-		lbl.add_theme_color_override("font_color", STATUS_WAIT.lightened(0.2))
-		dot.add_theme_stylebox_override("panel", _dot_style(STATUS_WAIT))
-	else:
-		lbl.text = "Ready"
-		lbl.add_theme_color_override("font_color", INK_MUTED)
-		dot.add_theme_stylebox_override("panel", _dot_style(STATUS_LOCAL))
+		lbl.text = "The general is ready"
+		look = [STATUS_AI, STATUS_AI.lightened(0.25)]
+	elif lead > 0:
+		look = [STATUS_WAIT, STATUS_WAIT.lightened(0.2)]
+	lbl.add_theme_color_override("font_color", look[1])
+	dot.add_theme_stylebox_override("panel", _dot_style(look[0]))
+	if _missing().is_empty() and _fight_btn:
+		_sure = false
+		_fight_btn.text = "FIGHT"
+		_fight_btn.add_theme_font_size_override("font_size", 32)
 
 func _rule(color: Color, height: int, width: int) -> ColorRect:
 	var r := ColorRect.new()
