@@ -52,7 +52,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | AI generals | Work over MCP. The owner played GPT Sol on 2026-12-26 and 27, on earlier versions ([results](docs/BATTLES.md)) | Older version | Rematch after the controls pass |
 | Big battles | Size **not decided**. Simulation timed, drawing not ([scope](docs/SCOPE-campaign-and-scale.md)) | No | Measure frame rate on their screen |
 | Comparison report, compatibility exercise, scale measure | Built as commands | n/a | Real runs |
-| Android app | v0.1.0: signed APK on the releases page, built by `.github/workflows/release.yml` when a tag is pushed (raise `version/code` and `version/name` first, and update `docs/RELEASE_NOTES.md`) | Never on a phone | Install and try |
+| Android app | v0.1.0: signed APK on the releases page, built by `.github/workflows/release.yml` when a tag is pushed (raise `version/code` and `version/name` first, and update `docs/RELEASE_NOTES.md`). On `main` since, not in that APK: troop list scrolls by finger, tap and hold wording, rules of war folded, larger interface, speech above the order panel, two back swipes to leave a battle (2026-12-28; RAN on a computer with simulated touch) | Never on a phone | Release v0.1.1, then install and try |
 | Browser game (`game/`) and grid prototype | Parked; still run | n/a | Nothing |
 
 ## The game we are polishing toward

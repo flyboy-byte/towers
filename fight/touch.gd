@@ -5,6 +5,7 @@ extends CanvasLayer
 # events they already understand:
 #   tap                  -> left click (pick a company, press a button)
 #   one-finger drag      -> left drag (box-select, move men in the camp)
+#   up or down on a list -> scrolls it (sideways still drags a troop out onto the field)
 #   hold still, then lift -> right click (move here, or attack the man under the finger)
 #   hold still, then drag -> right drag (draw the line companies should stand on)
 #   two fingers          -> pinch to zoom, slide to pan, twist to turn the view
@@ -21,7 +22,8 @@ var game: Node              # fight.gd
 var _down := {}             # finger index -> where it is now
 var _start := Vector2.ZERO  # where the first finger came down
 var _since := 0.0           # how long it has been down
-var _mode := ""             # "", "left", "right", "two"
+var _mode := ""             # "", "left", "right", "scroll", "two"
+var _list: ScrollContainer  # the list the finger came down on, if any
 var _moved := false         # whether the active finger ever wandered past SLOP
 var _hold_blocked := false  # true when touch began on a UI control (never fires hold right-click)
 var _pinch := 0.0           # distance between two fingers last frame
@@ -29,6 +31,7 @@ var _angle := 0.0           # their angle last frame
 var _mid := Vector2.ZERO    # their middle last frame
 var _bar: HBoxContainer
 var _ring: Control
+var _leave_asked := -10000   # ms: when back was last swiped in a running battle
 var _pause_btn: Button
 var _watch: Array = []
 var _all_btns: Array[Button] = []
@@ -158,8 +161,15 @@ func _process(delta: float) -> void:
 			_ring.queue_redraw()
 
 func _notification(what: int) -> void:
-	# Android's back gesture: let go of the picked company, else back to the menu
+	# Android's back gesture: let go of the picked company, else back to the menu. A swipe
+	# from the edge is easy to make by accident, so leaving a running battle takes two.
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if game and game.started and not game.over and (game.reins == null or game.reins.idle()):
+			var now := Time.get_ticks_msec()
+			if now - _leave_asked > 3000:
+				_leave_asked = now
+				game.hud.say(0, "", "Swipe back again to leave the battle.", "event")
+				return
 		var esc := InputEventKey.new()
 		esc.keycode = KEY_ESCAPE
 		esc.physical_keycode = KEY_ESCAPE
@@ -177,6 +187,7 @@ func _input(event: InputEvent) -> void:
 				_mode = ""
 				_moved = false
 				_hold_blocked = _over_ui(_start)
+				_list = _list_at(_start)
 			elif _down.size() == 2:
 				var prev: Vector2 = _start
 				for idx in _down:
@@ -203,7 +214,7 @@ func _input(event: InputEvent) -> void:
 					_mode = ""
 				return      # the other finger stays part of the two-finger move until it lifts
 			if _down.is_empty():
-				if _mode == "":
+				if _mode == "" and not _moved:
 					_mouse_button(MOUSE_BUTTON_LEFT, true, event.position)
 					_mouse_button(MOUSE_BUTTON_LEFT, false, event.position)
 				else:
@@ -223,9 +234,16 @@ func _input(event: InputEvent) -> void:
 			if event.position.distance_to(_start) > SLOP:
 				_moved = true
 			if _mode == "" and _moved:
-				_mode = "left"
-				_mouse_button(MOUSE_BUTTON_LEFT, true, _start)
+				var went: Vector2 = event.position - _start
+				if _list and absf(went.y) > absf(went.x):
+					_mode = "scroll"
+					_list.scroll_vertical -= int(went.y)
+				else:
+					_mode = "left"
+					_mouse_button(MOUSE_BUTTON_LEFT, true, _start)
 				_ring.queue_redraw()
+			elif _mode == "scroll" and is_instance_valid(_list):
+				_list.scroll_vertical -= roundi(event.relative.y)
 			if _mode == "left":
 				_mouse_move(event.position, event.relative, MOUSE_BUTTON_MASK_LEFT, false)
 			elif _mode == "right":
@@ -236,6 +254,14 @@ func _let_go(at: Vector2) -> void:
 		_mouse_button(MOUSE_BUTTON_LEFT, false, at)
 	elif _mode == "right":
 		_mouse_button(MOUSE_BUTTON_RIGHT, false, at)
+
+# the list under a finger that has somewhere to scroll to
+func _list_at(at: Vector2) -> ScrollContainer:
+	for node in get_tree().root.find_children("*", "ScrollContainer", true, false):
+		var list := node as ScrollContainer
+		if list.is_visible_in_tree() and list.get_global_rect().has_point(at) and list.get_v_scroll_bar().max_value > list.size.y:
+			return list
+	return null
 
 func _two() -> Array:
 	var v: Array = _down.values()

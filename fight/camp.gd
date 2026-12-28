@@ -160,7 +160,7 @@ func _ready() -> void:
 			_everyone()
 		else:
 			_take({})
-		_note.text = "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above." if units.is_empty() else "Your last army is back. Drag companies to move, drag empty ground to box-select, right-drag to draw a line.")
+		_note.text = ("Tap a troop to buy it, or drag it sideways onto the field." if Look.touch() else "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above.") if units.is_empty() else ("Your last army is back. Drag to move or box-select, hold then drag to draw a line." if Look.touch() else "Your last army is back. Drag companies to move, drag empty ground to box-select, right-drag to draw a line."))
 
 func _exit_tree() -> void:
 	if game and game.cam:
@@ -1189,7 +1189,7 @@ func _build() -> void:
 	scroll.add_child(_shop)
 
 	# Tiny camera hint pinned under the shop
-	var cam_hint := text("WASD: pan · Q/E: turn · Wheel: zoom · Alt/Mid-drag: orbit", 11, Lobby.INK_MUTED)
+	var cam_hint := text("Two fingers: move, zoom, turn" if Look.touch() else "WASD: pan · Q/E: turn · Wheel: zoom · Alt/Mid-drag: orbit", 11, Lobby.INK_MUTED)
 	cam_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	cam_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	cam_hint.offset_left = 14
@@ -1395,8 +1395,8 @@ func _build() -> void:
 	_work_len_btns = [shorter, longer]
 	_work_row.add_child(shorter)
 	_work_row.add_child(longer)
-	_work_row.add_child(button("Turn left (Q)", func() -> void: _turn(-15.0)))
-	_work_row.add_child(button("Turn right (E)", func() -> void: _turn(15.0)))
+	_work_row.add_child(button("Turn left" if Look.touch() else "Turn left (Q)", func() -> void: _turn(-15.0)))
+	_work_row.add_child(button("Turn right" if Look.touch() else "Turn right (E)", func() -> void: _turn(15.0)))
 	_work_row.add_child(button("Remove", _remove, 72))
 
 	_title.visible = false
@@ -1550,7 +1550,7 @@ func _refresh() -> void:
 			men_sum += int(units[idx].count)
 			cred_sum += int(units[idx].count) * _price(units[idx].type)
 		_title.text = "%d companies  ·  %d men%s" % [_sel_units.size(), men_sum, "" if _fixed() else "  ·  %d credits" % cred_sum]
-		_sub_note.text = "Drag any selected company to move all together, or right-drag to draw a line."
+		_sub_note.text = "Drag one to move them all, or %s to draw a line." % ("hold then drag" if Look.touch() else "right-drag")
 		_sub_note.visible = true
 	elif has_work:
 		var w: Dictionary = works[_sel_work]

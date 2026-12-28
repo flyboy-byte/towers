@@ -109,6 +109,7 @@ var _speed_btns: Array[Button] = []
 var _main_btns: Array[Button] = []
 var _options: VBoxContainer      # everything behind "More"
 var _more_btn: Button
+var panel: Control               # the order panel; speech sits above it
 var _hov_foe: Unit = null        # the enemy a right-click would attack
 var _riding := []                # orders whose runners are on the way
 var _arrived := {}               # group -> [when, what happened to his order]
@@ -158,6 +159,7 @@ func _ready() -> void:
 	add_child(_over)
 
 	var p := PanelContainer.new()
+	panel = p
 	var s := StyleBoxFlat.new()
 	s.bg_color = Lobby.UMBER
 	s.border_color = Lobby.GOLD_DIM
@@ -408,17 +410,21 @@ func _ready() -> void:
 	col.add_child(foot)
 	for sp: Array in SPEEDS:
 		var spd: float = sp[1]
-		var b := Camp.button(sp[0], func() -> void: game.speed = spd)
+		var b := Camp.button(str(sp[0]).get_slice("  ", 0) if Look.touch() else sp[0], func() -> void: game.speed = spd)
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(0, 24)
 		b.add_theme_font_size_override("font_size", 12)
 		b.tooltip_text = sp[2]
 		foot.add_child(b)
 		_speed_btns.append(b)
-	var keys := Camp.text("Right-click: move or attack · Right-drag: line · WASD/QE: cam · C: story cam · Tab: plans", 11, Lobby.INK_MUTED)
+	var keys := Camp.text("Hold: move or attack · Hold and drag: line · Two fingers: view" if Look.touch() else "Right-click: move or attack · Right-drag: line · WASD/QE: cam · C: story cam · Tab: plans", 11, Lobby.INK_MUTED)
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	foot.add_child(keys)
+
+# nothing open or picked, so Escape would leave the battle
+func idle() -> bool:
+	return _drag_mode == "" and not _options.visible and not _talk_row.visible and not everyone and picked.is_empty() and man == null
 
 func _exit_tree() -> void:
 	if game and game.command and game.command.arrived.is_connected(_on_arrived):
@@ -1008,7 +1014,7 @@ func _process(delta: float) -> void:
 	_waiting_row.visible = wait_line != ""
 	_cancel_wait_btn.visible = not _wait.is_empty()
 	_watch_runners()
-	_note.text = _said if _said else "Click a company, then right-click where to go or whom to attack."
+	_note.text = _said if _said else ("Tap a company, then hold where to go or whom to attack." if Look.touch() else "Click a company, then right-click where to go or whom to attack.")
 
 	for i in SPEEDS.size():
 		_speed_btns[i].set_pressed_no_signal(absf(game.speed - float(SPEEDS[i][1])) < 0.05)

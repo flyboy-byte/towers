@@ -567,7 +567,10 @@ func _process(delta: float) -> void:
 
 	# Smoothly keep parley clear above any active captions.
 	var captions_h := _captions.size.y if _captions.get_child_count() > 0 else 0.0
-	var want_bottom := PARLEY_BASE_BOTTOM if captions_h <= 1.0 else maxf(-210.0, CAPTION_BASE_BOTTOM - captions_h - 14.0)
+	var reins: Reins = get_parent().reins
+	var lift := reins.panel.size.y if reins and reins.visible and reins.panel else 0.0
+	_captions.offset_bottom = CAPTION_BASE_BOTTOM - lift
+	var want_bottom := PARLEY_BASE_BOTTOM - lift if captions_h <= 1.0 else maxf(-210.0, CAPTION_BASE_BOTTOM - captions_h - 14.0) - lift
 	_parley_bottom = lerpf(_parley_bottom, want_bottom, 1.0 - exp(-10.0 * dt))
 	var slide := 0.0
 	if _parley_phase == "in":

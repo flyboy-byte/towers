@@ -58,6 +58,8 @@ var _memory_note := ["", ""]    # what a returning general already told us it re
 var _memory_announced := false
 
 func _ready() -> void:
+	if Look.touch():
+		mind_mode = 0        # a small screen: who is doing what, without the reasoning
 	layer = 0
 	_font = ThemeDB.fallback_font
 	_field = Control.new()
@@ -114,6 +116,7 @@ func _ready() -> void:
 		rows.add_theme_constant_override("separation", 1)
 		var footer := _label(9, Color(0.75, 0.70, 0.58, 0.62))
 		footer.text = "M: compact · Tab: hide"
+		footer.visible = not Look.touch()
 		for n: Control in [head, meta, expects, says, thought_box, order_box, champ_box, sep, rows, footer]:
 			col.add_child(n)
 		_boards.append({

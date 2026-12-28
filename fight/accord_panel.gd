@@ -15,7 +15,8 @@ var _placing := -1          # whose tent the next click puts down
 var _sure := ""             # a breach asked for once
 var _note := ""
 var _shown := ""
-var _offered := false       # an offer he has not seen opens the card by itself
+var _offered := false       # an offer he has not seen opens the card by itself (not on a phone: no room)
+var _fought := false
 
 func _ready() -> void:
 	layer = 7
@@ -53,8 +54,11 @@ func _process(_delta: float) -> void:
 	var sides := _sides()
 	visible = game.front == null and game.map_view == null and (game.war != null or not accord.agreed.is_empty())
 	var waiting: bool = sides.any(func(t: int) -> bool: return not accord.offers[1 - t].is_empty())
-	if waiting and not _offered:
+	if waiting and not _offered and not Look.touch():
 		_open = true
+	if game.started and not _fought and Look.touch():
+		_open = false
+	_fought = game.started
 	_offered = waiting
 	_toggle.text = "Rules of war: they offer terms" if waiting else "Rules of war"
 	_card.visible = _open
