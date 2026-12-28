@@ -67,13 +67,15 @@ func _got_minds(result: int, code: int, _headers: PackedStringArray, body: Packe
 	awaiting_summary = str(data.get("awaiting_summary", "")) if data.get("awaiting_summary") else ""
 	minds_got.emit(minds)
 
-func report(red: Dictionary, blue: Dictionary, clock = null, exchange = null) -> void:
+func report(red: Dictionary, blue: Dictionary, clock = null, exchange = null, speed = null) -> void:
 	if _ask.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
 		var body := {"red": red, "blue": blue}
 		if clock != null:
 			body["clock"] = float(clock)
 		if exchange != null:
 			body["exchange"] = exchange
+		if speed != null:
+			body["speed"] = float(speed)
 		_send(_ask, "/api/host/report", body)
 
 func phase(what: String) -> void:

@@ -34,6 +34,20 @@ TIMEOUT_POLICY = "standing orders continue; soldiers use local judgement"
 SIGHT = 130.0
 SEAT_RATE_LIMIT = 120
 WAIT_MIN, WAIT_MAX = 0.1, 30.0
+# Pacing policy: AI generals must not gain extra real-world thinking time while
+# the player pauses or slows the battle.
+#   - Paused (paused=True or speed=0): battle orders are refused until play resumes
+#     and battle-report wakeups are suppressed (only pause/unpause/phase notify).
+#   - Slow motion (0 < speed < 1.0): order and override cooldowns run in battle
+#     time (host clock) and repeated report wakeups require at least
+#     SLOW_MIN_BATTLE_GAP battle seconds between wakes per seat.
+PACING_POLICY = "freeze_when_paused_scale_when_slow"
+PACING_NOTE = (
+    "When the battle is paused, new orders are refused and battle wakeups wait "
+    "until play resumes. In slow motion, cooldowns and wake pacing follow battle "
+    "time rather than wall-clock time so AI generals gain no extra thinking time."
+)
+SLOW_MIN_BATTLE_GAP = 1.0
 
 GROUP_WINGS = {
     "all": set(WINGS),
@@ -271,24 +285,87 @@ class Bell:
         self.seats = list(seats)
         # 128-bit tokens (22 URL-safe chars): stronger than 9 bytes, still short enough for phone links.
         self.tokens = {seat: secrets.token_urlsafe(16) for seat in self.seats}
+        self.epoch = dict.fromkeys(self.seats, 0)
         self.seq = dict.fromkeys(self.seats, 0)
         self._waiters = {seat: [] for seat in self.seats}
+        self.on_tokens_changed = None
+        self.watch_token = None
+        self._watch_epoch = 0
+        self._watch_seq = 0
+        self._watch_waiters = []
+
+    def _wake_list(self, waiters):
+        for loop, event in waiters:
+            try:
+                loop.call_soon_threadsafe(event.set)
+            except RuntimeError:
+                pass
 
     def bump(self, seats=None):
-        for seat in (self.seats if seats is None else seats):
+        targets = self.seats if seats is None else seats
+        for seat in targets:
             self.seq[seat] += 1
             waiters = self._waiters.get(seat)
             if not waiters:
                 continue
             self._waiters[seat] = []
-            for loop, event in waiters:
-                try:
-                    loop.call_soon_threadsafe(event.set)
-                except RuntimeError:
-                    pass
+            self._wake_list(waiters)
+        if seats is None and self._watch_waiters:
+            self._watch_seq += 1
+            waiters = self._watch_waiters
+            self._watch_waiters = []
+            self._wake_list(waiters)
 
     def _notify(self, seats=None):
         self.bump(seats)
+
+    def rotate_token(self, seat):
+        """Replace one seat's bearer token and interrupt any pending wait."""
+        if seat not in self.tokens:
+            raise ValueError(f"unknown seat: {seat}")
+        self.tokens[seat] = secrets.token_urlsafe(16)
+        self.epoch[seat] = self.epoch.get(seat, 0) + 1
+        if callable(self.on_tokens_changed):
+            self.on_tokens_changed(seat)
+        waiters = self._waiters.get(seat)
+        if waiters:
+            self._waiters[seat] = []
+            self._wake_list(waiters)
+        return self.tokens[seat]
+
+    def revoke_seat(self, seat=None, all_seats=False):
+        """Revoke one seat link or every seat link (old tokens stop working immediately)."""
+        targets = list(self.tokens) if all_seats else [seat]
+        for s in targets:
+            self.rotate_token(s)
+        return {"revoked": targets}
+
+    def swap_seats(self, pairs):
+        """Swap bearer tokens between paired seats without disconnecting active clients."""
+        changed = []
+        for a, b in pairs:
+            if a not in self.tokens or b not in self.tokens:
+                raise ValueError(f"unknown seat pair: {a}, {b}")
+            self.tokens[a], self.tokens[b] = self.tokens[b], self.tokens[a]
+            changed.extend((a, b))
+        if callable(self.on_tokens_changed):
+            self.on_tokens_changed(None)
+        if changed:
+            self._notify(changed)
+        return changed
+
+    def set_watch(self, enabled=True):
+        """Create/rotate or revoke the optional read-only spectator link."""
+        self._watch_epoch += 1
+        if enabled:
+            self.watch_token = secrets.token_urlsafe(16)
+        else:
+            self.watch_token = None
+        if self._watch_waiters:
+            waiters = self._watch_waiters
+            self._watch_waiters = []
+            self._wake_list(waiters)
+        return self.watch_token
 
     async def wait_for_news(self, seat, timeout_seconds=20.0, since_seq=None):
         if seat not in self.seq:
@@ -296,6 +373,7 @@ class Bell:
         if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not math.isfinite(timeout_seconds):
             raise ValueError("timeout_seconds must be a finite number")
         timeout = max(WAIT_MIN, min(WAIT_MAX, float(timeout_seconds)))
+        start_epoch = self.epoch.get(seat, 0)
         if since_seq is not None:
             if isinstance(since_seq, bool) or not isinstance(since_seq, int) or since_seq < 0:
                 raise ValueError("since_seq must be a non-negative integer")
@@ -316,7 +394,38 @@ class Bell:
                 self._waiters[seat].remove(waiter)
             except ValueError:
                 pass
+        if self.epoch.get(seat, 0) != start_epoch:
+            raise PermissionError("wrong or old join link")
         return {"woke": woke, **self.observe(seat)}
+
+    async def wait_for_watch(self, timeout_seconds=20.0, since_seq=None):
+        if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not math.isfinite(timeout_seconds):
+            raise ValueError("timeout_seconds must be a finite number")
+        timeout = max(WAIT_MIN, min(WAIT_MAX, float(timeout_seconds)))
+        start_epoch = self._watch_epoch
+        if since_seq is not None:
+            if isinstance(since_seq, bool) or not isinstance(since_seq, int) or since_seq < 0:
+                raise ValueError("since_seq must be a non-negative integer")
+            if self._watch_seq > since_seq:
+                return {"woke": True, **self.spectator_observe()}
+        loop = asyncio.get_running_loop()
+        event = asyncio.Event()
+        waiter = (loop, event)
+        self._watch_waiters.append(waiter)
+        woke = False
+        try:
+            await asyncio.wait_for(event.wait(), timeout=timeout)
+            woke = True
+        except asyncio.TimeoutError:
+            woke = False
+        finally:
+            try:
+                self._watch_waiters.remove(waiter)
+            except ValueError:
+                pass
+        if self._watch_epoch != start_epoch or self.watch_token is None:
+            raise PermissionError("spectator link revoked")
+        return {"woke": woke, **self.spectator_observe()}
 
 
 class Room(Bell):
@@ -337,7 +446,68 @@ class Room(Bell):
         self.overridden = {f"{s}-{w}": None for s in SIDES for w in WINGS}
         self._last_sig = dict.fromkeys(self.seats)
         self._clock = None
+        self.paused = False
+        self.speed = 1.0
+        self._wake_clock = dict.fromkeys(self.seats, None)
         self._notify()
+
+    def swap_sides(self, swap_plans=False):
+        """Keep connected players seated when red and blue trade sides for a rematch."""
+        pairs = [("red", "blue"), *((f"red-{w}", f"blue-{w}") for w in WINGS)]
+        if swap_plans:
+            self.plans["red"], self.plans["blue"] = self.plans["blue"], self.plans["red"]
+        self.swap_seats(pairs)
+        return {"swapped": True, "plans_swapped": bool(swap_plans)}
+
+    def spectator_briefing(self):
+        return {
+            "seat": "watch",
+            "side": None,
+            "role": "spectator",
+            "wing": None,
+            "land": self.land.get("red", {}),
+            "pacing_policy": PACING_POLICY,
+            "pacing_note": PACING_NOTE,
+        }
+
+    def spectator_observe(self):
+        """Filtered read-only view: positions/strength/public news, no private plans or orders."""
+        sides = {}
+        time_s = None
+        for side in SIDES:
+            rep = self.reports.get(side, {})
+            if time_s is None and _finite_num(rep.get("time")):
+                time_s = rep["time"]
+            own = []
+            for c in rep.get("own", []):
+                if not isinstance(c, dict):
+                    continue
+                own.append({
+                    k: c[k] for k in ("name", "wing", "men", "of", "mood", "order", "ahead", "side")
+                    if k in c
+                })
+            sides[side] = {"men": sum(c.get("men", 0) for c in own if _finite_num(c.get("men"))), "companies": own}
+        news = []
+        red_news = self.reports.get("red", {}).get("news", [])
+        if isinstance(red_news, list):
+            news = [line for line in red_news if isinstance(line, str)][:12]
+        out = {
+            "seat": "watch",
+            "side": None,
+            "role": "spectator",
+            "wing": None,
+            "phase": self.phase,
+            "seq": self._watch_seq,
+            "pacing_policy": PACING_POLICY,
+            "sides": sides,
+            "news": news,
+        }
+        if time_s is not None:
+            out["time"] = time_s
+        if self.phase == "battle":
+            out["paused"] = self.paused
+            out["speed"] = self.speed
+        return out
 
     def _now(self):
         return self._clock if self._clock is not None else time.monotonic()
@@ -421,6 +591,8 @@ class Room(Bell):
             "limits": {"orders_max": max_orders, "order_gap_seconds": gap, "allowed_who": allowed_who},
             "captain_rules": self._captain_rules(side, wing),
             "timeout_policy": TIMEOUT_POLICY,
+            "pacing_policy": PACING_POLICY,
+            "pacing_note": PACING_NOTE,
             "example": example,
             "flow": flow,
         }
@@ -449,9 +621,12 @@ class Room(Bell):
             "seq": self.seq[seat],
             "plan_received": bool(self.plans[side]),
             "orders_left": max_orders - self.sent[seat],
+            "pacing_policy": PACING_POLICY,
             **rep,
         }
         if self.phase == "battle":
+            out["paused"] = self.paused
+            out["speed"] = self.speed
             now = self._now()
             wait = gap - (now - self.last[seat]) if self.last[seat] is not None else 0.0
             if wing is not None:
@@ -467,6 +642,8 @@ class Room(Bell):
         side, wing = parse_seat(seat)
         if self.phase != "battle":
             raise ValueError("no battle is running")
+        if self.paused:
+            raise ValueError("battle is paused; orders wait until play resumes")
         max_orders, gap, _ = self._limits(wing)
         if self.sent[seat] >= max_orders:
             raise ValueError("no orders left")
@@ -526,25 +703,57 @@ class Room(Bell):
     def ingest_report(self, data):
         if not isinstance(data, dict):
             raise ValueError("report must be an object")
+        old_paused, old_speed = self.paused, self.speed
+        raw_speed = data.get("speed")
+        if _finite_num(raw_speed) and raw_speed >= 0:
+            self.speed = float(raw_speed)
+        if isinstance(data.get("paused"), bool):
+            self.paused = data["paused"]
+        elif _finite_num(raw_speed):
+            self.paused = raw_speed == 0.0
+        pacing_changed = (self.paused != old_paused) or (self.speed != old_speed)
         sanitized = {s: _sanitize_report(data[s]) for s in SIDES if isinstance(data.get(s), dict)}
         self.reports = sanitized
         changed_seats = []
-        for side in SIDES:
-            rep = self.reports.get(side)
-            if rep is None:
-                continue
-            sig = self._signature(rep)
-            if sig != self._last_sig[side]:
-                self._last_sig[side] = sig
-                changed_seats.append(side)
-            for wing in WINGS:
-                cap_seat = f"{side}-{wing}"
-                cap_sig = self._signature(_filter_report(rep, wing))
-                if cap_sig != self._last_sig[cap_seat]:
-                    self._last_sig[cap_seat] = cap_sig
-                    changed_seats.append(cap_seat)
+        # While paused during battle, do not wake waiting AI generals on stale report churn
+        # (only the pause/unpause transition itself notifies clients).
+        suppress_battle_wakes = self.phase == "battle" and self.paused and not pacing_changed
+        slow_gate = self.phase == "battle" and 0.0 < self.speed < 1.0 and self._clock is not None and not pacing_changed
+        if pacing_changed and self.phase == "battle":
+            changed_seats = list(self.seats)
+        elif not suppress_battle_wakes:
+            for side in SIDES:
+                rep = self.reports.get(side)
+                if rep is None:
+                    continue
+                sig = self._signature(rep)
+                if sig != self._last_sig[side]:
+                    last_w = self._wake_clock.get(side)
+                    if not slow_gate or last_w is None or (self._clock - last_w) >= SLOW_MIN_BATTLE_GAP:
+                        self._last_sig[side] = sig
+                        self._wake_clock[side] = self._clock
+                        changed_seats.append(side)
+                for wing in WINGS:
+                    cap_seat = f"{side}-{wing}"
+                    cap_sig = self._signature(_filter_report(rep, wing))
+                    if cap_sig != self._last_sig[cap_seat]:
+                        last_w = self._wake_clock.get(cap_seat)
+                        if not slow_gate or last_w is None or (self._clock - last_w) >= SLOW_MIN_BATTLE_GAP:
+                            self._last_sig[cap_seat] = cap_sig
+                            self._wake_clock[cap_seat] = self._clock
+                            changed_seats.append(cap_seat)
         if changed_seats:
             self._notify(changed_seats)
+            if self._watch_waiters and not suppress_battle_wakes:
+                self._watch_seq += 1
+                waiters = self._watch_waiters
+                self._watch_waiters = []
+                self._wake_list(waiters)
+        elif self._watch_waiters and pacing_changed:
+            self._watch_seq += 1
+            waiters = self._watch_waiters
+            self._watch_waiters = []
+            self._wake_list(waiters)
         # Emit queued captain orders first, then general orders so general always wins.
         orders = {}
         for side in SIDES:
@@ -690,6 +899,16 @@ def build_app(room, hosts, join_host, port):
     dist = (GAME / "dist").resolve()
     fight = hasattr(room, "your_army")
 
+    def sync_auth(changed_seat=None):
+        gate.hashes = {s: digest(t) for s, t in room.tokens.items()}
+        for s in room.tokens:
+            gate.requests.setdefault(s, deque())
+        if changed_seat is not None:
+            gate.requests[changed_seat] = deque()
+            seat_limiter.requests.pop(changed_seat, None)
+
+    room.on_tokens_changed = sync_auth
+
     async def app(scope, receive, send):
         if scope["type"] == "lifespan":
             return await mcp_app(scope, receive, send)
@@ -721,6 +940,18 @@ def build_app(room, hosts, join_host, port):
                     return await reply(send, 405, {"error": "use POST"})
                 if path == "/api/host/phase":
                     return await reply(send, 200, {"phase": room.set_phase(data.get("phase"))})
+                if path == "/api/host/revoke":
+                    revoked = room.revoke_seat(seat=data.get("seat"), all_seats=data.get("all") is True)
+                    return await reply(send, 200, {**revoked, "join": room.setup(lambda seat, token: _join_entry(join_host, port, seat, token, fight))["join"]})
+                if path == "/api/host/swap":
+                    swapped = room.swap_sides(swap_plans=data.get("swap_plans") is True)
+                    return await reply(send, 200, {**swapped, "join": room.setup(lambda seat, token: _join_entry(join_host, port, seat, token, fight))["join"]})
+                if path == "/api/host/watch":
+                    token = room.set_watch(enabled=data.get("enabled", True) is not False)
+                    out = {"enabled": token is not None}
+                    if token is not None:
+                        out["page"] = _join_entry(join_host, port, "watch", token, fight)["page"]
+                    return await reply(send, 200, out)
                 if path == "/api/host/war" and getattr(room, "wars", None):
                     if data.get("stop") is True:
                         await asyncio.to_thread(room.wars.stop)
@@ -742,6 +973,16 @@ def build_app(room, hosts, join_host, port):
                     return await reply(send, 401, {"error": "wrong or old join link"})
                 if scheme.lower() != "bearer" or not token:
                     return await reply(send, 401, {"error": "wrong or old join link"})
+                if room.watch_token is not None and secrets.compare_digest(token, room.watch_token):
+                    if not seat_limiter.allow("watch"):
+                        return await reply(send, 429, {"error": "rate limit"})
+                    if method == "GET" and path == "/api/seat/briefing":
+                        return await reply(send, 200, room.spectator_briefing())
+                    if method == "GET" and path == "/api/seat/observe":
+                        return await reply(send, 200, room.spectator_observe())
+                    if method == "POST" and path == "/api/seat/wait":
+                        return await reply(send, 200, await room.wait_for_watch(**(await read_json(receive))))
+                    return await reply(send, 403, {"error": "spectator seat is read-only"})
                 seat = next((s for s, t in room.tokens.items() if secrets.compare_digest(token, t)), None)
                 if seat is None:
                     return await reply(send, 401, {"error": "wrong or old join link"})
@@ -755,6 +996,8 @@ def build_app(room, hosts, join_host, port):
                 if file.is_relative_to(dist) and file.is_file():
                     kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
                     return await reply(send, 200, file.read_bytes(), kind)
+        except PermissionError as error:
+            return await reply(send, 401, {"error": str(error)})
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             return await reply(send, 400, {"error": str(error)})
         return await reply(send, 404, {"error": "not found"})

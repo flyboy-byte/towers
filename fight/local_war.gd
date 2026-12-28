@@ -23,7 +23,7 @@ func poll() -> void:
 func poll_minds() -> void:
 	pass
 
-func report(red: Dictionary, blue: Dictionary, clock = null, exchange = null) -> void:
+func report(red: Dictionary, blue: Dictionary, clock = null, exchange = null, speed = null) -> void:
 	var data := {"red": _wire(red), "blue": _wire(blue)}
 	if clock != null:
 		data["clock"] = float(clock)

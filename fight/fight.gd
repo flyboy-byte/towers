@@ -684,7 +684,7 @@ func _finish(won: int, how: String) -> void:
 		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
 	if war:
 		await get_tree().create_timer(0.3).timeout
-		war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire())
+		war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire(), speed)
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
@@ -1647,7 +1647,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					get_tree().quit()
 
+var _pace_sent := 1.0       # the speed the war room last heard about
+var _pace_wait := 0.0
+
 func _process(delta: float) -> void:
+	# the ticks stop while he pauses, so say so here: an AI general gets no extra time to think
+	_pace_wait -= delta
+	if war and started and not over and _pace_wait <= 0.0 and (speed != _pace_sent or speed != 1.0):
+		_pace_wait = 0.5
+		_pace_sent = speed
+		war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire(), speed)
 	# a slow machine gets a slower battle, never a different one
 	var step := minf(delta, 0.05) * speed
 	if measure_s > 0.0 and started and not over:
@@ -1725,7 +1734,7 @@ func _tick() -> void:
 				relief.tick(0.5)
 		elif war and ticks % 15 == 7:
 			# on a tick of its own: the half-second's work is felt when it all lands on one frame
-			war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire())
+			war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire(), speed)
 	# neither army always gets the first blow
 	var n := men.size()
 	for i in n:
