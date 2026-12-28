@@ -1,0 +1,46 @@
+{
+  "commander": "Warden Edric",
+  "says": "Stakes on the flanks, shields on the road. Let the crossing bleed them dry.",
+  "expects": "Our bows will fell at least 12 men before the crossing falls.",
+  "predict": {
+    "kind": "kills_by",
+    "unit": "archer",
+    "at_least": 12,
+    "text": "Our bows will fell at least 12 men before the crossing falls."
+  },
+  "advance_after": 18,
+  "orders": {},
+  "works": [
+    {"type": "stakes", "x": -6, "z": 5, "length": 6, "turn": 0},
+    {"type": "stakes", "x": 6, "z": 5, "length": 6, "turn": 0},
+    {"type": "barricade", "x": -14, "z": 6, "length": 6, "turn": 15},
+    {"type": "stakes", "x": -28, "z": 4, "length": 8, "turn": 0},
+    {"type": "stakes", "x": 28, "z": 4, "length": 8, "turn": 0}
+  ],
+  "units": [
+    {"type": "shield", "group": "bridge_wall", "x": 0, "z": 7, "count": 22, "gap": 1.05},
+    {"type": "pike", "group": "bridge_wall", "x": 0, "z": 8.4, "count": 22, "gap": 1.05},
+    {"type": "standard", "group": "bridge_wall", "x": 0, "z": 10.0, "count": 1, "gap": 1.5},
+    {"type": "drummer", "group": "bridge_wall", "x": 2.5, "z": 10.5, "count": 1, "gap": 1.5},
+    {"type": "spearman", "group": "west_ford", "x": -28, "z": 7.5, "count": 20, "gap": 1.1},
+    {"type": "spearman", "group": "east_ford", "x": 28, "z": 7.5, "count": 20, "gap": 1.1},
+    {"type": "archer", "group": "bows", "x": 0, "z": 12.5, "count": 25, "gap": 1.5},
+    {"type": "archer", "group": "west_bows", "x": -28, "z": 12.0, "count": 12, "gap": 1.5},
+    {"type": "crossbow", "group": "east_bolts", "x": 28, "z": 12.0, "count": 10, "gap": 1.5},
+    {"type": "horse", "group": "reserve", "x": 14, "z": 16.0, "count": 4, "gap": 2.0},
+    {"type": "surgeon", "group": "reserve_aid", "x": 0, "z": 17.5, "count": 1, "gap": 2.0},
+    {"type": "ballista", "group": "engine", "x": -9, "z": 14.0, "count": 1, "gap": 2.5}
+  ],
+  "rules": [
+    {"who": "bridge_wall", "do": "hold", "form": "wall", "say": "Lock shields on the road."},
+    {"who": "west_ford", "do": "hold", "form": "wall", "say": "Hold the western ford."},
+    {"who": "east_ford", "do": "hold", "form": "wall", "say": "Hold the eastern ford."},
+    {"who": "bows", "do": "hold", "form": "loose", "say": "Loose on anyone stepping into the water."},
+    {"who": "west_bows", "do": "hold", "form": "loose"},
+    {"who": "east_bolts", "do": "hold", "form": "loose"},
+    {"who": "engine", "do": "hold"},
+    {"who": "reserve", "do": "hold"},
+    {"who": "reserve", "do": "charge", "target": "horse", "when": {"time": 35}, "say": "Plug whichever bank bends!"},
+    {"who": "bridge_wall", "do": "advance", "form": "wall", "when": {"enemy_wavering": true}, "say": "They break—over the bridge!"}
+  ]
+}

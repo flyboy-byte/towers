@@ -1,0 +1,36 @@
+{
+  "commander": "Marshal Vane",
+  "says": "Armour at the bridge, lances on both fords. One hard blow breaks the line.",
+  "expects": "Our riders and knights will cross into their half first.",
+  "predict": {
+    "kind": "cross_first",
+    "side": "own",
+    "text": "Our riders and knights will cross into their half first."
+  },
+  "advance_after": 4,
+  "orders": {},
+  "works": [],
+  "units": [
+    {"type": "knight", "group": "hammer", "x": 0, "z": 8.0, "count": 10, "gap": 1.8},
+    {"type": "halberd", "group": "hammer", "x": 0, "z": 10.2, "count": 16, "gap": 1.35},
+    {"type": "drummer", "group": "hammer", "x": 3, "z": 11.5, "count": 1, "gap": 1.5},
+    {"type": "heavy_spear", "group": "guard", "x": -12, "z": 7.5, "count": 22, "gap": 1.15},
+    {"type": "standard", "group": "guard", "x": -10, "z": 10.0, "count": 1, "gap": 1.5},
+    {"type": "lancer", "group": "west_lances", "x": -28, "z": 10.0, "count": 8, "gap": 2.0},
+    {"type": "horse", "group": "east_horse", "x": 28, "z": 10.0, "count": 12, "gap": 1.9},
+    {"type": "crossbow", "group": "bolts", "x": 0, "z": 13.5, "count": 16, "gap": 1.6},
+    {"type": "firepot", "group": "pots", "x": 12, "z": 11.0, "count": 4, "gap": 2.0},
+    {"type": "sword", "group": "flankers", "x": 15, "z": 8.5, "count": 10, "gap": 1.3},
+    {"type": "surgeon", "group": "aid", "x": 0, "z": 17.5, "count": 1, "gap": 2.0}
+  ],
+  "rules": [
+    {"who": "west_lances", "do": "charge", "form": "wedge", "when": {"time": 4}, "say": "West ford—ride them down!"},
+    {"who": "east_horse", "do": "charge", "form": "wedge", "when": {"time": 4}, "say": "East ford—take the bank!"},
+    {"who": "hammer", "do": "advance", "form": "line", "when": {"time": 6}, "say": "Steel straight over the bridge."},
+    {"who": "guard", "do": "advance", "form": "roof", "when": {"time": 5}, "say": "Shields up under the arrows."},
+    {"who": "flankers", "do": "advance", "form": "line", "when": {"time": 7}},
+    {"who": "pots", "do": "advance", "when": {"time": 8}},
+    {"who": "bolts", "do": "hold", "form": "loose", "say": "Pick off their banner and bows."},
+    {"who": "bolts", "do": "advance", "when": {"time": 24}}
+  ]
+}
