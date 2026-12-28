@@ -418,6 +418,9 @@ func _react() -> void:
 func recoil(away: Vector3, force: float) -> void:
 	var d := global_basis.orthonormalized().inverse() * away
 	_shove = minf(1.4, _shove + force)
+	_sag.y += 2.2 * force / mass       # his knees take it
+	if fx and force > 0.9:
+		fx.kick(position + away * -0.3)
 	_jarv += Vector3(d.z * 4.0, d.x * 3.0, 0) * force / mass
 	_givev += Vector3(d.x, 0, d.z) * 1.6 * force / mass
 
@@ -603,10 +606,48 @@ func _stance() -> PackedFloat32Array:
 		_duck_pose(p)
 	elif not mounted and state in ["march", "form", "hold", "wait"]:
 		_brace_pose(p)
+		if _near and state in ["form", "wait"]:
+			_press_pose(p)
 	return p
+
+# Looks only. Behind a man who is fighting, he sets his shoulder to the back in front.
+func _press_pose(p: PackedFloat32Array) -> void:
+	var game := get_parent()
+	if game == null or not "grid" in game or game.grid == null:
+		return
+	var ahead := basis.z.normalized()
+	for i in game.grid.near(position, 1.5, team):
+		var o: Unit = game.men[i]
+		if o == self or not o.alive() or o.state not in ["duel", "strike"]:
+			continue
+		var to := o.position - position
+		to.y = 0.0
+		if to.dot(ahead) > 0.4 and absf(to.x * ahead.z - to.z * ahead.x) < 0.7:
+			p[LEAN] = 0.3 + sin(_clock * 3.0 + _quirk * TAU) * 0.04      # the heave of the press
+			p[DROP] = -0.09
+			p[HIP1] = -0.55
+			p[KNEE1] = 0.55
+			p[HIP0] = 0.4
+			p[KNEE0] = 0.3
+			p[HEADX] = 0.1
+			if shield_node:
+				p[LX] = -1.35
+				p[LB] = 0.6
+			return
 
 # Looks only. Long points come down as the enemy nears; men with a horse bearing down on them set their feet.
 func _brace_pose(p: PackedFloat32Array) -> void:
+	# coming up to a manned wall: shields go up
+	var game := get_parent()
+	if Siege.on and team == Siege.ATK and shield_node and state in ["march", "form"] and game != null and "siege" in game and game.siege != null:
+		var out: float = position.z - World._keep_wall_z
+		if out > 1.0 and out < 34.0:
+			p[LX] = -2.55
+			p[LY] = -0.3
+			p[LB] = 0.45
+			p[HEADX] = 0.3
+			p[LEAN] += 0.12
+			return
 	if target == null or not target.alive():
 		return
 	var far := position.distance_to(target.position)
@@ -823,7 +864,25 @@ func _walking(p: PackedFloat32Array) -> void:
 	if mounted:
 		p[BPITCH] -= clampf(_accel * 0.012, -0.12, 0.12)
 	else:
-		p[LEAN] += clampf(_accel * 0.04 * mass, -0.24, 0.3)
+		p[LEAN] += clampf(_accel * 0.07 * mass, -0.34, 0.38)
+		# pulling up: front foot planted out, knees taking it
+		var stop := clampf((-_accel - 1.0) * 0.25, 0.0, 1.0)
+		if stop > 0.0:
+			p[HIP1] -= 0.5 * stop
+			p[KNEE1] += 0.3 * stop
+			p[KNEE0] += 0.55 * stop
+			p[DROP] -= 0.1 * stop
+		# no two men carry themselves alike on the march: a roll of the shoulders, a heavier step
+		p[BROLL] += sin(walk + _quirk * TAU) * span * (0.03 + fposmod(_quirk * 5.7, 1.0) * 0.07)
+		p[LEAN] += sin(walk * 2.0 + _quirk * 9.0) * span * 0.05
+		p[HEADY] += sin(walk * 0.31 + _quirk * 17.0) * 0.18 * on
+		# badly hurt: stooped, and every so often he nearly goes down
+		var bad := clampf(1.0 - hp / (k.hp * 0.45), 0.0, 1.0)
+		if bad > 0.0:
+			var trip := pow(maxf(0.0, sin(_clock * 1.7 + _quirk * TAU)), 12.0) * on
+			p[LEAN] += bad * 0.25 + trip * 0.4
+			p[HEADX] += bad * 0.3
+			p[DROP] -= bad * 0.05 + trip * 0.16
 	p[RB] += run * 0.6
 	p[LB] += run * 0.6
 	p[TWIST] -= s * span * fore * 0.16

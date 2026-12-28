@@ -200,6 +200,7 @@ func _ready() -> void:
 	duel = Duel.new()
 	add_child(duel)
 	command.sent.connect(intent.heard)
+	command.sent.connect(_messenger)
 	hud = Hud.new()
 	add_child(hud)
 	hud.after.connect(_after)
@@ -801,7 +802,7 @@ func centre(team: int, group: String) -> Vector3:
 			if u.alive() and u.state != "flee":
 				sum += u.position
 				n += 1
-	var mid: Vector3 = sum / n if n else Vector3(0, 0, -12.0 if team == 0 else 12.0)
+	var mid: Vector3 = sum / n if n else Vector3(0, 0, -9.0 if team == 0 else 9.0)
 	_centres[key] = mid
 	return mid
 
@@ -1813,9 +1814,35 @@ func _down(p: Dictionary) -> void:
 				if u.alive() and u.state != "down":
 					u.knock_down(1.2)
 	fx.sound("charge", Vector3(p.x, 0, p.z))
+	if p.type == "gate":
+		for i in 3:
+			fx.gate_dust(Vector3(p.x, 0, p.z + p.deep + i * 0.6), p.half)
+		fx.sound("roar", Vector3(p.x, 0, p.z))
 	hud.say(1 - p.team, "", "%s's %s broken through" % [armies[p.team].name, p.type], "event")
 	for team in 2:
 		command.news(team, "%s's %s broken through" % [armies[p.team].name, p.type])
+
+# Looks only: a pennant rides from the general to the company, arriving when the order does
+func _messenger(team: int, o: Dictionary) -> void:
+	if not started or over or command.runners.is_empty():
+		return
+	var middle := Vector3.ZERO
+	var there := Vector3.ZERO
+	var n := 0
+	var m := 0
+	for u in men:
+		if u.team == team and u.alive():
+			middle += u.position
+			n += 1
+			if command.listens(u, o.who):
+				there += u.position
+				m += 1
+	if m == 0:
+		return
+	var from: Vector3 = middle / n + Vector3(0, 0, -9.0 if team == 0 else 9.0)
+	fx.messenger(team, from, there / m, clock, float(command.runners.back()[0]))
+	if o.do == "charge":
+		fx.sound("call", from)
 
 # what lies in wait underfoot
 func _tread() -> void:

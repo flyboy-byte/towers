@@ -11,6 +11,9 @@ var drift := Vector3.ZERO
 var manual := false
 var _dice := RandomNumberGenerator.new()      # the lens never touches the dice of the battle
 var _began := [0, 0]      # men a side, when first looked
+var _routing := [0, 0]     # men a side running, when last counted
+var _counted := 0.0
+var _freed := 0
 var lock_left_drag := false
 var lock_right_drag := false
 var pan_keys := false
@@ -247,6 +250,39 @@ func _turns(men: Array[Unit], g: Node, clock: float) -> Array:
 		if not _seen_at.has("contact") and u.state == "strike" and not u.shoots() and u.target and u.target.alive() and u.position.distance_to(u.target.position) < 4.0:
 			out.append(_shot("contact", "First blows", u.position.lerp(u.target.position, 0.5), 3, 12.0, 0.3, 6.0, u.team))
 			break
+	# a late rescue, and fresh men arriving
+	if "accord" in g and g.accord != null and g.accord.rescued.size() > _freed:
+		var man: Unit = g.accord.rescued.keys().back()
+		_freed = g.accord.rescued.size()
+		if is_instance_valid(man):
+			out.append(_shot("rescue %d" % _freed, "Freed, and fighting again", man.position, 5, 9.0, 0.3, 6.0, man.team))
+	if Relief.on and g.relief != null and g.relief.arrived and not _seen_at.has("relief"):
+		var z: Dictionary = Relief.zone()
+		var from := Vector3(0, 0, -(World.edge - 8.0))
+		for u in men:
+			if u.team == Siege.DEF and u.alive() and u.position.z < from.z + 12.0:
+				from = u.position
+				break
+		out.append(_shot("relief", "Relief is here", from, 5, 16.0, 0.34, 6.5, Siege.DEF))
+	# surrounded
+	for c: Dictionary in g.companies.values():
+		if str(c.get("why", "")) == "cut off" and float(c.get("shaken", 0.0)) > clock and _co_up(c) >= 4:
+			var key := "ringed %d:%s" % [int(c.team), str(c.name)]
+			if not _seen_at.has(key):
+				out.append(_shot(key, "%s is cut off" % str(c.name), _co_pos(c), 4, 13.0, 0.55, 6.5, int(c.team)))
+	# a line giving way all at once
+	if clock - _counted >= 2.0:
+		_counted = clock
+		for team in 2:
+			var n := 0
+			var there := Vector3.ZERO
+			for u in men:
+				if u.team == team and u.alive() and u.state == "flee":
+					n += 1
+					there += u.position
+			if n - int(_routing[team]) >= maxi(6, _began[team] / 8) and clock - float(_seen_at.get("rout %d" % team, -99.0)) > 20.0:
+				out.append(_shot("rout %d" % team, "The line is going", there / n, 4, 17.0, 0.38, 6.5, team))
+			_routing[team] = n
 	for team in 2:
 		_began[team] = maxi(_began[team], count[team])
 		var key := "last %d" % team

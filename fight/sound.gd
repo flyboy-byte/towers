@@ -10,7 +10,7 @@ const EVENT_POOL_SIZE := 4
 const BUS_NAME := "Battle"
 const KINDS := [
 	"swing", "clang", "hit", "death", "arrow", "charge",
-	"horn", "break", "shaken", "surrender", "rally", "ram", "breach", "keep",
+	"horn", "call", "roar", "break", "shaken", "surrender", "rally", "ram", "breach", "keep",
 ]
 
 # Per-kind tuning: cooldown (s), max concurrent voices, priority, base dB, cull dist (m), global (2D)
@@ -21,6 +21,8 @@ const CFG := {
 	"death":     {"cd": 0.28, "cap": 2, "prio": 4, "db": -11.0, "dist": 74.0, "global": false},
 	"arrow":     {"cd": 0.13, "cap": 3, "prio": 2, "db": -16.5, "dist": 60.0, "global": false},
 	"charge":    {"cd": 2.40, "cap": 1, "prio": 5, "db":  -8.0, "dist": 130.0, "global": false},
+	"call":      {"cd": 3.00, "cap": 1, "prio": 4, "db": -16.0, "dist": 999.0, "global": true},
+	"roar":      {"cd": 5.00, "cap": 1, "prio": 6, "db":  -7.0, "dist": 999.0, "global": true},
 	"horn":      {"cd": 2.50, "cap": 1, "prio": 6, "db":  -6.5, "dist": 999.0, "global": true},
 	"break":     {"cd": 2.20, "cap": 1, "prio": 6, "db":  -6.0, "dist": 999.0, "global": true},
 	"shaken":    {"cd": 12.0, "cap": 1, "prio": 5, "db":  -9.5, "dist": 999.0, "global": true},
@@ -67,6 +69,9 @@ var _keep_bell_stage := 0          # 0 none, 1 at >=5s, 2 at >=8s
 
 var _amb: AudioStreamPlayer
 var _amb_db := -28.0
+var _waiting := false             # the foot stand before the wall
+var _beaten := false              # one side is down to a few
+var _most := [0, 0]
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -79,6 +84,7 @@ func _ready() -> void:
 		return
 	_ensure_bus()
 	_bake_all()
+	_record_all()
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer3D.new()
 		p.bus = BUS_NAME
@@ -139,9 +145,11 @@ func _process(delta: float) -> void:
 		_poll_timer = 0.12
 		_sample_battle_state(0.12)
 	var target_db := lerpf(-28.0, -17.0, clampf(intensity, 0.0, 1.0)) - _duck * 5.5
+	if _waiting:
+		target_db -= 8.0
 	_amb_db = lerpf(_amb_db, target_db, minf(1.0, dt * 3.0))
 	_amb.volume_db = _amb_db
-	_amb.pitch_scale = lerpf(0.95, 1.06, clampf(intensity, 0.0, 1.0))
+	_amb.pitch_scale = lerpf(0.95, 1.06, clampf(intensity, 0.0, 1.0)) * (0.86 if _beaten else 1.0)
 
 func set_intensity(value: float) -> void:
 	_external_intensity = clampf(value, 0.0, 1.0)
@@ -194,7 +202,7 @@ func play(kind: String, at: Vector3) -> void:
 		else:
 			return
 	var bank: Array = _banks[kind]
-	var stream: AudioStreamWAV = bank[_rng.randi_range(0, bank.size() - 1)]
+	var stream: AudioStream = bank[_rng.randi_range(0, bank.size() - 1)]
 	var player := _pool[idx]
 	player.stop()
 	player.stream = stream
@@ -203,6 +211,7 @@ func play(kind: String, at: Vector3) -> void:
 	player.volume_db = float(cfg["db"]) + _rng.randf_range(-1.8, 1.5) + duck_db
 	player.pitch_scale = _rng.randf_range(0.89, 1.13) if want_prio <= 4 else _rng.randf_range(0.95, 1.05)
 	player.max_distance = float(cfg["dist"]) * 1.15
+	player.unit_size = 32.0 if kind == "charge" else 11.0      # a charge is heard before it is seen
 	player.play()
 	_voice_kind[idx] = kind
 	_voice_prio[idx] = want_prio
@@ -224,7 +233,7 @@ func _play_event(kind: String, cfg: Dictionary) -> void:
 			oldest = _event_start[i]
 			idx = i
 	var bank: Array = _banks[kind]
-	var stream: AudioStreamWAV = bank[_rng.randi_range(0, bank.size() - 1)]
+	var stream: AudioStream = bank[_rng.randi_range(0, bank.size() - 1)]
 	var ep := _event_pool[idx]
 	ep.stop()
 	ep.stream = stream
@@ -271,12 +280,24 @@ func _sample_battle_state(poll_dt: float) -> void:
 		_keep_entered = false
 		_keep_overtime = false
 		_keep_bell_stage = 0
+		_most = [0, 0]
+		_beaten = false
 
 	if is_fighting and not _horn_blown:
 		_horn_blown = true
 		play("horn", Vector3.ZERO)
 
+	var siege = root.get("siege")
+	_waiting = is_fighting and Siege.on and siege != null and siege.open_at < 0.0 and root.battle_time() > 6.0
 	if is_fighting:
+		var up := [0, 0]
+		for u in root.men:
+			if u.alive() and u.state != "flee":
+				up[u.team] += 1
+		_beaten = false
+		for team in 2:
+			_most[team] = maxi(_most[team], up[team])
+			_beaten = _beaten or up[team] <= _most[team] * 0.3
 		_poll_companies(root)
 		_poll_rally(root)
 		_poll_surrender(root, is_over)
@@ -441,6 +462,27 @@ func _find_battle_root() -> Node:
 			return _root
 	return null
 
+# Real recordings where we have them (fight/sounds/PROVENANCE.md); the rest stays made up
+const RECORDED := {
+	"clang": ["metal_1", "metal_2", "metal_3", "blade_1", "blade_2", "blade_3"],
+	"hit": ["wood_1", "wood_2", "wood_3"],
+	"swing": ["swish_1", "swish_2", "swish_3"],
+	"arrow": ["bow_1"],
+	"ram": ["ram_1", "ram_2"],
+	"breach": ["fall_1", "fall_2"],
+	"roar": ["roar_1", "roar_2"],
+}
+
+func _record_all() -> void:
+	for kind: String in RECORDED:
+		var bank := []
+		for name: String in RECORDED[kind]:
+			var stream = load("res://sounds/%s.ogg" % name)
+			if stream:
+				bank.append(stream)
+		if not bank.is_empty():
+			_banks[kind] = bank
+
 # ---------------------------------------------------------------- baking
 func _bake_all() -> void:
 	_banks["swing"] = [_bake_swing(0.0), _bake_swing(1.0), _bake_swing(2.0)]
@@ -450,6 +492,7 @@ func _bake_all() -> void:
 	_banks["arrow"] = [_bake_arrow(195.0), _bake_arrow(240.0)]
 	_banks["charge"] = [_bake_charge(130.8), _bake_charge(146.8)]
 	_banks["horn"] = [_bake_horn(110.0), _bake_horn(123.5)]
+	_banks["call"] = [_bake_horn(146.8), _bake_horn(164.8)]
 	_banks["break"] = [_bake_break(116.5), _bake_break(103.8)]
 	_banks["shaken"] = [_bake_shaken(98.0)]
 	_banks["surrender"] = [_bake_surrender(110.0)]

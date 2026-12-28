@@ -175,6 +175,7 @@ func _open() -> void:
 	open_at = game.battle_time()
 	_say("A way in is open! The assault goes in together!" if ways else ("The waiting is over: to the ladders!" if coming else "No engine is left to wait for: to the ladders!"))
 	game.fx.sound("horn", centre())
+	game.fx.sound("roar", centre())
 	for u: Unit in game.men:
 		if u.team == ATK and u.alive() and not u.safe and u.state != "flee":
 			u.morale = minf(1.0, u.morale + 0.2)

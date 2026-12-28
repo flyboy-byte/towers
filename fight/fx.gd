@@ -67,6 +67,8 @@ func _ready() -> void:
 	_build_fire_lights()
 
 func _process(delta: float) -> void:
+	if not _riders.is_empty():
+		_ride(float(get_parent().get("clock")))
 	var step := minf(delta, 0.05)
 	var parent := get_parent()
 	if parent != null:
@@ -118,6 +120,61 @@ func burst(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: floa
 		_spawn_blood_spray(at, base_dir, count, color, v, size)
 
 # kind: "swing", "clang", "hit", "death", "arrow", "charge".
+var _riders: Array = []     # [node, from, to, left at, arrives at]
+
+# the runner with an order, seen as a swallow-tailed pennant crossing the field
+func messenger(team: int, from: Vector3, to: Vector3, leaves: float, arrives: float) -> void:
+	for r: Array in _riders:
+		if r[5] == team and r[1].distance_to(from) < 4.0 and r[2].distance_to(to) < 6.0:
+			return                 # one runner is enough to show for orders going the same way
+	var flag := Node3D.new()
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.72, 0.12, 0.1) if team == 0 else Color(0.14, 0.24, 0.66)
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloth.emission_enabled = true       # bright enough to pick out among the spears
+	cloth.emission = cloth.albedo_color
+	cloth.emission_energy_multiplier = 0.6
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.3, 0.2, 0.1)
+	var pole := MeshInstance3D.new()
+	var rod := BoxMesh.new()
+	rod.size = Vector3(0.11, 4.4, 0.11)
+	pole.mesh = rod
+	pole.position.y = 2.2
+	pole.material_override = wood
+	flag.add_child(pole)
+	var tail := MeshInstance3D.new()
+	var shape := ImmediateMesh.new()
+	shape.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v: Vector3 in [Vector3(0, 4.4, 0), Vector3(0, 3.6, 0), Vector3(-2.0, 4.3, 0), Vector3(0, 3.6, 0), Vector3(0, 2.8, 0), Vector3(-2.0, 2.9, 0)]:
+		shape.surface_add_vertex(v)
+	shape.surface_end()
+	tail.mesh = shape
+	tail.material_override = cloth
+	flag.add_child(tail)
+	add_child(flag)
+	flag.position = from
+	_riders.append([flag, from, to, leaves, maxf(arrives, leaves + 0.3), team])
+
+func _ride(clock: float) -> void:
+	for r: Array in _riders.duplicate():
+		var t := (clock - float(r[3])) / (float(r[4]) - float(r[3]))
+		var flag: Node3D = r[0]
+		if t >= 1.0:
+			flag.queue_free()
+			_riders.erase(r)
+			continue
+		var at: Vector3 = (r[1] as Vector3).lerp(r[2], clampf(t, 0.0, 1.0))
+		at.y = World.ground(at.x, at.z) + absf(sin(clock * 9.0)) * 0.18
+		flag.position = at
+		var way: Vector3 = (r[2] as Vector3) - (r[1] as Vector3)
+		flag.rotation.y = atan2(way.x, way.z) - PI / 2.0
+
+# dirt thrown up where a heavy blow is stopped
+func kick(at: Vector3) -> void:
+	for i in 3:
+		_puff(0, at + Vector3(_air.randf_range(-0.3, 0.3), 0.15, _air.randf_range(-0.3, 0.3)), Vector3(_air.randf_range(-0.7, 0.7), _air.randf_range(0.2, 0.7), _air.randf_range(-0.7, 0.7)), 0.2, 0.75, _air.randf_range(0.5, 0.9), 0.3, Color(0.55, 0.47, 0.34))
+
 # grit shaken off a gate by the ram
 func gate_dust(at: Vector3, half: float) -> void:
 	for i in 10:

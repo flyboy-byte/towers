@@ -2197,3 +2197,9 @@ appreciated but is not required.
 misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
+
+
+=== Recorded sounds (fight/sounds) ===
+
+CC0 1.0, from OpenGameArt: "80 CC0 RPG SFX" by rubberduck, "Battle sound effects"
+by artisticdude, "Crowd shouting" by StarNinjas. Details in sounds/PROVENANCE.md.

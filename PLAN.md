@@ -10,13 +10,13 @@
 
 From the outside review (2026-12-28), merged with what was left. The bar: **50 men fighting should impress more than 500 do now**, before bigger armies. No new campaign rules; more troops wait.
 
-| | Step | What you see | Built | Left |
-| --- | --- | --- | --- | --- |
-| 1 | **Soldiers with weight** (30% of effort) | Men who march, brake, brace and suffer | Spears lower as the enemy nears; men set their feet against a charge | Staggered steps, visible speeding up and stopping, shields taking the hit, ranks pressing together, wounded falling behind, dust |
-| 2 | **Camera as director** (25%) | The turning moments, held long enough to read | Gate, assault, first blows, last stand. Your own camera control always wins | Encirclement, rescue, reinforcements arriving, the line collapsing |
-| 3 | **Commanding feels good** (20%) | An order you watch happen | Flags, paths, "order received" | See-through shape of the company while you draw, the messenger seen leaving, a distant horn |
-| 4 | **Siege show and sound** (15%) | Anticipation, then the storm | Gate dust, a shout when the ram nears, a horn for the assault | Shields up on the approach, the last blow on the gate, a mix that puts the big event first, charges heard off screen, a losing army that sounds lost, quiet before the storm, recorded free sounds in place of the made-up ones |
-| 5 | **Keep it fast and fair** (10%) | Smooth, quick rematch | Cheaper simulation | Frame times before and after each change, quicker rematch and placing, balance |
+| | Step | Built 2026-12-28, not yet watched by the owner | Left |
+| --- | --- | --- | --- |
+| 1 | **Soldiers with weight** | Spears lower, men set their feet against horse, braking stance, uneven stride, hurt men stoop and stumble, ranks push into the backs ahead, dirt where a heavy blow is stopped | Judge it moving; formation turning |
+| 2 | **Camera as director** | Gate, assault, first blows, last stand, rescue, relief, cut off, a line running; stays out of walls; your control wins | Shot length and timing, from watching |
+| 3 | **Commanding feels good** | See-through company while you drag, a messenger's flag to the company, a horn on a charge | Flag is easy to miss on short rides |
+| 4 | **Siege show and sound** | Ram shout, gate dust, shields up on the approach, horn and roar for the assault, quiet before it, a beaten side sounds lower, recorded blades, wood, stone, bow and crowd ([sources](fight/sounds/PROVENANCE.md)) | Listen: nobody has heard the mix. Horns, deaths and music are still made up or missing |
+| 5 | **Fast and fair** | Frame time unchanged (26 ms a frame, 419 men, before and after); reference battles unchanged | Quicker rematch and placing; frame rate on the owner's screen |
 
 Check each look change on the same recorded battle before and after: same result, no slower.
 
@@ -34,7 +34,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Command by hand (stage 1) | Built | No | Owner plays it |
 | Reading the battle (stage 2) | Built | No | Play |
 | Surrender, exchange, late rescue (stage 3) | Built | No | Play: how often men give up; can a rescue land |
-| Worth watching | The five steps above; first pieces built 2026-12-28, not seen on screen | No | Step 1 |
+| Worth watching | First pass of all five steps, 2026-12-28; stills looked at off-screen, motion and sound not | No | Owner watches a siege with sound on |
 | Siege | 2026-12-27: the owner played it, attackers could never win. Now: engines and works have their own build credits (650 attack, 200 defend), attacker army 1.2x, fire pots toned down, foot wait for a way in and storm together, ram drags clear, a beaten assault ends early. Replays of the owner's battles: attackers kill far more, still lose with old plans | Yes (old rules) | Play it again |
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |

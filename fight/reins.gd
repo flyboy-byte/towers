@@ -1347,13 +1347,24 @@ func _draw_over() -> void:
 			var b := cam.unproject_position(_line_cur) if not cam.is_position_behind(_line_cur) else Vector2.INF
 			if a != Vector2.INF and b != Vector2.INF:
 				_over.draw_line(a, b, Lobby.GOLD_BRIGHT, 3.0)
-				var count := mini(24, int(prev.men))
-				for i in count:
-					var t := float(i) / maxf(1.0, float(count - 1))
-					var pt := _line_start.lerp(_line_cur, t)
-					if not cam.is_position_behind(pt):
-						_over.draw_circle(cam.unproject_position(pt), 4.5, Lobby.GOLD_BRIGHT)
+				# the company as it will stand: the same places the captains will give them
 				var mid_v: Vector3 = prev.mid
+				var back := Vector3(0, 0, -1.0 if team == 0 else 1.0)
+				var places := Form.slots(mini(150, int(prev.men)), str(prev.form), false)
+				var feet: Array[Vector2] = []
+				for v: Vector2 in places:
+					var at := mid_v + Vector3(v.x, 0, 0) + back * v.y
+					at.y = World.ground(at.x, at.z) + 0.05
+					if not cam.is_position_behind(at):
+						var head := cam.unproject_position(at + Vector3(0, 1.5, 0))
+						var foot := cam.unproject_position(at)
+						_over.draw_line(foot, head, Color(Lobby.GOLD_BRIGHT, 0.3), clampf((foot.y - head.y) * 0.3, 2.0, 14.0))
+						_over.draw_circle(head, clampf((foot.y - head.y) * 0.16, 1.5, 7.0), Color(Lobby.GOLD_BRIGHT, 0.45))
+						feet.append(foot)
+				if feet.size() > 2:
+					var hull := Geometry2D.convex_hull(PackedVector2Array(feet))
+					if hull.size() > 3 and not Geometry2D.triangulate_polygon(hull.slice(0, -1)).is_empty():
+						_over.draw_colored_polygon(hull.slice(0, -1), Color(Lobby.GOLD, 0.14))
 				var dir_f := Vector3(0, 0, 1.0 if team == 0 else -1.0)
 				var tip_v := mid_v + dir_f * 4.5
 				if not cam.is_position_behind(mid_v) and not cam.is_position_behind(tip_v):
