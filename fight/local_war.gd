@@ -23,10 +23,12 @@ func poll() -> void:
 func poll_minds() -> void:
 	pass
 
-func report(red: Dictionary, blue: Dictionary, clock = null) -> void:
+func report(red: Dictionary, blue: Dictionary, clock = null, exchange = null) -> void:
 	var data := {"red": _wire(red), "blue": _wire(blue)}
 	if clock != null:
 		data["clock"] = float(clock)
+	if exchange != null:
+		data["exchange"] = _wire(exchange)
 	_answer_with(room.report(data))
 
 func tell(path: String, data: Dictionary) -> void:

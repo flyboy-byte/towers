@@ -639,7 +639,7 @@ func _finish(won: int, how: String) -> void:
 		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
 	if war:
 		await get_tree().create_timer(0.3).timeout
-		war.report(command.report(0), command.report(1), battle_time())
+		war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire())
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
@@ -980,10 +980,16 @@ func shake(c: Dictionary, why: String) -> void:
 		c.turn = {"t": int(battle_time()), "why": why, "up": up_now, "men": c.men.size()}
 	if fresh and clock > c.get("told", -99.0) + 20.0:
 		c.told = clock
-		var fate := "%s's %s %s!" % [armies[c.team].name, c.name, why]
+		var base := "%s's %s %s!" % [armies[c.team].name, c.name, why]
+		var answers := []
+		if why == "cut off":
+			answers.append("open a retreat")
+		if c.men.any(func(u: Unit) -> bool: return u.alive() and not command.rallied.has(u)):
+			answers.append("rally available")
+		var fate := base if answers.is_empty() else "%s (%s)" % [base, ", ".join(answers)]
 		hud.say(c.team, "", fate, "event")
-		for team in 2:
-			command.news(team, fate)
+		command.news(c.team, fate)
+		command.news(1 - c.team, base)
 
 # sworn men keep their heart whatever happens to the others
 func shaken(u: Unit) -> bool:
@@ -1658,7 +1664,7 @@ func _tick() -> void:
 				siege.slow(0.5)
 		elif war and ticks % 15 == 7:
 			# on a tick of its own: the half-second's work is felt when it all lands on one frame
-			war.report(command.report(0), command.report(1), battle_time())
+			war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire())
 	# neither army always gets the first blow
 	var n := men.size()
 	for i in n:

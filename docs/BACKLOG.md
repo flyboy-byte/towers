@@ -13,14 +13,11 @@ Open:
 
 ## 2. Surrender and exchange
 
+Built 2026-12-27, not yet played: men give up only when really in trouble, kneel and drop arms first; sworn quarter is automatic; one exchange offer at a lull with numbers and names, accept or refuse; the end screen counts stayed, fled, killed, hurt, gave up, exchanged, lost; the banner names cut off or flanked.
+
 Open:
-- The banner now names "cut off" or flanked; still to do: offer the answer ("open a retreat", "rally") (P, W)
-- Count separately: killed, fled, gave up, stayed, hurt, exchanged, lost (P, W)
-- Company as what is shown, each man still judged himself; nobody far off is captured for sharing a name (P)
-- Sworn quarter honoured by itself, breaking it deliberate; a choice only where no terms exist (P)
-- One exchange offer at a lull with numbers, names and effect; each prisoner counted once (P)
-- Play once before touching the threshold; compare the same collapse with and without terms (P, W)
-- Test: wounded loner, rout, fake retreat, successful rescue (P)
+- Play it: how often men give up now; does a generals' answer arrive inside a lull (P, W)
+- Compare the same collapse with and without terms before touching thresholds (P, W)
 
 ## 3. Siege ending
 
@@ -32,19 +29,11 @@ Open:
 
 ## 4. Soldiers acting sensibly
 
-Open:
-- Holding men leave their place to help, but toward their own target, not the friend in trouble (T)
-- Bogged riders wheel out toward their own side, sometimes through the enemy (T)
-- Shooters cannot shoot while falling back; falling back goes straight back, showing backs to flankers (T)
-- Hurt men and fire break walls and formations for good (T)
-- Standard bearer has no keeping-behind sense (T)
-- Fire-pot thrower refuses any throw with a friend near, so he mostly stands (T)
-- Heavy spearman's throw is blocked by his own front rank (T)
-- Ballista cap is 3 per 1000 credit, so up to 15 at 5000: play decides whether that is too many (T)
-- Price against worth: shield, lancer, heavy spear, fire-pot, surgeon, berserker, sword look weak; archer, halberd strong. From seven small battles on an older build: recount before changing (T)
-- Nothing tallies damage blocked, wounds healed or men sent back, so support troops' worth is invisible (T)
+Built 2026-12-27, not yet played: holding men help the friend in trouble; stuck riders break out away from the enemy; falling back keeps faces to close enemies; formations return after rest or fire; standard bearers keep behind; fire-pot and heavy spear throw; support work is counted; "cut off" is stricter and flank warnings easier.
 
-Done: ballista stopped by walls and woods; board names "cut off" and flanked; officers join a company when placed; axemen never flee. Not rechecked: whether "cut off" still fires too often and flank warnings too rarely.
+Open:
+- Ballista cap is 3 per 1000 credit, so up to 15 at 5000: play decides whether that is too many (T)
+- Price against worth: recount from new battles before changing (T)
 
 ## 5. Saves and records
 

@@ -25,7 +25,7 @@ const ENGINES := ["ram", "belfry"]
 const MOMENTS := ["time", "enemy_within", "enemy_wavering", "losses", "arrived"]
 const PARLEY := ["talk", "ask_quarter", "demand_surrender", "offer_truce", "accept", "refuse", "yield"]
 const OFFERS := ["ask_quarter", "demand_surrender", "offer_truce"]
-const TERM_KINDS := ["offer_terms", "accept_terms", "refuse_terms", "break_terms"]
+const TERM_KINDS := ["offer_terms", "accept_terms", "refuse_terms", "break_terms", "accept_exchange", "refuse_exchange"]
 const TERMS := ["tent", "quarter", "exchange"]
 const PARLEY_GAP := 5.0
 const PARLEY_MAX := 15
@@ -191,6 +191,8 @@ func _accord_computers() -> void:
 func report(data: Dictionary) -> Dictionary:
 	if _num(data.get("clock")):
 		clock = maxf(clock if clock != null else 0.0, float(data.clock))
+	if data.has("exchange"):
+		accord.set_exchange(data.get("exchange"))
 	for s in SIDES:
 		if typeof(data.get(s)) == TYPE_DICTIONARY:
 			reports[s] = data[s]

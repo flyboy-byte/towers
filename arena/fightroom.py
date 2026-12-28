@@ -594,6 +594,8 @@ class FightRoom(Room):
     def ingest_report(self, data):
         if isinstance(data, dict) and _finite_num(data.get("clock")):
             self._clock = max(self._clock or 0.0, float(data["clock"]))
+        if isinstance(data, dict) and "exchange" in data:
+            self.accord.set_exchange(data.get("exchange"))
         out = super().ingest_report(data)
         if self.journal:
             self.journal.report(self.reports)

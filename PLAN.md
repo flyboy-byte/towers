@@ -14,9 +14,9 @@ A part is **finished** when:
 
 ## Stages
 
-One stage at a time. It ends when the owner has played it and said yes.
+**Stages 1 to 5 were built on 2026-12-27 and load and run; none has been played.** A stage ends when the owner has played it and said yes. Next: play stage 1, fix what is wrong, then go down the list. What is still open: [docs/BACKLOG.md](docs/BACKLOG.md).
 
-### 1. Command feels good ← next
+### 1. Command feels good
 - **One order you can trust:** nothing selected, selected and everyone are different things; a newer order replaces the waiting one; nothing is lost or recalled silently.
 - **One gesture per thing:** click a company, right-click ground to move or an enemy to attack, Escape to back out. Four buttons (hold, charge, fall back, more); everything else behind *more*.
 - **The order is visible:** flag and path, the runner leaving, the company acknowledging it, and a word when it fails.

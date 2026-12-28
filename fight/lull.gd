@@ -16,6 +16,7 @@ var calm := false          # they got away, and it is quiet
 var until := 0.0
 var back := [false, false]         # called home: rules made for the fight wait until it is over
 var _coming := [false, false]      # leaderless men who go forward again afterwards
+var _offered_lull := false         # at most one exchange offer per lull
 
 func begin() -> void:
 	for u: Unit in game.men:
@@ -75,11 +76,13 @@ func tick(passed: float) -> void:
 	if not calm:
 		if close == 0:
 			calm = true
-			game.accord.exchange()
 			until = game.clock + LASTS
 			game.hud.say(by, "", "A lull. Both sides see to their hurt", "event")
 			for team in 2:
 				game.command.news(team, "a lull of up to %d seconds: men who are left alone bind wounds, rest and mend field works" % int(LASTS))
+			if not _offered_lull:
+				_offered_lull = true
+				game.accord.offer_exchange()
 		elif game.clock > until:
 			_end("They could not get away")
 		return
@@ -106,6 +109,7 @@ func _hands(p: Dictionary) -> int:
 	return n
 
 func _end(why: String) -> void:
+	game.accord.close_exchange(why)
 	game.hud.say(by, "", why, "event")
 	for team in 2:
 		game.command.news(team, why.to_lower())
@@ -115,6 +119,7 @@ func _end(why: String) -> void:
 	back = [false, false]
 	by = -1
 	calm = false
+	_offered_lull = false
 
 # in a big battle, men with no general over them pull back when it goes badly
 func _captains() -> void:

@@ -9,7 +9,8 @@ TERMS = {
     "quarter": "a man who gives up is not killed: he is taken behind the captor's line and tended",
     "exchange": "prisoners go home at a lull or after the battle (in a war, back to their lord's army)",
 }
-KINDS = ("offer_terms", "accept_terms", "refuse_terms", "break_terms")
+KINDS = ("offer_terms", "accept_terms", "refuse_terms", "break_terms", "accept_exchange", "refuse_exchange")
+EXCHANGE_KINDS = ("accept_exchange", "refuse_exchange")
 MOST_SAID = 12      # terms messages a side may send in one battle
 
 RULES = """THE ACCORD (rules of war). Terms: """ + "; ".join(f"{k} = {v}" for k, v in TERMS.items()) + """.
@@ -17,6 +18,8 @@ Only what both sides accept applies. Swear them with parley: parley("offer_terms
 parley("accept_terms", words) (or with terms=[...] to take only some), parley("refuse_terms", words). Allowed before the battle
 and during it; do it before submit_plan, and answer an offer (see `accord` in observe) as soon as you see it. You may place your
 own tent with submit_plan's "tent": {"x", "z"} (behind your line); with or without the accord your badly hurt go there.
+During a lull, at most one prisoner exchange offer is made with counts and notable names (see `accord.exchange_offer` and news):
+answer it with parley("accept_exchange", words) or parley("refuse_exchange", words). Both sides must accept for prisoners to walk home.
 parley("break_terms", words, terms=[...]) throws a sworn term away: it then protects nobody, your men lose heart, theirs take heart,
 the audience is told, wars remember, and breaking quarter means your prisoners are put to death. Honour is the default."""
 
@@ -30,6 +33,7 @@ class Accord:
         self.computer = set()                   # sides no person or agent answers for
         self.wary = set()                       # facing a known oathbreaker: a computer swears only the tents
         self.count = dict.fromkeys(SIDES, 0)
+        self.exchange = None                    # current lull exchange offer, or None
         self.n = 0
 
     def _say(self, side, kind, terms, words):
@@ -60,9 +64,66 @@ class Accord:
                 take = [t for t in self.offers[foe] or left if t in left]
                 self._agree(take)
                 self._say(foe if foe in sides else side, "accept_terms", take, "Agreed. On our honour.")
+        if self.exchange and self.exchange.get("status") == "open":
+            for s in sides:
+                if self.exchange["votes"].get(s) is None:
+                    self.exchange["votes"][s] = "accept"
+            self._resolve_exchange()
+
+    def set_exchange(self, offer):
+        """Sync the one lull exchange offer from the battle host without overwriting votes."""
+        if offer is None:
+            self.exchange = None
+            return
+        if not isinstance(offer, dict):
+            return
+        oid = offer.get("id")
+        if not isinstance(oid, (int, float)) or isinstance(oid, bool):
+            return
+        oid = int(oid)
+        if self.exchange is None or int(self.exchange.get("id", -1)) != oid:
+            names = offer.get("names") if isinstance(offer.get("names"), dict) else {}
+            self.exchange = {
+                "id": oid,
+                "status": "open" if offer.get("status") == "open" else str(offer.get("status", "lapsed")),
+                "red_gets": int(offer.get("red_gets", 0)),
+                "blue_gets": int(offer.get("blue_gets", 0)),
+                "names": {s: list(names.get(s, []))[:3] for s in SIDES},
+                "summary": str(offer.get("summary", ""))[:240],
+                "effect": str(offer.get("effect", ""))[:200],
+                "votes": dict.fromkeys(SIDES),
+            }
+            if self.exchange["status"] == "open":
+                for s in self.computer:
+                    self.exchange["votes"][s] = "accept"
+                self._resolve_exchange()
+        elif offer.get("status") == "lapsed" and self.exchange.get("status") == "open":
+            self.exchange["status"] = "lapsed"
+
+    def _resolve_exchange(self):
+        if not self.exchange or self.exchange.get("status") != "open":
+            return
+        votes = self.exchange["votes"]
+        if any(v == "refuse" for v in votes.values()):
+            self.exchange["status"] = "refused"
+        elif all(votes.get(s) == "accept" for s in SIDES):
+            self.exchange["status"] = "accepted"
 
     def speak(self, side, kind, words, terms=None, battle=False):
         foe = SIDES[1 - SIDES.index(side)]
+        if kind in EXCHANGE_KINDS:
+            if not battle:
+                raise ValueError("there is no exchange offer outside battle")
+            if "exchange" in self.broken:
+                raise ValueError("exchange has been broken")
+            if not self.exchange or self.exchange.get("status") != "open":
+                raise ValueError("there is no open exchange offer")
+            if self.exchange["votes"].get(side) is not None:
+                raise ValueError("you have already answered this exchange offer")
+            self.exchange["votes"][side] = "accept" if kind == "accept_exchange" else "refuse"
+            self._say(side, kind, ["exchange"], words)
+            self._resolve_exchange()
+            return
         if terms is not None and (not isinstance(terms, list) or any(not isinstance(t, str) or t not in TERMS for t in terms)):
             raise ValueError(f"terms is a list from {list(TERMS)}")
         if self.count[side] >= MOST_SAID:
@@ -109,10 +170,23 @@ class Accord:
         self.count[side] += 1
 
     def state(self):
-        return {"offers": self.offers, "agreed": self.agreed, "broken": self.broken, "said": self.said}
+        return {"offers": self.offers, "agreed": self.agreed, "broken": self.broken, "said": self.said, "exchange": self.exchange}
 
     def view(self, side):
         foe = SIDES[1 - SIDES.index(side)]
         who = {side: "you", foe: "enemy"}
-        return {"sworn": self.agreed, "broken_by": {t: who[s] for t, s in self.broken.items()},
-                "enemy_offers": self.offers[foe] or [], "you_offered": self.offers[side] or []}
+        out = {"sworn": self.agreed, "broken_by": {t: who[s] for t, s in self.broken.items()},
+               "enemy_offers": self.offers[foe] or [], "you_offered": self.offers[side] or []}
+        if self.exchange and self.exchange.get("status") == "open":
+            out["exchange_offer"] = {
+                "id": self.exchange["id"],
+                "you_get": self.exchange[f"{side}_gets"],
+                "they_get": self.exchange[f"{foe}_gets"],
+                "names_returning_to_you": self.exchange["names"].get(side, []),
+                "names_returning_to_them": self.exchange["names"].get(foe, []),
+                "summary": self.exchange["summary"],
+                "effect": self.exchange["effect"],
+                "your_vote": self.exchange["votes"].get(side),
+                "enemy_vote": self.exchange["votes"].get(foe),
+            }
+        return out
