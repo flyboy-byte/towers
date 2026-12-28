@@ -3,6 +3,7 @@ extends RefCounted
 # The keep as a siege: red holds it, blue storms it. Where each may stand, the engines
 # the attackers push (mantlets, a battering ram, a siege tower), and how it is won:
 # blue holds the courtyard for HOLD seconds, or red holds out until LIMIT.
+# On an open field only the mantlets are left of this: bowmen ordered forward push the one beside them.
 
 static var on := false
 static var overtime_rule := not OS.get_cmdline_user_args().has("--old-siege") # false or --old-siege restores hard cutoff at LIMIT
@@ -14,6 +15,8 @@ const RADIUS := 8.0
 const MIN_ATK := 3
 const PURSE := 1.0        # the attacker's credits against the defender's
 # metres a second, and how many men it takes to push at that
+const BOWSHOT := 20.0       # on an open field a mantlet stops this far from the nearest enemy
+const BESIDE := 8.0         # and is pushed by bowmen this near to it
 const ENGINES := {"mantlet": {"speed": 1.0, "full": 2, "crew": 3}, "ram": {"speed": 0.9, "full": 6, "crew": 8}, "belfry": {"speed": 0.8, "full": 6, "crew": 8}}
 
 var game                    # fight.gd
@@ -60,6 +63,8 @@ func gate_open() -> bool:
 func _goal(p: Dictionary) -> Vector2:
 	if p.broken:
 		return Vector2.INF
+	if not Siege.on:
+		return p.get("goal", Vector2.INF)
 	match p.type:
 		"mantlet":
 			# up to bowshot of the wall, and stand there
@@ -77,6 +82,26 @@ func _goal(p: Dictionary) -> Vector2:
 					best = to
 			return best
 	return Vector2.INF
+
+# on an open field: a little further straight ahead, unless the enemy is in bowshot or something is in the way
+func _ahead(p: Dictionary) -> Vector2:
+	var foe: Unit = game.grid.nearest(1 - p.team, Vector3(p.x, 0, p.z))
+	if foe == null or Vector2(foe.position.x - p.x, foe.position.z - p.z).length() < BOWSHOT:
+		return Vector2.INF
+	var on_way: Vector2 = -p.across
+	for side: float in [-1.0, 0.0, 1.0]:
+		for far: float in [1.0, 2.0]:
+			var at: Vector2 = Vector2(p.x, p.z) + p.along * p.half * side + on_way * far
+			if absf(at.x) > World.half or absf(at.y) > World.edge or World.water(at.x, at.y) > 0.3 or Land.shut(at.x, at.y, true):
+				return Vector2.INF
+			for other in Works.pieces:
+				if not is_same(other, p) and not (other.broken and other.type != "gate") and Works._in(other, at.x, at.y, 0.3):
+					return Vector2.INF
+	return Vector2(p.x, p.z) + on_way * 1.5
+
+# told to go forward, and on foot beside it
+func _pushes(u: Unit) -> bool:
+	return u.shoots() and u.order in ["advance", "charge"]
 
 # every tick: the engines roll, and the ram swings
 func tick(delta: float) -> void:
@@ -112,10 +137,10 @@ func _lean(p: Dictionary) -> void:
 	Works._measure()
 	_say("The siege tower is at the wall!")
 
-func _say(words: String) -> void:
-	game.hud.say(ATK, "", words, "event")
-	for team in 2:
-		game.command.news(team, words)
+func _say(words: String, team := ATK) -> void:
+	game.hud.say(team, "", words, "event")
+	for side in 2:
+		game.command.news(side, words)
 
 func _fit(u: Unit) -> bool:
 	return u.alive() and not u.safe and u.state not in ["flee", "waver"] and u.order != "fall_back" and not game.care.rest.has(u)
@@ -124,16 +149,19 @@ func _fit(u: Unit) -> bool:
 func slow(delta: float) -> void:
 	for u: Unit in crew.keys():
 		var p: Dictionary = crew[u][0]
-		if not _fit(u) or _goal(p) == Vector2.INF:
+		# on an open field they stay behind it for as long as they are told to go forward
+		if not _fit(u) or p.broken or (_goal(p) == Vector2.INF if Siege.on else not _pushes(u)):
 			crew.erase(u)
 	for p in engines.duplicate():
 		if p.broken:
 			engines.erase(p)
-			_say("The %s is wrecked!" % ("siege tower" if p.type == "belfry" else p.type))
+			_say("The %s is wrecked!" % ("siege tower" if p.type == "belfry" else p.type), p.team)
 		elif p.type == "ladder":
 			engines.erase(p)
 	for p in engines:
-		if _goal(p) == Vector2.INF:
+		if not Siege.on:
+			p.goal = _ahead(p)
+		elif _goal(p) == Vector2.INF:
 			p.at = 0
 			continue
 		var spec: Dictionary = ENGINES[p.type]
@@ -148,7 +176,9 @@ func slow(delta: float) -> void:
 			var best: Unit = null
 			var least := 1e9
 			for u: Unit in game.men:
-				if u.team != ATK or u.mounted or crew.has(u) or not _fit(u) or u.kind in ["ballista", "surgeon", "carpenter", "drummer", "standard", "sergeant"]:
+				if u.team != p.team or u.mounted or crew.has(u) or not _fit(u) or u.kind in ["ballista", "surgeon", "carpenter", "drummer", "standard", "sergeant"]:
+					continue
+				if not Siege.on and not (_pushes(u) and u.position.distance_to(at) < BESIDE):
 					continue
 				# bowmen shelter behind the mantlets; armoured foot take the heavy work
 				var score := u.position.distance_to(at) + (0.0 if u.shoots() == (p.type == "mantlet") else 25.0)
@@ -164,13 +194,14 @@ func slow(delta: float) -> void:
 		p.at = there
 		# defenders who get to it hack at it
 		var foes := 0
-		for i in game.grid.near(at, 3.0, DEF):
+		for i in game.grid.near(at, 3.0, 1 - p.team):
 			if game.men[i].alive() and game.men[i].state != "flee":
 				foes += 1
 		# only so many can get an axe to it at once
 		if foes and Works.strike(p, 18.0 * mini(foes, 4) * delta):
 			game._down(p)
-	_court(delta)
+	if Siege.on:
+		_court(delta)
 
 # behind it, in two files
 func _station(p: Dictionary, place: int) -> Vector3:
@@ -178,6 +209,9 @@ func _station(p: Dictionary, place: int) -> Vector3:
 	var back := 0.9 + (place / 2) * 0.9
 	if p.type == "ram":
 		back -= 2.0       # under its roof
+	if not Siege.on:      # either side's, and however it was turned
+		var at: Vector2 = Vector2(p.x, p.z) + p.along * side + p.across * back
+		return Vector3(at.x, 0.0, at.y)
 	return Vector3(p.x + side, 0.0, p.z + back)
 
 func _eligible_in_ring(u: Unit, here: Vector3) -> bool:
@@ -258,6 +292,8 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 			u.slide = Vector3.ZERO
 			u.state = "hold"
 		return true
+	if not Siege.on:
+		return false
 	if u.shoots() or u.kind in ["surgeon", "carpenter", "drummer"]:
 		return false
 	# the storming side makes for the courtyard; a captain-less garrison turns out to meet them there

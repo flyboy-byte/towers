@@ -62,7 +62,8 @@ static func _make(raw: Dictionary, team: int, is_keep := false, world_coords := 
 		"gate": long = clampf(float(raw.get("length", 6.0)), 4.0, 10.0)
 		"tower": long = clampf(float(raw.get("length", 6.0)), 4.0, 10.0)
 		"wall": long = clampf(float(raw.get("length", 10.0)), 3.0, 20.0)
-	var moves: bool = Siege.on and not is_keep and team == Siege.ATK and Siege.ENGINES.has(kind)
+	# at the keep only the storming side rolls its engines; on an open field either side rolls its mantlets
+	var moves: bool = not is_keep and Siege.ENGINES.has(kind) and (team == Siege.ATK if Siege.on else kind == "mantlet")
 	var tough: float = k.tough if kind == "ladder" or moves else (k.tough * long / 4.0)
 	var px: float
 	var pz: float
@@ -76,7 +77,7 @@ static func _make(raw: Dictionary, team: int, is_keep := false, world_coords := 
 	else:
 		var z_raw := float(raw.get("z", 6.0))
 		# Attackers may place a ladder right against the enemy's wall across the centre line
-		var z_clamped := clampf(z_raw, -28.0, 28.0) if kind == "ladder" else clampf(z_raw, Siege.zone(team).lo if moves else 0.0, 28.0)
+		var z_clamped := clampf(z_raw, -28.0, 28.0) if kind == "ladder" else clampf(z_raw, Siege.zone(team).lo if moves and Siege.on else 0.0, 28.0)
 		px = clampf(float(raw.get("x", 0.0)), -World.half, World.half) * side
 		pz = (z_clamped + Land.gap()) * side
 		along = Vector2(cos(turn), sin(turn))

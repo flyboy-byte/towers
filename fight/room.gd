@@ -65,7 +65,7 @@ const WORKS := {
 	"stakes": "sharpened stakes: horses cannot pass and are gored if they gallop in; men on foot get through slowly",
 	"ditch": "trench with a bank behind it: horses cannot cross, men climb out slowly and fight uphill against whoever holds the bank",
 	"barricade": "carts and timber: nobody passes until it is hacked down; good cover from arrows",
-	"mantlet": "a standing plank shield 2 m wide: cover for two or three shooters",
+	"mantlet": "a plank shield 2 m wide on wheels: cover for two or three shooters. Bowmen told to advance push the one beside them ahead to 20 m from the enemy, shooting as they go; told to hold, they stand behind it. Water, walls and other works stop it; anyone can walk round it",
 	"wall": "stone wall, 3 m high, with stairs on your side: your men fight from the top behind merlons; hard to break, a ballista can",
 	"gate": "gatehouse with oak doors: shut to them until broken down",
 	"tower": "stone tower with a fighting deck: height and cover for shooters",

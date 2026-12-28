@@ -123,7 +123,7 @@ WORKS = {
     "stakes": f"{PRICES['works']['stakes']} cr/m. Tough 160/4m, cover 0. Horse blocked & gored; foot 0.45x (own min 0.8x).",
     "ditch": f"{PRICES['works']['ditch']} cr/m. Unbreakable, 2.4 m deep + 1.6 m bank (+0.8 m high behind). Cover 0.3. Horse blocked; foot 0.35x.",
     "barricade": f"{PRICES['works']['barricade']} cr/m. Tough 420/4m, cover 0.7. Blocks foot and horse until hacked down.",
-    "mantlet": f"{PRICES['works']['mantlet']} cr flat (2 m fixed). Tough 120, cover 0.85. Blocks foot and horse; shield for 2-3 shooters.",
+    "mantlet": f"{PRICES['works']['mantlet']} cr flat (2 m fixed). Tough 240, cover 0.85, on wheels. Shield for 2-3 shooters: bowmen told to advance push it straight ahead to 20 m from the enemy; on hold it stands. Does not block men or horses; four men hack it down in 3-4 s.",
     "wagons": f"{PRICES['works']['wagons']} cr/m. Tough 1100/4m, cover 0.85. Blocks foot and horse; wagon fort.",
     "caltrops": f"{PRICES['works']['caltrops']} cr/m. Unbreakable, 3 m deep, hidden until stepped on. Foot 0.6x, horse 0.45x.",
 }
