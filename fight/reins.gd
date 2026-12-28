@@ -111,8 +111,8 @@ var _more_btn: Button
 var _hov_foe: Unit = null        # the enemy a right-click would attack
 var _riding := []                # orders whose runners are on the way
 var _arrived := {}               # group -> [when, what happened to his order]
-var _heard := ""
 var _field_lbl: Label            # what he can see of them, and what is killing his men
+var _feed_lbl: Label             # what his captains report, the same words an AI general reads
 var _offer_row: HBoxContainer    # their offer, while it is open
 var _offer_lbl: Label
 var _offer_at := -100000
@@ -225,6 +225,9 @@ func _ready() -> void:
 	_cancel_wait_btn.tooltip_text = "Cancel the last order still waiting for the runner"
 	_waiting_row.add_child(_cancel_wait_btn)
 
+	_feed_lbl = Camp.text("", 12, Lobby.INK)
+	_feed_lbl.visible = false
+	col.add_child(_feed_lbl)
 	_field_lbl = Camp.text("", 12, Lobby.INK_MUTED)
 	_field_lbl.clip_text = true
 	col.add_child(_field_lbl)
@@ -986,6 +989,11 @@ func _process(delta: float) -> void:
 	_sel_lbl.text = ("%s · %d men" % [sel_name, st.men] + (" · %d shaken" % st.shaken if st.shaken > 0 else "")) if some else "Pick a company"
 	for b: Button in _main_btns:
 		b.visible = some
+	for name: String in picked:
+		var c: Dictionary = game.companies.get("%d:%s" % [team, name], {})
+		if not c.is_empty() and float(c.shaken) > game.clock:
+			_sel_lbl.text += " · %s %s: Fall back to get out, or send help" % [name, c.why]
+			break
 	_skirmish_btn.visible = st.shooters
 	_rally_btn.visible = some and st.shaken > 0
 
@@ -1045,9 +1053,8 @@ func _watch_runners() -> void:
 		if r[1] == team:
 			_riding.append(r[2])
 	var heard: Array = game.command.heard[team]
-	if heard and str(heard[-1]) != _heard:
-		_heard = str(heard[-1])
-		_said = _heard
+	_feed_lbl.visible = not heard.is_empty()
+	_feed_lbl.text = "\n".join(PackedStringArray(heard.slice(-3)))
 
 # ---------------------------------------------------------------- world helpers
 func _ground(mouse: Vector2) -> Vector3:
