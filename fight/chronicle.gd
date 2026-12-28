@@ -258,6 +258,11 @@ func _illustrate() -> void:
 		side.add_child(Look.banner(_names[team], 32))
 		var name := _words(side, _names[team], "body", _ink(team))
 		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if _game.war != null:      # what each brought to this field, for those who keep a record
+		for team in 2:
+			var past := str(_game.war.records.get(str(_game.war.arms.get(War.SIDE[team], "")), ""))
+			if past != "":
+				_words(_illustration, "%s before today: %s" % [_names[team], past.replace("\n", " ")], "small", _ink(team))
 	_illustration.add_child(_field)
 	var legend: Array[String] = []
 	for key: String in ["break", "yield", "freed", "swap", "stand", "end"]:

@@ -18,6 +18,7 @@ from .captains import Captains
 from .guide import guide as lookup_guide
 from .journal import about_player
 from .journal import HOME as _BATTLES
+from . import records
 from .series import Series, clean_competitor_id
 from .warroom import SIDES, TIMEOUT_POLICY, WINGS, Room, _finite_num, parse_champion_seat, parse_seat, text
 from .warhost import saved
@@ -441,6 +442,7 @@ class FightRoom(Captains, Room):
         self.marks = {s: [] for s in SIDES}               # what mattered in the battle being fought
         self.host_ready = {s: False for s in SIDES}
         self.post_lock_calls = 0
+        self._records = None                             # counted once from the logs, again after each battle
         self._captains_start(_BATTLES.parent / "captains" if journal else None)
         super().__init__()
         # Pre-allocate champion bearer tokens so AuthGate knows their hashes, never exposed in setup()["join"].
@@ -601,6 +603,12 @@ class FightRoom(Captains, Room):
             return clean_competitor_id(plan["commander"])
         return f"unassigned:{side}"
 
+    def _arms(self, side):
+        """Whose shield this side bears: the player's own, not the name taken for one battle."""
+        if side not in self.competitors and self.known.get("leads", {}).get(side) not in records.KNOWN:
+            return ""
+        return records.lasting(self.competitor_id(side))
+
     def memory_for(self, side):
         """The three most like this battle: the same task and field first."""
         return lessons.choose(self.past.get(self.competitor_id(side), []), self.known.get("map") or "", self.role(side) or self.relief_role(side))
@@ -752,6 +760,7 @@ class FightRoom(Captains, Room):
             if self.journal:
                 self.journal.wakes(self._wake_summary())
                 self.journal.end(data["result"])
+                self._records = None
             winner = data["result"].get("winner")
             if not self.deployment_only and winner in SIDES and self._is_ai_side(winner):
                 self.awaiting_summary = winner
@@ -892,6 +901,10 @@ class FightRoom(Captains, Room):
         out["mode"] = self.mode
         out["session_ceiling"] = self.session_ceiling()
         out["accord"] = self.accord.state()
+        if self._records is None:
+            self._records = records.count(self.journal.home) if self.journal else ({}, {})
+        out["records"], out["meetings"] = self._records
+        out["arms"] = {s: self._arms(s) for s in SIDES}
         if self.series:
             out["series"] = self.series.summary()
             if self.series.hides_plans() and not revealed:      # a side the computer leads never sends a plan

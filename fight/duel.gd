@@ -319,6 +319,10 @@ func _build_side_card(game: Node, team: int, wide: float, screen: Vector2) -> Pa
 		[_format_formations(raw), "small", "soft"],
 		[_prediction_label_text(game, a), "small", "mark"],
 	]
+	if game.war != null:
+		var past := str(game.war.records.get(str(game.war.arms.get(War.SIDE[team], "")), ""))
+		if past != "":
+			lines.insert(1, [past, "small", "soft"])
 	for line: Array in lines:
 		var l := Look.label(line[0], line[1], line[2], screen)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

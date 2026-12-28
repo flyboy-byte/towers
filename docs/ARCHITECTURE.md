@@ -19,7 +19,7 @@ Called codex / claude ───┘        │
 | Host link / no-host play | `war.gd` / `local_war.gd`, `room.gd` |
 | War room | `arena/fightroom.py` (extends `warroom.py`), `hired.py` (starts `codex`/`claude`), `guide.py`, `warhost.py`, `accord.py`, `series.py`, `captains.py` (hired wing captains), `seat/` |
 | Wars | `arena/realm.py` (rules, no network), `bots.py`, `realmroom.py`, `fight/realm_view.gd` |
-| Records | `arena/journal.py`, `record.py`, `challenge.py`, `compare.py`, `fairness.py`, `measure.py`, `compat.py` |
+| Records | `arena/journal.py`, `records.py` (each lasting competitor's record and shield), `record.py`, `challenge.py`, `compare.py`, `fairness.py`, `measure.py`, `compat.py` |
 
 `fight/run.sh` starts both; `fight/install.sh` installs it as `towers`. The rules of the seats exist twice, in `arena/fightroom.py` and `fight/room.gd`: change both.
 

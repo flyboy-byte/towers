@@ -23,6 +23,8 @@ static var study := true        # true: AI sees your earlier battles; false: fre
 
 var maps: Array = []
 var labels: Array = []
+var records := {}       # from the war room: what each lasting general has done
+var meetings := {}
 var saved := {}:                # the war put down earlier, if there is one
 	set(v):
 		if v != saved:
@@ -258,6 +260,9 @@ func _pick_rival() -> void:
 			_busy = true
 			_march(func() -> void: go.emit([1, lead_id])))
 		_row([Look.banner(a[0], 42), pick])
+		var past := str(records.get(str(Look.Banner.PLAYERS.get(a[0], "")), ""))
+		if past != "":
+			_words(_box, past)
 	_box.add_child(_note)
 	if _left:
 		_gap(_box)
@@ -294,8 +299,13 @@ func _general(of: Array, chosen: Array, i: int, credits: int) -> VBoxContainer:
 	var about := Look.label(_about(pick[1]), "small", "soft")
 	about.clip_text = true
 	column.add_child(about)
+	var past := Look.label("", "small", "soft")
+	past.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(past)
+	_tell_past(past, pick, of, chosen, i)
 	var o := Look.options(_names(of), func(n: int) -> void:
 		chosen[i] = n
+		_tell_past(past, of[n], of, chosen, i)
 		arms.who = of[n][0]
 		name.text = of[n][0]
 		about.text = _about(of[n][1]))
@@ -306,6 +316,17 @@ func _general(of: Array, chosen: Array, i: int, credits: int) -> VBoxContainer:
 		column.add_child(Look.label("Purse for this day: %d credits" % credits, "body", "ink"))
 		column.add_child(Look.divider())
 	return column
+
+# the record of the general picked, and under the second how the two last met; nothing for a newcomer
+func _tell_past(label: Label, pick: Array, of: Array, chosen: Array, i: int) -> void:
+	var cid := str(Look.Banner.PLAYERS.get(pick[0], ""))
+	var words := str(records.get(cid, ""))
+	var pair := [cid, str(Look.Banner.PLAYERS.get(of[mini(chosen[1 - i], of.size() - 1)][0], ""))]
+	pair.sort()
+	if i == 1 and meetings.has("|".join(pair)):
+		words += ("\n" if words != "" else "") + str(meetings["|".join(pair)])
+	label.text = words
+	label.visible = words != ""
 
 # two generals face to face: a page each when the book is open
 func _versus(title: String, of: Array, chosen: Array, credits: int) -> void:
@@ -342,7 +363,7 @@ func _first_crossing() -> void:
 	dep.select(0 if _fc_deploy_only else 1)
 	dep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row([dep])
-	_start(_box, "Start First Crossing", "Plans, a 10 s reveal you can skip, then battle", func() -> void:
+	_start(_box, "Start First Crossing", "Plans, a short reveal you can pause or skip, then battle", func() -> void:
 		var r0: int = choices[mini(_fc_rivals[0], choices.size() - 1)][1]
 		var r1: int = choices[mini(_fc_rivals[1], choices.size() - 1)][1]
 		_march(func() -> void: first_crossing.emit([r0, r1], _fc_deploy_only)))

@@ -549,6 +549,12 @@ func _go() -> void:
 	if lobby:
 		lobby.queue_free()
 		lobby = null
+	Look.Banner.keys = {}
+	if war:
+		for team in 2:
+			var key := str(war.arms.get(War.SIDE[team], ""))
+			if key != "":
+				Look.Banner.keys[armies[team].name] = key
 	var want_reveal: bool = not quick and not shot_dir and not realm and duel != null and (Duel.active or (war != null and war.plans_revealed))
 	if want_reveal:
 		hud.visible = false
@@ -754,6 +760,8 @@ func _plans(red: Variant, blue: Variant) -> void:
 		_fill_out()
 	if front:
 		front.saved = war.saved
+		front.records = war.records
+		front.meetings = war.meetings
 		return
 	if auto and led[0] and led[1]:
 		_go()

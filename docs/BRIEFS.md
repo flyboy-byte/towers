@@ -14,17 +14,6 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 - **Careful:** `camp.gd` mixes look and rules in 1,700 lines. Change what is drawn, not `_hire`, `_fits`, `_take`, `_send`. Panels over the field must not swallow drags. The touch layout uses the same code.
 - **Done when:** buy, place, set openings, undo, presets, READY and coming back with the last army all work by button in both layouts, and pictures at 1600x900 and 720x800 are not crowded.
 
-## B. A lasting coat of arms
-
-**The player gets** rivals they recognise: the same shield every time, with a short record beside it.
-
-- **The catch:** `Look.Banner.arms(name)` makes the shield from the commander's name, and AI generals choose a new name nearly every battle (in the battles kept here: Sol 30 names, Sonnet 25). So the shield must come from **who is playing**: the room's `competitor_id` (`me`, `sol`, `sonnet`, `opus`). The computer's armies and guests keep the shield of their name.
-- **Send it:** the room already knows the id; add `arms` and `record` per side to `setup()` in `arena/fightroom.py`, and let `Banner` take a key apart from the name. The same in `fight/room.gd` (name only, no record).
-- **The record:** counted from the battle logs by a function beside `arena/fairness.py`: battles, won, lost, most bought soldier, words kept and broken (`result.accord`), and the last meeting of these two. Counted once at the start, not each poll. Old logs lack some fields: leave a line out rather than show a nought.
-- **Where seen:** the match-up page (`front.gd`), the opening scrolls (`broadcast.gd`), the chronicle. Two lines at most: "Won 14 of 23. Loves halberds." and "You last met on the hillfort; Sol won."
-- **Private:** the record stays on this computer. An AI is told only what it is told today.
-- **Done when:** Sol has the same shield in three battles under three names, two Sonnets can be told apart by side colour, and a new player sees no empty boxes.
-
 ## C. Watch it again, and challenge a friend
 
 **The player gets** a "Watch again" button, and a small file to send: "beat this".

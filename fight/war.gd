@@ -27,6 +27,9 @@ var mode := "standard"
 var plans_revealed := true
 var plan_locked := [false, false]
 var session_ceiling := {}
+var arms := {}             # side -> whose shield it bears, "" for the shield of its name
+var records := {}          # that id -> what they have done, two lines at most
+var meetings := {}         # "a|b" -> how the two last met
 var minds := {}            # per-side reasoning view from the war room
 var summaries := {}        # winner side -> AI battle summary
 var awaiting_summary := "" # side currently writing its battle summary
@@ -143,6 +146,9 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	up = true
+	for field: String in ["arms", "records", "meetings"]:
+		if typeof(data.get(field)) == TYPE_DICTIONARY:
+			set(field, data[field])
 	if data.has("accord"):
 		sworn.emit(data.accord)
 	if data.has("plans"):

@@ -22,7 +22,9 @@ Check each look change on the same recorded battle before and after: same result
 
 **Also built 2026-12-28, not yet watched:** short lines for a watcher (cut off, open flank, bows alone, fresh men going in, prisoners in reach, an army running), in `fight/herald.gd`; silent when a person commands a side.
 
-**After those:** commander identity ([brief B](docs/BRIEFS.md#b-a-lasting-coat-of-arms)), richer ground and surroundings, placing screens in the manuscript look ([brief A](docs/BRIEFS.md#a-placing-your-army-and-the-by-hand-start-screen)), watch again and challenges ([brief C](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend)), a local model as a general ([brief D](docs/BRIEFS.md#d-a-local-model-as-a-general)).
+**Also built 2026-12-28, not yet played:** you, Sol, Sonnet and Opus keep one shield under any battle name, with a short record counted from the battle logs on the match-up page, the reveal and the chronicle (`arena/records.py`; match-up page seen in a still).
+
+**After those:** richer ground and surroundings, placing screens in the manuscript look ([brief A](docs/BRIEFS.md#a-placing-your-army-and-the-by-hand-start-screen)), watch again and challenges ([brief C](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend)), a local model as a general ([brief D](docs/BRIEFS.md#d-a-local-model-as-a-general)).
 
 **Waits on the owner:** play the siege again; one short war as a lord; frame rate on their screen; whether the pike crowding rule is enough or weapons must really collide (costs speed).
 
@@ -42,6 +44,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |
 | First Crossing duel (secret plans, reveal, prediction checked) | Built. The reveal now goes field, one army, the other, both, with company names, pause, skip and a watcher's own call; claims are worded from their condition (2026-12-28; stills looked at off-screen, never watched moving or heard) | No | Play on a real screen |
 | Three-round rivalry | Built: "Make it a three-battle rivalry" after a standard desktop open-field battle with a war room (First Crossing excluded); all three are always fought. Round 2 swaps sides, round 3 swaps back; both plan afresh every round (changed 2026-12-27, not run since) | No | Play one; then Sol against Sonnet |
+| Commander records and shields | Built 2026-12-28 from the logs on this computer; nothing is told to an AI. Guests and the computer have none | No | Play some battles and see whether the two lines say anything worth reading |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
 | Phone and friend seat (reconnect, revoke, swap, watch link) | Built; revoke, swap and watch have no button in the game | No real phone | Try on a phone |

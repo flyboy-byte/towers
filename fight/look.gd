@@ -435,10 +435,14 @@ class Banner extends Control:
 		var w := minf(size.x, size.y / 1.2)
 		Banner.paint(self, who, Vector2((size.x - w) / 2.0, (size.y - w * 1.2) / 2.0), w, field)
 
+	# who keeps one shield under whatever name: the name shown -> the key the shield is made from
+	const PLAYERS := {"Me": "me", "You": "me", "GPT Sol": "sol", "Claude Sonnet": "sonnet", "Claude Opus": "opus"}
+	static var keys := {}
+
 	# the arms as numbers
 	static func arms(name: String) -> Dictionary:
 		var rng := RandomNumberGenerator.new()
-		rng.seed = name.hash()
+		rng.seed = str(keys.get(name, PLAYERS.get(name, name))).hash()
 		var first := rng.randi() % COLOURS.size()
 		return {"field": first, "other": (first + 1 + rng.randi() % (COLOURS.size() - 1)) % COLOURS.size(),
 			"metal": rng.randi() % METALS.size(), "division": rng.randi() % 5, "charge": rng.randi() % 6}
