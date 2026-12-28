@@ -293,8 +293,12 @@ func _write() -> void:
 		var line := "%s · Not checked (no prediction)" % _names[team]
 		for c: Dictionary in _result.predictions:
 			if c.team == team:
-				var status := "Not checked" if c.status == "UNCHECKED" else str(c.status).capitalize()
-				line = "%s · %s\n“%s”" % [_names[team], status, c.text]
+				var status: String = {"TRUE": "Confirmed", "FALSE": "Failed", "TIE": "Both at once"}.get(c.status, "Not checked")
+				line = "%s · %s" % [_names[team], status]
+				if c.claim != "":
+					line += "\n%s (%s)" % [str(c.claim).left(1).to_upper() + str(c.claim).substr(1), c.evidence]
+				if c.said != "":
+					line += "\nThey said: “%s”" % c.said
 		_words(_notes, line, "small", _ink(team))
 	_words(_notes, "Losses", "head", "title")
 	for team in 2:

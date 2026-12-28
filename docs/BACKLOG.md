@@ -70,6 +70,7 @@ Built 2026-12-27, merged, not yet played:
 
 Open:
 - Play First Crossing on a real screen (reveal layout, skip timing, Camp tweak flow, AI general replacing either seat); check that no model is called after lock, and that both frame rates and a hand-moved camera give the same result
+- Fixed 2026-12-28 from a source audit (READ, then reference battles RAN): the story camera could call a false last stand from a half-finished count at first contact, and forgot a rescue or a rout that lost to a bigger shot; claims were judged by army order when both sides did a thing at once (now "both at once"), counted losses differently for the two sides, and showed the general's own words as the thing proved (now words made from the condition, theirs as a remark). One meaning of a loss (`Duel.fate`). UNCHECKED on screen: all of it
 - Spectators see only what is needed: wide, short close-up of a consequence, back; show the seconds leading into an event; let the viewer pin a company; a manual camera always wins
 - Rivalry between two AI generals is untried (player against computer RAN all three rounds). It starts from the end screen (`fight/rivalry.gd`); `arena/series.py` + `arena/fightroom.py` support optional blind draft (plans redacted in `setup()` until both lock), swap (other side, new plans), adapt (identical public recap for both), stable competitor IDs, and fresh/studied toggle; never forced
 

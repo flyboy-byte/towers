@@ -158,6 +158,7 @@ HUMAN = [
 
 NEW = [
     "Long arms need room: halberds, axes and berserkers packed shoulder to shoulder swing far less often (open them out, loose order or a gap of 1.4 or more), and a pike is clumsy against a man within 1.5 m. Put shields or spears where the crush is.",
+    "2026-12-28. Your predict is shown to the audience in the game's words, made from its condition; your text is only your remark. Losses are men dead, fled or held, not men tended or exchanged home. Both sides crossing or breaking at once is neither first.",
     "2026-12-27 night. Fire pots cost 40 and burn less. The keep: the attacker now has 1.2 times the defender's army credits, and its last bowmen storm too when its foot are nearly gone.",
     "2026-12-27. Your past_battles may be from before these changes.",
     "Mantlets are on wheels on every field, for both sides: bowmen told to advance push the one beside them to 20 m from the enemy, shooting as they go; told to hold, they stand behind it. Men and horses can now pass a mantlet, so it is cover, not a fence.",

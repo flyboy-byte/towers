@@ -266,7 +266,9 @@ when: time (seconds), enemy_within (metres), enemy_wavering (true), losses (0 to
 finished their last move), way_open (true; the keep only: the gate is down, a siege tower is at the wall, or no engine is left to wait for). No when = at the start. During the battle an order may carry when too: the men keep it until its moment.
 A charge at a target may name a wing (left, centre, right): which part of their line, as you see it.
 Give every group a rule, or it advances by itself at once.
-predict (optional): one claim the result card checks as TRUE or FALSE for the audience: {{"kind", "text"?}} and what that kind needs:
+predict (optional): one condition the game checks for the audience: {{"kind", "text"?}} and what that kind needs. The audience
+is told what is checked in the game's words, made from the condition; your text is shown only as your remark.
+Losses are men dead, fled or held prisoner, not men being tended or exchanged home. Two sides doing a thing at once is neither first.
 kills_by unit, at_least; cross_first side; first_break side, within; enemy_casualties pct; losses_under pct; works_hold work;
 win_by within; hold_line group, seconds; survive_kind unit, pct. side is own or enemy; within and seconds are 5 to 600.
 

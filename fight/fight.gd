@@ -942,7 +942,7 @@ func _finish(won: int, how: String) -> void:
 		print("STORY ", " | ".join(told))
 		print("HEROES ", " | ".join(heroes.map(func(h: Dictionary) -> String: return h.words)))
 		if duel:
-			print("PREDICT ", " | ".join(duel.check_predictions(self, won, how).map(func(c: Dictionary) -> String: return "%s %s: %s (%s)" % [c.status, c.name, c.text, c.evidence])))
+			print("PREDICT ", " | ".join(duel.check_predictions(self, won, how).map(func(c: Dictionary) -> String: return "%s %s: %s (%s)" % [c.status, c.name, c.claim, c.evidence])))
 	for team in 2:
 		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
 	if war:
@@ -1192,6 +1192,7 @@ func _muster() -> void:
 		c.front = sum / maxi(up, 1)
 		if not c.broken and not over and up <= c.men.size() * 0.35:
 			c.broken = true
+			c.broke_tick = ticks      # companies checked together broke together, whatever their order
 			var fate: String = "%s's %s %s" % [armies[c.team].name, c.name, "cut down!" if up == 0 else "breaking!"]
 			hud.say(c.team, "", fate, "event")
 			if not first_break.has(c.team):

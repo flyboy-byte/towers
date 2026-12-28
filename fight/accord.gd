@@ -684,6 +684,8 @@ func roster(team: int) -> Dictionary:
 			killed += 1
 		elif u.state == "gone" or (u.state == "flee" and not u.feigning()):
 			fled += 1
+		elif u.state == "yield" and not going.has(u):
+			lost_n += 1      # laid down arms when the army did
 		else:
 			stayed += 1
 			if u.alive() and (u.hp < u.k.hp * 0.65 or inside.has(u) or walking.has(u) or game.care.rest.has(u)):

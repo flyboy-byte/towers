@@ -27,11 +27,11 @@ var _revealing := false
 
 # Tracked factual milestones for prediction checking (never touches combat RNG).
 var _tracking := false
+const BOTH := 2                     # two sides did it on the very same step: neither was first
 var first_cross_team := -1
-var first_cross_t := -1.0
+var first_cross_tick := -1
 var began_by_kind := [{}, {}]
 var works_start := [[], []]          # per team: [{type, hp}]
-var group_broken_at := {}            # "team:group" -> battle seconds
 var _claims_shown := false
 var _called := [false, false]        # teams whose prediction has been called out
 
@@ -211,7 +211,7 @@ func _build_side_card(game: Node, team: int) -> PanelContainer:
 	form_lbl.custom_minimum_size = Vector2(320, 0)
 	col.add_child(form_lbl)
 
-	var pred := _prediction_label_text(raw, str(a.get("expects", "")))
+	var pred := _prediction_label_text(game, a)
 	var p_box := PanelContainer.new()
 	var ps := StyleBoxFlat.new()
 	ps.bg_color = Color(0.06, 0.048, 0.036, 0.85)
@@ -265,15 +265,51 @@ static func _format_formations(raw: Dictionary) -> String:
 		line += " · %d opening %s" % [rules_n, "rule" if rules_n == 1 else "rules"]
 	return line
 
-static func _prediction_label_text(raw: Dictionary, expects: String) -> String:
-	var p = raw.get("predict")
-	if typeof(p) == TYPE_DICTIONARY and p.has("kind"):
-		var body := str(p.get("text", "")).strip_edges()
-		if body == "":
-			body = expects if expects != "" else str(p.kind).replace("_", " ")
-		return "Prediction (%s, checkable):\n“%s”" % [str(p.kind).replace("_", " "), body]
-	if expects.strip_edges() != "":
-		return "Prediction (free text, unchecked):\n“%s”" % expects.strip_edges()
+# What the game will check, in words made from the condition alone. A general's own words are
+# never shown as the thing that came true: they may claim far more than the condition does.
+static func claim_words(game: Node, p: Dictionary) -> String:
+	var unit: String = game.PLURAL.get(str(p.get("unit", "")), str(p.get("unit", "")).replace("_", " "))
+	var enemy_side := str(p.get("side", "")) == "enemy"
+	match str(p.kind):
+		"cross_first":
+			return "%s crosses into the far half first" % ("the enemy" if enemy_side else "this army")
+		"first_break":
+			var who := "a company of this army" if str(p.get("side", "enemy")) == "own" else "an enemy company"
+			return "%s breaks first%s" % [who, ", within %d seconds" % int(p.within) if p.has("within") else ""]
+		"kills_by":
+			return "its %s kill at least %d" % [unit, int(p.get("at_least", 1))]
+		"enemy_casualties":
+			return "the enemy loses at least %d%% of its men" % roundi(float(p.get("pct", 50.0)))
+		"losses_under":
+			return "it loses fewer than %d%% of its men" % roundi(float(p.get("pct", 35.0)))
+		"works_hold":
+			var work := str(p.get("work", "")).replace("_", " ")
+			return "at least one of its %s is still sound at the end" % ("works" if work == "" else work + " pieces")
+		"win_by":
+			return "it wins within %d seconds" % int(p.get("within", 120.0))
+		"hold_line":
+			return "its %s company does not break for %d seconds" % [str(p.get("group", "")), int(p.get("seconds", 60.0))]
+		"survive_kind":
+			return "at least %d%% of its %s are not lost" % [roundi(float(p.get("pct", 60.0))), unit]
+	return str(p.kind).replace("_", " ")
+
+static func _checkable(a: Dictionary) -> bool:
+	var p = a.get("raw", {}).get("predict")
+	return typeof(p) == TYPE_DICTIONARY and p.has("kind")
+
+# what the general said about it, if anything: commentary only
+static func _said(a: Dictionary) -> String:
+	var p = a.get("raw", {}).get("predict")
+	var text := str(p.get("text", "")).strip_edges() if typeof(p) == TYPE_DICTIONARY else ""
+	return text if text != "" else str(a.get("expects", "")).strip_edges()
+
+static func _prediction_label_text(game: Node, a: Dictionary) -> String:
+	var said := _said(a)
+	if _checkable(a):
+		var out := "To be checked: %s." % claim_words(game, a.raw.predict)
+		return out if said == "" else "%s\nIn their words: “%s”" % [out, said]
+	if said != "":
+		return "Prediction (free text, unchecked):\n“%s”" % said
 	return "Prediction: none submitted"
 
 func finish_reveal() -> void:
@@ -312,10 +348,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func begin(game: Node) -> void:
 	_tracking = true
 	first_cross_team = -1
-	first_cross_t = -1.0
+	first_cross_tick = -1
 	began_by_kind = [{}, {}]
 	works_start = [[], []]
-	group_broken_at.clear()
 	_claims_shown = false
 	_called = [false, false]
 	for u: Unit in game.men:
@@ -329,17 +364,15 @@ func tick(game: Node) -> void:
 		return
 	var line := World.FORD_RIVER_HW if World.map == "ford" else 4.2
 	if first_cross_team < 0:
+		var crossed := [false, false]
 		for u: Unit in game.men:
 			if not u.alive() or u.safe or u.state == "flee":
 				continue
 			if (u.team == 0 and u.position.z > line) or (u.team == 1 and u.position.z < -line):
-				first_cross_team = u.team
-				first_cross_t = game.battle_time()
-				break
-	for key: String in game.companies:
-		var c: Dictionary = game.companies[key]
-		if c.broken and not group_broken_at.has(key):
-			group_broken_at[key] = int(game.battle_time())
+				crossed[u.team] = true
+		if crossed[0] or crossed[1]:
+			first_cross_team = BOTH if crossed[0] and crossed[1] else (0 if crossed[0] else 1)
+			first_cross_tick = game.ticks
 	if game.ticks % 15 == 0:
 		_call_out(game)
 
@@ -350,36 +383,27 @@ func _call_out(game: Node) -> void:
 		_claims_shown = true
 		if game.reins == null or active or (game.war != null and game.war.plans_revealed):
 			for team in 2:
-				var claim := _claim(game.armies[team])
-				if claim != "":
-					game.hud.say(team, "", "%s predicts: “%s”" % [game.armies[team].name, claim], "event")
+				if _checkable(game.armies[team]):
+					game.hud.say(team, "", "%s predicts: %s" % [game.armies[team].name, claim_words(game, game.armies[team].raw.predict)], "event")
 	for team in 2:
-		var claim := _claim(game.armies[team])
-		if claim == "" or _called[team]:
+		if not _checkable(game.armies[team]) or _called[team]:
 			continue
 		var status := _decided(game, team, game.armies[team].raw.predict)
 		if status == "":
 			continue
 		_called[team] = true
 		var t := int(game.battle_time())
-		var line := "%d:%02d · Prediction %s · %s: “%s”" % [t / 60, t % 60, "confirmed" if status == "TRUE" else "failed", game.armies[team].name, claim]
+		var word: String = {"TRUE": "confirmed", "FALSE": "failed", "TIE": "undecided, both at once"}.get(status, "not settled")
+		var line := "%d:%02d · Prediction %s · %s: %s" % [t / 60, t % 60, word, game.armies[team].name, claim_words(game, game.armies[team].raw.predict)]
 		game.hud.say(team, "", line, "event")
 		if game.quick:
 			print("CALLED ", line)
 
-# the words of a checkable prediction, or "" if the plan has none
-static func _claim(a: Dictionary) -> String:
-	var p = a.get("raw", {}).get("predict")
-	if typeof(p) != TYPE_DICTIONARY or not p.has("kind"):
-		return ""
-	var text := str(p.get("text", a.get("expects", ""))).strip_edges()
-	return text if text != "" else str(p.kind).replace("_", " ")
-
-# "TRUE" or "FALSE" once the end of the battle cannot change it, else "". Where nothing short of
+# "TRUE", "FALSE" or "TIE" once the end of the battle cannot change it, else "". Where nothing short of
 # the end settles it (works can be mended), the end screen says.
 func _decided(game: Node, team: int, p: Dictionary) -> String:
 	var foe := 1 - team
-	var now := int(game.battle_time())
+	var now: float = game.battle_time()
 	match str(p.kind):
 		"cross_first":
 			if first_cross_team >= 0:
@@ -399,7 +423,7 @@ func _decided(game: Node, team: int, p: Dictionary) -> String:
 			var key := "%d:%s" % [team, str(p.get("group", ""))]
 			if not game.companies.has(key):
 				return ""
-			if group_broken_at.has(key):
+			if game.companies[key].has("broke_tick"):
 				return _eval_prediction(game, team, -1, p)[0]
 			if now >= float(p.get("seconds", 60.0)):
 				return "TRUE"
@@ -416,6 +440,29 @@ func _decided(game: Node, team: int, p: Dictionary) -> String:
 				return "FALSE"
 	return ""
 
+# One meaning for each man, used by the claims, the tallies and the end screen.
+# "killed", "fled" (ran and did not come back) and "held" (a prisoner) are losses. A man being
+# tended under the accord, walking home from an exchange, rescued or merely knocked down is not.
+static func fate(game: Node, u: Unit) -> String:
+	if u.state == "dead":
+		return "killed"
+	if u.state == "gone" or (u.state == "flee" and not u.feigning()):
+		return "fled"
+	if game.accord != null and game.accord.held.has(u):
+		return "held"
+	if game.accord != null and game.accord.going.has(u):
+		return "fit"
+	return "held" if u.state == "yield" else "fit"
+
+static func casualties(game: Node, team: int, kind := "") -> int:
+	var n := 0
+	for u: Unit in game.men:
+		if u.team == team and (kind == "" or u.kind == kind) and fate(game, u) != "fit":
+			n += 1
+	return n
+
+# the losses nothing can undo, for calling a claim while the fight is still on:
+# a runner can rally and a prisoner can be freed, the dead and the gone cannot come back
 static func _lost(game: Node, team: int, kind := "") -> int:
 	var n := 0
 	for u: Unit in game.men:
@@ -423,33 +470,20 @@ static func _lost(game: Node, team: int, kind := "") -> int:
 			n += 1
 	return n
 
+# battle seconds at a step of the simulation
+static func _secs(game: Node, tick: int) -> float:
+	return maxf(0.0, tick * game.TICK - 4.0)
+
 func check_predictions(game: Node, won: int, _how: String) -> Array:
 	var out := []
 	for team in 2:
 		var a: Dictionary = game.armies[team]
-		var raw: Dictionary = a.get("raw", {})
-		var p = raw.get("predict")
-		var expects := str(a.get("expects", "")).strip_edges()
-		if typeof(p) != TYPE_DICTIONARY or not p.has("kind"):
-			if expects != "":
-				out.append({
-					"team": team,
-					"name": str(a.name),
-					"text": expects,
-					"status": "UNCHECKED",
-					"evidence": "free-text prediction; no structured check",
-				})
+		if not _checkable(a):
+			if _said(a) != "":
+				out.append({"team": team, "name": str(a.name), "claim": "", "said": _said(a), "status": "UNCHECKED", "evidence": "free text, nothing to check"})
 			continue
-		var kind := str(p.kind)
-		var text := str(p.get("text", expects)).strip_edges()
-		var res := _eval_prediction(game, team, won, p)
-		out.append({
-			"team": team,
-			"name": str(a.name),
-			"text": text if text != "" else kind.replace("_", " "),
-			"status": res[0],
-			"evidence": res[1],
-		})
+		var res := _eval_prediction(game, team, won, a.raw.predict)
+		out.append({"team": team, "name": str(a.name), "claim": claim_words(game, a.raw.predict), "said": _said(a), "status": res[0], "evidence": res[1]})
 	return out
 
 func _eval_prediction(game: Node, team: int, won: int, p: Dictionary) -> Array:
@@ -460,8 +494,11 @@ func _eval_prediction(game: Node, team: int, won: int, p: Dictionary) -> Array:
 			var want := team if str(p.get("side", "own")) == "own" else foe
 			if first_cross_team < 0:
 				return ["FALSE", "nobody crossed into the far half"]
+			var at := int(_secs(game, first_cross_tick))
+			if first_cross_team == BOTH:
+				return ["TIE", "both sides crossed at the same moment, %ds" % at]
 			var ok := first_cross_team == want
-			return ["TRUE" if ok else "FALSE", "%s crossed first at %ds" % [str(game.armies[first_cross_team].name), int(first_cross_t)]]
+			return ["TRUE" if ok else "FALSE", "%s crossed first at %ds" % [str(game.armies[first_cross_team].name), at]]
 		"kills_by":
 			var unit := str(p.get("unit", ""))
 			var need := int(p.get("at_least", 1))
@@ -473,37 +510,28 @@ func _eval_prediction(game: Node, team: int, won: int, p: Dictionary) -> Array:
 		"first_break":
 			var want := foe if str(p.get("side", "enemy")) == "enemy" else team
 			var within := float(p.get("within", 600.0))
-			if game.first_break.is_empty():
+			var first := [-1, -1]      # the step each side first had a company break
+			var names := ["", ""]
+			for c: Dictionary in game.companies.values():
+				if c.has("broke_tick") and (first[c.team] < 0 or int(c.broke_tick) < first[c.team]):
+					first[c.team] = int(c.broke_tick)
+					names[c.team] = str(c.name)
+			if first[0] < 0 and first[1] < 0:
 				return ["FALSE", "no company broke"]
-			var best_t := 999999
-			var best_team := -1
-			var best_co := ""
-			for t: int in game.first_break:
-				var pair: Array = game.first_break[t]
-				if int(pair[1]) < best_t:
-					best_t = int(pair[1])
-					best_team = t
-					best_co = str(pair[0])
-			var ok := best_team == want and float(best_t) <= within
-			return ["TRUE" if ok else "FALSE", "%s's %s broke first at %ds" % [str(game.armies[best_team].name), best_co, best_t]]
-		"enemy_casualties":
-			var pct := float(p.get("pct", 50.0))
-			var lost := 0
-			var total := maxi(1, int(game.began[foe]))
-			for u: Unit in game.men:
-				if u.team == foe and (u.state in ["dead", "gone", "yield"] or u.safe):
-					lost += 1
+			if first[0] == first[1]:
+				return ["TIE", "a company on each side broke at the same moment, %ds" % int(_secs(game, first[0]))]
+			var side := 0 if first[1] < 0 or (first[0] >= 0 and first[0] < first[1]) else 1
+			var t := _secs(game, first[side])
+			var ok := side == want and t <= within
+			return ["TRUE" if ok else "FALSE", "%s's %s broke first at %ds" % [str(game.armies[side].name), names[side], int(t)]]
+		"enemy_casualties", "losses_under":
+			var whose := foe if kind == "enemy_casualties" else team
+			var pct := float(p.get("pct", 50.0 if kind == "enemy_casualties" else 35.0))
+			var lost := casualties(game, whose)
+			var total := maxi(1, int(game.began[whose]))
 			var got_pct := 100.0 * float(lost) / float(total)
-			return ["TRUE" if got_pct >= pct else "FALSE", "%d%% enemy losses (%d/%d, needed %.0f%%)" % [roundi(got_pct), lost, total, pct]]
-		"losses_under":
-			var pct := float(p.get("pct", 35.0))
-			var lost := 0
-			var total := maxi(1, int(game.began[team]))
-			for u: Unit in game.men:
-				if u.team == team and u.state in ["dead", "gone", "yield"]:
-					lost += 1
-			var got_pct := 100.0 * float(lost) / float(total)
-			return ["TRUE" if got_pct < pct else "FALSE", "%d%% own losses (%d/%d, wanted under %.0f%%)" % [roundi(got_pct), lost, total, pct]]
+			var ok := got_pct >= pct if kind == "enemy_casualties" else got_pct < pct
+			return ["TRUE" if ok else "FALSE", "%d of %d lost, %d%%" % [lost, total, roundi(got_pct)]]
 		"works_hold":
 			var wt := str(p.get("work", ""))
 			var had := 0
@@ -527,23 +555,24 @@ func _eval_prediction(game: Node, team: int, won: int, p: Dictionary) -> Array:
 			var key := "%d:%s" % [team, grp]
 			if not game.companies.has(key):
 				return ["UNCHECKED", "group '%s' not found" % grp]
-			if group_broken_at.has(key):
-				var bt := float(group_broken_at[key])
-				return ["TRUE" if bt >= secs else "FALSE", "%s broke at %ds (wanted %.0fs)" % [grp, int(bt), secs]]
-			var ok: bool = float(game.battle_time()) >= secs
-			return ["TRUE" if ok else "FALSE", "%s unbroken through %ds" % [grp, int(game.battle_time())]]
+			var c: Dictionary = game.companies[key]
+			if c.has("broke_tick"):
+				var bt := _secs(game, int(c.broke_tick))
+				return ["TRUE" if bt >= secs else "FALSE", "%s broke at %ds" % [grp, int(bt)]]
+			if float(game.battle_time()) >= secs:
+				return ["TRUE", "%s unbroken after %ds" % [grp, int(game.battle_time())]]
+			if c.men.all(func(u: Unit) -> bool: return fate(game, u) != "fit"):
+				return ["FALSE", "%s was wiped out by %ds" % [grp, int(game.battle_time())]]
+			return ["UNCHECKED", "the battle ended at %ds, before the time was up" % int(game.battle_time())]
 		"survive_kind":
 			var unit := str(p.get("unit", ""))
 			var pct := float(p.get("pct", 60.0))
 			var start_n := int(began_by_kind[team].get(unit, 0))
 			if start_n <= 0:
 				return ["UNCHECKED", "no %s deployed" % unit.replace("_", " ")]
-			var alive_n := 0
-			for u: Unit in game.men:
-				if u.team == team and u.kind == unit and u.alive() and u.state != "gone":
-					alive_n += 1
-			var got_pct := 100.0 * float(alive_n) / float(start_n)
-			return ["TRUE" if got_pct >= pct else "FALSE", "%d%% %s survived (%d/%d, needed %.0f%%)" % [roundi(got_pct), unit.replace("_", " "), alive_n, start_n, pct]]
+			var kept := start_n - casualties(game, team, unit)
+			var got_pct := 100.0 * float(kept) / float(start_n)
+			return ["TRUE" if got_pct >= pct else "FALSE", "%d of %d kept, %d%%" % [kept, start_n, roundi(got_pct)]]
 	return ["UNCHECKED", "unsupported prediction kind"]
 
 func result_lines(game: Node, won: int, how: String, _dead: Array) -> PackedStringArray:
@@ -564,21 +593,23 @@ func result_lines(game: Node, won: int, how: String, _dead: Array) -> PackedStri
 		for u: Unit in game.men:
 			if u.team != team:
 				continue
-			if u.state == "dead":
-				dead_n += 1
-			elif u.state == "gone":
-				fled_n += 1
-			elif game.accord != null and game.accord.exchanged.has(u):
-				ex_n += 1
-			elif u.state == "yield" or (game.accord != null and game.accord.kept(u)):
-				yielded_n += 1
-			else:
-				stayed += 1
-				if u.hp < u.k.hp * 0.7:
-					hurt_n += 1
+			match fate(game, u):
+				"killed":
+					dead_n += 1
+				"fled":
+					fled_n += 1
+				"held":
+					yielded_n += 1
+				_:
+					if game.accord != null and game.accord.exchanged.has(u):
+						ex_n += 1
+					else:
+						stayed += 1
+						if u.hp < u.k.hp * 0.7:
+							hurt_n += 1
 		out.append("%s losses: %d killed, %d fled, %d yielded, %d exchanged, %d hurt, %d standing." % [
 			str(game.armies[team].name), dead_n, fled_n, yielded_n, ex_n, hurt_n, stayed
 		])
 	for c: Dictionary in check_predictions(game, won, how):
-		out.append("[%s] %s: “%s” (%s)" % [c.status, c.name, c.text, c.evidence])
+		out.append("[%s] %s: %s (%s)" % [c.status, c.name, c.claim if c.claim != "" else "“%s”" % c.said, c.evidence])
 	return out

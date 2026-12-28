@@ -14,6 +14,9 @@ var _began := [0, 0]      # men a side, when first looked
 var _routing := [0, 0]     # men a side running, when last counted
 var _counted := 0.0
 var _freed := 0
+var _events := {}         # key -> a shot that could be taken, good until "until"
+var _noticed := -99.0
+var _met := false
 var lock_left_drag := false
 var lock_right_drag := false
 var pan_keys := false
@@ -42,6 +45,10 @@ func _game() -> Node:
 func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> void:
 	if pan_keys:
 		_keyboard_move(delta)
+	# what happens is noted whether or not the camera is free to go and look
+	if clock - _noticed >= 0.5:
+		_noticed = clock
+		_notice(men, _game(), clock)
 	if not manual:
 		shot_left -= delta
 		_shot_age += delta
@@ -122,7 +129,7 @@ func _find_moment(men: Array[Unit], clock: float) -> Dictionary:
 	var best_score := 0.0
 
 	# 0. what a watcher would be sorry to miss
-	for m: Dictionary in _turns(men, g, clock):
+	for m: Dictionary in _turns(clock):
 		var sc := float(m.priority) * 10.0 + 5.0
 		if sc > best_score:
 			best_score = sc
@@ -217,20 +224,36 @@ func _find_moment(men: Array[Unit], clock: float) -> Dictionary:
 func _shot(key: String, label: String, at: Vector3, priority: int, far: float, height: float, last: float, team := 0) -> Dictionary:
 	return {"key": key, "kind": key, "team": team, "label": label, "at": at, "priority": priority, "dist": far, "low": height, "dur": last, "unit": null, "co": {}}
 
-# the gate, the assault, the first blows and the last men: each framed wide enough to see what is happening
-func _turns(men: Array[Unit], g: Node, clock: float) -> Array:
+# Noting what happens and choosing what to show are kept apart: an event that loses to a
+# bigger one stays on the list for as long as it is worth seeing. Only showing it, or time, takes it off.
+func _hold(shot: Dictionary, until: float) -> void:
+	shot["until"] = until
+	_events[shot.key] = shot
+
+# what could be shown now
+func _turns(clock: float) -> Array:
 	var out := []
+	for key: String in _events.keys():
+		if float(_events[key].until) < clock:
+			_events.erase(key)
+		else:
+			out.append(_events[key])
+	return out
+
+# the gate, the assault, the first blows and the last men: each framed wide enough to see what is happening
+func _notice(men: Array[Unit], g: Node, clock: float) -> void:
 	if g == null:
-		return out
+		return
+	var lasting := clock + 0.75      # true now; noted again next time if it still is
 	if Siege.on and g.siege != null:
 		var gate: Dictionary = g.siege._gate()
 		if not gate.is_empty():
 			var at := Vector3(gate.x, 0, gate.z)
 			if gate.broken:
 				if not _seen_at.has("gate down"):
-					out.append(_shot("gate down", "The gate is down", at, 5, 17.0, 0.34, 6.5, Siege.ATK))
+					_hold(_shot("gate down", "The gate is down", at, 5, 17.0, 0.34, 6.5, Siege.ATK), lasting)
 			elif gate.hp < gate.tough * 0.35 and clock - float(_seen_at.get("gate going", -99.0)) >= 18.0:
-				out.append(_shot("gate going", "The gate is giving way", at, 4, 12.0, 0.26, 6.0, Siege.ATK))
+				_hold(_shot("gate going", "The gate is giving way", at, 4, 12.0, 0.26, 6.0, Siege.ATK), lasting)
 		if g.siege.open_at >= 0.0 and not _seen_at.has("assault") and g.battle_time() < g.siege.open_at + 4.0:
 			var there := Vector3.ZERO
 			var n := 0
@@ -239,7 +262,7 @@ func _turns(men: Array[Unit], g: Node, clock: float) -> Array:
 					there += u.position
 					n += 1
 			if n:
-				out.append(_shot("assault", "The assault", there / n, 4, 26.0, 0.42, 7.0, Siege.ATK))
+				_hold(_shot("assault", "The assault", there / n, 4, 26.0, 0.42, 7.0, Siege.ATK), lasting)
 	var count := [0, 0]
 	var sum := [Vector3.ZERO, Vector3.ZERO]
 	for u in men:
@@ -247,29 +270,28 @@ func _turns(men: Array[Unit], g: Node, clock: float) -> Array:
 			continue
 		count[u.team] += 1
 		sum[u.team] += u.position
-		if not _seen_at.has("contact") and u.state == "strike" and not u.shoots() and u.target and u.target.alive() and u.position.distance_to(u.target.position) < 4.0:
-			out.append(_shot("contact", "First blows", u.position.lerp(u.target.position, 0.5), 3, 12.0, 0.3, 6.0, u.team))
-			break
+		if not _met and u.state == "strike" and not u.shoots() and u.target and u.target.alive() and u.position.distance_to(u.target.position) < 4.0:
+			_met = true
+			_hold(_shot("contact", "First blows", u.position.lerp(u.target.position, 0.5), 3, 12.0, 0.3, 6.0, u.team), clock + 8.0)
 	# a late rescue, and fresh men arriving
 	if "accord" in g and g.accord != null and g.accord.rescued.size() > _freed:
 		var man: Unit = g.accord.rescued.keys().back()
 		_freed = g.accord.rescued.size()
 		if is_instance_valid(man):
-			out.append(_shot("rescue %d" % _freed, "Freed, and fighting again", man.position, 5, 9.0, 0.3, 6.0, man.team))
+			_hold(_shot("rescue %d" % _freed, "Freed, and fighting again", man.position, 5, 9.0, 0.3, 6.0, man.team), clock + 10.0)
 	if Relief.on and g.relief != null and g.relief.arrived and not _seen_at.has("relief"):
-		var z: Dictionary = Relief.zone()
 		var from := Vector3(0, 0, -(World.edge - 8.0))
 		for u in men:
 			if u.team == Siege.DEF and u.alive() and u.position.z < from.z + 12.0:
 				from = u.position
 				break
-		out.append(_shot("relief", "Relief is here", from, 5, 16.0, 0.34, 6.5, Siege.DEF))
+		_hold(_shot("relief", "Relief is here", from, 5, 16.0, 0.34, 6.5, Siege.DEF), lasting)
 	# surrounded
 	for c: Dictionary in g.companies.values():
 		if str(c.get("why", "")) == "cut off" and float(c.get("shaken", 0.0)) > clock and _co_up(c) >= 4:
 			var key := "ringed %d:%s" % [int(c.team), str(c.name)]
 			if not _seen_at.has(key):
-				out.append(_shot(key, "%s is cut off" % str(c.name), _co_pos(c), 4, 13.0, 0.55, 6.5, int(c.team)))
+				_hold(_shot(key, "%s is cut off" % str(c.name), _co_pos(c), 4, 13.0, 0.55, 6.5, int(c.team)), lasting)
 	# a line giving way all at once
 	if clock - _counted >= 2.0:
 		_counted = clock
@@ -281,17 +303,17 @@ func _turns(men: Array[Unit], g: Node, clock: float) -> Array:
 					n += 1
 					there += u.position
 			if n - int(_routing[team]) >= maxi(6, _began[team] / 8) and clock - float(_seen_at.get("rout %d" % team, -99.0)) > 20.0:
-				out.append(_shot("rout %d" % team, "The line is going", there / n, 4, 17.0, 0.38, 6.5, team))
+				_hold(_shot("rout %d" % team, "The line is going", there / n, 4, 17.0, 0.38, 6.5, team), clock + 8.0)
 			_routing[team] = n
 	for team in 2:
 		_began[team] = maxi(_began[team], count[team])
 		var key := "last %d" % team
 		if count[team] >= 3 and _began[team] >= 24 and count[team] <= _began[team] * 0.2 and not _seen_at.has(key):
-			out.append(_shot(key, "The last of them", sum[team] / count[team], 4, 13.0, 0.3, 7.0, team))
-	return out
+			_hold(_shot(key, "The last of them", sum[team] / count[team], 4, 13.0, 0.3, 7.0, team), lasting)
 
 func _enter_moment(m: Dictionary, men: Array[Unit], clock: float) -> void:
 	_seen_at[str(m.key)] = clock
+	_events.erase(str(m.key))
 	close = true
 	star = m.unit
 	_moment_co = m.co
