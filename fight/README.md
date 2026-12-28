@@ -40,7 +40,7 @@ To see different strategies meet, try any two of `stakes`, `free_company`, `warb
 
 The phone build runs the battle alone, with no war room: fight the computer, or watch the computer on both sides. AI generals, wars and friends' seats still need the computer version. Tap to pick, drag a box, hold still to move there or attack, pinch to zoom, slide two fingers to pan and twist them to turn. Back opens the menu.
 
-To build it, install Godot's Android export templates, set the Android SDK and a debug keystore in Editor Settings, then:
+The signed app is on the [releases page](https://github.com/flyboy-byte/towers/releases/latest). To build your own, install Godot's Android export templates, set the Android SDK and a debug keystore in Editor Settings, then:
 
 ```sh
 godot --headless --path fight --export-debug Android ../build/towers.apk

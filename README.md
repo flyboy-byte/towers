@@ -27,6 +27,8 @@ towers --realm 4       # 2- to 4-lord campaign with letters, pacts and real batt
 towers --resume        # continue the saved campaign
 ```
 
+**On an Android phone:** the [latest release](https://github.com/flyboy-byte/towers/releases/latest) has a signed APK for battles against the computer. Not tried on a real phone yet.
+
 Headless quick run (no window, prints `RESULT`, `TALLY`, `STORY`):
 
 ```sh
