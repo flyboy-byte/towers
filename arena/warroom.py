@@ -30,6 +30,7 @@ DO = {"hold", "advance", "charge", "fall_back"}
 ORDER_GAP, ORDER_MAX = 8.0, 40
 CAPTAIN_ORDER_GAP, CAPTAIN_ORDER_MAX = 10.0, 12
 OVERRIDE_LOCK = 8.0
+TIMEOUT_POLICY = "standing orders continue; soldiers use local judgement"
 SIGHT = 130.0
 SEAT_RATE_LIMIT = 120
 WAIT_MIN, WAIT_MAX = 0.1, 30.0
@@ -385,6 +386,16 @@ class Room(Bell):
             raise ValueError("phase must be lobby, battle or over")
         return self.phase
 
+    def _captain_rules(self, side, wing=None):
+        return {
+            "owns": f"{wing} wing only" if wing else "general owns army plan, reserves, parley, and wing overrides",
+            "cannot": ["submit_plan", "parley", "battle_summary", "withdraw", "order other wings or all"],
+            "cancelled_by_general": f"any general order covering a wing cancels that wing captain's queued order and locks the wing for {int(OVERRIDE_LOCK)}s",
+            "both_told": "captain gets observe().overridden and a wake; general gets override_wings and cancelled_captains in the order response",
+            "on_timeout": TIMEOUT_POLICY,
+            "override_lock_seconds": int(OVERRIDE_LOCK),
+        }
+
     def briefing(self, seat):
         side, wing = parse_seat(seat)
         max_orders, gap, allowed_who = self._limits(wing)
@@ -408,6 +419,8 @@ class Room(Bell):
             "units": UNITS,
             "ground": GROUND,
             "limits": {"orders_max": max_orders, "order_gap_seconds": gap, "allowed_who": allowed_who},
+            "captain_rules": self._captain_rules(side, wing),
+            "timeout_policy": TIMEOUT_POLICY,
             "example": example,
             "flow": flow,
         }
@@ -447,6 +460,7 @@ class Room(Bell):
                 out["next_order_in_seconds"] = math.ceil(wait)
         if wing is not None and self.overridden.get(seat):
             out["overridden"] = self.overridden[seat]
+        out["on_timeout"] = TIMEOUT_POLICY
         return out
 
     def order(self, seat, raw):
@@ -466,6 +480,7 @@ class Room(Bell):
             raise ValueError(f"general overrode {wing}; wait {math.ceil(lock_wait)}s")
         if gap_wait > 0:
             raise ValueError(f"your runner is still out; this order was NOT sent. Resend in {math.ceil(gap_wait)}s")
+        result = {"accepted": True, "orders_left": max_orders - (self.sent[seat] + 1), "next_order_in_seconds": math.ceil(gap)}
         if wing is not None:
             if not new["say"].startswith(f"[{wing}]"):
                 new["say"] = text(f"[{wing}] {new['say']}", "say")
@@ -477,20 +492,36 @@ class Room(Bell):
             kept = []
             for entry in self.queue[side]:
                 if entry[0] == "captain" and entry[1] in covered:
-                    dropped.append(entry[1])
+                    dropped.append((entry[1], entry[2]))
                 else:
                     kept.append(entry)
             kept.append(("general", None, new))
             self.queue[side] = kept
-            for w in covered:
+            dropped_wings = {w for w, _ in dropped}
+            label = new["say"] or f"{', '.join(new['who'])}: {new['do']}"
+            for w in sorted(covered):
                 self.override_until[side][w] = now + OVERRIDE_LOCK
-            for w in set(dropped):
                 cap_seat = f"{side}-{w}"
-                self.overridden[cap_seat] = f"general ordered {new['say']}"
+                if w in dropped_wings:
+                    self.overridden[cap_seat] = f"general cancelled your queued order; general ordered {label}"
+                else:
+                    self.overridden[cap_seat] = f"general took over {w} for {int(OVERRIDE_LOCK)}s: {label}"
                 self._notify([cap_seat])
+            if covered:
+                result["override_wings"] = sorted(covered)
+            if dropped:
+                result["cancelled_captains"] = [
+                    {
+                        "seat": f"{side}-{w}",
+                        "wing": w,
+                        "cancelled_do": old.get("do", ""),
+                        "cancelled_say": old.get("say", ""),
+                    }
+                    for w, old in dropped
+                ]
         self.sent[seat] += 1
         self.last[seat] = now
-        return {"accepted": True, "orders_left": max_orders - self.sent[seat], "next_order_in_seconds": math.ceil(gap)}
+        return result
 
     def ingest_report(self, data):
         if not isinstance(data, dict):

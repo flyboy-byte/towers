@@ -84,12 +84,21 @@ def _is_siege(b):
     return b.get("map") == "keep" or r.get("how") in ("keep", "time")
 
 
+def _is_relief(b):
+    r = b.get("result") or {}
+    return b.get("scenario") == "relief" or r.get("scenario") == "relief" or bool(r.get("relief")) or r.get("how") in ("overrun", "relieved")
+
+
+def _is_excluded(b):
+    return _is_siege(b) or _is_relief(b)
+
+
 def summarize(battles):
     by_general = defaultdict(_new_bucket)
     by_side = {s: _new_bucket() for s in SIDES}
     matchups = defaultdict(lambda: {"a_wins": 0, "b_wins": 0, "draws": 0})
     for b in battles:
-        if _is_siege(b):
+        if _is_excluded(b):
             continue
         r = b.get("result") or {}
         winner = r.get("winner")
@@ -165,20 +174,28 @@ def main():
 
     battles, skipped = _load_battles(args.dir, args.limit)
     siege_excluded = sum(1 for b in battles if _is_siege(b))
+    relief_excluded = sum(1 for b in battles if _is_relief(b) and not _is_siege(b))
+    excluded = siege_excluded + relief_excluded
     by_general, by_side, matchups = summarize(battles)
     if args.json:
         print(json.dumps({
             "finished": len(battles),
             "siege_excluded": siege_excluded,
+            "relief_excluded": relief_excluded,
             "skipped": skipped,
             "by_general": by_general,
             "by_side": by_side,
             "matchups": {f"{a}_vs_{b}": v for (a, b), v in matchups.items()},
         }, indent=2))
         return
-    siege_note = f", {siege_excluded} siege excluded from general ranking" if siege_excluded else ""
-    print(f"Saved battles: {len(battles)} finished ({skipped} unfinished/unreadable skipped{siege_note}) from {args.dir}")
-    if len(battles) == siege_excluded:
+    parts = []
+    if siege_excluded:
+        parts.append(f"{siege_excluded} siege")
+    if relief_excluded:
+        parts.append(f"{relief_excluded} relief")
+    excl_note = f", {' and '.join(parts)} excluded from general ranking" if parts else ""
+    print(f"Saved battles: {len(battles)} finished ({skipped} unfinished/unreadable skipped{excl_note}) from {args.dir}")
+    if len(battles) == excluded:
         return
     print()
     print(_table("By general:", by_general))

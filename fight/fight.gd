@@ -43,6 +43,7 @@ var camp: Camp              # open while the player places his men
 var reins: Reins            # his orders during the battle
 var care: Care              # hurt men, and the friends who see to them
 var siege: Siege            # the keep: who storms it, their engines, and how it is won
+var relief: Relief          # "Hold until relieved": smaller defence + delayed reserve from same purse
 var accord: Accord          # the rules of war the two sides have sworn: tents, quarter, exchange
 var lull: Lull
 var lod := Lod.new()        # how much of each man is drawn
@@ -57,12 +58,17 @@ const TICK := 1.0 / 30.0    # the battle moves in steps of this, however fast it
 var ticks := 0
 var owed := 0.0
 var luck_seed := 0
+var measure_s := 0.0
+var _measure_start_usec := 0
+var _measure_frames_ms: Array[float] = []
+var _measure_contact_s := -1.0
 
 func _ready() -> void:
 	var url := ""
 	var n := 0
 	var chosen := int(Time.get_unix_time_from_system()) % 100000
 	var terms := "tent,quarter,exchange"     # what two computers swear with no war room to ask
+	var map_given := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot_dir = a.trim_prefix("--shot=")
@@ -70,8 +76,15 @@ func _ready() -> void:
 			chosen = 11
 		elif a == "--quick":
 			quick = true            # stop when it is decided
+		elif a == "--relief" or a == "--scenario=relief":
+			Relief.on = true
+		elif a.begins_with("--relief-at="):
+			Relief.arrive_s = maxf(5.0, float(a.trim_prefix("--relief-at=")))
+		elif a.begins_with("--measure="):
+			measure_s = maxf(5.0, float(a.trim_prefix("--measure=")))
 		elif a.begins_with("--map="):
 			field[0] = a.trim_prefix("--map=")
+			map_given = true
 		elif a.begins_with("--size="):
 			field[1] = a.trim_prefix("--size=")
 		elif a == "--realm":
@@ -95,8 +108,12 @@ func _ready() -> void:
 	print("SEED ", chosen)      # same seed: same land, same men, same nerves
 	if fight:
 		field = [str(fight.map), str(fight.size)]
+	if Relief.on and not map_given and not fight:
+		field[0] = "ford"
 	World.choose(field[0], field[1])
 	Siege.on = field[0] == "keep" and not fight
+	if Siege.on or fight:
+		Relief.on = false
 	# the keep has its own two ready armies: one to hold it, one to storm it
 	for team in 2:
 		if team >= n and Siege.on:
@@ -129,6 +146,8 @@ func _ready() -> void:
 	combat.care = care
 	siege = Siege.new()
 	siege.game = self
+	relief = Relief.new()
+	relief.game = self
 	accord = Accord.new()
 	accord.game = self
 	accord.unasked = terms
@@ -368,10 +387,15 @@ func _go() -> void:
 	grid.build()
 	accord.begin()
 	siege.begin()
+	relief.begin()
 	up = [standing(0), standing(1)]
 	began = up.duplicate()
 	lull.begin()
 	Luck.start(luck_seed)
+	if measure_s > 0.0:
+		_measure_start_usec = Time.get_ticks_usec()
+		_measure_frames_ms.clear()
+		_measure_contact_s = -1.0
 	intent.visible = not quick
 	hud.visible = true
 	if lobby:
@@ -600,11 +624,13 @@ func _finish(won: int, how: String) -> void:
 			u.state = "flee"
 	var title: String = {"truce": "Truce", "draw": "Nobody wins"}.get(how, "No battle") if won < 0 else armies[won].name + " wins"
 	var lost: String = armies[1 - maxi(won, 0)].name
-	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "draw": "Nobody is left standing on either side", "standoff": "Neither side would come on, and both went home", "keep": "The courtyard is taken: the keep has fallen", "time": "The keep has held out"}[how]
+	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "draw": "Nobody is left standing on either side", "standoff": "Neither side would come on, and both went home", "keep": "The courtyard is taken: the keep has fallen", "time": "The keep has held out", "overrun": "%s broke before relief arrived" % lost, "relieved": "%s held until the relief column arrived" % armies[maxi(won, 0)].name}[how]
 	var cost := "%d dead under %s, %d under %s" % [dead[0], armies[0].name, dead[1], armies[1].name]
 	var causes := _causes(1 - won) if won >= 0 else []
 	var sup := combat.support_summary()
 	var told := [why + ". " + cost + "."] + causes + accord.story()
+	if Relief.on:
+		told.append(relief.story_line())
 	for team in 2:
 		var blk := 0
 		var heal := 0
@@ -631,9 +657,13 @@ func _finish(won: int, how: String) -> void:
 	hud.verdict(title, "\n".join(told))
 	hud.hint("")
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
+	if measure_s > 0.0:
+		_emit_measure()
 	if quick:
 		print("TALLY ", combat.tally)
 		print("SUPPORT ", sup)
+		if Relief.on:
+			print("RELIEF ", JSON.stringify(relief.result_info(how)))
 		print("STORY ", " | ".join(told))
 	for team in 2:
 		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
@@ -643,7 +673,11 @@ func _finish(won: int, how: String) -> void:
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
-		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "support": sup, "accord": accord.record()}})
+		var result_payload := {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "support": sup, "accord": accord.record()}
+		if Relief.on:
+			result_payload["scenario"] = "relief"
+			result_payload["relief"] = relief.result_info(how)
+		war.tell("about", {"result": result_payload})
 		await get_tree().create_timer(1.2).timeout
 		war.phase("over")
 		if realm:
@@ -705,6 +739,8 @@ func _dismiss(team: int) -> void:
 
 func _deploy(team: int, army: Dictionary) -> void:
 	_dismiss(team)
+	if Relief.on and team == Relief.DEF:
+		army = relief.prepare(army)
 	Luck.start(luck_seed + 1)       # the same luck in men for both sides
 	var zone := Siege.zone(team)
 	var count := 0
@@ -1595,6 +1631,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	# a slow machine gets a slower battle, never a different one
 	var step := minf(delta, 0.05) * speed
+	if measure_s > 0.0 and started and not over:
+		_measure_frames_ms.append(delta * 1000.0)
 	if shot_dir:
 		step = 1.0 / 30.0
 	if started:
@@ -1662,6 +1700,8 @@ func _tick() -> void:
 			command.tick()
 			if Siege.on and not over:
 				siege.slow(0.5)
+			if Relief.on and not over:
+				relief.tick(0.5)
 		elif war and ticks % 15 == 7:
 			# on a tick of its own: the half-second's work is felt when it all lands on one frame
 			war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire())
@@ -1696,8 +1736,38 @@ func _tick() -> void:
 		if how != "dead" and how != "gone" and not u.safe and (how != "flee" or u.feigning()):
 			up[u.team] += 1
 	if fighting and not over:
+		if measure_s > 0.0 and _measure_contact_s < 0.0 and combat.quiet == 0.0 and battle_time() > 0.5:
+			_measure_contact_s = battle_time()
+		if measure_s > 0.0 and battle_time() >= measure_s:
+			_emit_measure()
+			get_tree().quit()
+			return
 		if up[0] == 0 or up[1] == 0:
 			_finish(-1 if up[0] == up[1] else (0 if up[0] > 0 else 1), "field" if up[0] != up[1] else "draw")
+
+func _emit_measure() -> void:
+	var wall_s := maxf(0.001, (Time.get_ticks_usec() - _measure_start_usec) / 1000000.0)
+	var samples := _measure_frames_ms.duplicate()
+	samples.sort()
+	var n := samples.size()
+	var p50: float = samples[mini(n - 1, int(n * 0.50))] if n > 0 else 0.0
+	var p95: float = samples[mini(n - 1, int(n * 0.95))] if n > 0 else 0.0
+	var p99: float = samples[mini(n - 1, int(n * 0.99))] if n > 0 else 0.0
+	var mx: float = samples[n - 1] if n > 0 else 0.0
+	var payload := {
+		"ticks": ticks,
+		"battle_s": snappedf(battle_time(), 0.01),
+		"wall_s": snappedf(wall_s, 0.001),
+		"ticks_per_sec": snappedf(float(ticks) / wall_s, 0.01),
+		"frames": n,
+		"frame_p50_ms": snappedf(p50, 0.01),
+		"frame_p95_ms": snappedf(p95, 0.01),
+		"frame_p99_ms": snappedf(p99, 0.01),
+		"frame_max_ms": snappedf(mx, 0.01),
+		"static_peak_mb": snappedf(float(OS.get_static_memory_peak_usage()) / 1048576.0, 0.01),
+		"first_contact_s": snappedf(_measure_contact_s, 0.01) if _measure_contact_s >= 0.0 else null,
+	}
+	print("MEASURE ", JSON.stringify(payload))
 
 func _shoot() -> void:
 	await RenderingServer.frame_post_draw

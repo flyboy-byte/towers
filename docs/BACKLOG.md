@@ -73,16 +73,16 @@ Done: saved wars keep their random state and format version, with legacy fallbac
 
 ## 9. Friends, local models, scale (E)
 
-- A published small compatibility exercise; one real local-model match and one guest-machine match before claiming either works
+- Built 2026-12-27 (offline scripted check, not yet tried with a real model/guest): [compatibility exercise](COMPATIBILITY.md) and `python3 -m arena.compat`. Still open: one real local-model match and one guest-machine match before claiming either works
 - Time from invitation to first order on real hardware; phone rotate, reconnect, swap sides; private authenticated remote access, seat revocation, filtered watching
-- Captains: what each owns, what a later general order cancels, same total budget when compared, waiting time and usage recorded, soldiers carry on at a timeout; champions rare and opt-in
-- "Hold until relieved": smaller defence, reserve with a published time and zone, one scoring rule, kept out of duel rankings
-- Measure 50, 100, 200 a side rendered and headless: frame spikes, ticks a second, memory, order delay at first contact; profile before any native code
+- Built 2026-12-27 (code only, not yet played): captain ownership, general override cancellation telling **both** sides (`override_wings`/`cancelled_captains` + `overridden` wake), and `timeout_policy` ("standing orders continue; soldiers use local judgement") in `arena/warroom.py` and `arena/fightroom.py`. Still open: same total team budget comparison, waiting time and real usage recorded; champions rare and opt-in
+- Built 2026-12-27 (not yet played): "Hold until relieved" scenario (`fight/relief.gd`, `--relief` / `--relief-at=<sec>`, default map `ford`): smaller defence, reserve split from the same purse (`"reserve": true` or rear ~35%), published arrival time and zone, single scoring rule (held at arrival = 1-0 defender, broken earlier = overrun), kept out of duel rankings in `arena/fairness.py` and `arena/compare.py`
+- Written 2026-12-27, **not run**: `python3 -m arena.measure` (+ `--measure=<sec>` in `fight/fight.gd`) for 50, 100, 200 a side headless and rendered (frame spikes p50/p95/p99/max, ticks/sec, peak RSS and Godot static peak memory, first-contact time). Still open: run it, measure order delay at first contact, and profile before any native code
 - Campaign: show one consequence across battles (promise, release, save, the spared men return) with scripts first; add one scarce thing only if play shows a missing choice
 
 ## 10. Fair comparisons (E)
 
-Draft, command, learning, swarm and rule are separate questions with separate setups. Keep exhibitions apart from controlled reports; never pool builds, rules, model versions or siege roles; three seeds on two symmetric maps with sides swapped is only a screen; report interruptions and draws.
+Built 2026-12-27 (not yet run against a full tournament): `python3 -m arena.compare` separates `draft`, `command`, `learning`, `swarm`, `rule` (siege/relief), and `exhibition`; never pools builds, rules versions, model versions, or siege roles; flags buckets below a 12-battle screen; reports interruptions and draws separately. Still open: collect real controlled runs (3 seeds × 2 symmetric maps × sides swapped).
 
 ## Method (how to work)
 

@@ -150,4 +150,5 @@ static func told(team: int) -> Dictionary:
 		told_siege = {"role": Siege.role(team), "purse_times": Siege.PURSE if team == Siege.ATK else 1.0,
 			"your_z": [snappedf(zone.lo, 0.5), zone.hi], "your_x": roundi(zone.half), "time_limit": int(Siege.LIMIT), "hold_seconds": int(Siege.HOLD),
 			"courtyard": {"side": 0, "ahead": roundi(Command.ahead(team, Siege.centre().z)), "radius": int(Siege.RADIUS)}}
-	return {"siege": told_siege, "map": World.map, "half_width": int(World.half), "half_depth": int(World.edge), "your_z_0_is_ahead": -roundi(gap()), "features": out.slice(0, 24)}
+	var told_relief := Relief.told(team)
+	return {"siege": told_siege, "relief": told_relief, "map": World.map, "half_width": int(World.half), "half_depth": int(World.edge), "your_z_0_is_ahead": -roundi(gap()), "features": out.slice(0, 24)}
