@@ -102,6 +102,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Towers $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md \
-            "$APK" "$APK.sha256" fight/licences.txt
+          # a release published on the website makes the tag itself: fill that one in
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber "$APK" "$APK.sha256" fight/licences.txt
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false \
+              --latest --title "Towers $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Towers $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md \
+              "$APK" "$APK.sha256" fight/licences.txt
+          fi
