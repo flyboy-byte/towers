@@ -5,7 +5,7 @@ extends RefCounted
 
 const CELL := 0.2                    # metres to a dot
 const ROOM := 6.0                    # metres kept beyond the edges of the field
-const PAUSE := 0.12                  # seconds between two looks at it
+const PAUSE := 0.16                  # seconds between two looks at it
 
 static var _dots := PackedByteArray()
 static var _img: Image
@@ -25,10 +25,11 @@ static func start(half: float, edge: float) -> void:
 	_img = Image.create_from_data(_nz, _nx, false, Image.FORMAT_RG8, _dots)
 	seen = ImageTexture.create_from_image(_img)
 	_new = false
+	_wait = 0.0
 
 static func tell(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("gore", seen)
-	m.set_shader_parameter("gorespan", span)
+	m.set_shader_parameter("gore_span", span)
 
 ## a pool of blood `r` metres across its half, or a drop if it is small
 static func spill(at: Vector3, r: float) -> void:
@@ -45,12 +46,22 @@ static func _lay(at: Vector3, r: float, full: float, which: int) -> void:
 	var x := (at.x + span.x) / CELL - 0.5
 	var z := (at.z + span.y) / CELL - 0.5
 	var far := r / CELL
+	var far2 := far * far
+	var inv_far := 1.0 / maxf(far, 0.0001)
 	for i in range(maxi(0, ceili(x - far)), mini(_nx, floori(x + far) + 1)):
+		var dx := i - x
+		var dx2 := dx * dx
+		var row := i * _nz
 		for j in range(maxi(0, ceili(z - far)), mini(_nz, floori(z + far) + 1)):
-			var in_ := 1.0 - sqrt((i - x) * (i - x) + (j - z) * (j - z)) / far
-			if in_ > 0.0:
-				var k := (i * _nz + j) * 2 + which
-				_dots[k] = maxi(_dots[k], int(255.0 * minf(in_ * full, 1.0)))
+			var dz := j - z
+			var d2 := dx2 + dz * dz
+			if d2 >= far2:
+				continue
+			var in_ := 1.0 - sqrt(d2) * inv_far
+			var k := (row + j) * 2 + which
+			var v := int(255.0 * minf(in_ * full, 1.0))
+			if v > _dots[k]:
+				_dots[k] = v
 	_new = true
 
 static func show(delta: float) -> void:

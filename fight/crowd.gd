@@ -20,9 +20,11 @@ class Stand:                       # one man's place in the crowd
 	var dark := Vector3.INF        # and his patch of shade
 	var up := 0.0                  # how far above that he is drawn
 	var pages := {}                # what he does -> its page, so that the book is asked but once
+	var own_page := -1             # cached corpse pose page so leaving/entering near never leaks a page
 	var from := 0                  # turning from one page to another
 	var to := 0
 	var part := 1.0
+	var custom := Color(-1.0, -1.0, -1.0, -1.0)
 
 var _book: Image
 var _print: ImageTexture
@@ -186,7 +188,10 @@ func show(u: Unit, from: int, to: int, part: float) -> void:
 		s.dark = u.position
 		_shade.multimesh.set_instance_transform(s.patch, Transform3D(Basis.IDENTITY, s.dark + Vector3(0, 0.04, 0)))
 	var how := u.flesh.state
-	s.many.set_instance_custom_data(s.at, Color(from, to, part, how.x + 1024.0 * (int(how.y) & 255) + 262144.0 * roundf(clampf(how.z, 0.0, 1.0) * 31.0)))
+	var packed := Color(from, to, part, how.x + 1024.0 * (int(how.y) & 255) + 262144.0 * roundf(clampf(how.z, 0.0, 1.0) * 31.0))
+	if packed != s.custom:
+		s.custom = packed
+		s.many.set_instance_custom_data(s.at, packed)
 
 ## turn to a page and stay there
 func turn(u: Unit, page: int, delta: float, quick := 7.0) -> void:
@@ -230,9 +235,13 @@ func page(u: Unit, what: String) -> int:
 func own(u: Unit) -> int:
 	if _book == null:
 		_open()
+	var s := _stand(u)
+	if s.own_page >= 0:
+		return s.own_page
 	_last -= 1
 	if _last <= _next:
 		_last = PAGES - 1          # more dead than the book has pages: the first of them share
+	s.own_page = _last
 	write(u, _last)
 	return _last
 

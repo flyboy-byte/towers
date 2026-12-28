@@ -1,20 +1,34 @@
 class_name Sound
 extends Node3D
-# Procedural battle audio: pre-baked 16-bit mono PCM waveforms, pooled 3D voices,
-# per-kind cooldowns/caps, and a looping ambience bed that swells with the fight.
+# Procedural battle audio: pre-baked 16-bit mono PCM waveforms, pooled 3D foley voices,
+# a dedicated 2D event pool for battle-wide cues (horn, break, surrender, rally, breach, keep),
+# a limited Battle bus so 200v200 clashes never clip into a wall of noise, and ambience ducking.
 
 const MIX_RATE := 22050
 const POOL_SIZE := 18
-const KINDS := ["swing", "clang", "hit", "death", "arrow", "charge"]
+const EVENT_POOL_SIZE := 4
+const BUS_NAME := "Battle"
+const KINDS := [
+	"swing", "clang", "hit", "death", "arrow", "charge",
+	"horn", "break", "shaken", "surrender", "rally", "ram", "breach", "keep",
+]
 
-# Per-kind tuning: cooldown (s), max concurrent voices, priority, base dB, cull dist (m)
+# Per-kind tuning: cooldown (s), max concurrent voices, priority, base dB, cull dist (m), global (2D)
 const CFG := {
-	"swing":  {"cd": 0.09, "cap": 4, "prio": 1, "db": -16.0, "dist": 52.0},
-	"clang":  {"cd": 0.07, "cap": 5, "prio": 3, "db": -11.0, "dist": 68.0},
-	"hit":    {"cd": 0.08, "cap": 5, "prio": 2, "db": -12.0, "dist": 62.0},
-	"death":  {"cd": 0.24, "cap": 3, "prio": 4, "db": -10.0, "dist": 76.0},
-	"arrow":  {"cd": 0.10, "cap": 4, "prio": 2, "db": -15.0, "dist": 64.0},
-	"charge": {"cd": 1.60, "cap": 1, "prio": 5, "db":  -7.0, "dist": 120.0},
+	"swing":     {"cd": 0.13, "cap": 3, "prio": 1, "db": -19.0, "dist": 48.0, "global": false},
+	"clang":     {"cd": 0.09, "cap": 4, "prio": 3, "db": -12.5, "dist": 66.0, "global": false},
+	"hit":       {"cd": 0.10, "cap": 4, "prio": 2, "db": -13.5, "dist": 60.0, "global": false},
+	"death":     {"cd": 0.28, "cap": 2, "prio": 4, "db": -11.0, "dist": 74.0, "global": false},
+	"arrow":     {"cd": 0.13, "cap": 3, "prio": 2, "db": -16.5, "dist": 60.0, "global": false},
+	"charge":    {"cd": 2.40, "cap": 1, "prio": 5, "db":  -8.0, "dist": 130.0, "global": false},
+	"horn":      {"cd": 2.50, "cap": 1, "prio": 6, "db":  -6.5, "dist": 999.0, "global": true},
+	"break":     {"cd": 2.20, "cap": 1, "prio": 6, "db":  -6.0, "dist": 999.0, "global": true},
+	"shaken":    {"cd": 12.0, "cap": 1, "prio": 5, "db":  -9.5, "dist": 999.0, "global": true},
+	"surrender": {"cd": 3.00, "cap": 1, "prio": 6, "db":  -6.5, "dist": 999.0, "global": true},
+	"rally":     {"cd": 2.20, "cap": 1, "prio": 6, "db":  -6.0, "dist": 999.0, "global": true},
+	"ram":       {"cd": 1.60, "cap": 1, "prio": 5, "db":  -6.0, "dist": 160.0, "global": false},
+	"breach":    {"cd": 1.40, "cap": 1, "prio": 6, "db":  -5.5, "dist": 999.0, "global": true},
+	"keep":      {"cd": 2.20, "cap": 1, "prio": 6, "db":  -6.5, "dist": 999.0, "global": true},
 }
 
 var enabled := false
@@ -26,13 +40,33 @@ var _pool: Array[AudioStreamPlayer3D] = []
 var _voice_kind: Array[String] = []
 var _voice_prio: Array[int] = []
 var _voice_start: Array[float] = []
+var _event_pool: Array[AudioStreamPlayer] = []
+var _event_start: Array[float] = []
 var _last_play: Dictionary = {}    # kind -> float (time in s)
 var _clock := 0.0
 var _poll_timer := 0.0
+var _men_poll_timer := 0.0
+var _root: Node
+var _duck := 0.0                   # 0..1 temporary dip on bed + foley when a major cue plays
+
+# Tracked battle-state transitions so charges, breaks, surrender, rally, ram & keep are all heard
 var _horn_blown := false
+var _broken_seen := {}             # company key -> true
+var _shaken_seen := {}             # company key -> float (told timestamp)
+var _rallied_count := 0
+var _gave_up_count := 0
+var _yield_count := 0
+var _over_seen := false
+var _works_broken := {}            # piece index/id -> true
+var _ram_seen_swing := {}          # ram index -> last p.swing
+var _ram_blow := {}                # ram index -> 0..1 cycle synced with engines.gd (2.4s, hits at 0.78)
+var _ram_struck := {}              # ram index -> bool for current swing
+var _keep_entered := false
+var _keep_overtime := false
+var _keep_bell_stage := 0          # 0 none, 1 at >=5s, 2 at >=8s
 
 var _amb: AudioStreamPlayer
-var _amb_db := -26.0
+var _amb_db := -28.0
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -43,22 +77,31 @@ func _ready() -> void:
 	if AudioServer.get_output_device_list().is_empty():
 		enabled = false
 		return
+	_ensure_bus()
 	_bake_all()
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer3D.new()
-		p.unit_size = 10.0
-		p.max_distance = 85.0
+		p.bus = BUS_NAME
+		p.unit_size = 11.0
+		p.max_distance = 90.0
 		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		p.max_db = -1.0
+		p.max_db = -1.5
 		p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 		add_child(p)
 		_pool.append(p)
 		_voice_kind.append("")
 		_voice_prio.append(0)
 		_voice_start.append(-99.0)
+	for i in EVENT_POOL_SIZE:
+		var ep := AudioStreamPlayer.new()
+		ep.bus = BUS_NAME
+		add_child(ep)
+		_event_pool.append(ep)
+		_event_start.append(-99.0)
 	for k: String in KINDS:
 		_last_play[k] = -99.0
 	_amb = AudioStreamPlayer.new()
+	_amb.bus = BUS_NAME
 	_amb.stream = _bake_ambience(6.0)
 	_amb.volume_db = _amb_db
 	_amb.pitch_scale = 0.96
@@ -66,18 +109,39 @@ func _ready() -> void:
 	_amb.play()
 	enabled = true
 
+func _ensure_bus() -> void:
+	var idx := AudioServer.get_bus_index(BUS_NAME)
+	if idx < 0:
+		idx = AudioServer.bus_count
+		AudioServer.add_bus(idx)
+		AudioServer.set_bus_name(idx, BUS_NAME)
+		AudioServer.set_bus_send(idx, "Master")
+	var has_limiter := false
+	for i in AudioServer.get_bus_effect_count(idx):
+		if AudioServer.get_bus_effect(idx, i) is AudioEffectLimiter:
+			has_limiter = true
+			break
+	if not has_limiter:
+		var lim := AudioEffectLimiter.new()
+		lim.ceiling_db = -1.5
+		lim.threshold_db = -6.0
+		lim.soft_clip_db = 2.0
+		AudioServer.add_bus_effect(idx, lim)
+
 func _process(delta: float) -> void:
 	if not enabled or _amb == null:
 		return
-	_clock += delta
-	_poll_timer -= delta
+	var dt := minf(delta, 0.1)
+	_clock += dt
+	_duck = maxf(0.0, _duck - dt * 0.75)
+	_poll_timer -= dt
 	if _poll_timer <= 0.0:
-		_poll_timer = 0.25
-		_sample_battle_state()
-	var target_db := lerpf(-26.0, -14.5, clampf(intensity, 0.0, 1.0))
-	_amb_db = lerpf(_amb_db, target_db, minf(1.0, delta * 2.2))
+		_poll_timer = 0.12
+		_sample_battle_state(0.12)
+	var target_db := lerpf(-28.0, -17.0, clampf(intensity, 0.0, 1.0)) - _duck * 5.5
+	_amb_db = lerpf(_amb_db, target_db, minf(1.0, dt * 3.0))
 	_amb.volume_db = _amb_db
-	_amb.pitch_scale = lerpf(0.95, 1.08, clampf(intensity, 0.0, 1.0))
+	_amb.pitch_scale = lerpf(0.95, 1.06, clampf(intensity, 0.0, 1.0))
 
 func set_intensity(value: float) -> void:
 	_external_intensity = clampf(value, 0.0, 1.0)
@@ -86,9 +150,18 @@ func set_intensity(value: float) -> void:
 func play(kind: String, at: Vector3) -> void:
 	if not enabled or _pool.is_empty() or not CFG.has(kind):
 		return
+	# fight.gd's _down() calls fx.sound("charge", ...) when a wall/gate breaks; swap to breach
+	if kind == "charge" and _is_near_fresh_breach(at):
+		kind = "breach"
 	var cfg: Dictionary = CFG[kind]
 	var last_t: float = _last_play.get(kind, -99.0)
 	if _clock - last_t < float(cfg["cd"]):
+		return
+	var is_global: bool = bool(cfg["global"])
+	if is_global:
+		_play_event(kind, cfg)
+		return
+	if not at.is_finite():
 		return
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam != null and cam.global_position.distance_to(at) > float(cfg["dist"]):
@@ -126,31 +199,95 @@ func play(kind: String, at: Vector3) -> void:
 	player.stop()
 	player.stream = stream
 	player.global_position = at
-	player.volume_db = float(cfg["db"]) + _rng.randf_range(-2.0, 1.8)
-	player.pitch_scale = _rng.randf_range(0.89, 1.13) if kind != "charge" else _rng.randf_range(0.95, 1.05)
+	var duck_db := -_duck * 3.5 if want_prio <= 3 else 0.0
+	player.volume_db = float(cfg["db"]) + _rng.randf_range(-1.8, 1.5) + duck_db
+	player.pitch_scale = _rng.randf_range(0.89, 1.13) if want_prio <= 4 else _rng.randf_range(0.95, 1.05)
 	player.max_distance = float(cfg["dist"]) * 1.15
 	player.play()
 	_voice_kind[idx] = kind
 	_voice_prio[idx] = want_prio
 	_voice_start[idx] = _clock
 	_last_play[kind] = _clock
+	if want_prio >= 5:
+		_duck = maxf(_duck, 0.7)
 
-func _sample_battle_state() -> void:
-	if _external_intensity >= 0.0:
+func _play_event(kind: String, cfg: Dictionary) -> void:
+	if _event_pool.is_empty():
 		return
+	var idx := -1
+	var oldest := 999999.0
+	for i in _event_pool.size():
+		if not _event_pool[i].playing:
+			idx = i
+			break
+		if _event_start[i] < oldest:
+			oldest = _event_start[i]
+			idx = i
+	var bank: Array = _banks[kind]
+	var stream: AudioStreamWAV = bank[_rng.randi_range(0, bank.size() - 1)]
+	var ep := _event_pool[idx]
+	ep.stop()
+	ep.stream = stream
+	ep.volume_db = float(cfg["db"]) + _rng.randf_range(-0.8, 0.8)
+	ep.pitch_scale = _rng.randf_range(0.97, 1.03)
+	ep.play()
+	_event_start[idx] = _clock
+	_last_play[kind] = _clock
+	_duck = maxf(_duck, 0.95 if int(cfg["prio"]) >= 6 else 0.65)
+
+func _is_near_fresh_breach(at: Vector3) -> bool:
+	for i in Works.pieces.size():
+		var p: Dictionary = Works.pieces[i]
+		if p.get("broken", false) and not _works_broken.has(i) and p.get("type", "") in ["wall", "gate", "tower", "barricade", "belfry", "ram", "mantlet"]:
+			var px := float(p.get("x", 0.0))
+			var pz := float(p.get("z", 0.0))
+			if absf(at.x - px) < 2.5 and absf(at.z - pz) < 2.5:
+				_works_broken[i] = true
+				return true
+	return false
+
+func _sample_battle_state(poll_dt: float) -> void:
 	var root := _find_battle_root()
 	if root == null:
 		return
 	var fighting_var: Variant = root.get("fighting")
 	var is_fighting: bool = fighting_var is bool and bool(fighting_var)
+	var over_var: Variant = root.get("over")
+	var is_over: bool = over_var is bool and bool(over_var)
+
+	if not is_fighting and _horn_blown and not is_over:
+		# Rematch / reset
+		_horn_blown = false
+		_broken_seen.clear()
+		_shaken_seen.clear()
+		_rallied_count = 0
+		_gave_up_count = 0
+		_yield_count = 0
+		_over_seen = false
+		_works_broken.clear()
+		_ram_seen_swing.clear()
+		_ram_blow.clear()
+		_ram_struck.clear()
+		_keep_entered = false
+		_keep_overtime = false
+		_keep_bell_stage = 0
+
 	if is_fighting and not _horn_blown:
 		_horn_blown = true
-		var horn_pos := Vector3(0.0, 2.0, -10.0)
-		var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-		if cam != null:
-			horn_pos = cam.global_position + (-cam.global_transform.basis.z * 28.0)
-			horn_pos.y = 2.0
-		play("charge", horn_pos)
+		play("horn", Vector3.ZERO)
+
+	if is_fighting:
+		_poll_companies(root)
+		_poll_rally(root)
+		_poll_surrender(root, is_over)
+		_poll_works_and_siege(root, poll_dt)
+
+	if _external_intensity >= 0.0:
+		return
+	_men_poll_timer -= poll_dt
+	if _men_poll_timer > 0.0:
+		return
+	_men_poll_timer = 0.35
 	var men_var: Variant = root.get("men")
 	if not (men_var is Array):
 		intensity = 0.45 if is_fighting else 0.1
@@ -158,32 +295,150 @@ func _sample_battle_state() -> void:
 	var men: Array = men_var
 	var alive := 0
 	var engaged := 0
+	var yielding := 0
 	for item: Variant in men:
-		if not (item is Node):
-			continue
-		var st_var: Variant = item.get("state")
-		var st: String = str(st_var) if st_var != null else ""
-		if st == "dead" or st == "gone":
-			continue
-		alive += 1
-		if st in ["duel", "strike", "laststand", "down"]:
-			engaged += 2
-		elif st in ["march", "flee", "shoot"]:
-			engaged += 1
+		if item is Unit:
+			var u := item as Unit
+			var st := u.state
+			if st == "dead" or st == "gone":
+				continue
+			alive += 1
+			if st == "yield":
+				yielding += 1
+			elif st in ["duel", "strike", "laststand", "down"]:
+				engaged += 2
+			elif st in ["march", "flee", "shoot"]:
+				engaged += 1
+		elif item is Node:
+			var st_var: Variant = item.get("state")
+			var st: String = str(st_var) if st_var != null else ""
+			if st == "dead" or st == "gone":
+				continue
+			alive += 1
+			if st == "yield":
+				yielding += 1
+			elif st in ["duel", "strike", "laststand", "down"]:
+				engaged += 2
+			elif st in ["march", "flee", "shoot"]:
+				engaged += 1
+	if is_fighting and yielding > _yield_count:
+		play("surrender", Vector3.ZERO)
+	_yield_count = yielding
 	if alive == 0:
 		intensity = 0.08
 	else:
 		var ratio := clampf(float(engaged) / maxf(24.0, float(alive) * 1.1), 0.0, 1.0)
-		intensity = (0.22 + ratio * 0.78) if is_fighting else 0.12
+		intensity = (0.20 + ratio * 0.80) if is_fighting else 0.12
+
+func _poll_companies(root: Node) -> void:
+	var comps_var: Variant = root.get("companies")
+	if not (comps_var is Dictionary):
+		return
+	var comps: Dictionary = comps_var
+	for key: Variant in comps:
+		var c_var: Variant = comps[key]
+		if not (c_var is Dictionary):
+			continue
+		var c: Dictionary = c_var
+		if c.get("broken", false) and not _broken_seen.has(key):
+			_broken_seen[key] = true
+			play("break", Vector3.ZERO)
+		var told := float(c.get("told", -99.0))
+		if told > -90.0 and told != float(_shaken_seen.get(key, -99.0)):
+			_shaken_seen[key] = told
+			play("shaken", Vector3.ZERO)
+
+func _poll_rally(root: Node) -> void:
+	var cmd_var: Variant = root.get("command")
+	if cmd_var == null:
+		return
+	var ral_var: Variant = cmd_var.get("rallied")
+	if ral_var is Dictionary:
+		var n := (ral_var as Dictionary).size()
+		if n > _rallied_count:
+			play("rally", Vector3.ZERO)
+		_rallied_count = n
+
+func _poll_surrender(root: Node, is_over: bool) -> void:
+	var acc_var: Variant = root.get("accord")
+	if acc_var != null:
+		var gu_var: Variant = acc_var.get("gave_up")
+		if gu_var is Dictionary:
+			var n := (gu_var as Dictionary).size()
+			if n > _gave_up_count:
+				play("surrender", Vector3.ZERO)
+			_gave_up_count = n
+	if is_over and not _over_seen:
+		_over_seen = true
+		play("surrender", Vector3.ZERO)
+
+func _poll_works_and_siege(root: Node, poll_dt: float) -> void:
+	for i in Works.pieces.size():
+		var p: Dictionary = Works.pieces[i]
+		if p.get("broken", false) and not _works_broken.has(i):
+			_works_broken[i] = true
+			if p.get("type", "") in ["gate", "wall", "tower", "ram", "belfry", "mantlet", "barricade"]:
+				play("breach", Vector3(float(p.get("x", 0.0)), 0.0, float(p.get("z", 0.0))))
+	var siege_var: Variant = root.get("siege")
+	if siege_var == null:
+		return
+	var eng_var: Variant = siege_var.get("engines")
+	if eng_var is Array:
+		var sp_var: Variant = root.get("speed")
+		var sp := clampf(float(sp_var), 0.0, 4.0) if (sp_var is float or sp_var is int) else 1.0
+		var dt := poll_dt * sp
+		for i in (eng_var as Array).size():
+			var p_var: Variant = (eng_var as Array)[i]
+			if not (p_var is Dictionary):
+				continue
+			var p: Dictionary = p_var
+			if p.get("type", "") != "ram" or p.get("broken", false):
+				continue
+			var sw := float(p.get("swing", -1.0))
+			var prev := float(_ram_seen_swing.get(i, -1.0))
+			_ram_seen_swing[i] = sw
+			var swinging := sw >= 0.0 and sw != prev
+			var blow := float(_ram_blow.get(i, 0.0))
+			if swinging or blow > 0.0:
+				blow += dt / 2.4
+				if not bool(_ram_struck.get(i, false)) and blow >= 0.78:
+					_ram_struck[i] = true
+					play("ram", Vector3(float(p.get("x", 0.0)), 1.5, float(p.get("z", 0.0))))
+				if blow >= 1.0:
+					blow = blow - 1.0 if swinging else 0.0
+					_ram_struck[i] = false
+				_ram_blow[i] = blow
+	var inside_v: Variant = siege_var.get("inside")
+	var inside := int(inside_v) if inside_v != null else 0
+	if inside > 0 and not _keep_entered:
+		_keep_entered = true
+		play("keep", Vector3.ZERO)
+	var overtime_v: Variant = siege_var.get("overtime")
+	var overtime := bool(overtime_v) if overtime_v != null else false
+	if overtime and not _keep_overtime:
+		_keep_overtime = true
+		play("keep", Vector3.ZERO)
+	var held_v: Variant = siege_var.get("held")
+	var held := float(held_v) if held_v != null else 0.0
+	if held >= 8.0 and _keep_bell_stage < 2:
+		_keep_bell_stage = 2
+		play("keep", Vector3.ZERO)
+	elif held >= 5.0 and _keep_bell_stage < 1:
+		_keep_bell_stage = 1
+		play("keep", Vector3.ZERO)
 
 func _find_battle_root() -> Node:
+	if _root != null and is_instance_valid(_root):
+		return _root
 	var p := get_parent()
 	if p != null and (p.get("men") != null or p.get("fighting") != null):
-		return p
+		_root = p
+		return _root
 	if p != null:
 		var gp := p.get_parent()
 		if gp != null and (gp.get("men") != null or gp.get("fighting") != null):
-			return gp
+			_root = gp
+			return _root
 	return null
 
 # ---------------------------------------------------------------- baking
@@ -194,6 +449,14 @@ func _bake_all() -> void:
 	_banks["death"] = [_bake_death(132.0), _bake_death(108.0)]
 	_banks["arrow"] = [_bake_arrow(195.0), _bake_arrow(240.0)]
 	_banks["charge"] = [_bake_charge(130.8), _bake_charge(146.8)]
+	_banks["horn"] = [_bake_horn(110.0), _bake_horn(123.5)]
+	_banks["break"] = [_bake_break(116.5), _bake_break(103.8)]
+	_banks["shaken"] = [_bake_shaken(98.0)]
+	_banks["surrender"] = [_bake_surrender(110.0)]
+	_banks["rally"] = [_bake_rally(130.8), _bake_rally(146.8)]
+	_banks["ram"] = [_bake_ram(62.0), _bake_ram(55.0)]
+	_banks["breach"] = [_bake_breach(72.0)]
+	_banks["keep"] = [_bake_keep_bell(220.0), _bake_keep_bell(196.0)]
 
 func _make_wav(samples: PackedFloat32Array, loop := false) -> AudioStreamWAV:
 	var n := samples.size()
@@ -403,6 +666,190 @@ func _bake_charge(root_hz: float) -> AudioStreamWAV:
 		crowd_prev = lerpf(crowd_prev, lp_crowd, 0.06)
 		buf[i] = _soft((lp_horn * h_env * 1.35 + crowd * 0.75)) * 0.9
 	_fade_edges(buf, 160, 1200)
+	return _make_wav(buf)
+
+func _bake_horn(root_hz: float) -> AudioStreamWAV:
+	# Opening war-horn: deep brass fifth with warm swell
+	var dur := 2.4
+	var n := int(dur * MIX_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var ph1 := 0.0
+	var ph2 := 0.0
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		var env := clampf(t / 0.35, 0.0, 1.0) * clampf((dur - t) / 0.75, 0.0, 1.0)
+		env = pow(env, 1.1)
+		var f := root_hz * (1.0 + 0.005 * sin(t * 4.2))
+		ph1 = fmod(ph1 + f / MIX_RATE, 1.0)
+		ph2 = fmod(ph2 + (f * 1.5) / MIX_RATE, 1.0)
+		var raw := (ph1 * 2.0 - 1.0) * 0.6 + (ph2 * 2.0 - 1.0) * 0.32 + _noise() * 0.05
+		var fc := 260.0 + 680.0 * sin(clampf(t / 2.0, 0.0, 1.0) * PI)
+		lp += clampf(TAU * fc / MIX_RATE, 0.03, 0.55) * (raw - lp)
+		buf[i] = _soft(lp * env * 1.5) * 0.9
+	_fade_edges(buf, 160, 1400)
+	return _make_wav(buf)
+
+func _bake_break(root_hz: float) -> AudioStreamWAV:
+	# Company breaking: urgent double war-drum crack + falling minor brass sigh
+	var dur := 1.45
+	var n := int(dur * MIX_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var ph := 0.0
+	var dph1 := 0.0
+	var dph2 := 0.0
+	var lp_h := 0.0
+	var lp_d1 := 0.0
+	var lp_d2 := 0.0
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		var f := root_hz * lerpf(1.06, 0.74, clampf(t / 1.15, 0.0, 1.0))
+		ph = fmod(ph + f / MIX_RATE, 1.0)
+		var horn_env := clampf(t / 0.14, 0.0, 1.0) * exp(-t * 1.65)
+		lp_h += 0.16 * (((ph * 2.0 - 1.0) * 0.8 + _noise() * 0.08) - lp_h)
+		dph1 += TAU * lerpf(96.0, 42.0, minf(1.0, t * 10.0)) / MIX_RATE
+		lp_d1 += 0.11 * (_noise() - lp_d1)
+		var drum := (sin(dph1) * 0.85 + lp_d1 * 0.8) * exp(-t * 11.0)
+		var dt2 := t - 0.22
+		if dt2 >= 0.0:
+			dph2 += TAU * lerpf(92.0, 40.0, minf(1.0, dt2 * 10.0)) / MIX_RATE
+			lp_d2 += 0.11 * (_noise() - lp_d2)
+			drum += (sin(dph2) * 0.85 + lp_d2 * 0.8) * exp(-dt2 * 11.0)
+		buf[i] = _soft(lp_h * horn_env * 1.2 + drum * 0.95) * 0.9
+	_fade_edges(buf, 60, 800)
+	return _make_wav(buf)
+
+func _bake_shaken(root_hz: float) -> AudioStreamWAV:
+	# Tense muted low horn alert for flanked / cut off
+	var dur := 1.1
+	var n := int(dur * MIX_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var ph := 0.0
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		var env := clampf(t / 0.20, 0.0, 1.0) * clampf((dur - t) / 0.45, 0.0, 1.0)
+		var f := root_hz * (1.0 - 0.04 * (t / dur))
+		ph = fmod(ph + f / MIX_RATE, 1.0)
+		lp += 0.11 * (((ph * 2.0 - 1.0) * 0.75 + _noise() * 0.06) - lp)
+		buf[i] = _soft(lp * env * 1.4) * 0.82
+	_fade_edges(buf, 90, 600)
+	return _make_wav(buf)
+
+func _bake_surrender(root_hz: float) -> AudioStreamWAV:
+	# Solemn descending horn pair + slow muffled drum
+	var dur := 2.2
+	var n := int(dur * MIX_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var ph := 0.0
+	var dph := 0.0
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		var f := root_hz * (1.0 if t < 0.75 else 0.7937) # minor third drop
+		ph = fmod(ph + f / MIX_RATE, 1.0)
+		var env := clampf(t / 0.18, 0.0, 1.0) * exp(-maxf(0.0, t - 0.25) * 1.05)
+		lp += 0.12 * (((ph * 2.0 - 1.0) * 0.7 + _noise() * 0.04) - lp)
+		dph += TAU * lerpf(78.0, 38.0, minf(1.0, t * 5.0)) / MIX_RATE
+		var drum := sin(dph) * exp(-t * 4.5) * 0.65
+		buf[i] = _soft(lp * env * 1.25 + drum) * 0.86
+	_fade_edges(buf, 120, 1200)
+	return _make_wav(buf)
+
+func _bake_rally(root_hz: float) -> AudioStreamWAV:
+	# Rising bright horn fifth + rallying shout swell
+	var dur := 1.65
+	var n := int(dur * MIX_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var ph := 0.0
+	var lp := 0.0
+	var lp_s := 0.0
+	var prev_s := 0.0
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		var f := root_hz * (1.0 if t < 0.36 else 1.498)
+		ph = fmod(ph + f / MIX_RATE, 1.0)
+		var env := clampf(t / 0.12, 0.0, 1.0) * clampf((dur - t) / 0.45, 0.0, 1.0)
+		var fc := 420.0 + (760.0 if t >= 0.36 else 220.0)
+		lp += clampf(TAU * fc / MIX_RATE, 0.04, 0.6) * (((ph * 2.0 - 1.0) * 0.78 + _noise() * 0.05) - lp)
+		var s_env := smoothstep(0.28, 0.55, t) * clampf((dur - t) / 0.5, 0.0, 1.0)
+		lp_s += 0.18 * (_noise() - lp_s)
+		var shout := (lp_s - prev_s) * s_env * 0.75
+		prev_s = lerpf(prev_s, lp_s, 0.07)
+		buf[i] = _soft(lp * env * 1.35 + shout) * 0.9
+	_fade_edges(buf, 80, 900)
+	return _make_wav(buf)
+
+func _bake_ram(root_hz: float) -> AudioStreamWAV:
+	# Massive iron-capped timber ram impact + deep gate shudder
+	var dur := 0.95
+	var n := int(dur * MIX_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var ph := 0.0
+	var lp := 0.0
+	var lp_cr := 0.0
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		var f := lerpf(root_hz * 1.6, 28.0, minf(1.0, t * 7.5))
+		ph += TAU * f / MIX_RATE
+		var boom := sin(ph) * exp(-t * 4.8) * 1.25
+		lp += 0.12 * (_noise() - lp)
+		var thud := lp * exp(-t * 9.0) * 1.15
+		lp_cr += 0.35 * (_noise() - lp_cr)
+		var crack := lp_cr * exp(-t * 28.0) * 0.85
+		buf[i] = _soft((boom + thud + crack) * 1.25) * 0.95
+	_fade_edges(buf, 16, 700)
+	return _make_wav(buf)
+
+func _bake_breach(root_hz: float) -> AudioStreamWAV:
+	# Crashing gate/wall collapse: heavy boom + splintering wood/stone rumble
+	var dur := 1.6
+	var n := int(dur * MIX_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var ph := 0.0
+	var lp_r := 0.0
+	var lp_c := 0.0
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		var f := lerpf(root_hz * 1.8, 26.0, minf(1.0, t * 5.0))
+		ph += TAU * f / MIX_RATE
+		var boom := sin(ph) * exp(-t * 3.4) * 1.1
+		lp_r += 0.08 * (_noise() - lp_r)
+		var rumble := lp_r * exp(-t * 1.8) * 1.2
+		var crack_env := exp(-t * 7.5) * (0.65 + 0.35 * sin(t * 42.0))
+		lp_c += 0.42 * (_noise() - lp_c)
+		var crack := lp_c * crack_env * 0.9
+		buf[i] = _soft((boom + rumble + crack) * 1.25) * 0.94
+	_fade_edges(buf, 20, 1200)
+	return _make_wav(buf)
+
+func _bake_keep_bell(root_hz: float) -> AudioStreamWAV:
+	# Low iron alarm bell toll for courtyard entry / overtime / rising capture
+	var dur := 2.1
+	var n := int(dur * MIX_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var ratios := [0.5, 1.0, 1.19, 1.5, 2.0, 2.76]
+	var amps := [0.35, 0.42, 0.25, 0.22, 0.16, 0.10]
+	var decays := [1.4, 1.9, 2.4, 3.1, 4.2, 5.8]
+	var phases := PackedFloat32Array()
+	phases.resize(ratios.size())
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		var bell := 0.0
+		for k in ratios.size():
+			phases[k] += TAU * root_hz * float(ratios[k]) / MIX_RATE
+			bell += sin(phases[k]) * float(amps[k]) * exp(-t * float(decays[k]))
+		var strike := _noise() * exp(-t * 65.0) * 0.35
+		buf[i] = _soft((bell + strike) * 1.35) * 0.88
+	_fade_edges(buf, 12, 1600)
 	return _make_wav(buf)
 
 func _bake_ambience(dur: float) -> AudioStreamWAV:
