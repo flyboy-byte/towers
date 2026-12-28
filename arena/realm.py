@@ -520,6 +520,40 @@ class Realm:
             out["story"] = self.story()
         return out
 
+    def stakes_for_battle(self, battle=None):
+        """Plain lines saying why this battle matters: what falls, win threat, and pledges at stake."""
+        b = self.battle if battle is None else battle
+        if not b:
+            return []
+        place = b["place"]
+        red, blue = b["red"]["lord"], b["blue"]["lord"]
+        lines = []
+        if place not in PLACES:
+            lines.append("Road clash: the winner keeps the field; the loser falls back.")
+        else:
+            holder = self.owner.get(place)
+            if holder in (red, blue):
+                foe = blue if holder == red else red
+                if len(self.holds(holder)) <= 1:
+                    lines.append(f"{holder}'s last place: they are out of the war if {place} falls.")
+                else:
+                    lines.append(f"{place} falls to {foe} if {holder} loses.")
+                if len(self.holds(foe)) + 1 >= self.win_places:
+                    lines.append(f"{foe} wins the realm ({self.win_places} places) by taking {place}.")
+            else:
+                lines.append(f"Empty {place}: the winner claims it.")
+                for l in (red, blue):
+                    if len(self.holds(l)) + 1 >= self.win_places:
+                        lines.append(f"{l} wins the realm ({self.win_places} places) by claiming {place}.")
+        for p in self.active_pledges(place=place):
+            if p["kind"] == "hold":
+                lines.append(f"{p['lord']}'s pledge to hold {place} (to S{p['by_season']}) breaks if lost.")
+            elif p["kind"] == "take":
+                lines.append(f"{p['lord']}'s pledge to take {place} (by S{p['by_season']}) is on the line.")
+        for rm in self.rematches_for_battle(b):
+            lines.append(f"{rm['men']} spared men ({rm['name']}) face {rm['spared_by']} again.")
+        return lines
+
     def public(self):
         """Everything, for the people watching. Never sent to a lord."""
         b = self.battle
@@ -539,6 +573,7 @@ class Realm:
             "events": self.events[-40:],
             "letters": self.sent[-20:], "marched": self.marched,
             "battle": b and {"place": b["place"], "ground": b["ground"],
+                             "stakes": self.stakes_for_battle(b),
                              **{s: {"lord": b[s]["lord"], "men": heads(b[s]["men"])} for s in ("red", "blue")}},
         }
         if self.phase == "over":

@@ -147,6 +147,7 @@ var _battle_panel: PanelContainer
 var _battle_eyebrow_lbl: Label
 var _battle_title_lbl: Label
 var _battle_match_lbl: Label
+var _battle_stakes_lbl: Label
 var _battle_rematch_box: PanelContainer
 var _battle_rematch_lbl: Label
 var _battle_letter_lbl: Label
@@ -265,6 +266,13 @@ func ask_battle(f: Dictionary, on_pick: Callable) -> void:
 	_battle_eyebrow_lbl.text = "BATTLE %d  ·  %s" % [maxi(1, bid), ground.to_upper()]
 	_battle_title_lbl.text = "The Battle of %s" % place
 	_battle_match_lbl.text = "%s (%d)   vs   %s (%d)" % [red_name, red_men, blue_name, blue_men]
+	var stakes := _get_array(f, "stakes")
+	if _battle_stakes_lbl != null:
+		_battle_stakes_lbl.visible = not stakes.is_empty()
+		var s_lines: Array[String] = []
+		for st in stakes:
+			s_lines.append(str(st))
+		_battle_stakes_lbl.text = " · ".join(s_lines)
 
 	# C3: show spared men returning to face their benefactor and the letter that was sent.
 	var rematches := _get_array(f, "rematches")
@@ -376,9 +384,9 @@ func _process(delta: float) -> void:
 
 	# Map animation ticks (flags, marching arrows, battle swords, owner flashes).
 	if _march_reveal < 1.0:
-		_march_reveal = minf(1.0, _march_reveal + dt * 1.45)
+		_march_reveal = minf(1.0, _march_reveal + dt * 2.1)
 	if _battle_reveal < 1.0:
-		_battle_reveal = minf(1.0, _battle_reveal + dt * 2.2)
+		_battle_reveal = minf(1.0, _battle_reveal + dt * 2.6)
 
 	var expired: Array[String] = []
 	for p: String in _place_flash.keys():
@@ -851,7 +859,9 @@ func _update_header() -> void:
 func _update_lord_cards(force: bool) -> void:
 	var lords_dict: Dictionary = _get_dict(_data, "lords")
 	var led_dict: Dictionary = _get_dict(_data, "led")
+	var win_goal := maxi(1, int(_data.get("win_places", 6)))
 	var sig_parts := PackedStringArray()
+	sig_parts.append("goal:%d" % win_goal)
 	for name in _lord_order:
 		var info: Dictionary = _get_dict(lords_dict, name)
 		var model := str(led_dict.get(name, "")).strip_edges()
@@ -901,12 +911,14 @@ func _update_lord_cards(force: bool) -> void:
 		var oath_lbl: Label = card.oath_lbl
 		var kept_badge: Control = card.kept_badge
 		var kept_lbl: Label = card.kept_lbl
+		var goal_fill: ColorRect = card.goal_fill
 		var root_panel: PanelContainer = card.root
 
 		name_lbl.text = lname
 		led_lbl.text = led_text
-		var place_word := "place" if places_n == 1 else "places"
-		stat_lbl.text = "%d %s  ·  %d men" % [places_n, place_word, men_n]
+		stat_lbl.text = "%d/%d · %d men" % [places_n, win_goal, men_n]
+		goal_fill.anchor_right = clampf(float(places_n) / float(win_goal), 0.0, 1.0)
+		goal_fill.color = BRASS_BRIGHT if places_n >= win_goal - 1 and not is_out else lord_color(i)
 
 		if is_out:
 			status_lbl.text = "OUT"
@@ -1149,6 +1161,11 @@ func _build_battle_prompt() -> void:
 	_battle_match_lbl = _mk_label("", 15, INK_MID, _title_font, HORIZONTAL_ALIGNMENT_CENTER)
 	col.add_child(_battle_match_lbl)
 
+	_battle_stakes_lbl = _mk_label("", 12, Color(0.55, 0.22, 0.14), _italic_font, HORIZONTAL_ALIGNMENT_CENTER)
+	_battle_stakes_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_battle_stakes_lbl.visible = false
+	col.add_child(_battle_stakes_lbl)
+
 	_battle_rematch_box = PanelContainer.new()
 	_battle_rematch_box.visible = false
 	_battle_rematch_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1251,8 +1268,24 @@ func _build_lord_card(lname: String, color: Color) -> Dictionary:
 	led_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	bot.add_child(led_lbl)
 
-	var stat_lbl := _mk_label("0 places  ·  0 men", 12, INK_MID, _body_font, HORIZONTAL_ALIGNMENT_RIGHT)
+	var stat_lbl := _mk_label("0/6 · 0 men", 12, INK_MID, _body_font, HORIZONTAL_ALIGNMENT_RIGHT)
 	bot.add_child(stat_lbl)
+
+	var goal_track := ColorRect.new()
+	goal_track.color = Color(0.38, 0.27, 0.16, 0.18)
+	goal_track.custom_minimum_size = Vector2(0, 4)
+	goal_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goal_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(goal_track)
+
+	var goal_fill := ColorRect.new()
+	goal_fill.color = color
+	goal_fill.anchor_left = 0.0
+	goal_fill.anchor_right = 0.0
+	goal_fill.anchor_top = 0.0
+	goal_fill.anchor_bottom = 1.0
+	goal_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_track.add_child(goal_fill)
 
 	return {
 		"root": panel,
@@ -1264,6 +1297,7 @@ func _build_lord_card(lname: String, color: Color) -> Dictionary:
 		"oath_lbl": oath_lbl,
 		"kept_badge": kept_badge,
 		"kept_lbl": kept_lbl,
+		"goal_fill": goal_fill,
 	}
 
 
@@ -3233,6 +3267,19 @@ class _MapCanvas extends Control:
 			draw_rect(pr, Color(0.18, 0.11, 0.07, 0.92 * _battle_reveal))
 			draw_rect(pr, BRASS_BRIGHT, false, 1.2)
 			draw_string(_title_font, Vector2(pr.position.x + 8.0 * sc, pr.end.y - 4.5 * sc), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PARCH_LIGHT)
+			var stakes := RealmView._get_array(b, "stakes")
+			if not stakes.is_empty() and _italic_font != null:
+				var stake_txt := str(stakes[0])
+				if stakes.size() > 1:
+					stake_txt += " · " + str(stakes[1])
+				var sfs := int(round(9.5 * sc))
+				var stw := _italic_font.get_string_size(stake_txt, HORIZONTAL_ALIGNMENT_CENTER, -1, sfs).x
+				var spr := Rect2(bpos.x - stw * 0.5 - 7.0 * sc, bpos.y + 38.0 * sc, stw + 14.0 * sc, 15.0 * sc)
+				spr.position.x = clampf(spr.position.x, 6.0, maxf(6.0, size.x - spr.size.x - 6.0))
+				spr.position.y = clampf(spr.position.y, 6.0, maxf(6.0, size.y - spr.size.y - 6.0))
+				draw_rect(spr, Color(0.96, 0.91, 0.79, 0.94 * _battle_reveal))
+				draw_rect(spr, WAX_RED, false, 1.1)
+				draw_string(_italic_font, Vector2(spr.position.x + 7.0 * sc, spr.end.y - 3.6 * sc), stake_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, INK)
 
 	func _draw_sword(center: Vector2, angle: float, len_px: float) -> void:
 		var dir := Vector2(sin(angle), -cos(angle))
