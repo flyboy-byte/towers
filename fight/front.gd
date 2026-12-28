@@ -200,5 +200,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	# nothing behind this page hears a key
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_ESCAPE:
-			get_tree().quit()
+			if _at_home:
+				get_tree().quit()
+			else:
+				home()
 		get_viewport().set_input_as_handled()

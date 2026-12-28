@@ -23,6 +23,15 @@ var shot_left := 0.0
 var close := false
 var turn := 1.0
 var low := 0.3              # the height this shot would like
+var moment := {}            # active story focus: {"kind", "team", "label", "at", "priority"}
+var _moment_co := {}        # company dict tracked by a "break" shot
+var _moment_prio := 0
+var _shot_age := 0.0
+var _seen_at := {}          # moment key -> clock time last framed
+
+func _game() -> Node:
+	var p := get_parent()
+	return p if p != null and "companies" in p else null
 
 # wide shots tell you how it is going; close ones are what you came for
 func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> void:
@@ -30,18 +39,30 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 		_keyboard_move(delta)
 	if not manual:
 		shot_left -= delta
-		if star and not star.alive() and shot_left > 1.6:
+		_shot_age += delta
+		if star and (not is_instance_valid(star) or not star.alive()) and shot_left > 1.6:
 			shot_left = 1.6         # stay with him a moment, then move on
-		if star and star.state in ["flee", "gone"]:
+		if star and is_instance_valid(star) and star.state in ["flee", "gone"]:
 			shot_left = minf(shot_left, 2.5)
+		if close and not star and not _moment_co.is_empty() and _co_up(_moment_co) == 0 and shot_left > 1.6:
+			shot_left = 1.6
+		# cut early when a clearly bigger turning moment starts
+		if undecided and clock > 6.5 and _shot_age >= 2.6 and shot_left > 1.2:
+			var urgent := _find_moment(men, clock)
+			if not urgent.is_empty() and int(urgent.priority) > _moment_prio:
+				_enter_moment(urgent, men, clock)
 		if shot_left <= 0.0:
 			_next_shot(men, clock, undecided)
 		if close:
-			if star.visible:
-				want = star.position
-				if star.target and star.target.alive() and star.position.distance_to(star.target.position) < 5.0:
-					want = star.position.lerp(star.target.position, 0.5)
-			yaw += turn * delta * 0.07
+			if star and is_instance_valid(star):
+				if star.visible:
+					want = star.position
+					if star.target and is_instance_valid(star.target) and star.target.alive() and star.position.distance_to(star.target.position) < 5.0:
+						want = star.position.lerp(star.target.position, 0.5)
+			elif not moment.is_empty():
+				want = _refresh_moment_pos()
+				moment.at = want
+			yaw += turn * delta * (0.05 if moment.get("kind", "") == "ring" else 0.07)
 			# someone has stepped in front of the lens, or a house has: rise over him
 			var over := 1.0 if _walled(yaw, low) else 0.75
 			var clear := _clutter(men, yaw, low) < 2.0
@@ -62,10 +83,164 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 	Trees.look_at(focus)
 	World.gaze = focus
 
+func _co_up(c: Dictionary) -> int:
+	var n := 0
+	for u: Unit in c.get("men", []):
+		if is_instance_valid(u) and u.alive() and not u.safe and u.state != "flee":
+			n += 1
+	return n
+
+func _co_pos(c: Dictionary) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for u: Unit in c.get("men", []):
+		if is_instance_valid(u) and u.alive() and not u.safe and u.state != "flee":
+			sum += u.position
+			n += 1
+	if n > 0:
+		return sum / n
+	return c.get("mid", Vector3.ZERO)
+
+func _refresh_moment_pos() -> Vector3:
+	if moment.get("kind", "") == "ring":
+		return Siege.centre()
+	if not _moment_co.is_empty():
+		var p := _co_pos(_moment_co)
+		if p != Vector3.ZERO:
+			return p
+	return moment.get("at", want)
+
+# find the single most important moment on the field: contested ring, landing charge, or breaking company
+func _find_moment(men: Array[Unit], clock: float) -> Dictionary:
+	var g := _game()
+	var best := {}
+	var best_score := 0.0
+
+	# 1. Siege ring contested
+	if Siege.on and g != null and "siege" in g and g.siege != null:
+		var centre := Siege.centre()
+		var atk := 0
+		var def := 0
+		for u in men:
+			if not u.alive() or u.safe or u.state in ["flee", "down", "yield"]:
+				continue
+			if Vector2(u.position.x - centre.x, u.position.z - centre.z).length() < Siege.RADIUS + 3.0:
+				if u.team == Siege.ATK:
+					atk += 1
+				else:
+					def += 1
+		var held := float(g.siege.held)
+		var overtime := bool(g.siege.overtime)
+		if atk > 0 and (def > 0 or held > 0.25 or overtime):
+			var cool := 8.0 if overtime else 14.0
+			if clock - float(_seen_at.get("ring", -99.0)) >= cool:
+				var prio := 4 if overtime or held >= Siege.HOLD * 0.5 else (2 if atk >= Siege.MIN_ATK else 1)
+				var sc := prio * 10.0 + held + atk * 0.4
+				if sc > best_score:
+					best_score = sc
+					best = {
+						"key": "ring", "kind": "ring", "team": Siege.ATK,
+						"label": "Ring in overtime" if overtime else "Keep ring contested",
+						"at": centre, "priority": prio,
+						"dist": randf_range(11.5, 14.5), "low": randf_range(0.50, 0.60),
+						"dur": randf_range(6.0, 8.5), "unit": null, "co": {},
+					}
+
+	# 2. Cavalry charge landing
+	for u in men:
+		if not u.alive() or u.safe or u.state == "flee" or not u.mounted:
+			continue
+		var near_foe: Unit = u.target if u.target and is_instance_valid(u.target) and u.target.alive() else null
+		if u.run_up > 0.35 and near_foe and u.position.distance_to(near_foe.position) < 11.0:
+			var key := "charge:%d:%s" % [u.team, u.group]
+			if clock - float(_seen_at.get(key, -99.0)) >= 10.0:
+				var mid := u.position.lerp(near_foe.position, 0.45)
+				var sc := 30.0 + u.run_up * 4.0 + minf(u.foes, 4) * 0.8
+				if sc > best_score:
+					best_score = sc
+					best = {
+						"key": key, "kind": "charge", "team": u.team,
+						"label": "Charge landing", "at": mid, "priority": 3,
+						"dist": randf_range(7.0, 9.5), "low": randf_range(0.24, 0.36),
+						"dur": randf_range(5.5, 7.5), "unit": u, "co": {},
+					}
+
+	# 3. Company about to break or freshly struck in the flank
+	if g != null:
+		for c: Dictionary in g.companies.values():
+			var total: int = c.get("men", []).size()
+			var up := _co_up(c)
+			if total == 0 or up == 0:
+				continue
+			var shaken_left := float(c.get("shaken", 0.0)) - clock
+			var why_s := str(c.get("why", ""))
+			var engaged := int(c.get("engaged", 0))
+			var pressed := bool(c.get("pressed", false))
+			var broken := bool(c.get("broken", false))
+			var ratio := float(up) / maxf(float(total), 1.0)
+			var flank_charge := why_s == "charged in the flank" and shaken_left > 4.0
+			var troubled := shaken_left > 0.0 or (broken and engaged > 0) or (ratio <= 0.55 and engaged >= 1 and (pressed or int(c.get("near_foes", 0)) >= int(c.get("near_allies", 0))))
+			if not flank_charge and not troubled:
+				continue
+			var key := "break:%d:%s" % [int(c.team), str(c.name)]
+			var cool := 10.0 if flank_charge else 14.0
+			if clock - float(_seen_at.get(key, -99.0)) < cool:
+				continue
+			var prio := 3 if flank_charge or shaken_left > 5.0 or (broken and engaged > 0) else 2
+			var sc := prio * 10.0 + (1.0 - ratio) * 6.0 + minf(float(engaged), 6.0) * 0.6
+			if flank_charge:
+				sc += 4.0
+			if sc > best_score:
+				best_score = sc
+				var lbl := "Flank charge" if flank_charge else ("%s · %s" % [str(c.name), why_s if shaken_left > 0.0 and why_s != "" else "breaking"])
+				best = {
+					"key": key, "kind": "charge" if flank_charge else "break",
+					"team": int(c.team), "label": lbl, "at": _co_pos(c), "priority": prio,
+					"dist": clampf(9.0 + sqrt(float(up)) * 0.65, 8.5, 13.5),
+					"low": randf_range(0.30, 0.44), "dur": randf_range(5.5, 8.0),
+					"unit": null, "co": c,
+				}
+	return best
+
+func _enter_moment(m: Dictionary, men: Array[Unit], clock: float) -> void:
+	_seen_at[str(m.key)] = clock
+	close = true
+	star = m.unit
+	_moment_co = m.co
+	_moment_prio = int(m.priority)
+	_shot_age = 0.0
+	moment = {"kind": str(m.kind), "team": int(m.team), "label": str(m.label), "at": m.at, "priority": _moment_prio}
+	turn = 1.0 if randf() < 0.5 else -1.0
+	dist = float(m.dist)
+	focus = m.at
+	want = m.at
+	drift = Vector3.ZERO
+	low = float(m.low)
+	var least := 1e9
+	for i in 16:
+		var y := TAU * i / 16.0 + randf() * 0.2
+		var mess := _clutter(men, y, low) + absf(cos(y)) * 0.8      # rather from the side
+		if mess < least:
+			least = mess
+			yaw = y
+	if least > 4.0:
+		low = maxf(low, 0.6)
+	pitch = low
+	shot_left = float(m.dur)
+
 func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
 	var was := close
 	close = false
 	star = null
+	_moment_co = {}
+	_moment_prio = 0
+	moment = {}
+	_shot_age = 0.0
+	if undecided and clock > 7.5:
+		var m := _find_moment(men, clock)
+		if not m.is_empty() and (not was or int(m.priority) >= 3):
+			_enter_moment(m, men, clock)
+			return
 	if not was and undecided and clock > 9.0:
 		var best := 1.5
 		for u in men:
@@ -86,6 +261,15 @@ func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
 	if star:
 		# a cut, not a glide: drop in beside the fight, looking along the line
 		close = true
+		var is_charge := star.state == "ride" or (star.mounted and star.run_up > 0.4)
+		_moment_prio = 2 if (star.state == "laststand" or is_charge) else 1
+		moment = {
+			"kind": "charge" if is_charge else ("stand" if star.state == "laststand" else "duel"),
+			"team": star.team,
+			"label": "Charge landing" if is_charge else ("Last stand" if star.state == "laststand" else ""),
+			"at": star.position,
+			"priority": _moment_prio,
+		}
 		turn = 1.0 if randf() < 0.5 else -1.0
 		dist = randf_range(5.5, 8.0)
 		focus = star.position

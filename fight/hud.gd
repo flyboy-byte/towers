@@ -70,11 +70,15 @@ var _verdict_card: PanelContainer
 var _verdict_title: Label
 var _verdict_detail: Label
 var _verdict_siege: Label
+var _turning_box: PanelContainer
+var _turning_body: Label
 var _summary_box: PanelContainer
 var _summary_head: Label
 var _summary_body: Label
 var _purse: VBoxContainer
 var _next: HBoxContainer
+var _war_note: Label
+var _events: Array[Dictionary] = [] # turning battle events captured from say(..., "event")
 
 var _scroll: ScrollContainer
 var _body: VBoxContainer
@@ -83,6 +87,8 @@ signal after(what: String)      # the battle is over: "again", "swap" or "menu"
 # in a war the map decides what comes next
 func no_choice() -> void:
 	_next.visible = false
+	if is_instance_valid(_war_note):
+		_war_note.visible = true
 
 var _verdict_alpha := 0.0
 var _verdict_showing := false
@@ -160,38 +166,38 @@ func _divider(color: Color, height: float = 1.0) -> ColorRect:
 func _build_score_bar() -> void:
 	var outer := PanelContainer.new()
 	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	outer.add_theme_stylebox_override("panel", _style_box(UMBER_DARK, BRASS, 1, 4, 18, 9, 10))
+	outer.add_theme_stylebox_override("panel", _style_box(UMBER_DARK, BRASS, 1, 4, 14, 6, 8))
 	outer.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	outer.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	outer.offset_top = 12.0
+	outer.offset_top = 10.0
 	add_child(outer)
 
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 12)
 	outer.add_child(row)
 
 	for team in 2:
 		var side_col := VBoxContainer.new()
 		side_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		side_col.custom_minimum_size = Vector2(280.0, 0.0)
-		side_col.add_theme_constant_override("separation", 5)
+		side_col.custom_minimum_size = Vector2(236.0, 0.0)
+		side_col.add_theme_constant_override("separation", 4)
 		row.add_child(side_col)
 
 		var header := HBoxContainer.new()
 		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		header.add_theme_constant_override("separation", 8)
+		header.add_theme_constant_override("separation", 6)
 		side_col.add_child(header)
 
 		var name_lbl := _label(
-			18,
+			16,
 			_team_text(team),
 			HORIZONTAL_ALIGNMENT_LEFT if team == 0 else HORIZONTAL_ALIGNMENT_RIGHT,
 			4
 		)
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_lbl.custom_minimum_size = Vector2(160.0, 0.0)
+		name_lbl.custom_minimum_size = Vector2(130.0, 0.0)
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 
@@ -199,10 +205,10 @@ func _build_score_bar() -> void:
 		num_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		num_box.add_theme_constant_override("separation", 3)
 
-		var count_lbl := _label(26, PARCHMENT, HORIZONTAL_ALIGNMENT_RIGHT, 5)
+		var count_lbl := _label(22, PARCHMENT, HORIZONTAL_ALIGNMENT_RIGHT, 5)
 		count_lbl.text = "0"
 		count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		var total_lbl := _label(14, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_LEFT, 3)
+		var total_lbl := _label(13, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_LEFT, 3)
 		total_lbl.text = "/ 0"
 		total_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 
@@ -218,7 +224,7 @@ func _build_score_bar() -> void:
 
 		var bar_frame := Panel.new()
 		bar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar_frame.custom_minimum_size = Vector2(280.0, 10.0)
+		bar_frame.custom_minimum_size = Vector2(236.0, 9.0)
 		bar_frame.add_theme_stylebox_override("panel", _style_box(BAR_BG, BRASS_DIM, 1, 2, 0, 0, 0))
 		side_col.add_child(bar_frame)
 
@@ -273,43 +279,45 @@ func _build_score_bar() -> void:
 			row.add_child(center_box)
 
 func _build_siege() -> void:
+	var has_touch := OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
 	_siege_panel = PanelContainer.new()
 	_siege_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_siege_panel.add_theme_stylebox_override("panel", _style_box(UMBER_DARK, BRASS_DIM, 1, 4, 14, 7, 8))
+	_siege_panel.add_theme_stylebox_override("panel", _style_box(UMBER_DARK, BRASS_DIM, 1, 4, 12, 5, 6))
 	_siege_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_siege_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_siege_panel.offset_top = 82.0
-	_siege_panel.custom_minimum_size = Vector2(340.0, 0.0)
+	# Touch._bar sits at y=88..128 on phones: place the ring panel cleanly below it
+	_siege_panel.offset_top = 136.0 if has_touch else 74.0
+	_siege_panel.custom_minimum_size = Vector2(296.0, 0.0)
 	_siege_panel.visible = false
 	add_child(_siege_panel)
 
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 3)
+	col.add_theme_constant_override("separation", 2)
 	_siege_panel.add_child(col)
 
-	_siege_head = _label(12, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_siege_head = _label(11, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
 	col.add_child(_siege_head)
-	_siege_counts = _label(13, PARCHMENT, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_siege_counts = _label(12, PARCHMENT, HORIZONTAL_ALIGNMENT_CENTER, 2)
 	col.add_child(_siege_counts)
 
 	var bar_row := HBoxContainer.new()
 	bar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_row.add_theme_constant_override("separation", 8)
+	bar_row.add_theme_constant_override("separation", 6)
 	col.add_child(bar_row)
 	_siege_bar = ProgressBar.new()
 	_siege_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_siege_bar.max_value = 10.0
 	_siege_bar.value = 0.0
 	_siege_bar.show_percentage = false
-	_siege_bar.custom_minimum_size = Vector2(236.0, 10.0)
+	_siege_bar.custom_minimum_size = Vector2(196.0, 9.0)
 	_siege_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_siege_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_siege_bar.add_theme_stylebox_override("fill", _style_box(_team_fill(1), BRASS, 0, 2, 0, 0, 0))
 	_siege_bar.add_theme_stylebox_override("background", _style_box(BAR_BG, BRASS_DIM, 1, 2, 0, 0, 0))
 	bar_row.add_child(_siege_bar)
-	_siege_prog = _label(12, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 2)
-	_siege_prog.custom_minimum_size = Vector2(58.0, 0.0)
+	_siege_prog = _label(11, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 2)
+	_siege_prog.custom_minimum_size = Vector2(54.0, 0.0)
 	bar_row.add_child(_siege_prog)
 
 func _build_captions() -> void:
@@ -448,11 +456,11 @@ func _build_hint() -> void:
 func _build_verdict() -> void:
 	_verdict_card = PanelContainer.new()
 	_verdict_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_verdict_card.custom_minimum_size = Vector2(620.0, 0.0)
-	_verdict_card.add_theme_stylebox_override("panel", _style_box(UMBER_DEEP, BRASS, 2, 6, 8, 8, 22))
+	_verdict_card.custom_minimum_size = Vector2(560.0, 0.0)
+	_verdict_card.add_theme_stylebox_override("panel", _style_box(UMBER_DEEP, BRASS, 2, 6, 6, 6, 20))
 	_verdict_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_verdict_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_verdict_card.offset_top = 100.0
+	_verdict_card.offset_top = 64.0
 	_verdict_card.visible = false
 	_verdict_card.modulate.a = 0.0
 	add_child(_verdict_card)
@@ -461,24 +469,24 @@ func _build_verdict() -> void:
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_theme_stylebox_override(
 		"panel",
-		_style_box(Color(0.08, 0.06, 0.04, 0.55), BRASS_DIM, 1, 3, 34, 22, 0)
+		_style_box(Color(0.08, 0.06, 0.04, 0.55), BRASS_DIM, 1, 3, 24, 16, 0)
 	)
 	_verdict_card.add_child(inner)
 
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 8)
 	inner.add_child(col)
 
-	var eyebrow := _label(13, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	var eyebrow := _label(12, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
 	eyebrow.text = "BATTLE ENDED"
 	col.add_child(eyebrow)
 
 	col.add_child(_divider(BRASS_DIM, 1.0))
 
-	_verdict_title = _label(36, PARCHMENT, HORIZONTAL_ALIGNMENT_CENTER, 6)
-	_verdict_title.custom_minimum_size = Vector2(540.0, 0.0)
+	_verdict_title = _label(32, PARCHMENT, HORIZONTAL_ALIGNMENT_CENTER, 6)
+	_verdict_title.custom_minimum_size = Vector2(500.0, 0.0)
 	_verdict_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_verdict_title)
 
@@ -487,47 +495,60 @@ func _build_verdict() -> void:
 	col.add_child(_scroll)
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", 10)
+	_body.add_theme_constant_override("separation", 8)
 	_scroll.add_child(_body)
 
 	_purse = VBoxContainer.new()
 	_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_purse.add_theme_constant_override("separation", 5)
+	_purse.add_theme_constant_override("separation", 4)
 	_purse.visible = false
 	_body.add_child(_purse)
 
-	_verdict_detail = _label(18, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_CENTER, 4)
-	_verdict_detail.custom_minimum_size = Vector2(540.0, 0.0)
+	_turning_box = PanelContainer.new()
+	_turning_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turning_box.add_theme_stylebox_override("panel", _style_box(Color(0.055, 0.042, 0.028, 0.72), BRASS_DIM, 1, 4, 14, 8, 0))
+	_turning_box.visible = false
+	_body.add_child(_turning_box)
+	var turn_col := VBoxContainer.new()
+	turn_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	turn_col.add_theme_constant_override("separation", 3)
+	_turning_box.add_child(turn_col)
+	var turn_head := _label(11, BRASS, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	turn_head.text = "WHAT TURNED THE FIGHT"
+	turn_col.add_child(turn_head)
+	_turning_body = _label(14, PARCHMENT, HORIZONTAL_ALIGNMENT_LEFT, 3)
+	_turning_body.custom_minimum_size = Vector2(476.0, 0.0)
+	_turning_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_turning_body.add_theme_constant_override("line_spacing", 3)
+	turn_col.add_child(_turning_body)
+
+	_verdict_detail = _label(15, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	_verdict_detail.custom_minimum_size = Vector2(500.0, 0.0)
 	_verdict_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_verdict_detail.add_theme_constant_override("line_spacing", 3)
 	_body.add_child(_verdict_detail)
-	_verdict_siege = _label(15, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
-	_verdict_siege.custom_minimum_size = Vector2(540.0, 0.0)
+	_verdict_siege = _label(14, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_verdict_siege.custom_minimum_size = Vector2(500.0, 0.0)
 	_verdict_siege.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_verdict_siege.visible = false
 	_body.add_child(_verdict_siege)
 
 	_summary_box = PanelContainer.new()
 	_summary_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_summary_box.add_theme_stylebox_override("panel", _style_box(Color(0.05, 0.038, 0.026, 0.72), BRASS_DIM, 1, 4, 16, 10, 0))
+	_summary_box.add_theme_stylebox_override("panel", _style_box(Color(0.05, 0.038, 0.026, 0.72), BRASS_DIM, 1, 4, 14, 8, 0))
 	_summary_box.visible = false
 	_body.add_child(_summary_box)
 	var sum_col := VBoxContainer.new()
 	sum_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sum_col.add_theme_constant_override("separation", 4)
+	sum_col.add_theme_constant_override("separation", 3)
 	_summary_box.add_child(sum_col)
-	_summary_head = _label(12, BRASS, HORIZONTAL_ALIGNMENT_LEFT, 2)
-	_summary_body = _label(16, PARCHMENT, HORIZONTAL_ALIGNMENT_LEFT, 3)
-	_summary_body.custom_minimum_size = Vector2(510.0, 0.0)
+	_summary_head = _label(11, BRASS, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_summary_body = _label(14, PARCHMENT, HORIZONTAL_ALIGNMENT_LEFT, 3)
+	_summary_body.custom_minimum_size = Vector2(476.0, 0.0)
 	_summary_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_summary_body.add_theme_constant_override("line_spacing", 3)
 	sum_col.add_child(_summary_head)
 	sum_col.add_child(_summary_body)
-
-	var spacer := Control.new()
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.custom_minimum_size = Vector2(0.0, 2.0)
-	col.add_child(spacer)
 
 	col.add_child(_divider(Color(0.58, 0.45, 0.24, 0.40), 1.0))
 
@@ -538,6 +559,10 @@ func _build_verdict() -> void:
 	col.add_child(_next)
 	for b: Array in [["Rematch (R)", "again"], ["Swap sides", "swap"], ["Main menu (Esc)", "menu"]]:
 		_next.add_child(Camp.button(b[0], func() -> void: after.emit(b[1])))
+	_war_note = _label(13, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_war_note.text = "Returning to the war map…"
+	_war_note.visible = false
+	col.add_child(_war_note)
 
 func _apply_bar_ratios(team: int) -> void:
 	var shown := clampf(_shown_ratio[team], 0.0, 1.0)
@@ -559,8 +584,8 @@ func _apply_bar_ratios(team: int) -> void:
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	if _verdict_showing:
-		var room := get_viewport().get_visible_rect().size.y - 340.0
-		_scroll.custom_minimum_size.y = clampf(_body.get_combined_minimum_size().y, 0.0, maxf(80.0, room))
+		var room := get_viewport().get_visible_rect().size.y - 260.0
+		_scroll.custom_minimum_size.y = clampf(_body.get_combined_minimum_size().y, 0.0, maxf(72.0, room))
 		_verdict_card.reset_size()
 
 	# Smooth strength bars + trailing damage indicator.
@@ -617,7 +642,7 @@ func _process(delta: float) -> void:
 		_verdict_alpha = minf(1.0, _verdict_alpha + dt / 0.42)
 		var eased := smoothstep(0.0, 1.0, _verdict_alpha)
 		_verdict_card.modulate.a = eased
-		_verdict_card.offset_top = lerpf(88.0, 100.0, eased)
+		_verdict_card.offset_top = lerpf(54.0, 64.0, eased)
 
 func _tick_parley(dt: float) -> void:
 	match _parley_phase:
@@ -788,6 +813,16 @@ func score(team: int, name: String, men: int, of: int) -> void:
 		_trail_ratio[team] = _target_ratio[team]
 		_apply_bar_ratios(team)
 
+func _is_turning_event(words: String) -> bool:
+	var low := words.to_lower()
+	for skip: String in ["the battle of ", "picture quality:", "verdict:"]:
+		if low.begins_with(skip):
+			return false
+	for hit: String in ["breaking", "cut down", "cut off", "flank", "broken through", "courtyard", "siege tower", "wrecked", "overtime", "time is up", "surrender", "quarter", "truce", "rallied", "rally", "remembers"]:
+		if hit in low:
+			return true
+	return false
+
 # kind: "order" (a general to his own men), "parley" (one general to the other), "event" (something happened)
 func say(team: int, who: String, words: String, kind: String) -> void:
 	if kind == "parley":
@@ -797,6 +832,12 @@ func say(team: int, who: String, words: String, kind: String) -> void:
 		if _parley_phase == "idle":
 			_start_next_parley()
 		return
+	if kind == "event" and _is_turning_event(words):
+		var g := get_parent()
+		var bt := int(g.battle_time()) if g != null and g.has_method("battle_time") else 0
+		_events.append({"t": bt, "team": team, "words": words})
+		if _events.size() > 40:
+			_events.pop_front()
 	_spawn_caption(team, who, words, kind)
 
 func hint(words: String) -> void:
@@ -877,9 +918,66 @@ func siege_ring(def_n: int, atk_n: int, need: int, held: float, goal: float, tre
 	_siege_bar.value = clampf(held, 0.0, goal)
 	_siege_prog.text = "%.1f / %d" % [held, int(goal)]
 
+func _turning_lines() -> PackedStringArray:
+	var out := PackedStringArray()
+	var seen := {}
+	var g := get_parent()
+	if g != null and "companies" in g and "armies" in g:
+		var turns := []
+		for c: Dictionary in g.companies.values():
+			var tr: Dictionary = c.get("turn", {})
+			if tr.is_empty():
+				continue
+			var up_now := 0
+			for u: Unit in c.get("men", []):
+				if is_instance_valid(u) and u.alive() and not u.safe and u.state != "flee":
+					up_now += 1
+			var lost_after := maxi(0, int(tr.get("up", 0)) - up_now)
+			if lost_after >= 2 or up_now == 0:
+				turns.append({"t": int(tr.get("t", 0)), "lost": lost_after, "team": int(c.team), "name": str(c.name), "why": str(tr.get("why", "")), "up_now": up_now, "from": int(tr.get("up", 0))})
+		turns.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if a.lost != b.lost:
+				return a.lost > b.lost
+			return a.t < b.t)
+		for tr: Dictionary in turns.slice(0, 2):
+			var who := "%s's %s" % [str(g.armies[tr.team].name), tr.name]
+			var line := "%ds · %s %s (%d→%d)" % [tr.t, who, tr.why, tr.from, tr.up_now]
+			out.append(line)
+			seen[("%s %s" % [who, tr.why]).to_lower()] = true
+	for ev: Dictionary in _events:
+		if out.size() >= 4:
+			break
+		var w := str(ev.words).strip_edges()
+		var low := w.to_lower()
+		var dup := false
+		for k: String in seen:
+			if k in low:
+				dup = true
+				break
+		if dup:
+			continue
+		var line := "%ds · %s" % [int(ev.t), w]
+		if not seen.has(low):
+			seen[low] = true
+			out.append(line)
+	return out
+
 func verdict(title: String, detail: String) -> void:
 	_siege_panel.visible = false
+	_captions.visible = false
+	_parley_queue.clear()
+	_parley_phase = "idle"
+	_parley_anchor.visible = false
 	_verdict_title.text = title
+	var g := get_parent()
+	if is_instance_valid(_next) and _next.get_child_count() >= 3:
+		var menu_btn := _next.get_child(2) as Button
+		if menu_btn:
+			var esc_menu: bool = (g != null and "war" in g and "realm" in g and g.war != null and not g.realm) or OS.has_feature("mobile")
+			menu_btn.text = "Main menu (Esc)" if esc_menu else "Main menu"
+	var turns := _turning_lines()
+	_turning_body.text = "\n".join(turns)
+	_turning_box.visible = not turns.is_empty()
 	_verdict_detail.text = detail
 	_verdict_detail.visible = detail.strip_edges() != ""
 	_verdict_siege.text = _siege_note
@@ -890,4 +988,4 @@ func verdict(title: String, detail: String) -> void:
 	_verdict_showing = true
 	_verdict_alpha = 0.0
 	_verdict_card.modulate.a = 0.0
-	_verdict_card.offset_top = 88.0
+	_verdict_card.offset_top = 54.0
