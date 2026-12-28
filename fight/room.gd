@@ -33,6 +33,8 @@ const OFFER_LIFE := 25.0
 const MOST_SAID := 12
 const WHY_LIMIT := 280
 const EXPECTS_LIMIT := 280
+const PREDICT_KINDS := ["kills_by", "cross_first", "first_break", "enemy_casualties", "losses_under", "works_hold", "win_by", "hold_line", "survive_kind"]
+const MODES := ["standard", "first_crossing"]
 
 const KINDS := {
 	"shield": "tower shield; hard to hurt; covers the men beside him in a closed line",
@@ -118,6 +120,9 @@ var ending := false
 var parley_sent := {"red": 0, "blue": 0}
 var parley_last := {"red": null, "blue": null}
 var accord := RoomAccord.new()
+var deployment_only := false
+var mode := "standard"
+var host_ready := {"red": false, "blue": false}
 var error := ""                   # why the last call was refused; "" when it was not
 var _group_name := RegEx.create_from_string("^[a-z][a-z0-9_ ]{0,15}\\z")
 
@@ -142,13 +147,26 @@ func new_battle() -> void:
 	ending = false
 	parley_sent = {"red": 0, "blue": 0}
 	parley_last = {"red": null, "blue": null}
+	host_ready = {"red": false, "blue": false}
 
 # ---------------------------------------------------------------- what the game tells it
+func _side_locked(side: String) -> bool:
+	return plans[side] != null or bool(host_ready.get(side, false))
+
+func plans_revealed() -> bool:
+	return phase != "lobby" or (_side_locked("red") and _side_locked("blue"))
+
+func session_ceiling() -> Dictionary:
+	return {"deployment_only": deployment_only, "mode": mode, "max_post_lock_calls": 0 if deployment_only else null, "post_lock_calls": 0, "usage": "unknown"}
+
 func setup() -> Dictionary:
 	var join := {}
 	for s in SIDES:
 		join[s] = {"mcp": "", "page": "local#" + s, "captains": {}}
-	return {"plans": plans, "join": join, "accord": accord.state(), "credits": credits}
+	var revealed := plans_revealed()
+	var shown_plans := plans if revealed else {"red": null, "blue": null}
+	var locked := {"red": _side_locked("red"), "blue": _side_locked("blue")}
+	return {"plans": shown_plans, "plans_revealed": revealed, "plan_locked": locked, "deployment_only": deployment_only, "mode": mode, "session_ceiling": session_ceiling(), "join": join, "accord": accord.state(), "credits": credits}
 
 func set_phase(p: String) -> void:
 	if p == "lobby":
@@ -174,6 +192,14 @@ func about(data: Dictionary) -> void:
 		for s in SIDES:
 			plans[s] = null
 			groups[s] = {}
+	if typeof(data.get("deployment_only")) == TYPE_BOOL and phase == "lobby":
+		deployment_only = data.deployment_only
+	if typeof(data.get("mode")) == TYPE_STRING and data.mode in MODES and phase == "lobby":
+		mode = data.mode
+	if typeof(data.get("ready")) == TYPE_DICTIONARY and phase == "lobby":
+		for s in SIDES:
+			if data.ready.has(s) and typeof(data.ready[s]) == TYPE_BOOL:
+				host_ready[s] = data.ready[s]
 	if data.has("leads"):
 		_accord_computers()
 
@@ -209,6 +235,7 @@ func briefing(side: String) -> Dictionary:
 	error = ""
 	var out := {"seat": side, "side": side, "role": "general", "types": KINDS, "your_army": your_army(side),
 		"orders": ORDERS, "forms": FORMS, "land": land.get(side, {}),
+		"deployment_only": deployment_only, "mode": mode, "session_ceiling": session_ceiling(),
 		"limits": {"orders_max": ORDER_MAX, "order_gap_seconds": ORDER_GAP, "allowed_who": _names(side).keys(), "do": ORDERS.keys()}}
 	if phase == "lobby":
 		out["your_plan"] = plans[side]
@@ -267,8 +294,11 @@ func submit_plan(side: String, raw: Variant) -> Dictionary:
 	error = ""
 	if phase != "lobby":
 		return _no("the battle has started; use order")
-	if typeof(raw) != TYPE_DICTIONARY or not _only(raw, ["general", "says", "expects", "army", "works", "rules", "tent"]):
-		return _no("plan has only general, says, expects, army, works, rules, tent")
+	if typeof(raw) != TYPE_DICTIONARY or not _only(raw, ["general", "says", "expects", "predict", "army", "works", "rules", "tent"]):
+		return _no("plan has only general, says, expects, predict, army, works, rules, tent")
+	var predict = _predict(raw.get("predict"))
+	if error:
+		return {}
 	var tent = raw.get("tent")
 	if tent != null:
 		var half: float = _reach()[0] - 2.0
@@ -312,6 +342,8 @@ func submit_plan(side: String, raw: Variant) -> Dictionary:
 	if error:
 		return {}
 	var p := {"commander": commander, "says": says, "expects": expects, "units": units, "works": built, "rules": clean_rules}
+	if predict != null:
+		p["predict"] = predict
 	if tent != null:
 		p["tent"] = tent
 	plans[side] = p
@@ -479,6 +511,8 @@ func order(side: String, raw: Variant) -> Dictionary:
 	error = ""
 	if ending:
 		return _no("a deal is made; the fighting is over")
+	if deployment_only:
+		return _no("deployment-only mode: no orders after lock")
 	if phase != "battle":
 		return _no("no battle is running")
 	if typeof(raw) != TYPE_DICTIONARY:
@@ -533,6 +567,8 @@ func parley(side: String, kind: Variant, message: Variant, terms: Variant = null
 		return _swear(side, kind, message, terms)
 	if phase != "battle" or ending:
 		return _no("no battle is running")
+	if deployment_only:
+		return _no("deployment-only mode: no parley after lock")
 	if kind not in PARLEY:
 		return _no("kind must be from %s" % str(PARLEY))
 	var said := _text(message, "message", 160)
@@ -578,6 +614,60 @@ func _swear(side: String, kind: String, message: Variant, terms: Variant) -> Dic
 	var foe: String = SIDES[1 - SIDES.find(side)]
 	words[foe] = (words[foe] + [{"kind": kind, "words": said}]).slice(-6)
 	return {"accepted": true, "battle_ends": false, "accord": accord.view(side)}
+
+func _predict(raw: Variant) -> Variant:
+	if raw == null:
+		return null
+	if typeof(raw) != TYPE_DICTIONARY or not _only(raw, ["kind", "side", "unit", "work", "group", "at_least", "pct", "within", "seconds", "text"]):
+		_no("predict has only kind, side, unit, work, group, at_least, pct, within, seconds, text")
+		return null
+	var kind = raw.get("kind")
+	if typeof(kind) != TYPE_STRING or kind not in PREDICT_KINDS:
+		_no("predict.kind must be from %s" % str(PREDICT_KINDS))
+		return null
+	var out := {"kind": kind}
+	if raw.get("side") != null:
+		if raw.side not in ["own", "enemy"]:
+			_no("predict.side must be own or enemy")
+			return null
+		out["side"] = raw.side
+	if raw.get("unit") != null:
+		if typeof(raw.unit) != TYPE_STRING or not KINDS.has(raw.unit):
+			_no("predict.unit must be a valid soldier type")
+			return null
+		out["unit"] = raw.unit
+	if raw.get("work") != null:
+		if typeof(raw.work) != TYPE_STRING or not WORKS.has(raw.work):
+			_no("predict.work must be a valid work type")
+			return null
+		out["work"] = raw.work
+	if raw.get("group") != null:
+		if typeof(raw.group) != TYPE_STRING or _group_name.search(raw.group) == null:
+			_no("predict.group must be a valid group name")
+			return null
+		out["group"] = raw.group
+	if raw.get("at_least") != null:
+		var v = raw.at_least
+		if not _num(v) or float(v) != floorf(float(v)) or int(v) < 1 or int(v) > 200:
+			_no("predict.at_least must be a whole number from 1 to 200")
+			return null
+		out["at_least"] = int(v)
+	if raw.get("pct") != null:
+		if not _num(raw.pct) or float(raw.pct) < 1.0 or float(raw.pct) > 100.0:
+			_no("predict.pct must be a number from 1 to 100")
+			return null
+		out["pct"] = float(raw.pct)
+	for k in ["within", "seconds"]:
+		if raw.get(k) != null:
+			if not _num(raw[k]) or float(raw[k]) < 5.0 or float(raw[k]) > 600.0:
+				_no("predict.%s must be a number from 5 to 600" % k)
+				return null
+			out[k] = float(raw[k])
+	if raw.get("text") != null:
+		out["text"] = _text(raw.text, "predict.text", 160)
+		if error:
+			return null
+	return out
 
 # ---------------------------------------------------------------- small checks
 func _no(why: String) -> Dictionary:

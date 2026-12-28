@@ -540,7 +540,7 @@ def build_mcp(room, hosts):
 
     fight = hasattr(room, "parley")
 
-    @mcp.tool(description="General only, before the fight. Keys: general, says, expects, army, rules. briefing explains them and has an example." if fight else None)
+    @mcp.tool(description="General only, before the fight. Keys: general, says, expects, predict? (optional structured prediction), army, works?, rules. briefing explains them and has an example." if fight else None)
     async def submit_plan(plan: dict) -> dict:
         """General only, in lobby before Fight. Required keys: general (1-60 chars), says (1-240), expects (1-240), rules (1-20 objects with who, do, optional target='archers'|'horse' for charge, optional when={time, enemy_within, enemy_wavering, losses}, optional say)."""
         return room.submit_plan(principal.get(), plan)
