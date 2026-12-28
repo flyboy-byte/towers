@@ -9,6 +9,7 @@ signal fight
 signal camp(team: int)              # the player wants to place this army
 signal led_by(who: Array)
 signal purse_picked(credits: int)
+signal deploy_only_picked(on: bool)
 signal summon(team: int, who: String)      # an AI general to be brought in, or "" to send it away
 
 const FIELD_MAPS := ["meadow", "ridge", "ford", "wood", "village", "bridge", "hillfort", "sunken_road", "keep"]
@@ -61,6 +62,8 @@ const PURSES := [1000, 1500, 2000, 3000, 4000, 5000]
 static var purse := 1000
 var _purse_box: HBoxContainer
 var _purse_pick: OptionButton
+var _deploy_only_box: HBoxContainer
+var _deploy_only_pick: OptionButton
 var _called := [false, false]
 var _ai_flags := [false, false]
 var _copy_tokens := [0, 0]
@@ -94,14 +97,22 @@ func _build_back(parent: Control) -> void:
 	back.tooltip_text = "Return to the main menu"
 	parent.add_child(back)
 
-# info: {"name", "says", "men", "ai"}; ai is true once an agent has sent its plan
+# info: {"name", "says", "men", "ai", "secret"?}; ai is true once an agent has sent its plan
 func show_side(team: int, info: Dictionary) -> void:
 	if team < 0 or team >= 2 or team >= _names.size():
+		return
+	var is_ai := bool(info.get("ai", false))
+	if bool(info.get("secret", false)):
+		# Plans stay hidden until both sides lock: never leak size, cost, or words.
+		_names[team].text = "Plan sealed" if is_ai or bool(info.get("locked", false)) else "Planning…"
+		_men[team].text = "? men · ? credits"
+		_quotes[team].text = "Hidden until both plans are locked."
+		_ai_flags[team] = is_ai
+		_refresh_status(team)
 		return
 	var commander := str(info.get("name", "Unnamed"))
 	var says := str(info.get("says", ""))
 	var count := int(info.get("men", 0))
-	var is_ai := bool(info.get("ai", false))
 	_names[team].text = commander
 	_men[team].text = "%d %s · %d credits" % [count, "man" if count == 1 else "men", int(info.get("cost", 0))]
 	if says != "":
@@ -517,11 +528,36 @@ func _build_field_bar(parent: Control) -> void:
 	_style_option_button(_purse_pick, GOLD)
 	_purse_box.add_child(_purse_pick)
 
+	_deploy_only_box = HBoxContainer.new()
+	_deploy_only_box.add_theme_constant_override("separation", 6)
+	_deploy_only_box.visible = false
+	row.add_child(_deploy_only_box)
+	_deploy_only_box.add_child(sep.duplicate())
+	var dep_lbl: Label = size_lbl.duplicate()
+	dep_lbl.text = "MODE"
+	_deploy_only_box.add_child(dep_lbl)
+	_deploy_only_pick = OptionButton.new()
+	_deploy_only_pick.custom_minimum_size = Vector2(128, 30)
+	_deploy_only_pick.add_theme_font_override("font", _body_font)
+	_deploy_only_pick.add_theme_font_size_override("font_size", 12)
+	_deploy_only_pick.add_item("Live orders")
+	_deploy_only_pick.add_item("Deploy-only")
+	_deploy_only_pick.tooltip_text = "Deploy-only: no model calls, orders, champions or recaps after lock"
+	_deploy_only_pick.item_selected.connect(func(i: int) -> void: deploy_only_picked.emit(i == 1))
+	_style_option_button(_deploy_only_pick, GOLD)
+	_deploy_only_box.add_child(_deploy_only_pick)
+
 # what the war room gives each side to spend; 0 or an odd sum: not chosen here
 func set_purse(n: int) -> void:
 	_purse_box.visible = n in PURSES
 	if n in PURSES:
 		_purse_pick.select(PURSES.find(n))
+
+func set_deploy_only(on: bool, show_picker: bool = true) -> void:
+	if is_instance_valid(_deploy_only_box):
+		_deploy_only_box.visible = show_picker
+	if is_instance_valid(_deploy_only_pick):
+		_deploy_only_pick.select(1 if on else 0)
 
 # open the camp, or copy what the friend or the agent needs
 func _act_on(team: int) -> void:

@@ -57,10 +57,15 @@ Done: saved wars keep their random state and format version, with legacy fallbac
 
 ## 7. The duel and the rivalry (E)
 
-- Plans are not secret: the lobby shows the other side's size, cost and words before the fight. Lock both, then reveal; a hosting human sees nothing until their own is final
-- A skippable ten-second reveal: names, costs, numbers, formations, one checkable prediction each
-- A deployment-only mode with no model calls after lock, winner recaps and champions included; show a session ceiling; unknown usage stays unknown
-- Result card: objective, losses, the prediction checked, rematch / swap / change one decision; no invented causes
+Built 2026-12-27 (branch `duel`), not yet played:
+- First Crossing preset duel (`ford` medium, 3,000 credits each, `crossing_host.json` vs `crossing_spear.json`, offline scripted rivals, any MCP/AI general can replace either, launchable from Front page or `--first-crossing`)
+- Secret plans until both lock: `setup()` redacts plans in lobby until both sides lock (even from a hosting human); lobby shows only `Plan sealed` / `? men · ? credits` and hides 3D soldiers and field works until both lock
+- Skippable ten-second reveal (`fight/duel.gd`): commander names, credit breakdown (men + works), headcounts, formations/composition, one checkable prediction each, countdown bar and Skip button
+- Deployment-only mode (`--deploy-only` or Front/Lobby toggle): refuses orders, parley, champions and winner summaries after lock, dismisses hired generals on battle start, returns immediately from `wait_for_news`, records mode in journal, and shows session ceiling with `usage: unknown`
+- Result card (`fight/hud.gd` + `fight/duel.gd`): objective, losses tally (killed/fled/yielded/exchanged/hurt/standing), deterministic prediction check (`TRUE` / `FALSE` / `UNCHECKED`, no invented causes), and Rematch / Swap sides / Change one decision / Main menu
+
+Open:
+- Play First Crossing on a real screen (reveal layout, skip timing, Camp tweak flow, AI general replacing either seat)
 - Spectators see only what is needed: wide, short close-up of a consequence, back; show the seconds leading into an event; let the viewer pin a company; a manual camera always wins
 - Rematch series: save both deployments and seed; a side swap that keeps left and right from each commander's view; stable competitor names; fresh or studied toggle
 

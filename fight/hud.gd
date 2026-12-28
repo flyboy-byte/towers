@@ -81,6 +81,9 @@ var _verdict_detail: Label
 var _verdict_siege: Label
 var _turning_box: PanelContainer
 var _turning_body: Label
+var _duel_box: PanelContainer
+var _duel_body: Label
+var _duel_ceiling: Label
 var _summary_box: PanelContainer
 var _summary_head: Label
 var _summary_body: Label
@@ -599,6 +602,28 @@ func _build_verdict() -> void:
 	_verdict_siege.visible = false
 	_body.add_child(_verdict_siege)
 
+	_duel_box = PanelContainer.new()
+	_duel_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_duel_box.add_theme_stylebox_override("panel", _style_box(Color(0.055, 0.042, 0.028, 0.78), BRASS_DIM, 1, 4, 14, 8, 0))
+	_duel_box.visible = false
+	_body.add_child(_duel_box)
+	var duel_col := VBoxContainer.new()
+	duel_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	duel_col.add_theme_constant_override("separation", 3)
+	_duel_box.add_child(duel_col)
+	var duel_head := _label(11, BRASS, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	duel_head.text = "OBJECTIVE, LOSSES & PREDICTIONS"
+	duel_col.add_child(duel_head)
+	_duel_body = _label(13, PARCHMENT, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_duel_body.custom_minimum_size = Vector2(476.0, 0.0)
+	_duel_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_duel_body.add_theme_constant_override("line_spacing", 3)
+	duel_col.add_child(_duel_body)
+	_duel_ceiling = _label(11, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_duel_ceiling.custom_minimum_size = Vector2(476.0, 0.0)
+	_duel_ceiling.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	duel_col.add_child(_duel_ceiling)
+
 	_summary_box = PanelContainer.new()
 	_summary_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_summary_box.add_theme_stylebox_override("panel", _style_box(Color(0.05, 0.038, 0.026, 0.72), BRASS_DIM, 1, 4, 14, 8, 0))
@@ -623,7 +648,7 @@ func _build_verdict() -> void:
 	_next.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_next.add_theme_constant_override("separation", 10)
 	col.add_child(_next)
-	for b: Array in [["Rematch (R)", "again"], ["Swap sides", "swap"], ["Main menu (Esc)", "menu"]]:
+	for b: Array in [["Rematch (R)", "again"], ["Swap sides", "swap"], ["Change one decision", "tweak"], ["Main menu (Esc)", "menu"]]:
 		_next.add_child(Camp.button(b[0], func() -> void: after.emit(b[1])))
 	_war_note = _label(13, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_CENTER, 2)
 	_war_note.text = "Returning to the war map…"
@@ -951,6 +976,12 @@ func credits(sides: Array) -> void:
 	trade.text = "An even trade: %d credits of men each" % sides[0].lost if sides[0].lost == sides[1].lost else "%s destroyed %d credits of men and lost %d" % [sides[better].name, sides[1 - better].lost, sides[better].lost]
 	_purse.add_child(trade)
 
+func set_duel_card(lines: PackedStringArray, ceiling_line: String = "") -> void:
+	_duel_body.text = "\n".join(lines)
+	_duel_ceiling.text = ceiling_line
+	_duel_ceiling.visible = ceiling_line.strip_edges() != ""
+	_duel_box.visible = not lines.is_empty() or _duel_ceiling.visible
+
 func set_summary(who: String, summary: String, waiting: bool = false) -> void:
 	if summary.strip_edges() != "":
 		_summary_head.text = "%s · BATTLE SUMMARY" % who.to_upper()
@@ -1037,8 +1068,8 @@ func verdict(title: String, detail: String) -> void:
 	exchange_clear()
 	_verdict_title.text = title
 	var g := get_parent()
-	if is_instance_valid(_next) and _next.get_child_count() >= 3:
-		var menu_btn := _next.get_child(2) as Button
+	if is_instance_valid(_next) and _next.get_child_count() >= 4:
+		var menu_btn := _next.get_child(3) as Button
 		if menu_btn:
 			var esc_menu: bool = (g != null and "war" in g and "realm" in g and g.war != null and not g.realm) or OS.has_feature("mobile")
 			menu_btn.text = "Main menu (Esc)" if esc_menu else "Main menu"

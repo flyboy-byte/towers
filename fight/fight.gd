@@ -17,6 +17,7 @@ var hud: Hud
 var lobby: Lobby
 var command: Command
 var intent: Intent
+var duel: Duel
 var war: War
 var started := false
 var over := false
@@ -62,14 +63,25 @@ func _ready() -> void:
 	var url := ""
 	var n := 0
 	var chosen := int(Time.get_unix_time_from_system()) % 100000
+	var seed_given := false
 	var terms := "tent,quarter,exchange"     # what two computers swear with no war room to ask
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot_dir = a.trim_prefix("--shot=")
 			shots = [2.0, 12.0, 16.0, 22.0, 30.0, 45.0]
 			chosen = 11
+			seed_given = true
 		elif a == "--quick":
 			quick = true            # stop when it is decided
+		elif a == "--first-crossing":
+			Duel.active = true
+			Duel.deploy_only = true
+			field = [Duel.PRESET_MAP, Duel.PRESET_SIZE]
+			files = [Duel.RED_ARMY, Duel.BLUE_ARMY]
+			Lobby.purse = Duel.PRESET_CREDITS
+			Front.purse = Duel.PRESET_CREDITS
+		elif a == "--deploy-only":
+			Duel.deploy_only = true
 		elif a.begins_with("--map="):
 			field[0] = a.trim_prefix("--map=")
 		elif a.begins_with("--size="):
@@ -84,9 +96,12 @@ func _ready() -> void:
 			terms = a.trim_prefix("--terms=")
 		elif a.begins_with("--seed="):
 			chosen = int(a.trim_prefix("--seed="))
+			seed_given = true
 		elif a.ends_with(".json") and n < 2:
 			files[n] = a
 			n += 1
+	if Duel.active and not seed_given:
+		chosen = Duel.PRESET_SEED
 	if war_url:
 		home_url = url
 		url = war_url
@@ -144,6 +159,8 @@ func _ready() -> void:
 	intent = Intent.new()
 	intent.game = self
 	add_child(intent)
+	duel = Duel.new()
+	add_child(duel)
 	command.sent.connect(intent.heard)
 	hud = Hud.new()
 	add_child(hud)
@@ -219,6 +236,11 @@ func _open_lobby() -> void:
 		for team in 2:
 			led[team] = false
 			plan_seen[team] = "")
+	lobby.deploy_only_picked.connect(func(on: bool) -> void:
+		Duel.deploy_only = on
+		if war:
+			war.tell("about", {"deployment_only": on}))
+	lobby.set_deploy_only(Duel.deploy_only, war != null)
 	lobby.summon.connect(func(team: int, who: String) -> void:
 		if who == "":
 			led[team] = false
@@ -226,7 +248,7 @@ func _open_lobby() -> void:
 		war.tell("about", {"call": {"side": War.SIDE[team], "who": who}}))
 	lobby.camp.connect(_open_camp.bind(found))
 	_tell_leads()
-	if war and not Front.seen and not auto:      # nobody is there to press its buttons
+	if war and not Front.seen and not auto and Duel.tweak_team < 0:      # nobody is there to press its buttons
 		_open_front(found)
 
 # ---------------------------------------------------------------- the front page, and what follows a battle
@@ -243,6 +265,7 @@ func _open_front(found: Array) -> void:
 		front.queue_free()
 		front = null)
 	front.go.connect(func(leads: Array) -> void:
+		Duel.active = false
 		Lobby.leads.assign(leads)
 		# another field and other opponents each time, unless one was chosen
 		var ready := found.filter(func(f: String) -> bool: return not f.get_file().begins_with("big_") and not f.get_file().begins_with("horde") and not f.get_file().begins_with("siege_"))
@@ -251,6 +274,15 @@ func _open_front(found: Array) -> void:
 			if leads[team] == 0:
 				files[team] = ready.pop_back()
 		field[0] = Lobby.FIELD_MAPS[Front.land - 1] if Front.land > 0 else Lobby.FIELD_MAPS.pick_random()
+		_again())
+	front.first_crossing.connect(func(leads: Array, dep_only: bool) -> void:
+		Duel.active = true
+		Duel.deploy_only = dep_only
+		Lobby.leads.assign(leads)
+		Lobby.purse = Duel.PRESET_CREDITS
+		Front.purse = Duel.PRESET_CREDITS
+		field = [Duel.PRESET_MAP, Duel.PRESET_SIZE]
+		files = [Duel.RED_ARMY, Duel.BLUE_ARMY]
 		_again())
 	front.war_wanted.connect(func(what: Dictionary) -> void:
 		war.ask("war", what, func(ok: bool, data: Dictionary) -> void:
@@ -272,7 +304,14 @@ func _after(what: String) -> void:
 	if what == "swap":
 		Lobby.leads.reverse()
 		files.reverse()
+	if what == "tweak":
+		Duel.tweak_team = reins.team if reins else (0 if Lobby.leads[0] == 1 else (1 if Lobby.leads[1] == 1 else -1))
+		Front.seen = true
+		Front.going = false
+		get_tree().reload_current_scene()
+		return
 	if what == "menu":
+		Duel.active = false
 		Front.seen = false
 		Front.going = false
 		get_tree().reload_current_scene()
@@ -294,6 +333,12 @@ func _leave_war() -> void:
 
 # from the front page or a rematch: the player places his men while the others plan, then it begins
 func _flow() -> void:
+	if Duel.tweak_team >= 0 and not started and not camp and war.pages[0] != "":
+		var t := Duel.tweak_team
+		Duel.tweak_team = -1
+		if t in [0, 1] and Lobby.leads[t] == 1:
+			lobby.camp.emit(t)
+		return
 	if not Front.going or started or camp or war.pages[0] == "":
 		return
 	if Front.purse and war.purse and war.purse != Front.purse:
@@ -313,7 +358,13 @@ const LEADS := ["computer", "me", "friend", "agent", "sol", "sonnet", "opus"]
 
 func _tell_leads() -> void:
 	if war:
-		war.tell("about", {"leads": {"red": LEADS[Lobby.leads[0]], "blue": LEADS[Lobby.leads[1]]}})
+		var ready_map := {"red": led[0] or Lobby.leads[0] == 0, "blue": led[1] or Lobby.leads[1] == 0}
+		war.tell("about", {
+			"leads": {"red": LEADS[Lobby.leads[0]], "blue": LEADS[Lobby.leads[1]]},
+			"ready": ready_map,
+			"deployment_only": Duel.deploy_only,
+			"mode": "first_crossing" if Duel.active else "standard",
+		})
 
 # the player buys and places his own men on the field itself
 func _open_camp(team: int, found: Array) -> void:
@@ -354,13 +405,44 @@ static func works_price(w: Dictionary) -> int:
 	price("")
 	return ceili(float(shop.works.get(w.get("type"), 0)) * (1.0 if w.get("type") in ["mantlet", "ladder", "ram", "belfry"] else float(w.get("length", 4.0))))
 
+func _side_secret(team: int) -> bool:
+	if started or war == null or realm or shot_dir or quick:
+		return false
+	return not war.plans_revealed
+
+func _sync_secret_visibility() -> void:
+	var hide := [_side_secret(0), _side_secret(1)]
+	WorksView.hide_teams = hide
+	for u: Unit in men:
+		u.visible = not hide[u.team]
+
 func _tell_lobby(team: int) -> void:
-	lobby.show_side(team, {"name": armies[team].name, "says": armies[team].says, "men": armies[team].men, "cost": armies[team].cost, "ai": led[team]})
+	var secret := _side_secret(team)
+	var locked: bool = led[team] or (war != null and war.plan_locked[team])
+	if secret:
+		lobby.show_side(team, {"secret": true, "locked": locked, "ai": led[team]})
+	else:
+		lobby.show_side(team, {"name": armies[team].name, "says": armies[team].says, "men": armies[team].men, "cost": armies[team].cost, "ai": led[team]})
+	_sync_secret_visibility()
 
 func _go() -> void:
 	if started:
 		return
 	started = true
+	WorksView.hide_teams = [false, false]
+	for u: Unit in men:
+		u.visible = true
+	if lobby:
+		lobby.queue_free()
+		lobby = null
+	var want_reveal: bool = not quick and not shot_dir and not realm and duel != null and (Duel.active or (war != null and war.plans_revealed))
+	if want_reveal:
+		hud.visible = false
+		duel.show_reveal(self, _begin_battle)
+		return
+	_begin_battle()
+
+func _begin_battle() -> void:
 	# the same men in the same order with the same dice, whatever happened on the start screen
 	men.assign(men.filter(func(u: Unit) -> bool: return u.team == 0) + men.filter(func(u: Unit) -> bool: return u.team == 1))
 	for i in men.size():
@@ -371,12 +453,11 @@ func _go() -> void:
 	up = [standing(0), standing(1)]
 	began = up.duplicate()
 	lull.begin()
+	if duel:
+		duel.begin(self)
 	Luck.start(luck_seed)
 	intent.visible = not quick
 	hud.visible = true
-	if lobby:
-		lobby.queue_free()
-		lobby = null
 	if war:
 		var kept := {}
 		for team in 2:
@@ -384,7 +465,7 @@ func _go() -> void:
 			kept[War.SIDE[team]] = {"name": armies[team].name, "cost": armies[team].cost, "units": a.units, "works": a.get("works", []), "rules": a.get("rules", [])}
 		war.tell("about", {"seed": luck_seed, "map": field[0], "size": field[1], "armies": kept})
 		war.phase("battle")
-		if not realm:
+		if not realm and not (Duel.deploy_only or war.deployment_only):
 			for team in 2:
 				if Lobby.leads[team] == 1 and led[team] and not reins:
 					reins = Reins.new()
@@ -463,6 +544,9 @@ func _plans(red: Variant, blue: Variant) -> void:
 	lobby.set_pages(war.pages)
 	lobby.set_hired(war.hired)
 	lobby.set_purse(war.purse)
+	lobby.set_deploy_only(Duel.deploy_only or war.deployment_only, true)
+	for team in 2:
+		_tell_lobby(team)
 	if war.purse > 0 and war.purse != Lobby.purse:
 		Lobby.purse = war.purse
 		_fill_out()
@@ -628,6 +712,9 @@ func _finish(won: int, how: String) -> void:
 		worth[u.team].had += price(u.kind)
 		worth[u.team].lost += price(u.kind) if u.state == "dead" else 0
 	hud.credits(worth)
+	var duel_lines := duel.result_lines(self, won, how, dead) if duel else PackedStringArray()
+	if duel:
+		hud.set_duel_card(duel_lines, Duel.ceiling_text(self))
 	hud.verdict(title, "\n".join(told))
 	hud.hint("")
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
@@ -635,6 +722,8 @@ func _finish(won: int, how: String) -> void:
 		print("TALLY ", combat.tally)
 		print("SUPPORT ", sup)
 		print("STORY ", " | ".join(told))
+		if duel:
+			print("PREDICT ", " | ".join(duel.check_predictions(self, won, how).map(func(c: Dictionary) -> String: return "%s %s: %s (%s)" % [c.status, c.name, c.text, c.evidence])))
 	for team in 2:
 		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
 	if war:
@@ -1598,7 +1687,8 @@ func _process(delta: float) -> void:
 	if shot_dir:
 		step = 1.0 / 30.0
 	if started:
-		_advance(step)
+		if duel == null or not duel.is_revealing():
+			_advance(step)
 	else:
 		orders_timer -= delta
 		if orders_timer <= 0.0:
@@ -1652,6 +1742,8 @@ func _tick() -> void:
 	grid.build()
 	if fighting and not over:
 		_think()
+		if duel:
+			duel.tick(self)
 		if ticks % 15 == 0:
 			_read_orders()
 			_muster()
