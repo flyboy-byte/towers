@@ -140,7 +140,7 @@ func _hits_control(node: Node, at: Vector2) -> bool:
 func _process(delta: float) -> void:
 	# the bar is for the battle; the lobby and the camp have their own buttons
 	var was_visible := _bar.visible
-	_bar.visible = game != null and game.started and not game.over
+	_bar.visible = game != null and game.started and not game.over and not (game.duel and game.duel.is_revealing())
 	var watch_changed := false
 	if _bar.visible:
 		for b: Button in _watch:
