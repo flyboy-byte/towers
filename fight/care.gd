@@ -19,6 +19,7 @@ var helps := {}             # man -> the hurt friend he walks with
 var from := {}              # helper -> where he stood
 var shot_at := {}           # man -> when an arrow last came his way
 var tended := {}            # man -> when a surgeon last had his hands on him
+var tended_by := {}         # man -> surgeon who tended him
 var hid := {}               # man -> not before then again
 var post := {}              # shooter -> [the order he had, where he held]
 var stepped := {}           # companies whose shooters have been seen to step up
@@ -94,7 +95,11 @@ func _step_up(u: Unit, e: Unit, d: float) -> bool:
 func _go(u: Unit) -> void:
 	been[u] = true
 	var spot: Vector3 = game.on_field(u.position + Vector3(0, 0, back(u.team) * AWAY))
-	rest[u] = {"spot": spot, "from": u.position, "until": game.clock + 28.0, "there": false}
+	var saved_form := u.form
+	if saved_form == "" and game.tricks.reform.has(u) and game.tricks.reform[u][2] == u.heard:
+		saved_form = game.tricks.reform[u][0]
+		game.tricks.reform.erase(u)
+	rest[u] = {"spot": spot, "from": u.position, "until": game.clock + 28.0, "there": false, "form": saved_form, "heard": u.heard}
 	u.form = ""
 	var best: Unit = null
 	var least := 3.2
@@ -114,6 +119,11 @@ func _return(u: Unit) -> void:
 	var r: Dictionary = rest[u]
 	rest.erase(u)
 	u.slide = Vector3.ZERO
+	if u.alive() and u.state not in ["flee", "waver"] and u.hp >= u.k.hp * MENDED:
+		var credit := "surgeon" if tended_by.has(u) and tended.get(u, -9.0) > game.clock - 20.0 else u.kind
+		game.combat.note(u.team, credit, "returned", 1.0)
+	if u.heard == r.heard and u.form == "" and r.form != "":
+		u.form = r.form
 	if u.order in ["hold", "guard"] and u.state not in ["flee", "waver"]:
 		game.tricks.shift[u] = [r.from, game.clock + 14.0]
 
@@ -212,7 +222,11 @@ func _tend(u: Unit, passed: float) -> void:
 	if u.kind == "carpenter":
 		for p in Works.pieces:
 			if p.team == u.team and p.tough > 0.0 and p.hp < p.tough and Vector2(p.x - u.position.x, p.z - u.position.z).length() < p.half + 3.0:
-				p.hp = minf(p.tough, maxf(p.hp, 0.0) + p.tough * 0.05 * passed)
+				var before: float = maxf(p.hp, 0.0)
+				p.hp = minf(p.tough, before + p.tough * 0.05 * passed)
+				var gain: float = p.hp - before
+				if gain > 0.0:
+					game.combat.note(u.team, u.kind, "mended", gain)
 				if p.broken and p.hp >= p.tough * 0.6:
 					Works.mend(p)
 				return
@@ -223,7 +237,12 @@ func _tend(u: Unit, passed: float) -> void:
 		if many < 4 and v != u and v.alive() and v.foes == 0 and v.hp < v.k.hp * TENDED and (game.lull.calm or rest.has(v) and rest[v].there) and v.position.distance_to(u.position) < (7.0 if game.lull.calm else 4.0):
 			many += 1
 			tended[v] = game.clock
+			tended_by[v] = u
+			var before := v.hp
 			v.hp = minf(v.k.hp * TENDED, v.hp + v.k.hp * 0.035 * passed)
+			var gain := v.hp - before
+			if gain > 0.0:
+				game.combat.note(u.team, u.kind, "healed", gain)
 
 # which companies the arrows are falling on, and who of the men told to hold gets down
 func _under_fire() -> void:
