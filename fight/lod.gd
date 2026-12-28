@@ -13,6 +13,8 @@ var near := {}             # man -> true while he is drawn in full
 var crowd := Crowd.new()
 var _frames := 0
 var _fine := Quality.version
+var _far := PackedFloat32Array()
+var _order := PackedFloat32Array()
 
 ## the men of one side leave the field, or are drawn up anew. Whoever stays has his own body again until the camera decides
 func forget(men: Array[Unit], leaving: int) -> void:
@@ -44,25 +46,32 @@ func draw(men: Array[Unit], cam: Camera3D, delta: float) -> void:
 
 # who is close enough to be worth his joints
 func _choose(men: Array[Unit], cam: Camera3D) -> void:
-	var far := PackedFloat32Array()
-	far.resize(men.size())
+	var n := men.size()
+	if _far.size() != n:
+		_far.resize(n)
 	var eye := cam.position
 	var ahead := -cam.basis.z
-	for i in men.size():
-		var to := men[i].position - eye
+	for i in n:
+		var u := men[i]
+		var to := u.position - eye
 		var d := to.length()
 		if d > 4.0 and to.dot(ahead) < d * 0.7:
 			d += 1000.0         # out of the picture
-		far[i] = d
+		if u.settled:
+			d += 500.0          # settled corpses yield full-rig slots to living fighters
+		_far[i] = d
 	var cut := 1e9
-	if men.size() > ALL:
-		var order := far.duplicate()
-		order.sort()
-		cut = minf(order[Quality.MEN[Quality.level] - 1], REACH)       # otherwise at most about so many
-	for i in men.size():
+	if n > ALL:
+		if _order.size() != n:
+			_order.resize(n)
+		for i in n:
+			_order[i] = _far[i]
+		_order.sort()
+		cut = minf(_order[Quality.MEN[Quality.level] - 1], REACH)       # otherwise at most about so many
+	for i in n:
 		var u := men[i]
 		# a horse or an engine is too odd to stand in for, and there are few
-		var full := u.kind == "ballista" or u.mounted or far[i] <= cut * (1.15 if near.has(u) else 1.0)
+		var full := u.kind == "ballista" or u.mounted or (not u.settled and _far[i] <= cut * (1.15 if near.has(u) else 1.0))
 		if full and not near.has(u):
 			near[u] = true
 			u.rig.visible = true

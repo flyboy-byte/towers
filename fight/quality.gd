@@ -53,6 +53,8 @@ static func turn() -> String:
 
 ## the card cannot keep up
 static func ease_off() -> void:
+	if level <= LOW:
+		return
 	level = maxi(level - 1, LOW)
 	version += 1
 

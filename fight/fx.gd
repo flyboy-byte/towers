@@ -5,6 +5,9 @@ extends Node3D
 # is made of them. What only looks need comes from _rng and _air.
 
 const MAX_BLOOD_P := 450
+const BLOOD_GRAV := 13.5
+const MAX_DUST_PER_PASS := 14
+const DUST_CULL_SQ := 7225.0         # 85 m from camera for walking foot dust
 const MAX_CLOUDS := 900              # puffs in the air at once: when all are up, no more rise
 const MAX_SPARKS := 260
 const DUST := 0                      # the kinds of puff: cloud.gdshader knows how each one flies
@@ -18,7 +21,13 @@ var _air := RandomNumberGenerator.new() # the same, for whatever was added since
 var _growing_stains: Array[Dictionary] = []
 
 var _blood_mm: MultiMesh
-var _blood_p: Array[Dictionary] = []
+var _blood_life := PackedFloat32Array()
+var _blood_max := PackedFloat32Array()
+var _blood_pos := PackedVector3Array()
+var _blood_vel := PackedVector3Array()
+var _blood_size := PackedFloat32Array()
+var _blood_drag := PackedFloat32Array()
+var _blood_active := 0
 var _blood_cursor := 0
 
 var _clouds: MultiMesh
@@ -198,8 +207,16 @@ func _update_stains(delta: float) -> void:
 
 # ---------------------------------------------------------------- blood spray
 func _build_blood_particles() -> void:
-	for i in MAX_BLOOD_P:
-		_blood_p.append({"life": 0.0, "max_life": 1.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "size": 0.03, "drag": 1.0, "grav": 13.0})
+	_blood_life.resize(MAX_BLOOD_P)
+	_blood_max.resize(MAX_BLOOD_P)
+	_blood_max.fill(1.0)
+	_blood_pos.resize(MAX_BLOOD_P)
+	_blood_vel.resize(MAX_BLOOD_P)
+	_blood_size.resize(MAX_BLOOD_P)
+	_blood_size.fill(0.03)
+	_blood_drag.resize(MAX_BLOOD_P)
+	_blood_drag.fill(1.0)
+	_blood_active = 0
 	if not Men.on:
 		return
 	var mesh := SphereMesh.new()
@@ -221,29 +238,32 @@ func _drop(i: int, at: Transform3D) -> void:
 
 func _spawn_blood_spray(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: float) -> void:
 	var spray_dir := (dir + Vector3(0.0, 0.45, 0.0)).normalized()
-	# Heavier arterial droplets
+	# Heavier arterial droplets: richer fresh crimson so hits read cleanly against mud and shadow
 	for _i in n:
 		var idx := _blood_cursor
 		_blood_cursor = (_blood_cursor + 1) % MAX_BLOOD_P
-		var p: Dictionary = _blood_p[idx]
+		if _blood_life[idx] <= 0.0:
+			_blood_active += 1
 		var jitter := Vector3(randf_range(-0.45, 0.45), randf_range(-0.18, 0.55), randf_range(-0.45, 0.45))
 		var vel := (spray_dir + jitter).normalized() * v * randf_range(0.55, 1.35)
-		p["pos"] = at + Vector3(randf_range(-0.08, 0.08), randf_range(-0.08, 0.14), randf_range(-0.08, 0.08))
-		p["vel"] = vel
-		p["size"] = size * randf_range(0.5, 1.05)
-		p["max_life"] = randf_range(0.45, 0.78)
-		p["life"] = float(p["max_life"])
-		p["drag"] = randf_range(0.5, 1.4)
-		p["grav"] = 13.5
+		_blood_pos[idx] = at + Vector3(randf_range(-0.08, 0.08), randf_range(-0.08, 0.14), randf_range(-0.08, 0.08))
+		_blood_vel[idx] = vel
+		_blood_size[idx] = size * randf_range(0.5, 1.05)
+		var max_life := randf_range(0.45, 0.78)
+		_blood_max[idx] = max_life
+		_blood_life[idx] = max_life
+		_blood_drag[idx] = randf_range(0.5, 1.4)
 		var shade := randf_range(0.0, 0.35)
 		if _blood_mm:
-			_blood_mm.set_instance_color(idx, Color(0.085, 0.0026, 0.0020) * (1.0 - shade))
-	# Fine hanging arterial mist
+			_blood_mm.set_instance_color(idx, Color(0.145, 0.0042, 0.0028) * (1.0 - shade))
+	# Crisp, fast-clearing arterial mist so impacts pop without fogging out the fighters
 	var mist_n := maxi(2, int(float(n) * 0.7))
 	for _i in mist_n:
 		var idx := _blood_cursor
 		_blood_cursor = (_blood_cursor + 1) % MAX_BLOOD_P
-		_blood_p[idx]["life"] = 0.0
+		if _blood_life[idx] > 0.0:
+			_blood_active = maxi(0, _blood_active - 1)
+		_blood_life[idx] = 0.0
 		_drop(idx, _hidden_xform)
 		var jitter := Vector3(randf_range(-0.85, 0.85), randf_range(-0.15, 0.75), randf_range(-0.85, 0.85))
 		var vel := (spray_dir + jitter).normalized() * v * randf_range(0.28, 0.85)
@@ -253,41 +273,44 @@ func _spawn_blood_spray(at: Vector3, dir: Vector3, n: int, color: Color, v: floa
 		randf_range(0.0, 1.0)
 		randf_range(0.0, 1.0)
 		if _i % 2 == 0:
-			_puff(MIST, from, vel * 0.8, big * 2.0, big * 8.0, life * 1.3, 0.24, Color(0.062, 0.0024, 0.0018))
+			_puff(MIST, from, vel * 0.8, big * 1.8, big * 5.2, life * 0.92, 0.20, Color(0.105, 0.0038, 0.0026))
 
 func _update_blood(delta: float) -> void:
+	if _blood_active <= 0:
+		return
+	var has_mm := _blood_mm != null
 	for i in MAX_BLOOD_P:
-		var p: Dictionary = _blood_p[i]
-		var life: float = float(p["life"])
+		var life: float = _blood_life[i]
 		if life <= 0.0:
 			continue
 		life -= delta
 		if life <= 0.0:
-			p["life"] = 0.0
+			_blood_life[i] = 0.0
+			_blood_active -= 1
 			_drop(i, _hidden_xform)
 			continue
-		p["life"] = life
-		var vel: Vector3 = p["vel"]
-		vel.y -= float(p["grav"]) * delta
-		vel *= maxf(0.0, 1.0 - float(p["drag"]) * delta)
-		var pos: Vector3 = p["pos"]
-		pos += vel * delta
+		_blood_life[i] = life
+		var vel: Vector3 = _blood_vel[i]
+		vel.y -= BLOOD_GRAV * delta
+		vel *= maxf(0.0, 1.0 - _blood_drag[i] * delta)
+		var pos: Vector3 = _blood_pos[i] + vel * delta
 		var gy := _ground_y(pos.x, pos.z) + 0.04
 		if pos.y <= gy:
 			if _drip_cooldown <= 0.0 and randf() < 0.25:
 				_drip_cooldown = 0.07
 				_place_stain(pos, randf_range(0.10, 0.22), false)
-			p["life"] = 0.0
+			_blood_life[i] = 0.0
+			_blood_active -= 1
 			_drop(i, _hidden_xform)
 			continue
-		p["pos"] = pos
-		p["vel"] = vel
-		if _blood_mm == null:
+		_blood_pos[i] = pos
+		_blood_vel[i] = vel
+		if not has_mm:
 			continue
-		var frac := life / float(p["max_life"])
-		var s: float = float(p["size"]) * lerpf(0.45, 1.0, frac) * 0.27
+		var frac := life / _blood_max[i]
+		var s: float = _blood_size[i] * lerpf(0.45, 1.0, frac) * 0.31
 		var speed := vel.length()
-		var stretch := clampf(1.0 + speed * 0.75, 1.0, 5.0)       # drawn out, as a camera sees it
+		var stretch := clampf(1.0 + speed * 0.78, 1.0, 5.2)       # drawn out, as a camera sees it
 		var b := Basis.IDENTITY
 		if speed > 0.2 and stretch > 1.05:
 			var up_dir := vel / speed
@@ -332,10 +355,13 @@ func _spawn_sparks(at: Vector3, dir: Vector3, n: int, _color: Color, v: float, s
 		var wide := size * randf_range(0.75, 1.35)
 		var life := randf_range(0.18, 0.42)
 		var heat := randf_range(0.5, 1.0)
-		_spark(at + jitter * 0.04, vel * 1.5, wide * 0.14, life, 11.0, Color(5.0, 2.9 * heat, 1.1 * heat * heat))
+		_spark(at + jitter * 0.04, vel * 1.5, wide * 0.19, life, 11.0, Color(5.2, 3.0 * heat, 1.15 * heat * heat))
 
 # ---------------------------------------------------------------- foot/hoof dust
 func _emit_foot_dust() -> void:
+	# Bail before scanning 400 men if puffs are off or the cloud ring is already full
+	if _clouds == null or _cloud_until[_cloud_cursor] > _now:
+		return
 	var parent := get_parent()
 	if parent == null:
 		return
@@ -343,44 +369,77 @@ func _emit_foot_dust() -> void:
 	if not (men_var is Array):
 		return
 	var men: Array = men_var
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var cam_pos := cam.global_position if cam != null else Vector3.ZERO
+	var has_cam := cam != null
+	var spawned := 0
 	for item: Variant in men:
-		if not (item is Node3D):
+		if spawned >= MAX_DUST_PER_PASS or _cloud_until[_cloud_cursor] > _now:
+			return
+		var st := ""
+		var mv := 0.0
+		var mounted := false
+		var pos := Vector3.ZERO
+		var fwd := Vector3.FORWARD
+		if item is Unit:
+			var unit := item as Unit
+			st = unit.state
+			if st == "dead" or st == "gone":
+				continue
+			mv = unit.moving
+			if mv < 0.42 and st != "flee":
+				continue
+			mounted = unit.mounted
+			pos = unit.position
+			fwd = unit.basis.z
+		elif item is Node3D:
+			var node := item as Node3D
+			var st_var: Variant = node.get("state")
+			st = str(st_var) if st_var != null else ""
+			if st == "dead" or st == "gone":
+				continue
+			var mv_var: Variant = node.get("moving")
+			mv = float(mv_var) if mv_var != null else 0.0
+			if mv < 0.42 and st != "flee":
+				continue
+			var mounted_var: Variant = node.get("mounted")
+			mounted = mounted_var is bool and bool(mounted_var)
+			pos = node.position
+			fwd = node.basis.z
+		else:
 			continue
-		var u: Node3D = item
-		var st_var: Variant = u.get("state")
-		var st: String = str(st_var) if st_var != null else ""
-		if st == "dead" or st == "gone":
+		if has_cam and not mounted and st != "flee" and pos.distance_squared_to(cam_pos) > DUST_CULL_SQ:
 			continue
-		var mv_var: Variant = u.get("moving")
-		var mv: float = float(mv_var) if mv_var != null else 0.0
-		if mv < 0.42 and st != "flee":
-			continue
-		var mounted_var: Variant = u.get("mounted")
-		var mounted: bool = mounted_var is bool and bool(mounted_var)
-		var fwd := u.basis.z.normalized()
+		var flen := fwd.length()
+		fwd = fwd / flen if flen > 0.0001 else Vector3.FORWARD
 		if mounted:
 			var gallop := mv > 1.0 or st == "flee"
-			var puffs := 2 if gallop else (1 if _rng.randf() < 0.72 else 0)
+			var puffs := 2 if gallop else (1 if _rng.randf() < 0.65 else 0)
 			for _j in puffs:
+				if spawned >= MAX_DUST_PER_PASS:
+					return
 				var back := -fwd * _rng.randf_range(0.35, 1.05) + Vector3(_rng.randf_range(-0.42, 0.42), 0.0, _rng.randf_range(-0.42, 0.42))
-				var at := u.position + back
-				at.y = _surface_y(at.x, at.z) + _rng.randf_range(0.24, 0.46)
-				var vel := -fwd * _rng.randf_range(0.4, 1.1) + Vector3(_rng.randf_range(-0.35, 0.35), _rng.randf_range(0.48, 0.98), _rng.randf_range(-0.35, 0.35))
-				_spawn_dust(at, vel, _rng.randf_range(0.34, 0.54), _rng.randf_range(1.10, 1.78 if gallop else 1.32), _rng.randf_range(0.95, 1.65), _rng.randf_range(0.28, 0.42 if gallop else 0.34))
+				var at := pos + back
+				at.y = _surface_y(at.x, at.z) + _rng.randf_range(0.20, 0.40)
+				var vel := -fwd * _rng.randf_range(0.4, 1.0) + Vector3(_rng.randf_range(-0.30, 0.30), _rng.randf_range(0.36, 0.78), _rng.randf_range(-0.30, 0.30))
+				_spawn_dust(at, vel, _rng.randf_range(0.30, 0.48), _rng.randf_range(0.95, 1.50 if gallop else 1.15), _rng.randf_range(0.85, 1.45), _rng.randf_range(0.24, 0.36 if gallop else 0.28))
+				spawned += 1
 		elif st == "flee":
 			var back := -fwd * _rng.randf_range(0.15, 0.55) + Vector3(_rng.randf_range(-0.28, 0.28), 0.0, _rng.randf_range(-0.28, 0.28))
-			var at := u.position + back
-			at.y = _surface_y(at.x, at.z) + _rng.randf_range(0.14, 0.30)
-			var vel := -fwd * _rng.randf_range(0.3, 0.9) + Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf_range(0.38, 0.72), _rng.randf_range(-0.25, 0.25))
-			_spawn_dust(at, vel, _rng.randf_range(0.24, 0.40), _rng.randf_range(0.9, 1.45), _rng.randf_range(0.85, 1.35), _rng.randf_range(0.28, 0.40))
+			var at := pos + back
+			at.y = _surface_y(at.x, at.z) + _rng.randf_range(0.12, 0.26)
+			var vel := -fwd * _rng.randf_range(0.3, 0.85) + Vector3(_rng.randf_range(-0.22, 0.22), _rng.randf_range(0.28, 0.56), _rng.randf_range(-0.22, 0.22))
+			_spawn_dust(at, vel, _rng.randf_range(0.22, 0.36), _rng.randf_range(0.75, 1.22), _rng.randf_range(0.75, 1.18), _rng.randf_range(0.24, 0.34))
+			spawned += 1
 		else:
-			var chance := clampf(mv * 0.24, 0.12, 0.46)
+			var chance := clampf(mv * 0.18, 0.08, 0.34)
 			if _rng.randf() < chance:
 				var back := -fwd * _rng.randf_range(0.08, 0.35) + Vector3(_rng.randf_range(-0.22, 0.22), 0.0, _rng.randf_range(-0.22, 0.22))
-				var at := u.position + back
-				at.y = _surface_y(at.x, at.z) + _rng.randf_range(0.16, 0.28)
-				var vel := -fwd * _rng.randf_range(0.15, 0.45) + Vector3(_rng.randf_range(-0.22, 0.22), _rng.randf_range(0.26, 0.56), _rng.randf_range(-0.22, 0.22))
-				_spawn_dust(at, vel, _rng.randf_range(0.20, 0.34), _rng.randf_range(0.62, 1.04), _rng.randf_range(0.75, 1.28), _rng.randf_range(0.20, 0.31))
+				var at := pos + back
+				at.y = _surface_y(at.x, at.z) + _rng.randf_range(0.12, 0.24)
+				var vel := -fwd * _rng.randf_range(0.15, 0.40) + Vector3(_rng.randf_range(-0.20, 0.20), _rng.randf_range(0.20, 0.42), _rng.randf_range(-0.20, 0.20))
+				_spawn_dust(at, vel, _rng.randf_range(0.18, 0.30), _rng.randf_range(0.54, 0.88), _rng.randf_range(0.65, 1.05), _rng.randf_range(0.17, 0.26))
+				spawned += 1
 
 # grass gives little of it; bare earth and a road give all they have
 func _spawn_dust(at: Vector3, vel: Vector3, s0: float, s1: float, life: float, alpha: float) -> void:
@@ -391,7 +450,7 @@ func _spawn_dust(at: Vector3, vel: Vector3, s0: float, s1: float, life: float, a
 	if World.water(at.x, at.z) > 0.2:
 		return
 	var color := (Color(0.335, 0.262, 0.182) if on_road else Color(0.275, 0.222, 0.152)) * (1.0 + pale * 2.0)
-	_puff(DUST, at, vel, s0 * 0.8, s1 * 1.2, life * 1.6, alpha * (0.72 if on_road else 0.32), color)
+	_puff(DUST, at, vel, s0 * 0.8, s1 * 0.95, life * 1.35, alpha * (0.62 if on_road else 0.26), color)
 
 # ---------------------------------------------------------------- helpers
 func _ground_y(x: float, z: float) -> float:
