@@ -415,6 +415,13 @@ func _go() -> void:
 					reins.game = self
 					reins.team = team
 					add_child(reins)
+		else:
+			var cmd_team := int(fight.get("command_team", -1))
+			if cmd_team in [0, 1] and not reins:
+				reins = Reins.new()
+				reins.game = self
+				reins.team = cmd_team
+				add_child(reins)
 	for team in 2:
 		if armies[team].says:
 			hud.say(team, armies[team].name, armies[team].says, "order")
@@ -427,6 +434,10 @@ func _open_map() -> void:
 	if ResourceLoader.exists("res://realm_view.gd"):
 		map_view = load("res://realm_view.gd").new()
 		add_child(map_view)
+		if map_view.has_signal("length_picked"):
+			map_view.length_picked.connect(func(len_name: String) -> void:
+				if war:
+					war.tell("about", {"length": len_name}))
 
 func _realm_says(data: Dictionary) -> void:
 	if started:
@@ -436,8 +447,15 @@ func _realm_says(data: Dictionary) -> void:
 	if map_view:
 		map_view.show_realm(data.realm)
 	if data.has("fight") and int(data.fight.id) != fought:
-		fight = data.fight
-		get_tree().reload_current_scene()
+		if quick or not (map_view and map_view.has_method("ask_battle")):
+			fight = data.fight
+			fight["command_team"] = -1
+			get_tree().reload_current_scene()
+		else:
+			map_view.ask_battle(data.fight, func(cmd_team: int) -> void:
+				fight = data.fight
+				fight["command_team"] = cmd_team
+				get_tree().reload_current_scene())
 	elif quick and data.realm.stage == "over":
 		print("REALM ", data.realm.winner, " ", data.realm.lords)
 		get_tree().quit()
@@ -449,9 +467,19 @@ func _realm_battle() -> void:
 		_deploy(team, p)
 		led[team] = true
 		armies[team].agent = fight.led[War.SIDE[team]]
+	if fight.has("pages") and war:
+		for team in 2:
+			war.pages[team] = str(fight.pages.get(War.SIDE[team], ""))
 	for u in men:
 		u.nerve = clampf(u.nerve + float(fight.nerve[War.SIDE[u.team]]), 0.05, 1.0)
 	hud.say(0, "", "The battle of %s" % fight.place, "event")
+	for rm in fight.get("rematches", []):
+		if typeof(rm) == TYPE_DICTIONARY:
+			var rline := "%s (%d men) face %s again!" % [str(rm.get("name", "Spared men")), int(rm.get("men", 0)), str(rm.get("spared_by", ""))]
+			var rltr = rm.get("letter", null)
+			if typeof(rltr) == TYPE_DICTIONARY and str(rltr.get("words", "")) != "":
+				rline += " (%s wrote: “%s”)" % [str(rltr.get("from", "")), str(rltr.get("words", ""))]
+			hud.say(0, "", rline, "event")
 	_go()
 
 # the war goes on: tell the room who is left, look at the field a while, then back to the map

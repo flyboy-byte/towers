@@ -11,6 +11,11 @@ KIND_ROOM = {"levy": 0.5, "horse": 1.5, "knight": 2, "lancer": 2, "ballista": 4}
 FEW = {"standard": (1, 1), "sergeant": (1, 2), "drummer": (1, 1), "ballista": (1, 2), "firepot": (2, 6)}    # raised at once, most in one place
 ARMY_ROOM = 50
 SEASONS = 10
+LENGTHS = {
+    "short": {"seasons": 5, "win_places": 6, "min_battle_heads": 20, "lopsided_ratio": 2.1, "max_played": 4},
+    "long": {"seasons": 10, "win_places": 9, "min_battle_heads": 0, "lopsided_ratio": 0.0, "max_played": 0},
+}
+DEFAULT_LENGTH = "short"
 PACT_SEASONS = 3
 MAX_OPEN_PLEDGES = 2
 PLEDGE_KINDS = ("take", "hold", "spare")
@@ -184,11 +189,18 @@ def _cap_spared(spared_map, cap_men):
 
 
 class Realm:
-    def __init__(self, lords, seed=0):
+    def __init__(self, lords, seed=0, length=DEFAULT_LENGTH):
         if len(lords) not in STARTS:
             raise ValueError(f"{min(STARTS)} to {max(STARTS)} lords")
+        if length not in LENGTHS:
+            raise ValueError(f"war length must be one of {tuple(LENGTHS)}")
         starts = STARTS[len(lords)]
         self.rng = random.Random(seed)
+        self.length = length
+        self.max_seasons = LENGTHS[length]["seasons"]
+        self.win_places = LENGTHS[length]["win_places"]
+        self.played_battles = 0
+        self.auto_battles = 0
         self.lords = {name: {"home": starts[i][0], "oaths_broken": 0, "oaths_kept": 0, "out": False} for i, name in enumerate(lords)}
         self.owner = dict.fromkeys(PLACES)
         self.men = {p: {} for p in PLACES}
@@ -309,6 +321,172 @@ class Realm:
             "history": list(s.get("history", []))[-6:],
         }
 
+    def set_length(self, length):
+        """Switch between short and long war during the opening council."""
+        if length not in LENGTHS:
+            raise ValueError(f"war length must be one of {tuple(LENGTHS)}")
+        if self.season > 1 or self.phase != "council":
+            raise ValueError("war length can only be changed during the season 1 council")
+        cfg = LENGTHS[length]
+        if any(p["by_season"] > cfg["seasons"] for p in self.active_pledges()):
+            raise ValueError(f"an open pledge extends past season {cfg['seasons']}")
+        self.length = length
+        self.max_seasons = cfg["seasons"]
+        self.win_places = cfg["win_places"]
+
+    def _letter_for_cohort(self, cohort):
+        """Return the letter linked to a spared cohort (saved snapshot or best match from sent)."""
+        saved = cohort.get("letter")
+        if isinstance(saved, dict) and saved.get("words"):
+            return dict(saved)
+        a, b = cohort.get("owner"), cohort.get("spared_by")
+        season = cohort.get("season", self.season)
+        place = str(cohort.get("place_from", "")).lower()
+        matches = [
+            x for x in self.sent
+            if x.get("season", 0) <= season
+            and (
+                {x.get("from"), x.get("to")} == {a, b}
+                or (x.get("to") == "all" and x.get("from") in (a, b))
+            )
+        ]
+        if not matches:
+            return None
+        matches.sort(key=lambda x: (
+            1 if place and place in str(x.get("words", "")).lower() else 0,
+            1 if x.get("to") != "all" else 0,
+            x.get("season", 0),
+        ))
+        best = matches[-1]
+        return {
+            "from": best["from"],
+            "to": best["to"],
+            "season": best["season"],
+            "words": best["words"],
+            "open": best.get("to") == "all",
+            "event_id": best.get("event_id"),
+        }
+
+    def rematches_for_battle(self, battle):
+        """List spared cohorts facing their benefactor in this battle, with the letter that was sent."""
+        if not battle:
+            return []
+        out = []
+        red, blue = battle["red"], battle["blue"]
+        for side, other in ((red, blue), (blue, red)):
+            for cid in sorted(side.get("spared", {})):
+                n = heads(side["spared"][cid])
+                if n <= 0:
+                    continue
+                s = self._spared_by_id(cid)
+                if not s or s.get("spared_by") != other["lord"]:
+                    continue
+                out.append({
+                    "spared_id": s["id"],
+                    "name": s["name"],
+                    "owner": s["owner"],
+                    "spared_by": s["spared_by"],
+                    "place_from": s["place_from"],
+                    "season_spared": s["season"],
+                    "men": n,
+                    "place": battle["place"],
+                    "letter": self._letter_for_cohort(s),
+                })
+        return out
+
+    def should_play(self, battle=None):
+        """True if this battle should be played out on the 3D field; False if settled in a line of text."""
+        b = self.battle if battle is None else battle
+        if not b:
+            return False
+        cfg = LENGTHS.get(self.length, LENGTHS["long"])
+        if self.length == "long":
+            return True
+        if cfg["max_played"] and self.played_battles >= cfg["max_played"]:
+            return False
+        r_heads = heads(b["red"]["men"])
+        b_heads = heads(b["blue"]["men"])
+        hi, lo = max(r_heads, b_heads), min(r_heads, b_heads)
+        if hi < cfg["min_battle_heads"]:
+            return False
+        if lo == 0 or hi >= lo * cfg["lopsided_ratio"]:
+            return False
+        return True
+
+    def resolve_battle(self):
+        """Settle the current battle deterministically in one line, respecting quarter and spared men."""
+        b = self.battle
+        if not b:
+            raise ValueError("no battle to resolve")
+        red, blue = b["red"], b["blue"]
+        place = b["place"]
+        holder = self.owner.get(place)
+
+        def strength(side_party):
+            lord = side_party["lord"]
+            g_mult = 1.10 if holder == lord else 1.0
+            n_mult = 1.0 + self.nerve(lord)
+            return room(side_party["men"]) * g_mult * n_mult
+
+        sr, sb = strength(red), strength(blue)
+        if sr > sb:
+            winner, victor, loser = "red", red, blue
+            ratio = sr / max(sb, 0.01)
+        elif sb > sr:
+            winner, victor, loser = "blue", blue, red
+            ratio = sb / max(sr, 0.01)
+        elif holder == red["lord"]:
+            winner, victor, loser = "red", red, blue
+            ratio = 1.0
+        elif holder == blue["lord"]:
+            winner, victor, loser = "blue", blue, red
+            ratio = 1.0
+        else:
+            winner, victor, loser = None, None, blue
+            ratio = 1.0
+
+        def trim(men_map, frac, keep_one=False):
+            out = {}
+            for k in sorted(men_map):
+                n = men_map[k]
+                surv = max(0, n - round(n * frac))
+                if surv > 0:
+                    out[k] = surv
+            if keep_one and not out and men_map:
+                k0 = max(sorted(men_map), key=lambda k: men_map[k])
+                out[k0] = 1
+            return out
+
+        if winner is None:
+            left = {"red": trim(red["men"], 0.15, keep_one=True), "blue": trim(blue["men"], 0.15, keep_one=True)}
+            how = "truce"
+        else:
+            v_key = winner
+            l_key = "blue" if winner == "red" else "red"
+            loser_loss = min(0.75, max(0.25, 0.30 * ratio))
+            winner_loss = min(0.45, max(0.05, 0.25 / max(ratio, 1.0)))
+            v_left = trim(victor["men"], winner_loss, keep_one=True)
+            l_left = trim(loser["men"], loser_loss, keep_one=False)
+            left = {v_key: v_left, l_key: l_left}
+            reciprocal = any(x["owner"] == victor["lord"] and x["spared_by"] == loser["lord"] for x in self.spared)
+            oathbreaker = self.lords[victor["lord"]].get("oaths_broken", 0) > 0
+            if not l_left:
+                how = "surrender"
+            elif reciprocal or (ratio >= 1.5 and not oathbreaker):
+                how = "quarter"
+            elif ratio >= 3.0 and oathbreaker:
+                how = "surrender"
+            else:
+                how = "field"
+
+        before_r, before_b = heads(red["men"]), heads(blue["men"])
+        victor_name = victor["lord"] if victor else None
+        loser_name = loser["lord"]
+        self.fought(winner, how, left, auto=True, auto_counts=(before_r, before_b))
+        return {"place": place, "winner": victor_name, "loser": loser_name, "how": how,
+                "before": {"red": before_r, "blue": before_b},
+                "after": {"red": heads(left["red"]), "blue": heads(left["blue"])}}
+
     def view(self, lord):
         """What one lord knows: everything of their own, rough numbers next door, owners everywhere, public pledges & mercy."""
         near = set(self.holds(lord))
@@ -324,7 +502,8 @@ class Realm:
             places[p] = row
         pub_events = [e for e in self.events if e.get("public", True)][-16:]
         out = {
-            "season": self.season, "last_season": SEASONS, "when": self.when(), "you": lord,
+            "season": self.season, "last_season": self.max_seasons, "length": self.length,
+            "win_places": self.win_places, "when": self.when(), "you": lord,
             "places": places,
             "lords": {n: {"places": len(self.holds(n)), "oaths_broken": d["oaths_broken"], "oaths_kept": d.get("oaths_kept", 0),
                           "out": d["out"], "sworn_to": self.sworn_to(n)} for n, d in self.lords.items()},
@@ -345,7 +524,9 @@ class Realm:
         """Everything, for the people watching. Never sent to a lord."""
         b = self.battle
         out = {
-            "season": self.season, "seasons": SEASONS, "when": self.when(), "phase": self.phase, "winner": self.winner, "draw": self.draw,
+            "season": self.season, "seasons": self.max_seasons, "length": self.length,
+            "win_places": self.win_places, "played_battles": self.played_battles, "auto_battles": self.auto_battles,
+            "when": self.when(), "phase": self.phase, "winner": self.winner, "draw": self.draw,
             "places": {p: {"x": x, "y": y, "ground": g, "lord": self.owner[p], "men": self.men[p]} for p, (x, y, g, _) in PLACES.items()},
             "roads": ROADS,
             "lords": {n: {"places": len(self.holds(n)), "men": sum(heads(self.men[p]) for p in self.holds(n)),
@@ -372,8 +553,8 @@ class Realm:
             raise ValueError(f"pledge kind must be one of {PLEDGE_KINDS}")
         if place not in PLACES:
             raise ValueError(f"unknown place {place}")
-        if isinstance(by_season, bool) or not isinstance(by_season, int) or by_season < self.season or by_season > SEASONS:
-            raise ValueError(f"pledge season must be from {self.season} to {SEASONS}")
+        if isinstance(by_season, bool) or not isinstance(by_season, int) or by_season < self.season or by_season > self.max_seasons:
+            raise ValueError(f"pledge season must be from {self.season} to {self.max_seasons}")
         mine_open = self.active_pledges(lord=lord)
         if len(mine_open) >= MAX_OPEN_PLEDGES:
             raise ValueError(f"you already have {MAX_OPEN_PLEDGES} open pledges; keep or finish one first")
@@ -415,8 +596,8 @@ class Realm:
                 raise ValueError(f"you already have {MAX_OPEN_PLEDGES} open pledges; keep or finish one first")
             if any(p["place"] == place for p in mine_open):
                 raise ValueError(f"you already have an open pledge about {place}")
-            if isinstance(by_season, bool) or by_season < self.season or by_season > SEASONS:
-                raise ValueError(f"pledge season must be from {self.season} to {SEASONS}")
+            if isinstance(by_season, bool) or by_season < self.season or by_season > self.max_seasons:
+                raise ValueError(f"pledge season must be from {self.season} to {self.max_seasons}")
             if kind == "hold" and self.owner[place] != lord:
                 raise ValueError(f"you cannot swear to hold {place}; you do not hold it")
             if kind in ("take", "spare") and self.owner[place] == lord:
@@ -683,14 +864,19 @@ class Realm:
         self._settle()
         return None
 
-    def fought(self, winner, how, left, order=None):
+    def fought(self, winner, how, left, order=None, auto=False, auto_counts=None):
         """winner is "red", "blue" or None; left is {"red": {type: count}, "blue": {...}} still alive.
 
         order is an optional dict describing one notable battle order from the fight.
+        auto is True when a small or lopsided fight settled without loading the 3D field.
         """
         b = self.battle
         if not b:
             raise ValueError("no battle to report")
+        if auto:
+            self.auto_battles += 1
+        else:
+            self.played_battles += 1
         field = self.contests[b["place"]]
         for side in ("red", "blue"):
             before = b[side]["men"]
@@ -721,10 +907,21 @@ class Realm:
         else:
             loser = blue if winner == "red" else red
             victor = b[winner]
-            words = f"At {b['place']}, {victor['lord']} {ends.get(how, 'beats {l}').format(l=loser['lord'])}."
+            if auto and auto_counts:
+                vc = auto_counts[0] if winner == "red" else auto_counts[1]
+                lc = auto_counts[1] if winner == "red" else auto_counts[0]
+                if how == "quarter":
+                    words = f"Skirmish at {b['place']}: {victor['lord']} ({vc}) defeats {loser['lord']} ({lc}) and grants quarter to {heads(loser['men'])}."
+                elif how == "surrender":
+                    words = f"Skirmish at {b['place']}: {loser['lord']} ({lc}) lays down arms to {victor['lord']} ({vc})."
+                else:
+                    words = f"Skirmish at {b['place']}: {victor['lord']} ({vc}) drives off {loser['lord']} ({lc})."
+            else:
+                words = f"At {b['place']}, {victor['lord']} {ends.get(how, 'beats {l}').format(l=loser['lord'])}."
         b_data = {
             "winner": victor["lord"] if victor else None, "loser": loser["lord"],
             "how": how, "left": {"red": heads(red["men"]), "blue": heads(blue["men"])},
+            **({"auto": True} if auto else {}),
         }
         if order:
             b_data["order"] = order
@@ -747,11 +944,16 @@ class Realm:
         # Record spared cohorts meeting their benefactor again in battle
         for s, foe_lord in rematched:
             s["met_benefactor"] = True
+            ltr = self._letter_for_cohort(s)
+            m_links = [beid, s.get("mercy_event"), ltr.get("event_id") if ltr else None]
+            m_words = f"{s['name']} face {foe_lord} again at {b['place']} — the mercy of season {s['season']} remembered."
+            if ltr and ltr.get("words"):
+                m_words += f" ({ltr['from']} had written: “{ltr['words']}”)"
             ev_id = self._event(
                 "mercy",
-                f"{s['name']} face {foe_lord} again at {b['place']} — the mercy of season {s['season']} remembered.",
+                m_words,
                 actor=s["owner"], target=foe_lord, place=b["place"],
-                links=[beid, s.get("mercy_event")], data={"spared_id": s["id"], "rematch": True},
+                links=m_links, data={"spared_id": s["id"], "rematch": True, "has_letter": bool(ltr)},
             )
             s["history"].append({"season": self.season, "event": ev_id, "words": f"Faced {foe_lord} again at {b['place']}."})
         # Clamp spared cohorts inside each side to surviving men
@@ -809,6 +1011,9 @@ class Realm:
                 "met_benefactor": False, "reciprocal": reciprocal,
                 "history": [{"season": self.season, "event": meid, "words": f"Spared by {victor['lord']} at {short_place} ({heads(loser['men'])} men)."}],
             }
+            ltr = self._letter_for_cohort(cohort)
+            if ltr:
+                cohort["letter"] = ltr
             self.spared.append(cohort)
             # Attach the newly spared cohort to the retreating party (recalc any older cohorts folded in)
             old_cids = list(loser.get("spared", {}))
@@ -904,12 +1109,12 @@ class Realm:
         counts = {n: (len(self.holds(n)), sum(heads(self.men[p]) for p in self.holds(n))) for n in self.alive()}
         best = max(counts, key=counts.get)
         level = [n for n in counts if counts[n] == counts[best]]
-        if len(level) > 1 and self.season >= SEASONS:
+        if len(level) > 1 and self.season >= self.max_seasons:
             self.phase, self.draw = "over", level
             pl = "place" if counts[best][0] == 1 else "places"
             self._event("war_end", f"{' and '.join(level)} end level, with {counts[best][0]} {pl} and {counts[best][1]} men each. Nobody is master of the realm.")
             return
-        if len(counts) == 1 or counts[best][0] >= 9 or self.season >= SEASONS:
+        if len(counts) == 1 or counts[best][0] >= self.win_places or self.season >= self.max_seasons:
             self.phase, self.winner = "over", best
             pl = "place" if counts[best][0] == 1 else "places"
             self._event("war_end", f"{best} is master of the realm with {counts[best][0]} {pl}.", actor=best)
@@ -1066,6 +1271,7 @@ class Realm:
                 "place_from": ms["place_from"], "season": ms["season"],
                 "men_start": ms["men_start"], "men_now": ms["men_now"],
                 "location": ms["location"], "met_benefactor": ms["met_benefactor"],
+                "letter": self._letter_for_cohort(chosen_spared),
                 "words": f"In season {ms['season']}, {ms['spared_by']} spared {ms['men_start']} of {ms['owner']}'s men at {ms['place_from']} {fate}.",
             }
 

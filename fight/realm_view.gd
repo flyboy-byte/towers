@@ -5,6 +5,7 @@ extends CanvasLayer
 # Label.text or CanvasItem.draw_string() — never RichTextLabel or BBCode.
 
 signal finished_intro()
+signal length_picked(length: String)
 
 # Four distinct heraldic medieval colors, indexed by lord order in data.lords.
 const LORD_COLORS: Array[Color] = [
@@ -66,6 +67,9 @@ var _map_canvas: _MapCanvas
 var _header_panel: PanelContainer
 var _when_label: Label
 var _season_label: Label
+var _length_row: HBoxContainer
+var _short_btn: Button
+var _long_btn: Button
 var _phase_badge: PanelContainer
 var _phase_label: Label
 var _timer_badge: PanelContainer
@@ -137,6 +141,18 @@ var _story_mercy_lbl: Label
 var _story_timeline_row: HBoxContainer
 var _story_sig := ""
 
+# Pre-battle Command / Watch choice card
+var _battle_panel: PanelContainer
+var _battle_eyebrow_lbl: Label
+var _battle_title_lbl: Label
+var _battle_match_lbl: Label
+var _battle_rematch_box: PanelContainer
+var _battle_rematch_lbl: Label
+var _battle_letter_lbl: Label
+var _battle_btn_row: HBoxContainer
+var _battle_prompt_id := -1
+var _battle_prompt_cb: Callable = Callable()
+
 
 static func lord_color(index: int) -> Color:
 	return LORD_COLORS[posmod(index, LORD_COLORS.size())]
@@ -186,6 +202,121 @@ func show_realm(data: Dictionary) -> void:
 		_map_canvas.sync_data(_data, _lord_order, _lord_indices)
 	if _backdrop != null:
 		_backdrop.queue_redraw()
+	var stage := str(_data.get("stage", "")).to_lower()
+	var phase := str(_data.get("phase", "")).to_lower()
+	if _battle_panel != null and (phase == "over" or stage not in ["ready", "battle"]):
+		_battle_panel.visible = false
+		_battle_prompt_id = -1
+		_battle_prompt_cb = Callable()
+
+
+func ask_battle(f: Dictionary, on_pick: Callable) -> void:
+	if _battle_panel == null:
+		on_pick.call(-1)
+		return
+	var bid := int(f.get("id", -1))
+	if bid == _battle_prompt_id and _battle_panel.visible:
+		return
+	_battle_prompt_id = bid
+	_battle_prompt_cb = on_pick
+
+	# Hide floating letter so the battle choice card is completely unobstructed.
+	if _letter_layer != null:
+		_letter_layer.visible = false
+
+	var place := str(f.get("place", "the field"))
+	var ground := str(f.get("map", "meadow")).replace("_", " ").capitalize()
+	var lords_d: Dictionary = _get_dict(f, "lords")
+	var red_name := str(lords_d.get("red", "Red"))
+	var blue_name := str(lords_d.get("blue", "Blue"))
+	var plans_d: Dictionary = _get_dict(f, "plans")
+	var red_men := _count_plan_men(_get_dict(plans_d, "red"))
+	var blue_men := _count_plan_men(_get_dict(plans_d, "blue"))
+	var human_d: Dictionary = _get_dict(f, "human")
+	var red_h := bool(human_d.get("red", false))
+	var blue_h := bool(human_d.get("blue", false))
+
+	_battle_eyebrow_lbl.text = "BATTLE %d  ·  %s" % [maxi(1, bid), ground.to_upper()]
+	_battle_title_lbl.text = "The Battle of %s" % place
+	_battle_match_lbl.text = "%s (%d)   vs   %s (%d)" % [red_name, red_men, blue_name, blue_men]
+
+	# C3: show spared men returning to face their benefactor and the letter that was sent.
+	var rematches := _get_array(f, "rematches")
+	if rematches.is_empty():
+		_battle_rematch_box.visible = false
+	else:
+		_battle_rematch_box.visible = true
+		var lines: Array[String] = []
+		var l_lines: Array[String] = []
+		for raw_rm in rematches:
+			if typeof(raw_rm) != TYPE_DICTIONARY:
+				continue
+			var rm: Dictionary = raw_rm
+			lines.append("%s (%d men) face %s again — spared at %s in Season %d." % [
+				str(rm.get("name", "Spared men")),
+				int(rm.get("men", 0)),
+				str(rm.get("spared_by", "")),
+				str(rm.get("place_from", "")),
+				int(rm.get("season_spared", 1)),
+			])
+			var ltr_val: Variant = rm.get("letter", null)
+			if typeof(ltr_val) == TYPE_DICTIONARY and str((ltr_val as Dictionary).get("words", "")) != "":
+				var ltr: Dictionary = ltr_val
+				var to_str := "everyone" if str(ltr.get("to", "all")) == "all" else str(ltr.get("to", ""))
+				l_lines.append("Letter from %s to %s (S%d, ruler's own words): “%s”" % [
+					str(ltr.get("from", "")), to_str, int(ltr.get("season", 1)), str(ltr.get("words", "")),
+				])
+			else:
+				l_lines.append("No letter was sent before quarter was granted at %s." % str(rm.get("place_from", "")))
+		_battle_rematch_lbl.text = "\n".join(lines)
+		_battle_letter_lbl.text = "\n".join(l_lines)
+
+	_clear_children(_battle_btn_row)
+	if red_h and not blue_h:
+		_battle_btn_row.add_child(_mk_battle_btn("Command %s" % red_name, _color_for_lord(red_name), 0))
+	elif blue_h and not red_h:
+		_battle_btn_row.add_child(_mk_battle_btn("Command %s" % blue_name, _color_for_lord(blue_name), 1))
+	else:
+		_battle_btn_row.add_child(_mk_battle_btn("Command %s" % red_name, _color_for_lord(red_name), 0))
+		_battle_btn_row.add_child(_mk_battle_btn("Command %s" % blue_name, _color_for_lord(blue_name), 1))
+	_battle_btn_row.add_child(_mk_battle_btn("Watch", INK_MID, -1))
+
+	_battle_panel.visible = true
+	_update_battle_geometry()
+
+
+func _pick_battle_mode(cmd_team: int) -> void:
+	var cb := _battle_prompt_cb
+	_battle_prompt_cb = Callable()
+	if _battle_panel != null:
+		_battle_panel.visible = false
+	if cb.is_valid():
+		cb.call(cmd_team)
+
+
+func _mk_battle_btn(label: String, tint: Color, cmd_team: int) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.custom_minimum_size = Vector2(0, 36)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.add_theme_font_override("font", _title_font)
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_color_override("font_color", PARCH_LIGHT)
+	b.add_theme_color_override("font_hover_color", PARCH_LIGHT)
+	b.add_theme_stylebox_override("normal", _pill_style(tint, BRASS_BRIGHT, 12, 7))
+	b.add_theme_stylebox_override("hover", _pill_style(tint.lightened(0.14), BRASS_BRIGHT, 12, 7))
+	b.add_theme_stylebox_override("pressed", _pill_style(tint.darkened(0.14), BRASS_BRIGHT, 12, 7))
+	b.pressed.connect(_pick_battle_mode.bind(cmd_team))
+	return b
+
+
+static func _count_plan_men(plan: Dictionary) -> int:
+	var total := 0
+	for raw in plan.get("units", []):
+		if typeof(raw) == TYPE_DICTIONARY:
+			total += int((raw as Dictionary).get("count", 0))
+	return total
 
 
 func _process(delta: float) -> void:
@@ -620,10 +751,25 @@ func _update_header() -> void:
 		_when_label.text = when_str.capitalize()
 
 	var season := int(_data.get("season", 1))
-	var seasons := int(_data.get("seasons", 10))
-	_season_label.text = "Season %d of %d" % [season, seasons]
+	var seasons := int(_data.get("seasons", 5))
+	var played_n := int(_data.get("played_battles", 0))
+	var auto_n := int(_data.get("auto_battles", 0))
+	var stxt := "Season %d of %d" % [season, seasons]
+	if played_n > 0:
+		stxt += " · %d fought" % played_n
+	if auto_n > 0:
+		stxt += " · %d %s" % [auto_n, "skirmish" if auto_n == 1 else "skirmishes"]
+	_season_label.text = stxt
 
+	var stage := str(_data.get("stage", "")).to_lower()
+	var length_name := str(_data.get("length", "short")).to_lower()
 	var phase := str(_data.get("phase", "council")).to_lower()
+	if _length_row != null:
+		_length_row.visible = season == 1 and phase == "council" and stage == "council"
+		_short_btn.add_theme_stylebox_override("normal", _pill_style(BRASS.darkened(0.12) if length_name == "short" else Color(0.82, 0.75, 0.62, 0.8), BRASS, 8, 3))
+		_short_btn.add_theme_color_override("font_color", PARCH_LIGHT if length_name == "short" else INK_MID)
+		_long_btn.add_theme_stylebox_override("normal", _pill_style(BRASS.darkened(0.12) if length_name == "long" else Color(0.82, 0.75, 0.62, 0.8), BRASS, 8, 3))
+		_long_btn.add_theme_color_override("font_color", PARCH_LIGHT if length_name == "long" else INK_MID)
 	var phase_color := BRASS
 	var phase_text := phase.to_upper()
 	if phase == "council":
@@ -812,6 +958,16 @@ func _build_ui() -> void:
 	realm_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	left_meta.add_child(realm_tag)
 
+	_length_row = HBoxContainer.new()
+	_length_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	_length_row.add_theme_constant_override("separation", 4)
+	_length_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_short_btn = _mk_length_btn("Short (5s)", "short")
+	_long_btn = _mk_length_btn("Long (10s)", "long")
+	_length_row.add_child(_short_btn)
+	_length_row.add_child(_long_btn)
+	left_meta.add_child(_length_row)
+
 	_winner_banner = PanelContainer.new()
 	_winner_banner.visible = false
 	_winner_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -910,6 +1066,71 @@ func _build_ui() -> void:
 
 	# End-of-war story epilogue overlay
 	_build_story_overlay()
+
+	# Pre-battle Command / Watch prompt overlay
+	_build_battle_prompt()
+
+
+func _mk_length_btn(label: String, len_name: String) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", _body_font)
+	b.add_theme_font_size_override("font_size", 10)
+	b.add_theme_color_override("font_color", INK_MID)
+	b.add_theme_stylebox_override("normal", _pill_style(Color(0.82, 0.75, 0.62, 0.8), BRASS, 8, 3))
+	b.add_theme_stylebox_override("hover", _pill_style(BRASS, BRASS_BRIGHT, 8, 3))
+	b.add_theme_stylebox_override("pressed", _pill_style(BRASS.darkened(0.18), BRASS_BRIGHT, 8, 3))
+	b.pressed.connect(func() -> void: length_picked.emit(len_name))
+	return b
+
+
+func _build_battle_prompt() -> void:
+	_battle_panel = PanelContainer.new()
+	_battle_panel.visible = false
+	_battle_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_battle_panel.add_theme_stylebox_override("panel", _parch_panel_style(Color(0.96, 0.91, 0.80, 0.98), Color(0.32, 0.22, 0.12, 0.95), 2, 6, 22, 16))
+	_root.add_child(_battle_panel)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	_battle_panel.add_child(col)
+
+	_battle_eyebrow_lbl = _mk_label("BATTLE", 10, BRASS.darkened(0.15), _body_font, HORIZONTAL_ALIGNMENT_CENTER)
+	col.add_child(_battle_eyebrow_lbl)
+
+	_battle_title_lbl = _mk_label("", 24, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER)
+	col.add_child(_battle_title_lbl)
+
+	_battle_match_lbl = _mk_label("", 15, INK_MID, _title_font, HORIZONTAL_ALIGNMENT_CENTER)
+	col.add_child(_battle_match_lbl)
+
+	_battle_rematch_box = PanelContainer.new()
+	_battle_rematch_box.visible = false
+	_battle_rematch_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battle_rematch_box.add_theme_stylebox_override("panel", _pill_style(Color(0.89, 0.83, 0.69, 0.92), Color(0.38, 0.48, 0.22, 0.85), 12, 8))
+	col.add_child(_battle_rematch_box)
+
+	var rcol := VBoxContainer.new()
+	rcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rcol.add_theme_constant_override("separation", 4)
+	_battle_rematch_box.add_child(rcol)
+	rcol.add_child(_mk_label("SPARED MEN RETURN", 10, Color(0.28, 0.38, 0.16), _title_font, HORIZONTAL_ALIGNMENT_LEFT))
+	_battle_rematch_lbl = _mk_label("", 13, INK, _body_font, HORIZONTAL_ALIGNMENT_LEFT)
+	_battle_rematch_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rcol.add_child(_battle_rematch_lbl)
+	_battle_letter_lbl = _mk_label("", 12, INK_MID, _italic_font, HORIZONTAL_ALIGNMENT_LEFT)
+	_battle_letter_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rcol.add_child(_battle_letter_lbl)
+
+	_battle_btn_row = HBoxContainer.new()
+	_battle_btn_row.add_theme_constant_override("separation", 8)
+	col.add_child(_battle_btn_row)
+
+	var hint := _mk_label("Command gives you hand controls for this battle only; Watch lets the generals fight.", 11, INK_SOFT, _italic_font, HORIZONTAL_ALIGNMENT_CENTER)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(hint)
 
 
 func _build_lord_card(lname: String, color: Color) -> Dictionary:
@@ -1318,7 +1539,13 @@ func _update_story() -> void:
 
 	var mercy_val: Variant = story.get("mercy", null)
 	if typeof(mercy_val) == TYPE_DICTIONARY:
-		_story_mercy_lbl.text = str((mercy_val as Dictionary).get("words", ""))
+		var md: Dictionary = mercy_val
+		var mtxt := str(md.get("words", ""))
+		var mltr: Variant = md.get("letter", null)
+		if typeof(mltr) == TYPE_DICTIONARY and str((mltr as Dictionary).get("words", "")) != "":
+			var ld: Dictionary = mltr
+			mtxt += " (Letter from %s, S%d, ruler's own words: “%s”)" % [str(ld.get("from", "")), int(ld.get("season", 1)), str(ld.get("words", ""))]
+		_story_mercy_lbl.text = mtxt
 	else:
 		_story_mercy_lbl.text = "No quarter was granted."
 
@@ -1398,7 +1625,30 @@ func _update_layout() -> void:
 
 	_update_letter_geometry()
 	_update_story_geometry()
+	_update_battle_geometry()
 	_backdrop.queue_redraw()
+
+
+func _update_battle_geometry() -> void:
+	if _battle_panel == null:
+		return
+	var bw := clampf(_map_rect.size.x * 0.66, 420.0, 660.0)
+	_battle_panel.custom_minimum_size = Vector2(bw, 0.0)
+	_battle_panel.size = Vector2(bw, 0.0)
+	call_deferred("_recenter_battle_panel", bw)
+
+
+func _recenter_battle_panel(bw: float) -> void:
+	if not is_instance_valid(_battle_panel):
+		return
+	var min_h := _battle_panel.get_combined_minimum_size().y
+	var max_h := maxf(180.0, _map_rect.size.y - 24.0)
+	var bh := minf(min_h, max_h)
+	_battle_panel.size = Vector2(bw, bh)
+	_battle_panel.position = Vector2(
+		_map_rect.position.x + (_map_rect.size.x - bw) * 0.5,
+		_map_rect.position.y + (_map_rect.size.y - bh) * 0.5,
+	)
 
 
 func _update_story_geometry() -> void:
