@@ -78,9 +78,21 @@ func setup(files: Array, chosen: Array) -> void:
 	add_child(root)
 
 	_build_title(root)
+	_build_back(root)
 	_build_side_panel(root, 0, files, chosen)
 	_build_side_panel(root, 1, files, chosen)
 	_build_fight_button(root)
+
+func _build_back(parent: Control) -> void:
+	var back := Camp.button("← Menu", func() -> void:
+		Front.seen = false
+		Front.going = false
+		get_tree().reload_current_scene(), 96)
+	back.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	back.offset_left = 18
+	back.offset_top = 18
+	back.tooltip_text = "Return to the main menu"
+	parent.add_child(back)
 
 # info: {"name", "says", "men", "ai"}; ai is true once an agent has sent its plan
 func show_side(team: int, info: Dictionary) -> void:
@@ -542,8 +554,11 @@ func _call_generals() -> void:
 func set_hired(notes: Array) -> void:
 	hired = notes
 	for team in _who.size():
-		if _called[team] and hired[team].contains("did not come") or hired[team].contains("not on this"):
+		if _called[team] and (hired[team].contains("did not come") or hired[team].contains("not on this")):
 			_called[team] = false       # let the player try again
+			if _fight_btn and _fight_btn.text == "THEY PLAN…":
+				_fight_btn.text = "FIGHT"
+				_fight_btn.add_theme_font_size_override("font_size", 32)
 		_refresh_status(team)
 
 func _missing() -> Array:

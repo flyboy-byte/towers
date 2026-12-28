@@ -47,6 +47,13 @@ var _champs := {}           # seat -> {team, slot, unit, name, dead_sent, last_h
 var _champs_picked := false
 var _champ_wait := 0.0
 var _champ_pick: OptionButton   # on the start screen only; champions spend the owner's Claude plan
+var _active_until := [0.0, 0.0] # clock time until each side's panel stays visible
+var _panel_alpha := [0.0, 0.0]
+var _last_order_t := [-1, -1]
+var _last_thought_t := [-1, -1]
+var _callouts := [{}, {}]       # latest beside-the-action reason callout per side
+var _memory_note := ["", ""]    # what a returning general already told us it remembers
+var _memory_announced := false
 
 func _ready() -> void:
 	layer = 0
@@ -59,33 +66,34 @@ func _ready() -> void:
 	for team in 2:
 		var panel := PanelContainer.new()
 		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0.065, 0.05, 0.038, 0.80)
-		box.border_color = Color(COLOR[team], 0.68)
+		box.bg_color = Color(0.065, 0.05, 0.038, 0.78)
+		box.border_color = Color(COLOR[team], 0.62)
 		box.border_width_left = 3 if team == 0 else 1
 		box.border_width_right = 1 if team == 0 else 3
 		box.border_width_top = 1
 		box.border_width_bottom = 1
 		box.set_corner_radius_all(3)
-		box.set_content_margin_all(8)
+		box.set_content_margin_all(6)
 		panel.add_theme_stylebox_override("panel", box)
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if team == 0 else Control.PRESET_TOP_RIGHT)
 		panel.grow_horizontal = Control.GROW_DIRECTION_END if team == 0 else Control.GROW_DIRECTION_BEGIN
-		panel.offset_top = 12
-		panel.offset_left = 12 if team == 0 else -12
+		panel.offset_top = 10
+		panel.offset_left = 10 if team == 0 else -10
 		panel.offset_right = panel.offset_left
-		panel.custom_minimum_size = Vector2(268, 0)
+		panel.custom_minimum_size = Vector2(212, 0)
+		panel.visible = false
 		add_child(panel)
 
 		var col := VBoxContainer.new()
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_theme_constant_override("separation", 3)
+		col.add_theme_constant_override("separation", 2)
 		panel.add_child(col)
 
-		var head := _label(14, COLOR[team])
-		var meta := _label(11, MUTED)
-		var expects := _wrapped(12, PARCHMENT, 252.0)
-		var says := _wrapped(12, MUTED, 252.0)
+		var head := _label(12, COLOR[team])
+		var meta := _label(10, MUTED)
+		var expects := _wrapped(11, PARCHMENT, 200.0)
+		var says := _wrapped(11, MUTED, 200.0)
 		var thought_box := VBoxContainer.new()
 		thought_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		thought_box.add_theme_constant_override("separation", 1)
@@ -97,13 +105,13 @@ func _ready() -> void:
 		champ_box.add_theme_constant_override("separation", 1)
 		var sep := ColorRect.new()
 		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sep.color = Color(0.58, 0.45, 0.24, 0.38)
+		sep.color = Color(0.58, 0.45, 0.24, 0.34)
 		sep.custom_minimum_size = Vector2(0, 1)
 		var rows := VBoxContainer.new()
 		rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rows.add_theme_constant_override("separation", 1)
-		var footer := _label(10, Color(0.75, 0.70, 0.58, 0.65))
-		footer.text = "M: minds · Tab: hide"
+		var footer := _label(9, Color(0.75, 0.70, 0.58, 0.62))
+		footer.text = "M: compact · Tab: hide"
 		for n: Control in [head, meta, expects, says, thought_box, order_box, champ_box, sep, rows, footer]:
 			col.add_child(n)
 		_boards.append({
@@ -131,6 +139,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if game and game.started:
 			mind_mode = (mind_mode + 1) % 3
 			visible = true
+			_active_until[0] = maxf(_active_until[0], float(game.clock) + 4.0)
+			_active_until[1] = maxf(_active_until[1], float(game.clock) + 4.0)
 			_refresh()
 
 # who is behind this army, so nobody wonders whether that was an AI
@@ -146,11 +156,37 @@ func _is_ai_team(team: int) -> bool:
 		return bool(game.armies[team].get("agent", false))
 	return Lobby.leads[team] in [3, 4, 5, 6]
 
+func _order_spot(team: int, o: Dictionary) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for u: Unit in game.men:
+		if u.team == team and u.alive() and u.state != "flee" and game.command.listens(u, o.who):
+			sum += u.position
+			n += 1
+	var from: Vector3 = sum / n if n > 0 else Vector3(0, 0, -10.0 if team == 0 else 10.0)
+	if o.do == "move" and o.has("spot"):
+		return from.lerp(Vector3(Command.across(team, o.spot.x), 0, Command.ahead(team, o.spot.y)), 0.5)
+	if o.do == "guard" and o.get("target", "") != "":
+		return from.lerp(game.centre(team, o.target), 0.5)
+	return from
+
 func heard(team: int, o: Dictionary) -> void:
 	if o.why:
 		why[team] = o.why
-	last[team] = "%s: %s" % [", ".join(o.who), _say(o.do, o.form, o.target)]
+	var brief := "%s: %s" % [", ".join(o.who), _say(o.do, o.form, o.target)]
+	last[team] = brief
 	arrows.append([team, o, 6.0])
+	if game:
+		_active_until[team] = maxf(_active_until[team], float(game.clock) + 8.0)
+		var text := str(o.why).strip_edges()
+		if text != "":
+			_callouts[team] = {
+				"team": team,
+				"head": "%s · %s" % [game.armies[team].name, brief],
+				"text": text,
+				"at": _order_spot(team, o),
+				"until": float(game.clock) + 7.0,
+			}
 
 static func _say(what: String, form: String, target: String) -> String:
 	var s: String = DOING.get(what, what)
@@ -166,10 +202,25 @@ func _hook_war() -> void:
 	_war_hooked = true
 	game.war.champion_orders_got.connect(_on_champion_orders)
 
+func _announce_memory() -> void:
+	if _memory_announced or not game or not game.started or not game.war:
+		return
+	_memory_announced = true
+	for team in 2:
+		var note := str(game.war.hired[team])
+		var idx := note.find("studied your last")
+		if idx >= 0:
+			var said := note.substr(idx).strip_edges()
+			_memory_note[team] = "Remembers: " + said.trim_prefix("studied ")
+			_active_until[team] = maxf(_active_until[team], float(game.clock) + 10.0)
+			if game.hud:
+				game.hud.say(team, game.armies[team].name, "Has %s." % said, "event")
+
 func _process(delta: float) -> void:
 	_hook_war()
 	_offer_champions()
 	if game and game.started and game.war:
+		_announce_memory()
 		_tick_champions(delta)
 		if game.over:
 			_tick_post_battle(delta)
@@ -183,6 +234,14 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = 0.4
 		_refresh()
+	for team in 2:
+		var p: PanelContainer = _boards[team].panel
+		var want_a := 1.0 if p.get_meta("want_show", false) else 0.0
+		_panel_alpha[team] = lerpf(_panel_alpha[team], want_a, 1.0 - exp(-9.0 * minf(delta, 0.05)))
+		if absf(_panel_alpha[team] - want_a) < 0.015:
+			_panel_alpha[team] = want_a
+		p.modulate.a = _panel_alpha[team]
+		p.visible = _panel_alpha[team] > 0.02
 	_field.queue_redraw()
 
 func _tick_post_battle(delta: float) -> void:
@@ -397,8 +456,9 @@ func _on_champion_orders(orders: Array, shouts: Array) -> void:
 
 # ---------------------------------------------------------------- panel rendering
 func _set_list(box: VBoxContainer, lines: Array) -> void:
+	var wrap_w := 240.0 if mind_mode == 2 else (196.0 if mind_mode == 1 else 176.0)
 	while box.get_child_count() < lines.size():
-		box.add_child(_wrapped(11, PARCHMENT, 268.0 if mind_mode == 2 else 252.0))
+		box.add_child(_wrapped(10 if mind_mode < 2 else 11, PARCHMENT, wrap_w))
 	while box.get_child_count() > lines.size():
 		var last_c := box.get_child(box.get_child_count() - 1)
 		box.remove_child(last_c)
@@ -407,21 +467,34 @@ func _set_list(box: VBoxContainer, lines: Array) -> void:
 		var lbl: Label = box.get_child(i)
 		lbl.text = str(lines[i][0])
 		lbl.add_theme_color_override("font_color", lines[i][1])
-		lbl.custom_minimum_size.x = 278.0 if mind_mode == 2 else 252.0
+		lbl.custom_minimum_size.x = wrap_w
+
+func _urgency(r: Dictionary) -> int:
+	if r.mood in SHAKEN or r.mood == "running":
+		return 4
+	if r.mood == "wavering" or r.mood == "destroyed":
+		return 3
+	if r.mood == "uneasy" or int(r.hurt_resting) > 0:
+		return 2
+	if r.order not in ["", "own judgement", "hold"]:
+		return 1
+	return 0
 
 func _refresh() -> void:
 	_tags.clear()
 	var minds: Dictionary = game.war.minds if game.war else {}
 	var vp_h := get_viewport().get_visible_rect().size.y
-	var max_rows := 10 if mind_mode == 0 else (7 if mind_mode == 1 else 6)
+	var max_rows := 4 if mind_mode == 0 else (5 if mind_mode == 1 else 6)
 	if vp_h < 760.0 and mind_mode == 2:
 		max_rows = 5
+	var mode_name: String = ["minimal", "compact", "full"][mind_mode]
 	for team in 2:
 		var b: Dictionary = _boards[team]
-		var w := 296.0 if mind_mode == 2 else 268.0
+		var w := 256.0 if mind_mode == 2 else (212.0 if mind_mode == 1 else 192.0)
 		b.panel.custom_minimum_size.x = w
-		b.expects.custom_minimum_size.x = w - 16.0
-		b.says.custom_minimum_size.x = w - 16.0
+		b.expects.custom_minimum_size.x = w - 12.0
+		b.says.custom_minimum_size.x = w - 12.0
+		b.footer.text = "M: %s · Tab: hide" % mode_name
 		var side_key: String = War.SIDE[team]
 		var m: Dictionary = minds.get(side_key, {}) if typeof(minds.get(side_key)) == TYPE_DICTIONARY else {}
 		var is_ai := _is_ai_team(team)
@@ -430,25 +503,52 @@ func _refresh() -> void:
 		var orders: Array = m.get("orders", []) if typeof(m.get("orders")) == TYPE_ARRAY else []
 		var thoughts: Array = m.get("thoughts", []) if typeof(m.get("thoughts")) == TYPE_ARRAY else []
 		var champs: Array = m.get("champions", []) if typeof(m.get("champions")) == TYPE_ARRAY else []
-		b.meta.visible = is_ai and mind_mode > 0
-		if b.meta.visible:
-			b.meta.text = "Wakes: %d · Orders: %d%s" % [wakes, orders.size(), " · Full" if mind_mode == 2 else ""]
+		if not orders.is_empty() and typeof(orders[0]) == TYPE_DICTIONARY:
+			var ot := int(orders[0].get("t", -1))
+			if ot > _last_order_t[team]:
+				_last_order_t[team] = ot
+				_active_until[team] = maxf(_active_until[team], float(game.clock) + 8.5)
+				var ow := str(orders[0].get("why", "")).strip_edges()
+				if ow != "" and (game.reins == null or game.reins.team == team):
+					why[team] = ow
+					if _callouts[team].is_empty() or float(game.clock) >= float(_callouts[team].get("until", 0.0)):
+						var o_who := ", ".join(orders[0].get("who", [])) if typeof(orders[0].get("who")) == TYPE_ARRAY else str(orders[0].get("who", ""))
+						_callouts[team] = {
+							"team": team,
+							"head": "%s · %s: %s" % [game.armies[team].name, o_who, str(orders[0].get("do", ""))],
+							"text": ow,
+							"at": game.centre(team, o_who.get_slice(",", 0).strip_edges()),
+							"until": float(game.clock) + 7.5,
+						}
+		if not thoughts.is_empty() and typeof(thoughts[0]) == TYPE_DICTIONARY:
+			var tt := int(thoughts[0].get("t", -1))
+			if tt > _last_thought_t[team]:
+				_last_thought_t[team] = tt
+				_active_until[team] = maxf(_active_until[team], float(game.clock) + 8.5)
+
+		var meta_parts: Array[String] = []
+		if is_ai and mind_mode > 0:
+			meta_parts.append("Wakes %d · Orders %d" % [wakes, orders.size()])
+		if _memory_note[team] != "":
+			meta_parts.append(_memory_note[team])
+		b.meta.visible = not meta_parts.is_empty()
+		b.meta.text = " · ".join(meta_parts)
 
 		var plan_says := str(m.get("says", "") if m.get("says") else game.armies[team].says)
 		var plan_exp := str(m.get("expects", "") if m.get("expects") else game.armies[team].expects)
-		b.expects.visible = mind_mode > 0 and plan_exp != ""
+		b.expects.visible = mind_mode > 0 and plan_exp != "" and (mind_mode == 2 or game.clock < 8.5)
 		b.expects.text = "Expects: %s" % plan_exp
 		if mind_mode == 0:
-			b.says.visible = true
-			b.says.text = why[team] if why[team] else plan_says
+			b.says.visible = why[team] != ""
+			b.says.text = why[team]
 		else:
-			b.says.visible = plan_says != ""
+			b.says.visible = plan_says != "" and (mind_mode == 2 or game.clock < 8.5)
 			b.says.text = "Plan: %s" % plan_says
 
 		var t_lines: Array = []
 		if mind_mode == 1 and not thoughts.is_empty():
 			var th: Dictionary = thoughts[0]
-			t_lines.append(["Thought (%ds): %s" % [int(th.get("t", 0)), str(th.get("text", ""))], THOUGHT_COL])
+			t_lines.append(["%ds: %s" % [int(th.get("t", 0)), str(th.get("text", ""))], THOUGHT_COL])
 		elif mind_mode == 2:
 			for th in thoughts.slice(0, 4):
 				if typeof(th) == TYPE_DICTIONARY:
@@ -490,16 +590,13 @@ func _refresh() -> void:
 		b.champs.visible = not c_lines.is_empty()
 		_set_list(b.champs, c_lines)
 
-		var rows: VBoxContainer = b.rows
-		var n := 0
+		# gather and prioritize urgent companies so nothing vital is clipped
+		var list := []
+		var any_trouble := false
 		for c in game.companies.values():
-			if c.team != team or n >= max_rows:
+			if c.team != team:
 				continue
 			var r: Dictionary = game.command._company(team, c)
-			while rows.get_child_count() <= n:
-				rows.add_child(_label(12, Color.WHITE))
-			var row: Label = rows.get_child(n)
-			n += 1
 			var one: Unit = null
 			for u: Unit in c.men:
 				if u.alive() and u.state != "flee":
@@ -510,20 +607,56 @@ func _refresh() -> void:
 				doing = r.mood
 			elif r.mood in SHAKEN:
 				doing = r.mood if doing == "own judgement" else "%s · %s" % [doing, r.mood]
+			var urg := _urgency(r)
+			if urg >= 3:
+				any_trouble = true
+			if r.men > 0:
+				var draw_tag: bool = mind_mode == 2 or urg >= 2 or (mind_mode == 1 and (r.order not in ["", "own judgement", "hold"] or r.men < r.of)) or r.order == "charge"
+				if draw_tag:
+					_tags.append([c, "%s · %s" % [r.name, r.mood if r.mood in SHAKEN else doing], COLOR[team], MOOD.get(r.mood, Color.WHITE), float(r.men) / maxi(r.of, 1)])
+			list.append({"r": r, "doing": doing, "urg": urg})
+		list.sort_custom(func(a: Dictionary, bb: Dictionary) -> bool:
+			if a.urg != bb.urg:
+				return a.urg > bb.urg
+			return str(a.r.name) < str(bb.r.name))
+
+		var rows: VBoxContainer = b.rows
+		var n := 0
+		for item: Dictionary in list:
+			if n >= max_rows:
+				break
+			if mind_mode == 0 and int(item.urg) < 3:
+				continue
+			if mind_mode == 1 and int(item.urg) == 0 and game.clock >= 8.5:
+				continue
+			var r: Dictionary = item.r
+			while rows.get_child_count() <= n:
+				rows.add_child(_label(11, Color.WHITE))
+			var row: Label = rows.get_child(n)
+			n += 1
 			var extra := ""
 			if r.men > 0:
 				if r.breath in ["tired", "spent"]:
 					extra += " · %s" % r.breath
 				if r.hurt_resting > 0:
 					extra += " · %d hurt" % r.hurt_resting
-			row.text = "%s  %d/%d  %s%s" % [r.name, r.men, r.of, doing, extra]
+			row.text = "%s  %d/%d  %s%s" % [r.name, r.men, r.of, item.doing, extra]
 			row.add_theme_color_override("font_color", MOOD.get(r.mood, Color.WHITE))
-			if r.men > 0:
-				_tags.append([c, "%s · %s" % [r.name, r.mood if r.mood in SHAKEN else doing], COLOR[team], MOOD.get(r.mood, Color.WHITE), float(r.men) / maxi(r.of, 1)])
 		while rows.get_child_count() > n:
 			var rc := rows.get_child(rows.get_child_count() - 1)
 			rows.remove_child(rc)
 			rc.queue_free()
+		b.sep.visible = n > 0
+		b.rows.visible = n > 0
+
+		# hide side panels while nothing is happening (unless Full mode)
+		var show_panel := false
+		if not game.over:
+			if mind_mode == 2:
+				show_panel = true
+			elif any_trouble or game.clock < _active_until[team] or (mind_mode == 1 and game.clock < 7.5):
+				show_panel = true
+		b.panel.set_meta("want_show", show_panel)
 
 func _spot(at: Vector3, up := 0.1) -> Vector3:
 	return Vector3(at.x, World.ground(at.x, at.z) + up, at.z)
@@ -533,20 +666,117 @@ func _draw_field() -> void:
 	if game.over or cam == null:
 		return
 	var far := clampf((game.cam.dist - 9.0) / 4.0, 0.0, 1.0)
-	if far <= 0.0:
-		return
-	for a in arrows:
-		_arrow(cam, a[0], a[1], minf(1.0, a[2]) * far)
-	for t in _tags:
-		var at := _spot(game.centre(t[0].team, t[0].name), 2.9)
-		if cam.is_position_behind(at):
+	if far > 0.0:
+		for a in arrows:
+			_arrow(cam, a[0], a[1], minf(1.0, a[2]) * far)
+		for t in _tags:
+			var at := _spot(game.centre(t[0].team, t[0].name), 2.9)
+			if cam.is_position_behind(at):
+				continue
+			var p := cam.unproject_position(at)
+			var size := _font.get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+			var box := Rect2(p - Vector2(size.x / 2.0 + 5, 11), Vector2(size.x + 10, 18))
+			_field.draw_rect(box, Color(0.06, 0.05, 0.04, 0.62 * far))
+			_field.draw_rect(Rect2(box.position + Vector2(0, 18), Vector2(box.size.x * t[4], 3)), Color(t[3], far))
+			_field.draw_string(_font, box.position + Vector2(5, 13), t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(t[2], far))
+	_draw_reason_callout(cam)
+
+func _wrap_text(text: String, max_w: float, font_size: int, max_lines: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var line := ""
+	for word: String in text.split(" ", false):
+		var trial := word if line == "" else (line + " " + word)
+		if _font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= max_w:
+			line = trial
+		else:
+			if line != "":
+				out.append(line)
+			if out.size() >= max_lines - 1:
+				var tail := word
+				while tail.length() > 1 and _font.get_string_size(tail + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_w:
+					tail = tail.left(tail.length() - 1)
+				out.append(tail + "…")
+				return out
+			line = word
+	if line != "":
+		out.append(line)
+	return out
+
+# place the general's reason beside the active moment or latest order, without covering it
+func _draw_reason_callout(cam: Camera3D) -> void:
+	var pick := {}
+	var mom: Dictionary = cam.moment if "moment" in cam and typeof(cam.moment) == TYPE_DICTIONARY else {}
+	var watching: bool = game.reins == null
+	var best_t := -1.0
+	for team in 2:
+		if not watching and team != game.reins.team:
 			continue
-		var p := cam.unproject_position(at)
-		var size := _font.get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
-		var box := Rect2(p - Vector2(size.x / 2.0 + 6, 12), Vector2(size.x + 12, 20))
-		_field.draw_rect(box, Color(0.06, 0.05, 0.04, 0.62 * far))
-		_field.draw_rect(Rect2(box.position + Vector2(0, 20), Vector2(box.size.x * t[4], 3)), Color(t[3], far))
-		_field.draw_string(_font, box.position + Vector2(6, 15), t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(t[2], far))
+		var c: Dictionary = _callouts[team]
+		if not c.is_empty() and float(game.clock) < float(c.until) and float(c.until) > best_t:
+			best_t = float(c.until)
+			pick = c.duplicate()
+	if not mom.is_empty() and str(mom.get("label", "")) != "" and watching:
+		var m_team := clampi(int(mom.get("team", 0)), 0, 1)
+		if pick.is_empty():
+			var reason: String = str(why[m_team]) if str(why[m_team]) != "" else str(why[1 - m_team])
+			var who_t: int = m_team if str(why[m_team]) != "" else (1 - m_team)
+			if reason != "":
+				pick = {
+					"team": who_t,
+					"head": "%s · %s" % [str(mom.label), game.armies[who_t].name],
+					"text": reason,
+					"at": mom.at,
+					"until": float(game.clock) + 2.0,
+				}
+		else:
+			pick["at"] = mom.at
+	if pick.is_empty():
+		return
+	var at := _spot(pick.at, 2.4)
+	if cam.is_position_behind(at):
+		return
+	var p := cam.unproject_position(at)
+	var vp := get_viewport().get_visible_rect().size
+	var text_w := 206.0
+	var lines := _wrap_text(str(pick.text), text_w, 11, 3)
+	var head := str(pick.head)
+	var head_w := _font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	var body_w := head_w
+	for ln: String in lines:
+		body_w = maxf(body_w, _font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x)
+	var box_w := clampf(body_w + 18.0, 130.0, 232.0)
+	var box_h := 22.0 + float(lines.size()) * 14.0
+	var right_clear := vp.x - p.x - 56.0
+	var left_clear := p.x - 56.0
+	var place_right := right_clear >= box_w or right_clear >= left_clear
+	# avoid overlapping a visible side panel when possible
+	if place_right and _boards[1].panel.visible and p.x + 56.0 + box_w > vp.x - _boards[1].panel.size.x - 16.0 and left_clear >= box_w:
+		place_right = false
+	elif not place_right and _boards[0].panel.visible and p.x - 56.0 - box_w < _boards[0].panel.size.x + 16.0 and right_clear >= box_w:
+		place_right = true
+	var bx := (p.x + 52.0) if place_right else (p.x - 52.0 - box_w)
+	var by := p.y - box_h * 0.5 - 12.0
+	bx = clampf(bx, 12.0, maxf(12.0, vp.x - box_w - 12.0))
+	by = clampf(by, 92.0, maxf(92.0, vp.y - box_h - 78.0))
+	var alpha := clampf(float(pick.until) - float(game.clock), 0.0, 1.0)
+	if alpha <= 0.02:
+		return
+	var team := clampi(int(pick.team), 0, 1)
+	var col := Color(COLOR[team], 0.92 * alpha)
+	var rect := Rect2(bx, by, box_w, box_h)
+	# subtle leader line stopping well short of the action point so nothing covers the fight
+	var anchor := Vector2(rect.position.x if place_right else rect.end.x, rect.position.y + box_h * 0.5)
+	var dir := (p - anchor)
+	var dist_px := dir.length()
+	if dist_px > 34.0:
+		var tip := p - dir.normalized() * 24.0
+		_field.draw_line(anchor, tip, Color(COLOR[team], 0.55 * alpha), 1.5, true)
+		_field.draw_circle(tip, 2.5, Color(COLOR[team], 0.72 * alpha))
+	_field.draw_rect(rect, Color(0.06, 0.048, 0.036, 0.84 * alpha))
+	_field.draw_rect(Rect2(rect.position.x if place_right else rect.end.x - 3.0, rect.position.y, 3.0, rect.size.y), col)
+	_field.draw_string(_font, rect.position + Vector2(9, 13), head, HORIZONTAL_ALIGNMENT_LEFT, int(box_w - 16), 10, col)
+	for i in lines.size():
+		_field.draw_string(_font, rect.position + Vector2(9, 28 + i * 14), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(PARCHMENT, 0.95 * alpha))
 
 func _arrow(cam: Camera3D, team: int, o: Dictionary, seen: float) -> void:
 	var from := Vector3.ZERO
