@@ -39,13 +39,12 @@ Open:
 ## 5. Saves and records
 
 Open:
-- Battle log also records rules and model calls (build, engine, purse, memory and champions are now recorded) (W)
+- Battle log also records model calls (`build`, `engine`, `rules_version`, `content_version`, `competitors`, `purse`, `memory`, `champions`, `inputs` and `checkpoints` are now recorded; unavailable provider usage stays `unknown`) (W)
 - Sort cut-short games: rematch, crash, timeout, dull (W)
 - Comparing AIs: same build, study off, same money, swap sides on one seed; keep that apart from the learning games (W)
-- Learned history is stored by colour: check what a new general on that colour inherits (W)
 - The AI studies your last games by default and you learn nothing about it: show its habits, or make fresh the default (C)
 
-Done: saved wars keep their random state and format version, with legacy fallback and fresh credentials on reload (W); battle log records build revision (`git` short hash or `unknown`), Godot engine version if available, purse, and memory mode (`studied`/`fresh`) (`arena/journal.py`); `arena.fairness` labels the count column `Seat appearances` and excludes siege battles from the general ranking; compared `arena/fightroom.py` and `fight/room.gd` on legal/illegal orders (budget, cooldown, invalid move, conditional order, surrender) and fixed `when` falsy non-dict acceptance in `warroom.py` and trailing-newline group regex in `room.gd`.
+Done: learned history is keyed by stable `competitor_id` (`memory.json` v2) instead of colour (`arena/fightroom.py`), ignoring legacy red/blue keys so a new general on that colour inherits nothing, and `realmroom.py` reads `memory_for(side)` (W); saved wars keep their random state and format version, with legacy fallback and fresh credentials on reload (W); battle log records build revision (`git` short hash or `unknown`), Godot engine version if available, `rules_version`, `content_version`, `competitors`, purse, and memory mode (`studied`/`fresh`) (`arena/journal.py`); `arena.fairness` labels the count column `Seat appearances` and excludes siege battles from the general ranking; compared `arena/fightroom.py` and `fight/room.gd` on legal/illegal orders (budget, cooldown, invalid move, conditional order, surrender) and fixed `when` falsy non-dict acceptance in `warroom.py` and trailing-newline group regex in `room.gd`.
 
 ## 6. Nobody has tried
 
@@ -62,13 +61,17 @@ Done: saved wars keep their random state and format version, with legacy fallbac
 - A deployment-only mode with no model calls after lock, winner recaps and champions included; show a session ceiling; unknown usage stays unknown
 - Result card: objective, losses, the prediction checked, rematch / swap / change one decision; no invented causes
 - Spectators see only what is needed: wide, short close-up of a consequence, back; show the seconds leading into an event; let the viewer pin a company; a manual camera always wins
-- Rematch series: save both deployments and seed; a side swap that keeps left and right from each commander's view; stable competitor names; fresh or studied toggle
+- Rematch series (backend built 2026-12-27, unplayed in UI): `arena/series.py` + `arena/fightroom.py` support optional blind draft (plans redacted in `setup()` until both lock), diagnostic mirror (same locked plans and seed, swapped sides keeping commander-local left/right), adapt (identical public recap for both), stable competitor IDs, and fresh/studied toggle; never forced
 
 ## 8. Sharing and replay (E)
 
-- Challenge file: map, content and rules versions, objective, purse, roles, seed policy; never tokens, paths or scripts; checked without running code; data-only packs a friend can make
-- Match record: locked plans, inputs with the tick they took effect, delivery times, stable ids, fallbacks, usage; private logs apart from exports
-- Replay: rerun the same build without models and compare checkpoints; a timeline if the build differs; test with a delayed charge, a cancelled order, surrender then rescue, a negotiated end
+Built 2026-12-27 (not yet played or exercised across all ending types):
+- Challenge file (`arena/challenge.py`, `challenges/first_crossing.json`): data-only `towers-challenge/v1` JSON (map, size, rules/content version, objective, purse, roles, seed policy, optional validated baseline plans); validated without running code; rejects tokens, secrets, local paths, URLs, control chars and unknown keys
+- Match record (`arena/record.py`, `arena/journal.py`, `fight/fight.gd`): `towers-match/v1` with locked plans, injected `tick`, `effective_tick` and delivery time for orders/parley, stable IDs, checkpoints, fallbacks, wakes/unknown usage; private logs (tokens, local paths, thoughts, studied history) stripped on export
+- Replay (`fight/replay.gd`, `arena/record.py`): same-build headless rerun (`--replay=`) with no models comparing outcome and checkpoints; plain event timeline returned when build, rules or content version differs
+
+Open:
+- Test replay with a delayed charge, a cancelled order, surrender then rescue, and a negotiated end
 - First export: a result card with three timestamped moments; seeking later; no video pipeline yet
 
 ## 9. Friends, local models, scale (E)
