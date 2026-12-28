@@ -58,6 +58,10 @@ const TICK := 1.0 / 30.0    # the battle moves in steps of this, however fast it
 var ticks := 0
 var owed := 0.0
 var luck_seed := 0
+var measure_s := 0.0
+var _measure_start_usec := 0
+var _measure_frames_ms: Array[float] = []
+var _measure_contact_s := -1.0
 
 func _ready() -> void:
 	var url := ""
@@ -75,6 +79,8 @@ func _ready() -> void:
 			Relief.on = true
 		elif a.begins_with("--relief-at="):
 			Relief.arrive_s = maxf(5.0, float(a.trim_prefix("--relief-at=")))
+		elif a.begins_with("--measure="):
+			measure_s = maxf(5.0, float(a.trim_prefix("--measure=")))
 		elif a.begins_with("--map="):
 			field[0] = a.trim_prefix("--map=")
 		elif a.begins_with("--size="):
@@ -384,6 +390,10 @@ func _go() -> void:
 	began = up.duplicate()
 	lull.begin()
 	Luck.start(luck_seed)
+	if measure_s > 0.0:
+		_measure_start_usec = Time.get_ticks_usec()
+		_measure_frames_ms.clear()
+		_measure_contact_s = -1.0
 	intent.visible = not quick
 	hud.visible = true
 	if lobby:
@@ -645,6 +655,8 @@ func _finish(won: int, how: String) -> void:
 	hud.verdict(title, "\n".join(told))
 	hud.hint("")
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
+	if measure_s > 0.0:
+		_emit_measure()
 	if quick:
 		print("TALLY ", combat.tally)
 		print("SUPPORT ", sup)
@@ -1617,6 +1629,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	# a slow machine gets a slower battle, never a different one
 	var step := minf(delta, 0.05) * speed
+	if measure_s > 0.0 and started and not over:
+		_measure_frames_ms.append(delta * 1000.0)
 	if shot_dir:
 		step = 1.0 / 30.0
 	if started:
@@ -1720,8 +1734,38 @@ func _tick() -> void:
 		if how != "dead" and how != "gone" and not u.safe and (how != "flee" or u.feigning()):
 			up[u.team] += 1
 	if fighting and not over:
+		if measure_s > 0.0 and _measure_contact_s < 0.0 and combat.quiet == 0.0 and battle_time() > 0.5:
+			_measure_contact_s = battle_time()
+		if measure_s > 0.0 and battle_time() >= measure_s:
+			_emit_measure()
+			get_tree().quit()
+			return
 		if up[0] == 0 or up[1] == 0:
 			_finish(-1 if up[0] == up[1] else (0 if up[0] > 0 else 1), "field" if up[0] != up[1] else "draw")
+
+func _emit_measure() -> void:
+	var wall_s := maxf(0.001, (Time.get_ticks_usec() - _measure_start_usec) / 1000000.0)
+	var samples := _measure_frames_ms.duplicate()
+	samples.sort()
+	var n := samples.size()
+	var p50: float = samples[mini(n - 1, int(n * 0.50))] if n > 0 else 0.0
+	var p95: float = samples[mini(n - 1, int(n * 0.95))] if n > 0 else 0.0
+	var p99: float = samples[mini(n - 1, int(n * 0.99))] if n > 0 else 0.0
+	var mx: float = samples[n - 1] if n > 0 else 0.0
+	var payload := {
+		"ticks": ticks,
+		"battle_s": snappedf(battle_time(), 0.01),
+		"wall_s": snappedf(wall_s, 0.001),
+		"ticks_per_sec": snappedf(float(ticks) / wall_s, 0.01),
+		"frames": n,
+		"frame_p50_ms": snappedf(p50, 0.01),
+		"frame_p95_ms": snappedf(p95, 0.01),
+		"frame_p99_ms": snappedf(p99, 0.01),
+		"frame_max_ms": snappedf(mx, 0.01),
+		"static_peak_mb": snappedf(float(OS.get_static_memory_peak_usage()) / 1048576.0, 0.01),
+		"first_contact_s": snappedf(_measure_contact_s, 0.01) if _measure_contact_s >= 0.0 else null,
+	}
+	print("MEASURE ", JSON.stringify(payload))
 
 func _shoot() -> void:
 	await RenderingServer.frame_post_draw
