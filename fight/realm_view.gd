@@ -6,6 +6,7 @@ extends CanvasLayer
 
 signal finished_intro()
 signal length_picked(length: String)
+signal human_action(payload: Dictionary, cb: Callable)
 
 # Four distinct heraldic medieval colors, indexed by lord order in data.lords.
 const LORD_COLORS: Array[Color] = [
@@ -153,6 +154,30 @@ var _battle_btn_row: HBoxContainer
 var _battle_prompt_id := -1
 var _battle_prompt_cb: Callable = Callable()
 
+# Human lord council controls (only visible when waiting_human is non-empty)
+var _hc_panel: PanelContainer
+var _hc_title_lbl: Label
+var _hc_status_lbl: Label
+var _hc_muster_lbl: Label
+var _hc_muster_opt: OptionButton
+var _hc_move_row: HBoxContainer
+var _hc_move_lbl: Label
+var _hc_count_lbl: Label
+var _hc_undo_btn: Button
+var _hc_end_btn: Button
+var _hc_dialog: PanelContainer
+var _hc_dialog_box: VBoxContainer
+var _hc_dialog_kind := "" # "", "letter", "pact"
+var _hc_lord := ""
+var _hc_season := -1
+var _hc_busy := false
+var _hc_sel_from := ""
+var _hc_sel_to := ""
+var _hc_send_n := 0
+var _hc_staged_moves: Array = [] # [{from, to, count, all, men}]
+var _hc_muster: Dictionary = {} # place -> kind
+var _hc_last_error := ""
+
 
 static func lord_color(index: int) -> Color:
 	return LORD_COLORS[posmod(index, LORD_COLORS.size())]
@@ -202,6 +227,7 @@ func show_realm(data: Dictionary) -> void:
 		_map_canvas.sync_data(_data, _lord_order, _lord_indices)
 	if _backdrop != null:
 		_backdrop.queue_redraw()
+	_update_human_council()
 	var stage := str(_data.get("stage", "")).to_lower()
 	var phase := str(_data.get("phase", "")).to_lower()
 	if _battle_panel != null and (phase == "over" or stage not in ["ready", "battle"]):
@@ -1083,6 +1109,10 @@ func _build_ui() -> void:
 	# Pre-battle Command / Watch prompt overlay
 	_build_battle_prompt()
 
+	# Human lord council bar & modal drawer
+	_build_human_council()
+	_map_canvas.place_clicked.connect(_on_map_place_clicked)
+
 
 func _mk_length_btn(label: String, len_name: String) -> Button:
 	var b := Button.new()
@@ -1504,6 +1534,455 @@ func _make_story_entry(heading: String, bar_col: Color) -> Dictionary:
 	return {"root": box, "bar": bar, "lbl": lbl}
 
 
+func _build_human_council() -> void:
+	_hc_panel = PanelContainer.new()
+	_hc_panel.visible = false
+	_hc_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hc_panel.add_theme_stylebox_override("panel", _parch_panel_style(Color(0.95, 0.90, 0.79, 0.96), BRASS, 2, 5, 12, 7))
+	_root.add_child(_hc_panel)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 5)
+	_hc_panel.add_child(col)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	col.add_child(top)
+
+	_hc_title_lbl = _mk_label("YOUR COUNCIL", 12, INK, _title_font, HORIZONTAL_ALIGNMENT_LEFT)
+	_hc_title_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_hc_title_lbl)
+
+	_hc_status_lbl = _mk_label("Click one of your places, then a neighbour.", 11, INK_MID, _italic_font, HORIZONTAL_ALIGNMENT_LEFT)
+	_hc_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hc_status_lbl.clip_text = true
+	_hc_status_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_hc_status_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_hc_status_lbl)
+
+	_hc_muster_lbl = _mk_label("Raise:", 11, INK_SOFT, _body_font, HORIZONTAL_ALIGNMENT_RIGHT)
+	_hc_muster_lbl.visible = false
+	top.add_child(_hc_muster_lbl)
+
+	_hc_muster_opt = OptionButton.new()
+	_hc_muster_opt.visible = false
+	_hc_muster_opt.focus_mode = Control.FOCUS_NONE
+	_hc_muster_opt.custom_minimum_size = Vector2(108, 26)
+	_hc_muster_opt.item_selected.connect(_on_hc_muster_picked)
+	top.add_child(_hc_muster_opt)
+
+	_hc_undo_btn = _mk_hc_btn("Undo", INK_SOFT, _on_hc_undo)
+	_hc_undo_btn.visible = false
+	top.add_child(_hc_undo_btn)
+
+	top.add_child(_mk_hc_btn("Letter", Color(0.32, 0.25, 0.17), func() -> void: _open_hc_dialog("letter")))
+	top.add_child(_mk_hc_btn("Pact", Color(0.24, 0.40, 0.30), func() -> void: _open_hc_dialog("pact")))
+	_hc_end_btn = _mk_hc_btn("End season", Color(0.62, 0.20, 0.14), _on_hc_end_season)
+	top.add_child(_hc_end_btn)
+
+	_hc_move_row = HBoxContainer.new()
+	_hc_move_row.visible = false
+	_hc_move_row.add_theme_constant_override("separation", 6)
+	col.add_child(_hc_move_row)
+
+	_hc_move_lbl = _mk_label("", 12, INK, _body_font, HORIZONTAL_ALIGNMENT_LEFT)
+	_hc_move_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hc_move_row.add_child(_hc_move_lbl)
+	_hc_move_row.add_child(_mk_hc_btn("-", INK_MID, func() -> void: _hc_step_send(-5)))
+	_hc_count_lbl = _mk_label("0", 12, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER)
+	_hc_count_lbl.custom_minimum_size = Vector2(36, 0)
+	_hc_move_row.add_child(_hc_count_lbl)
+	_hc_move_row.add_child(_mk_hc_btn("+", INK_MID, func() -> void: _hc_step_send(5)))
+	_hc_move_row.add_child(_mk_hc_btn("Half", Color(0.38, 0.30, 0.20), func() -> void: _hc_set_half()))
+	_hc_move_row.add_child(_mk_hc_btn("All", Color(0.38, 0.30, 0.20), func() -> void: _hc_set_all()))
+	_hc_move_row.add_child(_mk_hc_btn("Add move", Color(0.18, 0.44, 0.26), _on_hc_add_move))
+	_hc_move_row.add_child(_mk_hc_btn("Cancel", INK_SOFT, func() -> void:
+		_hc_sel_to = ""
+		_hc_move_row.visible = false
+		_sync_hc_highlights()))
+
+	_hc_dialog = PanelContainer.new()
+	_hc_dialog.visible = false
+	_hc_dialog.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hc_dialog.add_theme_stylebox_override("panel", _parch_panel_style(Color(0.96, 0.91, 0.80, 0.98), Color(0.32, 0.22, 0.12, 0.95), 2, 6, 18, 14))
+	_root.add_child(_hc_dialog)
+	_hc_dialog_box = VBoxContainer.new()
+	_hc_dialog_box.add_theme_constant_override("separation", 8)
+	_hc_dialog.add_child(_hc_dialog_box)
+
+
+func _mk_hc_btn(label: String, tint: Color, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.custom_minimum_size = Vector2(0, 26)
+	b.add_theme_font_override("font", _title_font)
+	b.add_theme_font_size_override("font_size", 11)
+	b.add_theme_color_override("font_color", PARCH_LIGHT)
+	b.add_theme_color_override("font_hover_color", PARCH_LIGHT)
+	b.add_theme_stylebox_override("normal", _pill_style(tint, BRASS_BRIGHT, 9, 4))
+	b.add_theme_stylebox_override("hover", _pill_style(tint.lightened(0.14), BRASS_BRIGHT, 9, 4))
+	b.add_theme_stylebox_override("pressed", _pill_style(tint.darkened(0.14), BRASS_BRIGHT, 9, 4))
+	b.pressed.connect(cb)
+	return b
+
+
+func _hc_human_view() -> Dictionary:
+	var hv := _get_dict(_data, "human_view")
+	return _get_dict(hv, _hc_lord)
+
+
+func _hc_left_men(place: String) -> Dictionary:
+	var hv := _hc_human_view()
+	var pl := _get_dict(_get_dict(hv, "places"), place)
+	var base := _get_dict(pl, "men").duplicate()
+	for mv in _hc_staged_moves:
+		if str(mv.get("from", "")) == place:
+			var mm: Dictionary = mv.get("men", {})
+			for k in mm.keys():
+				base[k] = maxi(0, int(base.get(k, 0)) - int(mm[k]))
+	var clean := {}
+	for k in base.keys():
+		if int(base[k]) > 0:
+			clean[str(k)] = int(base[k])
+	return clean
+
+
+func _hc_pick_men(avail: Dictionary, want: int) -> Dictionary:
+	var total := _sum_men(avail)
+	if want >= total:
+		return avail.duplicate()
+	var picked := {}
+	var left := maxi(1, want)
+	var keys := avail.keys()
+	keys.sort()
+	for k in keys:
+		if left <= 0:
+			break
+		var take := mini(int(avail[k]), left)
+		if take > 0:
+			picked[str(k)] = take
+			left -= take
+	return picked
+
+
+func _update_human_council() -> void:
+	if _hc_panel == null:
+		return
+	var stage := str(_data.get("stage", "")).to_lower()
+	var phase := str(_data.get("phase", "")).to_lower()
+	var waiting := _get_array(_data, "waiting_human")
+	var season := int(_data.get("season", 1))
+	if stage != "council" or phase != "council" or waiting.is_empty():
+		_hc_panel.visible = false
+		_hc_dialog.visible = false
+		_hc_dialog_kind = ""
+		_hc_move_row.visible = false
+		_map_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_map_canvas.set_selection("", "", [], [])
+		return
+
+	var next_lord := str(waiting[0])
+	if next_lord != _hc_lord or season != _hc_season:
+		_hc_lord = next_lord
+		_hc_season = season
+		_hc_sel_from = ""
+		_hc_sel_to = ""
+		_hc_staged_moves.clear()
+		_hc_muster.clear()
+		_hc_last_error = ""
+		_hc_busy = false
+		_hc_dialog.visible = false
+		_hc_dialog_kind = ""
+		var hv := _hc_human_view()
+		var hplaces := _get_dict(hv, "places")
+		for pname in hplaces.keys():
+			var pd := _get_dict(hplaces, str(pname))
+			if str(pd.get("lord", "")) == _hc_lord:
+				var raises := _get_array(pd, "raises")
+				if not raises.is_empty():
+					_hc_muster[str(pname)] = str(raises[0])
+
+	_hc_panel.visible = true
+	_map_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hc_title_lbl.text = "%s · S%d" % [_hc_lord, season]
+	_hc_title_lbl.add_theme_color_override("font_color", _color_for_lord(_hc_lord).darkened(0.18))
+	_hc_undo_btn.visible = not _hc_staged_moves.is_empty()
+	_hc_end_btn.disabled = _hc_busy
+
+	var hv_now := _hc_human_view()
+	var offers := _get_array(hv_now, "pact_offers_to_you")
+	if _hc_last_error != "":
+		_hc_status_lbl.text = _hc_last_error
+	elif _hc_sel_from != "" and _hc_sel_to == "":
+		var left_n := _sum_men(_hc_left_men(_hc_sel_from))
+		_hc_status_lbl.text = "%s (%d ready) — click a neighbour road to march, or pick another place." % [_hc_sel_from, left_n]
+	elif not _hc_staged_moves.is_empty():
+		var parts: Array[String] = []
+		for mv in _hc_staged_moves:
+			parts.append("%s→%s (%d)" % [str(mv.from), str(mv.to), int(mv.count)])
+		_hc_status_lbl.text = "Moves: " + ", ".join(parts)
+	elif not offers.is_empty():
+		_hc_status_lbl.text = "Pact offer from %s — open Pact to answer, or click a place to march." % str(offers[0])
+	else:
+		_hc_status_lbl.text = "Click one of your places to march or raise troops. Defaults hold ground."
+
+	_refresh_hc_muster_ui()
+	_sync_hc_highlights()
+	_update_hc_geometry()
+
+
+func _refresh_hc_muster_ui() -> void:
+	var hv := _hc_human_view()
+	var pd := _get_dict(_get_dict(hv, "places"), _hc_sel_from)
+	if _hc_sel_from == "" or str(pd.get("lord", "")) != _hc_lord:
+		_hc_muster_lbl.visible = false
+		_hc_muster_opt.visible = false
+		return
+	var raises := _get_array(pd, "raises")
+	if raises.is_empty():
+		_hc_muster_lbl.visible = false
+		_hc_muster_opt.visible = false
+		return
+	_hc_muster_lbl.visible = true
+	_hc_muster_opt.visible = true
+	_hc_muster_opt.clear()
+	var cur := str(_hc_muster.get(_hc_sel_from, str(raises[0])))
+	var sel_idx := 0
+	for i in raises.size():
+		var kind := str(raises[i])
+		_hc_muster_opt.add_item(kind.replace("_", " ").capitalize())
+		_hc_muster_opt.set_item_metadata(i, kind)
+		if kind == cur:
+			sel_idx = i
+	_hc_muster_opt.select(sel_idx)
+
+
+func _on_hc_muster_picked(idx: int) -> void:
+	if _hc_sel_from == "":
+		return
+	var kind := str(_hc_muster_opt.get_item_metadata(idx))
+	_hc_muster[_hc_sel_from] = kind
+
+
+func _sync_hc_highlights() -> void:
+	var nbrs: Array = []
+	if _hc_sel_from != "":
+		var pd := _get_dict(_get_dict(_hc_human_view(), "places"), _hc_sel_from)
+		nbrs = _get_array(pd, "roads_to")
+	_map_canvas.set_selection(_hc_sel_from, _hc_sel_to, nbrs, _hc_staged_moves)
+
+
+func _on_map_place_clicked(pname: String) -> void:
+	if _hc_panel == null or not _hc_panel.visible or _hc_dialog.visible or _hc_busy:
+		return
+	_hc_last_error = ""
+	var hv := _hc_human_view()
+	var pd := _get_dict(_get_dict(hv, "places"), pname)
+	var is_mine := str(pd.get("lord", "")) == _hc_lord
+	if _hc_sel_from != "":
+		var nbrs := _get_array(_get_dict(_get_dict(hv, "places"), _hc_sel_from), "roads_to")
+		if pname != _hc_sel_from and nbrs.has(pname):
+			var avail_n := _sum_men(_hc_left_men(_hc_sel_from))
+			if avail_n <= 0:
+				_hc_last_error = "No men left in %s to send." % _hc_sel_from
+				_update_human_council()
+				return
+			_hc_sel_to = pname
+			_hc_send_n = avail_n
+			_hc_move_lbl.text = "%s → %s (%d available):" % [_hc_sel_from, _hc_sel_to, avail_n]
+			_hc_count_lbl.text = str(_hc_send_n)
+			_hc_move_row.visible = true
+			_sync_hc_highlights()
+			_update_hc_geometry()
+			return
+	if is_mine:
+		_hc_sel_from = pname
+		_hc_sel_to = ""
+		_hc_move_row.visible = false
+	else:
+		_hc_sel_from = ""
+		_hc_sel_to = ""
+		_hc_move_row.visible = false
+	_update_human_council()
+
+
+func _hc_step_send(delta: int) -> void:
+	var avail_n := _sum_men(_hc_left_men(_hc_sel_from))
+	_hc_send_n = clampi(_hc_send_n + delta, 1, maxi(1, avail_n))
+	_hc_count_lbl.text = str(_hc_send_n)
+
+
+func _hc_set_half() -> void:
+	var avail_n := _sum_men(_hc_left_men(_hc_sel_from))
+	_hc_send_n = clampi(int(ceil(float(avail_n) * 0.5)), 1, maxi(1, avail_n))
+	_hc_count_lbl.text = str(_hc_send_n)
+
+
+func _hc_set_all() -> void:
+	var avail_n := _sum_men(_hc_left_men(_hc_sel_from))
+	_hc_send_n = maxi(1, avail_n)
+	_hc_count_lbl.text = str(_hc_send_n)
+
+
+func _on_hc_add_move() -> void:
+	var avail := _hc_left_men(_hc_sel_from)
+	var total := _sum_men(avail)
+	if total <= 0:
+		return
+	var send_all := _hc_send_n >= total
+	var men_pick := _hc_pick_men(avail, _hc_send_n)
+	var cnt := _sum_men(men_pick)
+	if cnt <= 0:
+		return
+	_hc_staged_moves.append({"from": _hc_sel_from, "to": _hc_sel_to, "count": cnt, "all": send_all, "men": men_pick})
+	_hc_sel_to = ""
+	_hc_move_row.visible = false
+	_update_human_council()
+
+
+func _on_hc_undo() -> void:
+	if not _hc_staged_moves.is_empty():
+		_hc_staged_moves.pop_back()
+		_hc_last_error = ""
+		_update_human_council()
+
+
+func _on_hc_end_season() -> void:
+	if _hc_busy or _hc_lord == "":
+		return
+	_hc_busy = true
+	_hc_last_error = ""
+	_hc_end_btn.disabled = true
+	var moves_wire: Array = []
+	for mv in _hc_staged_moves:
+		var item := {"from": str(mv.from), "to": str(mv.to)}
+		if not bool(mv.all):
+			item["men"] = mv.men
+		moves_wire.append(item)
+	var payload := {"human_orders": {"lord": _hc_lord, "moves": moves_wire, "muster": _hc_muster}}
+	human_action.emit(payload, func(ok: bool, resp: Dictionary) -> void:
+		_hc_busy = false
+		if not ok:
+			_hc_last_error = str(resp.get("error", "Orders rejected."))
+		else:
+			_hc_staged_moves.clear()
+			_hc_sel_from = ""
+			_hc_sel_to = ""
+			_hc_move_row.visible = false
+		_update_human_council())
+
+
+func _open_hc_dialog(kind: String) -> void:
+	if _hc_lord == "" or _hc_busy:
+		return
+	_hc_dialog_kind = kind
+	_hc_dialog.visible = true
+	if _letter_layer != null:
+		_letter_layer.visible = false
+	_clear_children(_hc_dialog_box)
+
+	var lords_d := _get_dict(_data, "lords")
+	var alive_others: Array[String] = []
+	for n in _lord_order:
+		if n != _hc_lord and not bool(_get_dict(lords_d, n).get("out", false)):
+			alive_others.append(n)
+
+	if kind == "letter":
+		_hc_dialog_box.add_child(_mk_label("SEND A LETTER", 14, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER))
+		var to_opt := OptionButton.new()
+		to_opt.add_item("All lords (open letter)")
+		to_opt.set_item_metadata(0, "all")
+		for i in alive_others.size():
+			to_opt.add_item(alive_others[i])
+			to_opt.set_item_metadata(i + 1, alive_others[i])
+		_hc_dialog_box.add_child(to_opt)
+
+		var edit := LineEdit.new()
+		edit.placeholder_text = "Write up to 240 chars (or PLEDGE: take/hold/spare <Place> by season N)"
+		edit.max_length = 240
+		edit.custom_minimum_size = Vector2(400, 32)
+		_hc_dialog_box.add_child(edit)
+
+		var err_lbl := _mk_label("", 11, WAX_RED, _italic_font, HORIZONTAL_ALIGNMENT_LEFT)
+		err_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_hc_dialog_box.add_child(err_lbl)
+
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.add_theme_constant_override("separation", 8)
+		_hc_dialog_box.add_child(row)
+		row.add_child(_mk_hc_btn("Cancel", INK_SOFT, func() -> void:
+			_hc_dialog.visible = false
+			_hc_dialog_kind = ""))
+		row.add_child(_mk_hc_btn("Send", Color(0.18, 0.44, 0.26), func() -> void:
+			var words := edit.text.strip_edges()
+			if words == "":
+				err_lbl.text = "Write a few words first."
+				return
+			var to_who := str(to_opt.get_item_metadata(to_opt.selected))
+			human_action.emit({"human_letter": {"lord": _hc_lord, "to": to_who, "words": words}}, func(ok: bool, resp: Dictionary) -> void:
+				if not ok:
+					err_lbl.text = str(resp.get("error", "Could not send letter."))
+					return
+				_hc_dialog.visible = false
+				_hc_dialog_kind = ""
+				_hc_last_error = "Letter sent."
+				_update_human_council())))
+	elif kind == "pact":
+		_hc_dialog_box.add_child(_mk_label("OFFER OR ACCEPT A PACT", 14, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER))
+		var hv := _hc_human_view()
+		var offers := _get_array(hv, "pact_offers_to_you")
+		var note := _mk_label("A pact lasts 3 seasons. Marching on a partner breaks your oath.", 11, INK_SOFT, _italic_font, HORIZONTAL_ALIGNMENT_CENTER)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_hc_dialog_box.add_child(note)
+		var err_lbl := _mk_label("", 11, WAX_RED, _italic_font, HORIZONTAL_ALIGNMENT_LEFT)
+		err_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if alive_others.size() < 2:
+			_hc_dialog_box.add_child(_mk_label("Only two lords remain; there can be no peace.", 12, INK_MID, _body_font, HORIZONTAL_ALIGNMENT_CENTER))
+		else:
+			for other in alive_others:
+				var is_offer := offers.has(other)
+				var btxt := "Accept pact with %s" % other if is_offer else "Offer pact to %s" % other
+				var btint := Color(0.18, 0.48, 0.26) if is_offer else Color(0.24, 0.36, 0.52)
+				_hc_dialog_box.add_child(_mk_hc_btn(btxt, btint, func() -> void:
+					human_action.emit({"human_pact": {"lord": _hc_lord, "to": other}}, func(ok: bool, resp: Dictionary) -> void:
+						if not ok:
+							err_lbl.text = str(resp.get("error", "Could not offer pact."))
+							return
+						_hc_dialog.visible = false
+						_hc_dialog_kind = ""
+						_hc_last_error = str(resp.get("note", "Pact sent."))
+						_update_human_council())))
+		_hc_dialog_box.add_child(err_lbl)
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_END
+		_hc_dialog_box.add_child(row)
+		row.add_child(_mk_hc_btn("Close", INK_SOFT, func() -> void:
+			_hc_dialog.visible = false
+			_hc_dialog_kind = ""))
+	_update_hc_geometry()
+
+
+func _update_hc_geometry() -> void:
+	if _hc_panel == null:
+		return
+	var pw := maxf(360.0, _map_rect.size.x - 16.0)
+	_hc_panel.custom_minimum_size = Vector2(pw, 0.0)
+	_hc_panel.size = Vector2(pw, 0.0)
+	var ph := _hc_panel.get_combined_minimum_size().y
+	_hc_panel.position = Vector2(_map_rect.position.x + 8.0, _map_rect.end.y - ph - 8.0)
+	if _hc_dialog != null and _hc_dialog.visible:
+		var dw := clampf(_map_rect.size.x * 0.60, 420.0, 560.0)
+		_hc_dialog.custom_minimum_size = Vector2(dw, 0.0)
+		var dh := _hc_dialog.get_combined_minimum_size().y
+		_hc_dialog.position = Vector2(
+			_map_rect.position.x + (_map_rect.size.x - dw) * 0.5,
+			_map_rect.position.y + (_map_rect.size.y - dh) * 0.45,
+		)
+
+
 func _update_story() -> void:
 	if _story_panel == null:
 		return
@@ -1639,6 +2118,7 @@ func _update_layout() -> void:
 	_update_letter_geometry()
 	_update_story_geometry()
 	_update_battle_geometry()
+	_update_hc_geometry()
 	_backdrop.queue_redraw()
 
 
@@ -1905,6 +2385,8 @@ class _BackdropCanvas extends Control:
 # compass rose, pacts, marching arrows, crossed battle swords, broken oaths)
 # ---------------------------------------------------------------------------
 class _MapCanvas extends Control:
+	signal place_clicked(pname: String)
+
 	var _title_font: Font
 	var _body_font: Font
 	var _italic_font: Font
@@ -1917,6 +2399,31 @@ class _MapCanvas extends Control:
 	var _place_flash: Dictionary = {}
 	var _pledge_flash: Dictionary = {}
 	var _s := 1.0
+	var _last_pos_map: Dictionary = {}
+	var _sel_from := ""
+	var _sel_to := ""
+	var _sel_nbrs: Array = []
+	var _staged_moves: Array = []
+
+	func set_selection(from_p: String, to_p: String, nbrs: Array, staged: Array) -> void:
+		_sel_from = from_p
+		_sel_to = to_p
+		_sel_nbrs = nbrs
+		_staged_moves = staged
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			var best := ""
+			var best_d := 34.0 * _s
+			for pname: String in _last_pos_map.keys():
+				var d: float = (event.position - (_last_pos_map[pname] as Vector2)).length()
+				if d < best_d:
+					best_d = d
+					best = pname
+			if best != "":
+				place_clicked.emit(best)
+				accept_event()
 
 	func _init(tf: Font, bf: Font, itf: Font) -> void:
 		_title_font = tf
@@ -1996,6 +2503,7 @@ class _MapCanvas extends Control:
 			var pname := str(k)
 			var p: Dictionary = RealmView._get_dict(places, pname)
 			pos_map[pname] = _to_px(float(p.get("x", 50)), float(p.get("y", 30)), bounds)
+		_last_pos_map = pos_map
 
 		# 1. Faint sea/coastline accents + compass rose + rhumb lines
 		_draw_atlas_underlay()
@@ -2012,8 +2520,9 @@ class _MapCanvas extends Control:
 		# 5. Pact woven ribbons between allied lords
 		_draw_pacts(places, pos_map)
 
-		# 6. Animated marching arrows along roads
+		# 6. Animated marching arrows along roads + staged human move previews
 		_draw_marches(pos_map)
+		_draw_selection(pos_map)
 
 		# 7. Drawn medieval places, banners, men shields, names & broken-oath marks
 		var sorted_names := pos_map.keys()
@@ -2648,6 +3157,32 @@ class _MapCanvas extends Control:
 			draw_rect(rect, Color(0.28, 0.42, 0.21, 0.88))
 			draw_rect(rect, Color(0.88, 0.78, 0.45, 0.85), false, 1.0 * _s)
 			draw_string(_body_font, Vector2(rect.position.x + 5.0 * _s, rect.end.y - 3.0 * _s), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PARCH_LIGHT)
+
+	func _draw_selection(pos_map: Dictionary) -> void:
+		for mv in _staged_moves:
+			var fp := str(mv.get("from", ""))
+			var tp := str(mv.get("to", ""))
+			if pos_map.has(fp) and pos_map.has(tp):
+				var a: Vector2 = pos_map[fp]
+				var b: Vector2 = pos_map[tp]
+				var pts := _road_curve(a, b, RealmView._str_hash(fp + "|" + tp), 4.0 * _s)
+				draw_polyline(pts, Color(BRASS_BRIGHT.r, BRASS_BRIGHT.g, BRASS_BRIGHT.b, 0.90), 3.4 * _s, true)
+				if pts.size() >= 2:
+					var tip := pts[pts.size() - 1]
+					var dir := (tip - pts[pts.size() - 2]).normalized()
+					var perp := Vector2(-dir.y, dir.x)
+					draw_colored_polygon(PackedVector2Array([tip, tip - dir * 10.0 * _s + perp * 5.0 * _s, tip - dir * 10.0 * _s - perp * 5.0 * _s]), BRASS_BRIGHT)
+		if _sel_from != "" and pos_map.has(_sel_from):
+			var c: Vector2 = pos_map[_sel_from]
+			var pulse := 1.0 + 0.08 * sin(_time * 4.5)
+			draw_arc(c, 26.0 * _s * pulse, 0.0, TAU, 36, BRASS_BRIGHT, 3.0 * _s, true)
+			for nb in _sel_nbrs:
+				var nb_name := str(nb)
+				if pos_map.has(nb_name):
+					var nc: Vector2 = pos_map[nb_name]
+					draw_arc(nc, 21.0 * _s, 0.0, TAU, 28, Color(BRASS.r, BRASS.g, BRASS.b, 0.85), 2.0 * _s, true)
+					if nb_name == _sel_to:
+						draw_line(c, nc, BRASS_BRIGHT, 2.8 * _s, true)
 
 	func _draw_battle(pos_map: Dictionary) -> void:
 		var battle_val: Variant = _data.get("battle", null)

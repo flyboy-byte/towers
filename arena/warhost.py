@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-LEADERS = ("computer", "agent", "sol", "sonnet", "opus")
+LEADERS = ("me", "computer", "agent", "sol", "sonnet", "opus")
 SIZES = ("small", "medium", "large")
 
 

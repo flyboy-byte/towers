@@ -530,6 +530,12 @@ func _open_map() -> void:
 			map_view.length_picked.connect(func(len_name: String) -> void:
 				if war:
 					war.tell("about", {"length": len_name}))
+		if map_view.has_signal("human_action"):
+			map_view.human_action.connect(func(payload: Dictionary, cb: Callable) -> void:
+				if war:
+					war.ask("about", payload, cb)
+				elif cb.is_valid():
+					cb.call(false, {"error": "no war room"}))
 
 func _realm_says(data: Dictionary) -> void:
 	if started:

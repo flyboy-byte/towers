@@ -171,7 +171,7 @@ class RealmRoom(Bell):
         self.hired = hired
         self.who = old.get("who", {}) if old else dict(zip(self.names, who))
         self.to_call = [n for n in self.names if hired and self.who.get(n) in WHO]
-        self.led = {n: n in self.to_call or self.who.get(n) == "agent" for n in self.names}       # their turns wait for them
+        self.led = {n: n in self.to_call or self.who.get(n) in ("agent", "me") for n in self.names}       # their turns wait for them
         self.seed = int(time.time()) if seed is None else seed
         self.realm = Realm(self.names, self.seed, length=DEFAULT_LENGTH if old else length)
         self.field = None
@@ -242,23 +242,26 @@ class RealmRoom(Bell):
         if self.stage == "council":
             idle = [n for n in r.alive() if not self.led[n]]
             someone = any(self.led[n] for n in r.alive())
+            waiting_human = any(self.who.get(n) == "me" and n not in r.orders for n in r.alive())
             for n in idle:
                 if n not in r.orders and (now > self.until - (COUNCIL - 6) * self.pace or not someone):
                     self._bot_council(n)
             if now > self.until:
                 for n in r.alive():
-                    if n not in r.orders:
+                    if n not in r.orders and self.who.get(n) != "me":
                         self._bot_council(n)
             if r.ready() and (someone or now > self.until - (COUNCIL - 9) * self.pace):
                 self._go("march", MARCH)
                 r.march()
                 self._settle_skirmishes()
+            elif waiting_human and now > self.until:
+                self.until = now + COUNCIL * self.pace       # the clock never punishes a person at the map
         elif self.stage == "march" and now > self.until:
             self._next()
         elif self.stage == "deploy":
             for side in SIDES:
                 lord = r.battle[side]["lord"]
-                if not self.field.plans[side] and (not self.led[lord] or now > self.until):
+                if not self.field.plans[side] and (not self.led[lord] or self.who.get(lord) == "me" or now > self.until):
                     self.field.submit_plan(side, bots.battle_plan(lord, r.battle[side]["men"], self.style[lord], dug_in=side == self.field.home))
             if all(self.field.plans.values()) and now > self.started + 4 * self.pace:
                 self._go("ready", 3600)
@@ -325,13 +328,20 @@ class RealmRoom(Bell):
         while self.to_call:         # the game has asked, so the room is open
             lord = self.to_call.pop()
             self.hired.call(lord, self.who[lord], self.tokens[lord])
+        human_lords = [n for n in self.names if self.who.get(n) == "me"]
+        waiting_human = [n for n in r.alive() if self.who.get(n) == "me" and n not in r.orders] if self.stage == "council" else []
+        secs_left = None if waiting_human else (max(0, int(self.until - time.monotonic())) if self.stage in ("council", "deploy") else 0)
+        led_labels = {n: ("You" if self.who.get(n) == "me" else ("AI" if v else "")) for n, v in self.led.items()}
         out = {
             "waiting_for": [n for n in self.names if self.who.get(n) == "agent" and n not in self.came],
             "generals": {n: ("the computer leads now" if self.hired.gone(n) else self.hired.note(n, n in self.came)) for n in self.names if self.hired and n in self.hired.at},
             "plans": dict.fromkeys(SIDES),
             "join": {n: join(n, self.tokens[n]) for n in self.names},
-            "realm": {**r.public(), "stage": self.stage, "seconds_left": max(0, int(self.until - time.monotonic())) if self.stage in ("council", "deploy") else 0,
-                      "led": {n: "AI" if v else "" for n, v in self.led.items()}},
+            "realm": {**r.public(), "stage": self.stage, "seconds_left": secs_left,
+                      "led": led_labels,
+                      "human_lords": human_lords,
+                      "waiting_human": waiting_human,
+                      "human_view": {n: r.view(n) for n in human_lords if not r.lords[n]["out"]}},
         }
         if self.field:
             out["accord"] = self.field.accord.state()
@@ -366,7 +376,25 @@ class RealmRoom(Bell):
         if isinstance(data, dict) and data.get("command") in SIDES and self.field:
             self.by_hand = self.realm.battle[data["command"]]["lord"]
             return {"command": self.by_hand}
+        if isinstance(data, dict) and not self.field:
+            if "human_letter" in data:
+                h = data["human_letter"]
+                lord = self._check_human(h.get("lord"))
+                return self.letter(lord, str(h.get("to", "all")), str(h.get("words", "")))
+            if "human_pact" in data:
+                h = data["human_pact"]
+                lord = self._check_human(h.get("lord"))
+                return self.offer_pact(lord, str(h.get("to", "")))
+            if "human_orders" in data:
+                h = data["human_orders"]
+                lord = self._check_human(h.get("lord"))
+                return self.season_orders(lord, h.get("moves", []), h.get("muster", {}))
         return self.field.about(data) if self.field else {}
+
+    def _check_human(self, lord):
+        if not isinstance(lord, str) or self.who.get(lord) != "me":
+            raise ValueError("only a lord led by Me can use the map council")
+        return lord
 
     def set_land(self, data):
         if self.field:

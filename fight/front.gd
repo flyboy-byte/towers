@@ -11,7 +11,7 @@ signal war_wanted(what: Dictionary)      # a whole war: {"who", "size"} or {"res
 const AI := [["GPT Sol", 4], ["Claude Sonnet", 5], ["Claude Opus", 6]]
 const ANYONE := [["The computer", 0], ["GPT Sol", 4], ["Claude Sonnet", 5], ["Claude Opus", 6]]
 const LORDS := ["Lady Aldith", "Baron Roderic", "Duke Osric", "Marshal Ines"]
-const LEAD_A_WAR := [["The computer", "computer"], ["GPT Sol", "sol"], ["Claude Sonnet", "sonnet"], ["Claude Opus", "opus"], ["An AI I connect", "agent"]]
+const LEAD_A_WAR := [["Me", "me"], ["The computer", "computer"], ["GPT Sol", "sol"], ["Claude Sonnet", "sonnet"], ["Claude Opus", "opus"], ["An AI I connect", "agent"]]
 
 static var seen := false        # already chosen; back with "Main menu"
 static var going := false       # start by itself when everyone is ready
@@ -215,7 +215,7 @@ func _war() -> void:
 		_war())
 	fewer.disabled = _lords.size() <= 2
 	_row([more, fewer])
-	_big("Start a new war", "You watch. An AI lord can use a good part of your plan" + ("; replaces the saved one" if saved else ""), func() -> void: _start_war({"who": _lords.duplicate(), "size": "medium"}))
+	_big("Start a new war", "Pick Me to rule a lord on the map, or watch" + ("; replaces the saved one" if saved else ""), func() -> void: _start_war({"who": _lords.duplicate(), "size": "medium"}))
 	_box.add_child(_note)
 	_row([_back()])
 
