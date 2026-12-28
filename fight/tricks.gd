@@ -17,6 +17,7 @@ var shift := {}             # man -> [where he is changing places to, give up at
 var beat := {}              # man -> marching to a drum until
 var fought := {}            # berserker -> seconds of fighting not yet paid for
 var spent := {}             # berserker -> worn out until
+var reform := {}            # man -> [form, restore at, heard] when fire scatters ranks
 var fires: Array = []       # [at, out at, thrower, flames]
 
 # ---------------------------------------------------------------- what others ask
@@ -88,11 +89,11 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 		shift.erase(u)
 		u.slide = Vector3.ZERO
 		u.lane = u.position.x
-	# a rider stopped among more foes than friends wheels out to come again
+	# a rider stopped among more foes than friends wheels out away from them to come again
 	if u.mounted and u.foes >= 3 and u.foes > u.allies and u.order not in ["hold", "guard"] and u.state in ["duel", "wait", "march"]:
-		var home: Vector3 = game.on_field(u.position + Vector3(0, 0, -13.0 if u.team == 0 else 13.0))
-		shift[u] = [home, game.clock + 4.0]
-		u.slide = home - u.position
+		var out := _wheel_out(u)
+		shift[u] = [out, game.clock + 4.0]
+		u.slide = out - u.position
 		u.state = "form"
 		return true
 	match u.kind:
@@ -100,7 +101,7 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 			if u.move == "throw":
 				u.state = "shoot"
 				return true
-			if u.shots > 0 and u.move == "" and u.cooldown <= 0.0 and d > 3.2 and d < 12.0 and u.order != "fall_back" and u.form != "roof" and _clear(u, e, 6.0):
+			if u.shots > 0 and u.move == "" and u.cooldown <= 0.0 and d > 3.2 and d < 12.0 and u.order != "fall_back" and u.form != "roof" and _clear(u, e, 6.0, 2.4):
 				return _hurl(u, 1.0)
 		"netman":
 			if u.move == "throw":
@@ -108,8 +109,8 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 				return true
 			if u.shots > 0 and u.move == "" and u.cooldown <= 0.0 and d > 1.2 and d < 5.5 and e.state != "down" and not netted.has(e):
 				return _hurl(u, 0.6)
-		"drummer":
-			return _drummer(u, e, d)
+		"drummer", "standard":
+			return _rear(u, e, d)
 		"surgeon", "carpenter":
 			return game.care.serve(u, e, d)
 		"ballista":
@@ -133,8 +134,42 @@ func _hurl(u: Unit, rest: float) -> bool:
 	u.state = "shoot"
 	return true
 
-# nobody of his own in the first few metres of the line
-func _clear(u: Unit, e: Unit, far: float) -> bool:
+# pick an exit away from nearby enemies instead of blindly wheeling back through them
+func _wheel_out(u: Unit) -> Vector3:
+	var push := Vector3.ZERO
+	for i: int in game.grid.near(u.position, 6.0, 1 - u.team):
+		var o: Unit = game.men[i]
+		if o.alive() and o.state != "flee":
+			var off := u.position - o.position
+			off.y = 0.0
+			var len := off.length()
+			if len > 0.01:
+				push += off / (len * len)
+	var home := Vector3(0, 0, -1.0 if u.team == 0 else 1.0)
+	var away := push.normalized() if push.length() > 0.05 else home
+	var best: Vector3 = game.on_field(u.position + away * 13.0)
+	var best_score := 1e9
+	for turn: float in [0.0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, PI]:
+		var dir: Vector3 = away.rotated(Vector3.UP, turn)
+		var spot: Vector3 = game.on_field(u.position + dir * 13.0)
+		if spot.distance_to(u.position) < 4.0:
+			continue
+		var mid: Vector3 = u.position + dir * 4.0
+		if Land.rough and Land.shut(mid.x, mid.z, true, u.team):
+			continue
+		var foes := 0
+		for i: int in game.grid.near(mid, 3.5, 1 - u.team):
+			var o: Unit = game.men[i]
+			if o.alive() and o.state != "flee" and o.position.distance_squared_to(mid) < 12.25:
+				foes += 1
+		var score := foes * 2.0 + absf(turn) * 0.4 - dir.dot(home) * 0.15
+		if score < best_score:
+			best_score = score
+			best = spot
+	return best
+
+# nobody of his own in the line between skip and far metres ahead
+func _clear(u: Unit, e: Unit, far: float, skip := 1.2) -> bool:
 	var dir := e.position - u.position
 	dir.y = 0.0
 	var d := dir.length()
@@ -144,38 +179,56 @@ func _clear(u: Unit, e: Unit, far: float) -> bool:
 		if o != u and o.alive():
 			var to := o.position - u.position
 			var along := to.x * dir.x + to.z * dir.z
-			if along > 1.2 and along < minf(far, d - 1.0) and absf(to.x * dir.z - to.z * dir.x) < 0.45:
+			if along > skip and along < minf(far, d - 1.0) and absf(to.x * dir.z - to.z * dir.x) < 0.45:
 				return false
 	return true
 
-# may he let fly: a pot not into his own, a bolt not down his own file
+# may he let fly: a bolt not down his own file, a pot not onto his own feet or a pile of friends
 func clear_shot(u: Unit, e: Unit) -> bool:
 	if u.kind == "ballista":
 		return _clear(u, e, u.k.range)
 	if u.kind != "firepot":
 		return true
-	for i: int in game.grid.near(e.position, FIRE_R + 0.8, u.team):
+	if u.position.distance_to(e.position) < FIRE_R + 0.6:
+		return false
+	var friends := 0
+	for i: int in game.grid.near(e.position, FIRE_R, u.team):
 		var o: Unit = game.men[i]
-		if o.alive() and o.position.distance_to(e.position) < FIRE_R + 0.8:
-			return false
-	return true
+		if o.alive() and o.position.distance_squared_to(e.position) < FIRE_R * FIRE_R:
+			friends += 1
+	if friends == 0:
+		return true
+	var foes := 0
+	for i: int in game.grid.near(e.position, FIRE_R, 1 - u.team):
+		var o: Unit = game.men[i]
+		if o.alive() and o.position.distance_squared_to(e.position) < FIRE_R * FIRE_R:
+			foes += 1
+	return foes >= 2 and foes > friends
 
-# keeps behind his company, out of the fighting
-func _drummer(u: Unit, e: Unit, d: float) -> bool:
+# drummer and standard bearer keep behind their company (or the whole army if placed alone), out of the front rank
+func _rear(u: Unit, e: Unit, d: float) -> bool:
 	if d <= u.k.reach + 0.5 or u.order in ["move", "fall_back"]:
 		return false
 	if d < 6.0:
 		u.state = "back" if absf(u.position.z) < World.edge - 3.0 else "hold"
 		return true
+	var c: Dictionary = game.companies["%d:%s" % [u.team, u.group]]
+	var solo: bool = c.men.size() <= 2
 	var sum := Vector3.ZERO
 	var n := 0
-	for o: Unit in game.companies["%d:%s" % [u.team, u.group]].men:
-		if o.kind != "drummer" and o.alive() and o.state != "flee":
+	for o: Unit in (game.men if solo else c.men):
+		if o.team == u.team and o.kind not in ["drummer", "standard", "surgeon", "carpenter"] and o.alive() and o.state != "flee":
 			sum += o.position
 			n += 1
 	if n == 0:
 		return false
-	var post: Vector3 = sum / n + Vector3(0, 0, -3.0 if u.team == 0 else 3.0) - u.position
+	var mid := sum / n
+	var post: Vector3
+	if u.form == "ring" and not solo:
+		post = game.on_field(mid) - u.position
+	else:
+		var behind := 3.0 if u.kind == "standard" else 3.5
+		post = game.on_field(mid + Vector3(0, 0, -behind if u.team == 0 else behind)) - u.position
 	post.y = 0.0
 	if post.length() > 2.0:
 		u.slide = post
@@ -274,6 +327,12 @@ func tick(delta: float) -> void:
 		if game.clock >= stuck[v][0] and v.alive():
 			stuck[v][1].queue_free()
 			stuck.erase(v)
+	for v: Unit in reform.keys():
+		if not v.alive() or v.heard != reform[v][2] or v.form != "":
+			reform.erase(v)
+		elif game.clock >= reform[v][1] and not game.care.rest.has(v) and v.state not in ["flee", "waver", "down"] and _fire_at(v.position, 0.2).is_empty():
+			v.form = reform[v][0]
+			reform.erase(v)
 	for i in range(fires.size() - 1, -1, -1):
 		if game.clock >= fires[i][1]:
 			fires[i][3].queue_free()
@@ -299,7 +358,11 @@ func _scorch() -> void:
 				if v.form == "roof":
 					hurt *= 1.7       # no getting out from under each other
 				v.morale -= (0.09 if v.mounted else 0.045) * (1.2 - v.nerve)
-				v.form = ""           # the ranks come apart
+				if v.form != "":
+					reform[v] = [v.form, game.clock + 6.0, v.heard]
+				elif reform.has(v) and reform[v][2] == v.heard:
+					reform[v][1] = game.clock + 6.0
+				v.form = ""           # the ranks come apart for a while
 				v.form_until = 0.0
 				v.every = 8           # he looks about him at once
 				combat._wound(v, hurt, Vector3.ZERO, f[2], "fire")
@@ -358,13 +421,12 @@ func _reliefs() -> void:
 		for u: Unit in c.men:
 			officer = officer or (u.kind == "sergeant" and u.alive() and u.state != "flee")
 		var done := 0
-		var drilled: bool = officer
-		var most := 4 if officer else 2
+		var base_most := 4 if officer else 2
 		for u: Unit in c.men:
+			var drilled: bool = officer or u.form == "checker"
+			var most := 6 if u.form == "checker" else base_most
 			if done >= most:
-				break
-			drilled = officer or u.form == "checker"
-			most = 6 if u.form == "checker" else most
+				continue
 			if shift.has(u) or netted.has(u) or (u.stamina > (0.7 if drilled else 0.3) and u.hp > u.k.hp * (0.45 if drilled else 0.4)) or u.state not in ["duel", "strike"] or u.shoots() or u.mounted:
 				continue
 			var reach := 8.0 if u.form == "checker" else 4.0

@@ -603,7 +603,23 @@ func _finish(won: int, how: String) -> void:
 	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "draw": "Nobody is left standing on either side", "standoff": "Neither side would come on, and both went home", "keep": "The courtyard is taken: the keep has fallen", "time": "The keep has held out"}[how]
 	var cost := "%d dead under %s, %d under %s" % [dead[0], armies[0].name, dead[1], armies[1].name]
 	var causes := _causes(1 - won) if won >= 0 else []
+	var sup := combat.support_summary()
 	var told := [why + ". " + cost + "."] + causes + accord.story()
+	for team in 2:
+		var blk := 0
+		var heal := 0
+		var ret := 0
+		for key: String in sup:
+			if key.begins_with(str(team) + " "):
+				blk += int(sup[key].get("blocked", 0))
+				heal += int(sup[key].get("healed", 0))
+				ret += int(sup[key].get("returned", 0))
+		var parts := []
+		if blk > 0: parts.append("%d blocked" % blk)
+		if heal > 0: parts.append("%d healed" % heal)
+		if ret > 0: parts.append("%d sent back" % ret)
+		if not parts.is_empty():
+			told.append("%s support: %s." % [armies[team].name, ", ".join(parts)])
 	for team in 2:
 		if armies[team].expects:
 			told.append("%s expected: “%s”" % [armies[team].name, armies[team].expects])
@@ -617,6 +633,7 @@ func _finish(won: int, how: String) -> void:
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
 	if quick:
 		print("TALLY ", combat.tally)
+		print("SUPPORT ", sup)
 		print("STORY ", " | ".join(told))
 	for team in 2:
 		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
@@ -626,7 +643,7 @@ func _finish(won: int, how: String) -> void:
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
-		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "accord": accord.record()}})
+		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "support": sup, "accord": accord.record()}})
 		await get_tree().create_timer(1.2).timeout
 		war.phase("over")
 		if realm:
@@ -737,7 +754,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			var key := "%d:%s" % [team, u.group]
 			if not companies.has(key):
 				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false,
-					"face": Vector3(0, 0, 1.0 if team == 0 else -1.0), "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "fire": -99.0, "alarm": false, "turn": {}, "gone": -1}
+					"face": Vector3(0, 0, 1.0 if team == 0 else -1.0), "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "aid_at": Vector3.INF, "fire": -99.0, "alarm": false, "turn": {}, "gone": -1}
 			companies[key].men.append(u)
 			of[u] = companies[key]
 			u.wing = Command.wing_of(x)
@@ -892,11 +909,12 @@ func _hearts() -> void:
 				engaged += 1
 				at_them += (u.target.position - u.position).normalized()
 		c.engaged = engaged
-		c.flank *= 0.8
+		c.flank *= 0.85
 		c.near_allies = seen_allies.size()
 		c.near_foes = seen_foes.size()
 		if n == 0:
 			c.aid = false
+			c.aid_at = Vector3.INF
 			c.pressed = false
 			if c.gone < 0 and not c.turn.is_empty():
 				c.gone = int(battle_time())
@@ -909,24 +927,31 @@ func _hearts() -> void:
 			c.face = c.face.slerp(way.normalized(), 0.08 if engaged >= 2 else 0.4).normalized()
 		c.pressed = engaged >= 2 and c.near_foes > c.near_allies * 0.6
 	for c: Dictionary in companies.values():
-		var near := 0       # friends close enough to count (own company included)
-		var other_near := 0 # friends of other companies, for shaking it off
+		var up_now := _up(c)
+		if up_now == 0:
+			continue
+		var other_near := 0 # friends of other companies within 12 m
 		var aid := false
+		var aid_at := Vector3.INF
+		var aid_d := 15.0
 		for o: Dictionary in companies.values():
 			if o.team != c.team:
 				continue
 			if o != c and (o.pressed or o.shaken > clock):
-				aid = aid or c.mid.distance_to(o.mid) < 15.0
-			for u: Unit in o.men:
-				if u.alive() and u.state != "flee" and u.position.distance_squared_to(c.mid) < 81.0:
-					near += 1
-					if o != c:
+				var od: float = c.mid.distance_to(o.mid)
+				if od < aid_d and (o.pressed or _up(o) > 0):
+					aid = true
+					aid_d = od
+					aid_at = o.mid
+			if o != c:
+				for u: Unit in o.men:
+					if u.alive() and u.state != "flee" and u.position.distance_squared_to(c.mid) < 144.0:
 						other_near += 1
 		c.aid = aid
-		var up_now := _up(c)
-		if c.engaged >= 1 and c.near_foes >= 4 and c.near_foes > c.near_allies and near < 4:
+		c.aid_at = aid_at
+		if c.engaged >= 2 and c.near_foes >= 4 and c.near_foes > c.near_allies and other_near < 3:
 			shake(c, "cut off")
-		elif c.flank >= maxf(3.5, up_now * 0.25):
+		elif c.flank >= maxf(2.5, minf(5.0, up_now * 0.2)):
 			shake(c, "taken in the flank")
 		elif other_near >= 6 and c.shaken > clock + 3.0:
 			c.shaken = clock + 3.0
@@ -970,7 +995,7 @@ func flanked(v: Unit, by: Unit) -> bool:
 		return false
 	var way := by.position - v.position
 	way.y = 0.0
-	return way.normalized().dot(of[v].face) < 0.0
+	return way.length_squared() > 0.0001 and way.normalized().dot(of[v].face) < 0.1
 
 func _look(u: Unit) -> void:
 	var near := grid.about(u)
@@ -1183,9 +1208,17 @@ func _decide(u: Unit) -> void:
 	# and horsemen never take a charge standing still
 	# a wall or a ring lets them come; step out and there is no wall
 	var behind := Works.between(u.position, e.position)
-	# men standing by while friends are hard pressed go to them
-	if holding and not behind and d < 16.0 and of.has(u) and of[u].aid and u.order != "guard" and u.form not in ["ring", "hedge", "roof"]:
-		holding = false
+	# men standing by while friends are hard pressed go toward the friend in trouble, not an unrelated target
+	if holding and not behind and of.has(u) and of[u].aid and of[u].aid_at != Vector3.INF and u.order != "guard" and u.form not in ["ring", "hedge", "roof"]:
+		var aid_at: Vector3 = of[u].aid_at
+		if e.position.distance_to(aid_at) < 9.0 and d < 16.0:
+			holding = false
+		elif u.position.distance_to(aid_at) > 4.0:
+			var way := aid_at - u.position
+			way.y = 0.0
+			u.slide = way
+			u.state = "form"
+			return
 	var answer := (u.reach() + 0.2 if holding and behind else 18.0) if u.mounted else (u.reach() + 0.9 if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)
 	if behind:
 		answer = minf(answer, u.reach() + 0.2)      # he built it to stand behind
@@ -1337,9 +1370,28 @@ func _act(u: Unit, delta: float) -> void:
 					combat.attack(u)
 		"back":
 			var fwd := u.basis.z.normalized()
+			var back_dir := -fwd
+			var pace := 1.0
 			if has:
 				u.face(e.position, delta)
-			go = Vector3(0, 0, -1.0 if u.team == 0 else 1.0) * u.k.speed * fresh * 1.1 if u.order == "fall_back" or u.shoots() else -fwd * u.k.speed * fresh
+			if u.order == "fall_back" or u.shoots():
+				pace = 1.1
+				var home := Vector3(0, 0, -1.0 if u.team == 0 else 1.0)
+				back_dir = home
+				if has and u.position.distance_to(e.position) < 18.0:
+					var away := u.position - e.position
+					away.y = 0.0
+					if away.length_squared() > 0.0001:
+						back_dir = away.normalized()
+						if absf(u.position.x) > World.half - 2.0 and signf(back_dir.x) == signf(u.position.x):
+							back_dir.x = 0.0
+							back_dir = back_dir.normalized() if back_dir.length_squared() > 0.0001 else home
+				if u.order == "fall_back" and u.shoots() and u.kind != "ballista" and has:
+					if u.cooldown <= 0.0 and u.position.distance_to(e.position) <= u.reach():
+						combat.attack(u)
+					if u.move in ["shoot", "throw"]:
+						pace *= 0.5
+			go = back_dir * u.k.speed * fresh * pace
 		"waver":
 			var fwd := u.basis.z.normalized()
 			if has:

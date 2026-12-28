@@ -16,7 +16,45 @@ var care: Care
 var tricks: Tricks
 var quiet := 0.0            # seconds since anyone was hurt
 var tally := {}             # "team kind" -> [damage dealt, kills], for --quick
+var support := {}           # "team kind" -> {"blocked", "healed", "returned", "mended"}
 var arrows: Array = []      # [node, from, to, t, duration, damage, victim, shooter]
+
+func note(team: int, kind: String, what: String, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var who := "%d %s" % [team, kind]
+	var s: Dictionary = support.get_or_add(who, {})
+	s[what] = float(s.get(what, 0.0)) + amount
+
+func support_summary() -> Dictionary:
+	var out := {}
+	for who: String in support:
+		var s: Dictionary = support[who]
+		var row := {}
+		for what: String in s:
+			var v := roundi(float(s[what]))
+			if v > 0:
+				row[what] = v
+		if not row.is_empty():
+			out[who] = row
+	return out
+
+func _scale(u: Unit, v: Unit, base: float, front: bool) -> float:
+	var damage := base * (1.0 if front else 1.5)
+	if Works.caught(v):
+		damage *= 1.4      # caught climbing through
+	if u.move == "bash":
+		damage *= 0.6
+	damage *= 1.0 + 0.4 * tricks.rage(u)
+	if u.kind == "spearman" and v.mounted:
+		damage *= 1.4
+	if v.form == "roof" and u.like in ["halberd", "knight"]:
+		damage *= 1.3
+	if u.kind == "halberd" and v.kind == "knight":
+		damage *= 1.5      # what it was made for
+	if v.state == "down":
+		damage *= 1.4
+	return damage * clampf(1.0 + (u.position.y - v.position.y) * 0.2, 0.8, 1.25)      # uphill is hard work
 
 func _pick(u: Unit, e: Unit) -> String:
 	var r := u.vary(0.0, 1.0)
@@ -126,6 +164,7 @@ func _land(u: Unit) -> void:
 		u.blocked = true
 		u.cooldown += 0.35
 		v.stamina = maxf(0.0, v.stamina - 0.05)
+		note(v.team, v.kind, "blocked", _scale(u, v, (u.k.dmg[0] + u.k.dmg[1]) * 0.5, front))
 		var heavy := u.like in ["halberd", "knight"] or u.move == "bash"
 		v.knock += away * (1.8 if heavy else 0.6)
 		u.knock -= away * 0.5
@@ -135,21 +174,7 @@ func _land(u: Unit) -> void:
 		if v.due("riposte", 0.35 + v.nerve * 0.5):
 			v.cooldown = minf(v.cooldown, 0.4)
 		return
-	var damage := u.vary(u.k.dmg[0], u.k.dmg[1]) * (1.0 if front else 1.5)
-	if Works.caught(v):
-		damage *= 1.4      # caught climbing through
-	if u.move == "bash":
-		damage *= 0.6
-	damage *= 1.0 + 0.4 * tricks.rage(u)
-	if u.kind == "spearman" and v.mounted:
-		damage *= 1.4
-	if v.form == "roof" and u.like in ["halberd", "knight"]:
-		damage *= 1.3
-	if u.kind == "halberd" and v.kind == "knight":
-		damage *= 1.5      # what it was made for
-	if v.state == "down":
-		damage *= 1.4
-	damage *= clampf(1.0 + (u.position.y - v.position.y) * 0.2, 0.8, 1.25)      # uphill is hard work
+	var damage := _scale(u, v, u.vary(u.k.dmg[0], u.k.dmg[1]), front)
 	if not front:
 		v.morale -= 0.08 * (1.3 - v.nerve)      # nothing frightens like a blow from behind
 	fx.sound("hit", v.position + Vector3(0, height, 0))
@@ -394,6 +419,7 @@ func _bolt(node: MeshInstance3D, from: Vector3, to: Vector3, damage: float, by: 
 		if roof:
 			cover = 0.65
 		if v.shield_node and (front or roof) and v.due("shield", cover):
+			note(v.team, v.kind, "blocked", left)
 			v.jolt(dir, 0.25, 0.6)
 			v.morale -= 0.08 * (1.2 - v.nerve)
 			fx.sound("hit", v.position + Vector3(0, 1.2, 0))
@@ -402,6 +428,7 @@ func _bolt(node: MeshInstance3D, from: Vector3, to: Vector3, damage: float, by: 
 				break
 			continue
 		if v.kind == "knight" and v.due("plate", 0.15):
+			note(v.team, v.kind, "blocked", left)
 			fx.burst(v.position + Vector3(0, 1.2, 0), -dir, 4, SPARK, 2.5, 0.015)
 			fx.sound("clang", v.position + Vector3(0, 1.2, 0))
 			left *= 0.5
@@ -475,6 +502,7 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 	if roof:
 		cover = 0.65 if by.k.has("pierce") else 0.95      # from any side
 	if v.shield_node and (front or roof) and v.due("shield", cover):
+		note(v.team, v.kind, "blocked", damage)
 		v.jolt(_flat(to - from), 0.04, 0.3)
 		if v.ducks():
 			v.stamina = maxf(0.0, v.stamina - 0.05)
@@ -484,6 +512,7 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 			tricks.stick(v, node)
 		return
 	if v.kind == "knight" and v.due("plate", 0.15 if by.k.has("pierce") else 0.6):
+		note(v.team, v.kind, "blocked", damage)
 		fx.burst(node.position, _flat(from - to), 4, SPARK, 2.5, 0.015)
 		fx.sound("clang", node.position)
 		node.queue_free()
