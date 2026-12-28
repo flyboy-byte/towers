@@ -13,7 +13,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Surrender, exchange, late rescue (stage 3) | Built | No | Play: how often men give up; can a rescue land |
 | Siege ending (stage 4) | Built | No | Play |
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
-| Short wars, command or watch per battle, spared men return | Built, **but too few battles**: in 40 scripted wars each, 2 lords fought 0, 3 lords 0 or 1, 4 lords 2 to 4 | No | Reach 3 or 4 battles for any number of lords; let a person be a lord (branch `war2`) |
+| Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars all had 3 or 4 battles, for 2, 3 or 4 lords | No | Let a person be a lord (branch `war2`, in progress) |
 | First Crossing duel (secret plans, reveal, result card) | Built | No | Play on a real screen |
 | Three-round rematch series | Host code only; **no screen in the game** | No | A lobby screen, if play asks for rematches |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
@@ -56,7 +56,7 @@ Already there and what makes it good. Later work must not break it. Sources: [IN
 | | Step | What the player gets |
 | --- | --- | --- |
 | 1 | The owner plays; fix what is wrong, stage 1 first | Controls that do what was meant |
-| 2 | Fix the short war so it has its battles, then merge `war2` | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
+| 2 | Merge `war2`: be a lord yourself, see what is at stake, an ending and Continue war | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
 | 3 | Measure frame rate at 50, 100 and 200 a side on his screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
 | 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
 | 5 | Play one whole war, save it and resume it | A campaign that is known to hold up |

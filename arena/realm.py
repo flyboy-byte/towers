@@ -12,8 +12,9 @@ FEW = {"standard": (1, 1), "sergeant": (1, 2), "drummer": (1, 1), "ballista": (1
 ARMY_ROOM = 50
 SEASONS = 10
 LENGTHS = {
-    "short": {"seasons": 5, "win_places": 6, "min_battle_heads": 20, "lopsided_ratio": 2.1, "max_played": 4},
-    "long": {"seasons": 10, "win_places": 9, "min_battle_heads": 0, "lopsided_ratio": 0.0, "max_played": 0},
+    # a short war opens with the realm already divided and the armies raised, so the first march meets somebody
+    "short": {"seasons": 5, "win_places": {2: 11, 3: 9, 4: 8}, "min_battle_heads": 20, "lopsided_ratio": 2.1, "max_played": 4, "a_season": 1},
+    "long": {"seasons": 10, "win_places": {2: 9, 3: 9, 4: 9}, "min_battle_heads": 0, "lopsided_ratio": 0.0, "max_played": 0, "a_season": 0},
 }
 DEFAULT_LENGTH = "short"
 PACT_SEASONS = 3
@@ -65,7 +66,17 @@ STARTS = {
     3: (("Harrowgate",), ("Eastmere", "Stonebarrow"), ("High Cross", "Elderwood", "Millford")),
     4: (("Harrowgate",), ("Eastmere", "Stonebarrow"), ("Winterhold", "Redmoor"), ("Crowmere",)),
 }
+# A short war opens with all the land taken. Chosen like STARTS: computer lords, every mix of styles, no seat favoured.
+SHORT_LANDS = {
+    2: (("Harrowgate", "Kestrel Ridge", "High Cross", "Elderwood", "Greywater", "Winterhold", "Redmoor"),
+        ("Eastmere", "Ashby", "Millford", "Crowmere", "Saltmarsh", "Thornfield", "Stonebarrow")),
+    3: (("Harrowgate", "Kestrel Ridge", "Ashby", "Elderwood", "Greywater"), ("Eastmere", "Winterhold", "Redmoor"),
+        ("High Cross", "Millford", "Crowmere", "Saltmarsh", "Thornfield", "Stonebarrow")),
+    4: (("Harrowgate", "Kestrel Ridge", "Elderwood"), ("Eastmere", "Stonebarrow", "Redmoor"),
+        ("Winterhold", "Millford", "High Cross", "Thornfield", "Greywater"), ("Crowmere", "Ashby", "Saltmarsh")),
+}
 OUTPOST = 6         # men in a place that is not a home, at the start
+GARRISON = (14, 10)     # the same in a short war, of the first two kinds raised there
 START = {"shield": 8, "sword": 8, "pike": 6, "archer": 7, "horse": 4}
 
 ORDER = {p: i for i, p in enumerate(PLACES)}      # the map's own order, so nothing hangs on whose orders came in first
@@ -198,15 +209,13 @@ class Realm:
         self.rng = random.Random(seed)
         self.length = length
         self.max_seasons = LENGTHS[length]["seasons"]
-        self.win_places = LENGTHS[length]["win_places"]
+        self.win_places = LENGTHS[length]["win_places"][len(lords)]
+        self.big = []                   # this season's fights worth playing, biggest first
         self.played_battles = 0
         self.auto_battles = 0
         self.lords = {name: {"home": starts[i][0], "oaths_broken": 0, "oaths_kept": 0, "out": False} for i, name in enumerate(lords)}
         self.owner = dict.fromkeys(PLACES)
         self.men = {p: {} for p in PLACES}
-        for name, lord in self.lords.items():
-            self.owner[lord["home"]] = name
-            self.men[lord["home"]] = dict(START)
         self.season = 1
         self.phase = "council"          # council, war, over
         self.winner = None
@@ -228,11 +237,28 @@ class Realm:
         self.contests = {}              # place -> [party]; a party is {lord, men, from, spared?, march_id?}
         self.retreats = []
         self.battle = None
+        self._deal()
+        self._event("war_start", f"{', '.join(self.lords)} each claim the whole realm.")
+
+    def _deal(self):
+        """Who holds what, and with how many men, when the war opens."""
+        self.owner = dict.fromkeys(PLACES)
+        self.men = {p: {} for p in PLACES}
+        starts = STARTS[len(self.lords)]
+        for name, places in zip(self.lords, starts):
+            self.owner[places[0]], self.men[places[0]] = name, dict(START)
         self._raise_men({})
         for name, places in zip(self.lords, starts):
             for p in places[1:]:
                 self.owner[p], self.men[p] = name, {PLACES[p][3][0]: OUTPOST}
-        self._event("war_start", f"{', '.join(self.lords)} each claim the whole realm.")
+        if self.length != "short":
+            return
+        for name, places in zip(self.lords, SHORT_LANDS[len(self.lords)]):
+            self.owner.update(dict.fromkeys(places, name))
+        for p, name in self.owner.items():
+            if p != self.lords[name]["home"]:
+                a, b = PLACES[p][3][:2]
+                self.men[p] = {a: GARRISON[0], b: GARRISON[1]}
 
     # ---- reading & linked ledger
     def when(self):
@@ -332,7 +358,9 @@ class Realm:
             raise ValueError(f"an open pledge extends past season {cfg['seasons']}")
         self.length = length
         self.max_seasons = cfg["seasons"]
-        self.win_places = cfg["win_places"]
+        self.win_places = cfg["win_places"][len(self.lords)]
+        self.orders = {}            # written for the other map
+        self._deal()
 
     def _letter_for_cohort(self, cohort):
         """Return the letter linked to a spared cohort (saved snapshot or best match from sent)."""
@@ -395,23 +423,28 @@ class Realm:
         return out
 
     def should_play(self, battle=None):
-        """True if this battle should be played out on the 3D field; False if settled in a line of text."""
+        """True if this battle should be played out on the 3D field; False if settled in a line of text.
+        One is kept for the last season, so a war never ends on a line of text for want of battles."""
         b = self.battle if battle is None else battle
         if not b:
             return False
-        cfg = LENGTHS.get(self.length, LENGTHS["long"])
         if self.length == "long":
             return True
-        if cfg["max_played"] and self.played_battles >= cfg["max_played"]:
-            return False
-        r_heads = heads(b["red"]["men"])
-        b_heads = heads(b["blue"]["men"])
-        hi, lo = max(r_heads, b_heads), min(r_heads, b_heads)
-        if hi < cfg["min_battle_heads"]:
-            return False
-        if lo == 0 or hi >= lo * cfg["lopsided_ratio"]:
-            return False
-        return True
+        last = self.season >= self.max_seasons
+        return self.played_battles < LENGTHS[self.length]["max_played"] - (0 if last else 1) and b["place"] in self.big and self._even(b["red"], b["blue"])
+
+    def _even(self, one, other):
+        """Big enough and close enough that it could go either way."""
+        cfg = LENGTHS[self.length]
+        hi, lo = max(heads(one["men"]), heads(other["men"])), min(heads(one["men"]), heads(other["men"]))
+        return hi >= cfg["min_battle_heads"] and lo > 0 and hi < lo * cfg["lopsided_ratio"]
+
+    def _pick_big(self):
+        """The fights worth playing this season: a lord's own seat first, then the most men on the smaller side."""
+        homes = {d["home"] for d in self.lords.values()}
+        worth = [(place in homes, min(heads(f[0]["men"]), heads(f[1]["men"])), place) for place, f in self.contests.items()
+                 if len(f) > 1 and self._even(f[0], f[1]) and not self.pact(f[0]["lord"], f[1]["lord"])]
+        self.big = [place for *_, place in sorted(worth, reverse=True)[:LENGTHS[self.length]["a_season"]]]
 
     def resolve_battle(self):
         """Settle the current battle deterministically in one line, respecting quarter and spared men."""
@@ -834,6 +867,7 @@ class Realm:
         # whoever holds the place meets the biggest army first; on open ground the two biggest meet first
         for place, field in self.contests.items():
             field.sort(key=lambda p: (self.owner.get(place) != p["lord"], *self._weight(p)))
+        self._pick_big()
         return self.next_battle()
 
     def _weight(self, party):

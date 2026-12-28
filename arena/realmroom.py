@@ -167,12 +167,15 @@ class RealmRoom(Bell):
         self.names = LORDS[:lords]
         super().__init__(self.names)
         self.size, self.pace = size, 0.15 if fast else 1.0
-        self.style = dict(zip(self.names, bots.STYLES))
         self.hired = hired
         self.who = old.get("who", {}) if old else dict(zip(self.names, who))
         self.to_call = [n for n in self.names if hired and self.who.get(n) in WHO]
         self.led = {n: n in self.to_call or self.who.get(n) == "agent" for n in self.names}       # their turns wait for them
         self.seed = int(time.time()) if seed is None else seed
+        styles = list(bots.STYLES)
+        if not old:
+            random.Random(self.seed).shuffle(styles)        # so no lord is the bold one in every war
+        self.style = old.get("style") or dict(zip(self.names, styles)) if old else dict(zip(self.names, styles))
         self.realm = Realm(self.names, self.seed, length=DEFAULT_LENGTH if old else length)
         self.field = None
         self.came = set()               # lords somebody has spoken for
@@ -197,7 +200,7 @@ class RealmRoom(Bell):
         if r.phase == "over":
             path.unlink(missing_ok=True)
             return
-        data = {"version": SAVE_VERSION, "names": self.names, "seed": self.seed, "size": self.size, "past": self.past, "who": self.who,
+        data = {"version": SAVE_VERSION, "names": self.names, "seed": self.seed, "size": self.size, "past": self.past, "who": self.who, "style": self.style,
                 "pacts": [[*pair, last] for pair, last in r.pacts.items()],
                 "rng_state": _dump_rng(r.rng),
                 "realm": {k: getattr(r, k) for k in KEPT}}
@@ -211,7 +214,7 @@ class RealmRoom(Bell):
         defaults = {
             "pledges": [], "events": [], "spared": [],
             "seq_id": 0, "pledge_seq": 0, "spared_seq": 0, "last_orders": [],
-            "length": "long", "max_seasons": LENGTHS["long"]["seasons"], "win_places": LENGTHS["long"]["win_places"],
+            "length": "long", "max_seasons": LENGTHS["long"]["seasons"], "win_places": LENGTHS["long"]["win_places"][len(r.lords)],
             "played_battles": 0, "auto_battles": 0,
         }
         for k in KEPT:
@@ -224,7 +227,7 @@ class RealmRoom(Bell):
         if "max_seasons" not in old["realm"]:
             r.max_seasons = LENGTHS[r.length]["seasons"]
         if "win_places" not in old["realm"]:
-            r.win_places = LENGTHS[r.length]["win_places"]
+            r.win_places = LENGTHS[r.length]["win_places"][len(r.lords)]
         for d in r.lords.values():
             d.setdefault("oaths_kept", 0)
         r.pacts = {(a, b): last for a, b, last in old["pacts"]}
