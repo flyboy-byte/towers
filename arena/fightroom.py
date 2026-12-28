@@ -15,7 +15,7 @@ from .accord import KINDS as TERM_KINDS, RULES as ACCORD_RULES, Accord
 from .guide import guide as lookup_guide
 from .journal import about_player
 from .journal import HOME as _BATTLES
-from .warroom import SIDES, WINGS, Room, _finite_num, parse_champion_seat, parse_seat, text
+from .warroom import SIDES, TIMEOUT_POLICY, WINGS, Room, _finite_num, parse_champion_seat, parse_seat, text
 from .warhost import saved
 from .warroom import rule as base_rule
 
@@ -835,6 +835,8 @@ class FightRoom(Room):
             "seat": seat, "side": side, "role": "general" if wing is None else "captain", "wing": wing,
             "how": HOW, "types": KINDS, "your_army": self.your_army(side), "orders": ORDERS, "forms": FORMS,
             "limits": {"orders_max": most, "order_gap_seconds": gap, "allowed_who": who, "do": sorted(ORDERS)},
+            "captain_rules": self._captain_rules(side, wing),
+            "timeout_policy": TIMEOUT_POLICY,
             "example_shape_only": {
                 "general": "Lady Ysolde", "says": "Shields first. Let them break on the pikes.",
                 "expects": "Their foot tires on the wall while the archers thin them.",
@@ -989,6 +991,10 @@ class FightRoom(Room):
             logged = {k: v for k, v in clean_raw.items() if v is not None}
             if note:
                 logged["thought"] = note
+            if out.get("cancelled_captains"):
+                logged["cancelled_captains"] = out["cancelled_captains"]
+            if out.get("override_wings"):
+                logged["override_wings"] = out["override_wings"]
             self.journal.event(side, "order", logged)
         return out
 
