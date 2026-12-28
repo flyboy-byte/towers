@@ -174,6 +174,8 @@ class Series:
     def record_result(self, result, *, plans=None, seed=None, map_name=None, size=None):
         if self.kind == "done":
             return None
+        if self.rounds and self.rounds[-1]["kind"] == self.kind:
+            return self.rounds[-1]      # the same ending, told twice
         used_plans = copy.deepcopy(plans if plans is not None else self.locked)
         used_seed = seed if seed is not None else self.seed
         entry = {
@@ -189,6 +191,9 @@ class Series:
             "result": {k: result.get(k) for k in ("winner", "how", "seconds", "dead", "standing", "story") if isinstance(result, dict) and k in result},
         }
         self.rounds.append(entry)
+        if self.kind == "adapt":        # nothing comes after it
+            self.kind = "done"
+            self.note = "Series complete."
         return entry
 
     def next_round(self):
@@ -253,7 +258,7 @@ class Series:
                 strategic[wid] = strategic.get(wid, 0) + 1
         return {
             "kind": self.kind,
-            "round_number": len(self.rounds) + (0 if self.kind == "done" else 1),
+            "round_number": self.round_index + 1,
             "competitors": dict(self.competitors),
             "locked": {s: bool(self.locked.get(s)) for s in SIDES},
             "hides_plans": self.hides_plans(),

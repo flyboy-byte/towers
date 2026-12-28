@@ -22,6 +22,7 @@ var champions := 0         # 0 = off (default), 1 or 2 Haiku champions per side
 var captains := 0          # 0 = off (default) to 3 hired wing captains per side
 var captain_model := "sonnet"
 var deployment_only := false
+var study = null           # may the AI see earlier battles; null where no room says (a phone)
 var mode := "standard"
 var plans_revealed := true
 var plan_locked := [false, false]
@@ -76,6 +77,7 @@ func _got_minds(result: int, code: int, _headers: PackedStringArray, body: Packe
 		session_ceiling = data.session_ceiling
 	if data.has("deployment_only"):
 		deployment_only = bool(data.deployment_only)
+	study = data.get("study", study)
 	awaiting_summary = str(data.get("awaiting_summary", "")) if data.get("awaiting_summary") else ""
 	minds_got.emit(minds)
 

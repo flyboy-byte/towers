@@ -44,7 +44,7 @@ func _ready() -> void:
 	middle.add_child(page.root)
 	var box: VBoxContainer = page.right
 	box.add_child(Look.label("Send for your general", "title", "title"))
-	box.add_child(_line("Paste one of these into the AI. Any MCP client works, on this computer or a local model."))
+	box.add_child(_line("Its key from the last round still works: tell it to call briefing again." if Rivalry.round_no > 1 else "Paste one of these into the AI. Any MCP client works, on this computer or a local model."))
 	for team in 2:
 		if Lobby.leads[team] != 3:
 			continue

@@ -269,6 +269,8 @@ func rescue(team: int, who: Array) -> int:
 		u.target = null
 	if not found.is_empty():
 		var words := "%d of %s's men are freed and take up arms again" % [found.size(), game.armies[team].name]
+		if game.hud.chronicle:
+			game.hud.chronicle.record_rescue(team, found, int(game.battle_time()))
 		game.hud.say(team, "", words, "event")
 		print("ACCORD ", words)
 		for t in 2:
@@ -519,6 +521,7 @@ func _do_exchange() -> void:
 	if held.is_empty():
 		return
 	var home := [0, 0]
+	var walk := []
 	for u: Unit in held.keys():
 		if not u.alive():
 			slain_held[u] = true
@@ -527,11 +530,14 @@ func _do_exchange() -> void:
 		going[u] = game.lull.home.get(u, u.position)
 		u.show_arms(true)
 		home[u.team] += 1
+		walk.append(u)
 		if not exchanged.has(u):
 			exchanged[u] = true
 			freed[u.team] += 1
 		held.erase(u)
 	var words: String = "Prisoners are exchanged: %d go back to %s, %d to %s" % [home[0], game.armies[0].name, home[1], game.armies[1].name]
+	if game.hud.chronicle:
+		game.hud.chronicle.record_exchange(walk, int(game.battle_time()), words)
 	game.hud.say(0, "", words, "event")
 	print("ACCORD ", words)
 	for team in 2:
@@ -688,6 +694,7 @@ func roster(team: int) -> Dictionary:
 		"stayed": stayed,
 		"hurt": hurt,
 		"exchanged": exchanged_n,
+		"rescued": rescued.keys().filter(func(u: Unit) -> bool: return u.team == team).size(),
 		"lost": lost_n,
 		"slain_held": slain_held_n,
 	}
@@ -705,9 +712,8 @@ func story() -> Array:
 	for team in 2:
 		var r := roster(team)
 		var p_part := " · prisoners: %d gave up, %d exchanged, %d lost" % [r.gave_up, r.exchanged, r.lost] if (r.gave_up + r.exchanged + r.lost > 0) else ""
-		var back_n := rescued.keys().filter(func(u: Unit) -> bool: return u.team == team).size()
-		if back_n > 0:
-			p_part += " · %d rescued" % back_n
+		if r.rescued > 0:
+			p_part += " · %d rescued" % r.rescued
 		if r.slain_held > 0:
 			p_part += " (%d slain after surrender)" % r.slain_held
 		out.append("%s: %d stayed, %d fled, %d killed, %d hurt%s." % [game.armies[team].name, r.stayed, r.fled, r.killed, r.hurt, p_part])

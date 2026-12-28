@@ -193,6 +193,7 @@ CHAMP_HOLD = 55.0
 WHY_LIMIT, EXPECTS_LIMIT, THOUGHT_LIMIT, SUMMARY_LIMIT, SHOUT_LIMIT = 280, 280, 220, 600, 120
 PREDICT_KINDS = ("kills_by", "cross_first", "first_break", "enemy_casualties", "losses_under", "works_hold", "win_by", "hold_line", "survive_kind")
 MODES = ("standard", "first_crossing")
+GUESTS = ("agent", "friend")     # led by someone who came by a link: anyone at all
 
 
 def clean_predict(raw):
@@ -409,6 +410,7 @@ class FightRoom(Captains, Room):
         self.allowed = {}
         self.past = _memory_kept() if journal else {}     # keyed by stable competitor id, never colour
         self.competitors = {}                             # optional explicit stable id per side
+        self.guests = {}                                  # seat link -> made-up id of whoever holds it
         self.series = None                                # optional 3-round rematch series
         self.joined = set()                               # sides whose general has read the briefing of this battle
         self.study = True
@@ -585,6 +587,8 @@ class FightRoom(Captains, Room):
         if side in self.competitors:
             return self.competitors[side]
         lead = self.known.get("leads", {}).get(side)
+        if lead in GUESTS:      # nobody knows who is behind a link: known for as long as that link lives, never kept
+            return self.guests.setdefault(self.tokens[side], f"guest-{secrets.token_hex(4)}")
         if isinstance(lead, str) and lead.strip():
             return clean_competitor_id(lead)
         plan = self.plans.get(side)
@@ -594,6 +598,11 @@ class FightRoom(Captains, Room):
 
     def memory_for(self, side):
         return self.past.get(self.competitor_id(side), [])
+
+    def _guests_follow(self):
+        """The generals change sides: whoever came by a link keeps it, and it now opens the other side."""
+        if any(lead in GUESTS for lead in self.known.get("leads", {}).values()):
+            self.swap_seats([SIDES])
 
     def _apply_series_action(self, spec):
         if not isinstance(spec, dict):
@@ -623,6 +632,7 @@ class FightRoom(Captains, Room):
             self.new_battle()           # first, so the last battle is remembered under the names it was fought with
             nxt = self.series.next_round()
             self.competitors = dict(self.series.competitors)
+            self._guests_follow()
             if nxt.get("kind") == "mirror":
                 self.plans = {s: nxt["plans"][s] for s in SIDES}
                 self.groups = {s: {} for s in SIDES}
@@ -641,6 +651,10 @@ class FightRoom(Captains, Room):
             self.plans = dict.fromkeys(SIDES)
             self.groups = {s: {} for s in SIDES}
         elif action == "stop":
+            if self.series and self.phase != "lobby":
+                self.new_battle()           # remember the last battle under the names it was fought with
+            if self.series and self.series.current_kind() == "mirror":      # left halfway: back to the sides they began on
+                self._guests_follow()
             self.series = None
             self.competitors = {}
 
@@ -667,7 +681,7 @@ class FightRoom(Captains, Room):
             path = _memory_file()
             path.parent.mkdir(parents=True, exist_ok=True)
             part = path.with_suffix(".part")
-            part.write_text(json.dumps({"version": 2, "by_id": self.past}, indent=1))
+            part.write_text(json.dumps({"version": 2, "by_id": {k: v for k, v in self.past.items() if not k.startswith("guest-")}}, indent=1))
             part.replace(path)
 
     def about(self, data):
@@ -871,6 +885,7 @@ class FightRoom(Captains, Room):
         out["joined"] = {s: s in self.joined for s in SIDES}
         out["plan_locked"] = {s: self._side_locked(s) for s in SIDES}
         out["deployment_only"] = self.deployment_only
+        out["study"] = self.study
         out["mode"] = self.mode
         out["session_ceiling"] = self.session_ceiling()
         out["accord"] = self.accord.state()
@@ -884,7 +899,6 @@ class FightRoom(Captains, Room):
             out["credits"] = None if self.same else self.credits
             out["hired"] = {s: self.hired.note(s, bool(self.plans[s])) for s in SIDES}
             out["studied"] = {s: len(self._player(s, None).get("your_enemy_before", {}).get("battles", [])) for s in SIDES if s in self.hired.at}
-            out["study"] = self.study
             out["champions"] = 0 if self.deployment_only else self.champions_count
             out["captains"] = 0 if self.deployment_only else self.captains_count
             out["captain_model"] = self.captain_model

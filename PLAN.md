@@ -35,7 +35,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |
 | First Crossing duel (secret plans, reveal, prediction checked) | Built | No | Play on a real screen |
-| Three-round rivalry | Built: "Make it a three-battle rivalry" after a standard desktop open-field battle with a war room (First Crossing excluded); all three are always fought. Round 2 swaps sides with the same plans, round 3 both plan again. RAN all three rounds headless, player against computer; not yet with two AI generals | No | Play one; check [identity, history and scoring](docs/audit/2026-12-27-match-integrity.md) before comparing models |
+| Three-round rivalry | Built: "Make it a three-battle rivalry" after a standard desktop open-field battle with a war room (First Crossing excluded); all three are always fought. Round 2 swaps sides with the same plans, round 3 both plan again. RAN all three rounds headless, player against computer, and two linked generals through the war room alone; not yet with real AI generals | No | Play one; then Sol against Sonnet |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
 | Phone and friend seat (reconnect, revoke, swap, watch link) | Built; revoke, swap and watch have no button in the game | No real phone | Try on a phone |

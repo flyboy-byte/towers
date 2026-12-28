@@ -354,14 +354,14 @@ func _next_round() -> void:
 		return
 	hud.rivalry("", "")
 	var ok := true
-	if Rivalry.round_no == 0:
+	if not Rivalry.told:
 		Rivalry.begin([armies[0].name, armies[1].name], _won, luck_seed)
 		ok = await _ask_series({"action": "start", "study": Front.study})
+		Rivalry.told = ok
 	if ok:
 		ok = await _ask_series({"action": "next", "to": Rivalry.round_no + 1})
-	if not ok:
-		Rivalry.clear()
-		hud.rivalry("The war room does not answer; no rivalry this time.", "")
+	if not ok:          # everything stays as it was, so this can be tried again or left behind
+		hud.rivalry("The war room does not answer.", "Try again")
 		return
 	Rivalry.round_no += 1
 	Rivalry.waited = 0.0
@@ -436,7 +436,7 @@ func _flow() -> void:
 	if Front.purse and war.purse and war.purse != Front.purse:
 		war.tell("about", {"credits": Front.purse})
 		return
-	if war.deployment_only != Duel.deploy_only:
+	if war.deployment_only != Duel.deploy_only or (war.study != null and war.study != Front.study):
 		_tell_leads()
 		return
 	if not flowing:
@@ -476,6 +476,7 @@ func _tell_leads() -> void:
 			"leads": {"red": LEADS[Lobby.leads[0]], "blue": LEADS[Lobby.leads[1]]},
 			"ready": ready_map,
 			"deployment_only": Duel.deploy_only,
+			"study": Front.study,
 			"mode": "first_crossing" if Duel.active else "standard",
 		})
 

@@ -239,38 +239,12 @@ func home() -> void:
 func _back(to: VBoxContainer = null) -> void:
 	_row([Look.button("Back", home, "back", 110)], to)
 
-func _war_url() -> String:
-	for a: String in OS.get_cmdline_user_args():
-		if a.begins_with("--war="):
-			return a.trim_prefix("--war=")
-	return ""
-
-func _send_study(then: Callable = Callable()) -> void:
-	var url := _war_url()
-	if url == "":
-		if then.is_valid():
-			then.call()
-		return
-	var r := HTTPRequest.new()
-	r.timeout = 5.0
-	add_child(r)
-	r.request_completed.connect(func(_res: int, _code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
-		r.queue_free()
-		if then.is_valid():
-			then.call())
-	var err := r.request(url + "/api/host/about", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify({"study": study}))
-	if err != OK:
-		r.queue_free()
-		if then.is_valid():
-			then.call()
-
 func _pick_rival() -> void:
 	_current = _pick_rival
 	_clear()
 	var head := _head("Who do you fight?", "Your rival plans while you place your men")
-	var mode := Look.options(["Studied opponent (knows your earlier battles)", "Fresh opponent (fair match)"], func(i: int) -> void:
-		study = i == 0
-		_send_study())
+	var mode := Look.options(["Studied opponent (knows your earlier battles)", "Fresh opponent (shown no earlier battles)"], func(i: int) -> void:
+		study = i == 0)
 	mode.select(0 if study else 1)
 	mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row([mode], head)
@@ -282,7 +256,7 @@ func _pick_rival() -> void:
 			if _busy:
 				return
 			_busy = true
-			_march(func() -> void: _send_study(func() -> void: go.emit([1, lead_id]))))
+			_march(func() -> void: go.emit([1, lead_id])))
 		_row([Look.banner(a[0], 42), pick])
 	_box.add_child(_note)
 	if _left:

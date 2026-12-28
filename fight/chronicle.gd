@@ -67,19 +67,19 @@ func record_stand(u: Unit, time: int) -> void:
 	_stands[u.team] = {"kind": "stand", "team": u.team, "t": time, "at": _point(u),
 		"words": "A soldier of %s’s %s made a last stand." % [_names[u.team], u.group]}
 
-# Accord announces these after updating its ledgers. Capture the positions while the men are still there.
-func notice(game: Node, team: int, words: String) -> void:
-	if " men are freed and take up arms again" in words and _rescues[team].is_empty():
-		var freed: Array = game.accord.rescued.keys().filter(func(u: Unit) -> bool: return u.team == team)
-		if not freed.is_empty():
-			_rescues[team] = {"kind": "freed", "team": team, "t": int(game.battle_time()), "at": _centre(freed),
-				"words": "%s’s troops rescued %d of their own from %s." % [_names[team], freed.size(), _names[1 - team]]}
-	elif words.begins_with("Prisoners are exchanged:") and _exchanges.is_empty():
-		for side in 2:
-			var home: Array = game.accord.going.keys().filter(func(u: Unit) -> bool: return u.team == side)
-			if not home.is_empty():
-				_exchanges.append({"kind": "swap", "team": side, "t": int(game.battle_time()), "at": _centre(home),
-					"words": words + "."})
+# Accord tells these as they happen, while the men are still where it happened. The first of each is kept.
+func record_rescue(team: int, freed: Array, time: int) -> void:
+	if _rescues[team].is_empty():
+		_rescues[team] = {"kind": "freed", "team": team, "t": time, "at": _centre(freed),
+			"words": "%s’s troops rescued %d of their own from %s." % [_names[team], freed.size(), _names[1 - team]]}
+
+func record_exchange(home: Array, time: int, words: String) -> void:
+	if not _exchanges.is_empty():
+		return
+	for side in 2:
+		var men := home.filter(func(u: Unit) -> bool: return u.team == side)
+		if not men.is_empty():
+			_exchanges.append({"kind": "swap", "team": side, "t": time, "at": _centre(men), "words": words + "."})
 
 func record_final_positions(game: Node, won: int, how: String) -> void:
 	# The verdict changes unit states (cheer, yield, flee). Read positions before that happens.

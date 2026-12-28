@@ -59,7 +59,7 @@ Done: learned history is keyed by stable `competitor_id` (`memory.json` v2) inst
 
 ## 7. The duel and the rivalry (E)
 
-[Match integrity audit](audit/2026-12-27-match-integrity.md) · Source findings pending runtime checks. Verify custom generals have separate histories and fresh starts are confirmed. Check the mirror score, final round number, exit after a failed transition and rescue totals.
+[Match integrity audit](audit/2026-12-27-match-integrity.md) · All five findings fixed 2026-12-27. A general who came by a link is known only while that link lives, and nothing about them is kept on disk; the battle waits until the war room confirms studied or fresh; the score names what each round tested; round 3 is final; a failed round can be tried again or left cleanly; rescues are counted and told to the chronicle directly. Also fixed: in a rivalry a linked AI now changes sides with its army. Open: two copies of the same called model still share one history; a late rescue has not been seen in play.
 
 Built 2026-12-27, merged, not yet played:
 - First Crossing preset duel (`ford` medium, 3,000 credits each, `crossing_host.json` vs `crossing_spear.json`, offline scripted rivals, any MCP/AI general can replace either, launchable from Front page or `--first-crossing`)

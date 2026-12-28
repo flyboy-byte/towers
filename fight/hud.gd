@@ -755,8 +755,6 @@ func say(team: int, who: String, words: String, kind: String) -> void:
 		if _parley_phase == "idle":
 			_start_next_parley()
 		return
-	if kind == "event" and chronicle:
-		chronicle.notice(get_parent(), team, words)
 	_spawn_caption(team, who, words, kind)
 
 func hint(words: String) -> void:
