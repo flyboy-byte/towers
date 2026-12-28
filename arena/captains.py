@@ -15,6 +15,7 @@ PACE = 25.0         # seconds at least between a captain's turns in battle
 HOLD = 55.0         # longest one wait is held for news, under HTTP's own 60 s
 WAKES = 12          # waits answered in one battle; after that he stands down
 REPORTS, REPORT_GAP, REPORT_LIMIT, GOAL_LIMIT = 4, 20.0, 120, 160
+HAND = 20.0         # seconds a general's order holds a captained wing; then the captain carries that order on
 KINDS_OF_REPORT = ("report", "help", "refuse")
 
 
@@ -141,6 +142,14 @@ class Captains:
         """After an order was accepted: put the captain's name to it, or tell of one the general cancelled."""
         side, wing = parse_seat(seat)
         if wing is None:
+            # orders give intent, the captain handles the how: whoever leads the army, a person or an AI
+            for w in result.get("override_wings", []):
+                own = f"{side}-{w}"
+                if own in self.captains:
+                    self.override_until[side][w] = self._now() + HAND
+                    what = f"{entry['do'].replace('_', ' ')} {entry.get('target', '')}".strip()
+                    self.overridden[own] = f"your general has the {w} wing for {int(HAND)}s: {what}"
+                    self.give_goal(side, w, f"Carry on your general's last order: {what}. {entry.get('say', '')}".strip()[:GOAL_LIMIT], "your general")
             for cancelled in result.get("cancelled_captains", []):
                 if cancelled["seat"] in self.captains:
                     self._captain_says(cancelled["seat"], "The general has my wing.")
