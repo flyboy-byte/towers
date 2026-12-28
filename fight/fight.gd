@@ -18,6 +18,7 @@ var lobby: Lobby
 var command: Command
 var intent: Intent
 var duel: Duel
+var herald: RefCounted      # what a watcher is told is coming (preload, as with replay)
 var war: War
 var started := false
 var over := false
@@ -571,6 +572,7 @@ func _begin_battle() -> void:
 	lull.begin()
 	if duel:
 		duel.begin(self)
+	herald = preload("res://herald.gd").new()
 	Luck.start(luck_seed)
 	if measure_s > 0.0:
 		_measure_start_usec = Time.get_ticks_usec()
@@ -2037,6 +2039,7 @@ func _tick() -> void:
 			accord.tick(0.5)
 			lull.tick(0.5)
 			command.tick()
+			herald.tick(self)
 			if (Siege.on or siege.engines) and not over:
 				siege.slow(0.5)
 			if Relief.on and not over:

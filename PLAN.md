@@ -20,6 +20,8 @@ From the outside review (2026-12-28), merged with what was left. The bar: **50 m
 
 Check each look change on the same recorded battle before and after: same result, no slower.
 
+**Also built 2026-12-28, not yet watched:** short lines for a watcher (cut off, open flank, bows alone, fresh men going in, prisoners in reach, an army running), in `fight/herald.gd`; silent when a person commands a side.
+
 **After those:** commander identity ([brief B](docs/BRIEFS.md#b-a-lasting-coat-of-arms)), richer ground and surroundings, placing screens in the manuscript look ([brief A](docs/BRIEFS.md#a-placing-your-army-and-the-by-hand-start-screen)), watch again and challenges ([brief C](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend)), a local model as a general ([brief D](docs/BRIEFS.md#d-a-local-model-as-a-general)).
 
 **Waits on the owner:** play the siege again; one short war as a lord; frame rate on their screen; whether the pike crowding rule is enough or weapons must really collide (costs speed).
