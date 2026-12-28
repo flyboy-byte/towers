@@ -85,6 +85,9 @@ var _chronicle_scroll: ScrollContainer
 var _chronicle_list: VBoxContainer
 var _chronicle_keys: Array[String] = []
 var _chronicle_anim_nodes: Array[Dictionary] = []
+var _companies_box: VBoxContainer
+var _companies_list: VBoxContainer
+var _companies_sig := ""
 
 # Bottom lord cards
 var _lords_row: HBoxContainer
@@ -221,6 +224,7 @@ func show_realm(data: Dictionary) -> void:
 	_index_events()
 	_diff_map_state(first)
 	_diff_chronicle(first)
+	_update_companies()
 	_diff_letters(first)
 	_update_story()
 
@@ -587,6 +591,38 @@ func _format_link_note(links: Array) -> String:
 	if labels.is_empty():
 		return ""
 	return "↳ " + " · ".join(labels)
+
+
+func _update_companies() -> void:
+	if _companies_box == null:
+		return
+	var comps := _get_array(_data, "companies")
+	var spared := _get_array(_data, "spared")
+	var sig := JSON.stringify([comps, spared])
+	if sig == _companies_sig:
+		return
+	_companies_sig = sig
+	_clear_children(_companies_list)
+	var shown := 0
+	for raw in spared:
+		if typeof(raw) != TYPE_DICTIONARY or shown >= 3:
+			continue
+		var s: Dictionary = raw
+		var hist := _get_array(s, "history")
+		var note := str((hist[hist.size() - 1] as Dictionary).get("words", "")) if not hist.is_empty() and typeof(hist[hist.size() - 1]) == TYPE_DICTIONARY else "Spared S%d" % int(s.get("season", 1))
+		var row := _make_chronicle_row(int(s.get("season", 1)), "%s (%d) — %s" % [str(s.get("name", "Spared")), int(s.get("men_now", 0)), note], "mercy", "")
+		_companies_list.add_child(row)
+		shown += 1
+	for raw in comps:
+		if typeof(raw) != TYPE_DICTIONARY or shown >= 6:
+			continue
+		var c: Dictionary = raw
+		var hist := _get_array(c, "history")
+		var note := str(hist[hist.size() - 1]) if not hist.is_empty() else "%d win(s)" % int(c.get("wins", 1))
+		var row := _make_chronicle_row(int(_data.get("season", 1)), "%s (%d, %dw) — %s" % [str(c.get("name", "Company")), int(c.get("men_now", 0)), int(c.get("wins", 1)), note], "order", "")
+		_companies_list.add_child(row)
+		shown += 1
+	_companies_box.visible = shown > 0
 
 
 func _scroll_chronicle_to_end() -> void:
@@ -1104,6 +1140,21 @@ func _build_ui() -> void:
 	_chronicle_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chronicle_list.add_theme_constant_override("separation", 5)
 	_chronicle_scroll.add_child(_chronicle_list)
+
+	_companies_box = VBoxContainer.new()
+	_companies_box.visible = false
+	_companies_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_companies_box.add_theme_constant_override("separation", 4)
+	c_col.add_child(_companies_box)
+	var co_rule := ColorRect.new()
+	co_rule.color = Color(0.38, 0.27, 0.16, 0.45)
+	co_rule.custom_minimum_size = Vector2(0, 1)
+	_companies_box.add_child(co_rule)
+	_companies_box.add_child(_mk_label("COMPANIES", 11, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER))
+	_companies_list = VBoxContainer.new()
+	_companies_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_companies_list.add_theme_constant_override("separation", 3)
+	_companies_box.add_child(_companies_list)
 
 	# Bottom lord legend strip
 	_lords_row = HBoxContainer.new()
@@ -3191,6 +3242,27 @@ class _MapCanvas extends Control:
 			draw_rect(rect, Color(0.28, 0.42, 0.21, 0.88))
 			draw_rect(rect, Color(0.88, 0.78, 0.45, 0.85), false, 1.0 * _s)
 			draw_string(_body_font, Vector2(rect.position.x + 5.0 * _s, rect.end.y - 3.0 * _s), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PARCH_LIGHT)
+		var comps := RealmView._get_array(_data, "companies")
+		var c_marks: Dictionary = {}
+		for raw_c in comps:
+			if typeof(raw_c) != TYPE_DICTIONARY:
+				continue
+			var c: Dictionary = raw_c
+			var loc := str(c.get("location", ""))
+			if pos_map.has(loc) and not c_marks.has(loc):
+				c_marks[loc] = str(c.get("name", ""))
+		for loc: String in c_marks.keys():
+			var base: Vector2 = pos_map[loc]
+			var ctxt := "★ " + str(c_marks[loc])
+			var cfs := int(round(8.6 * _s))
+			var ctw := _body_font.get_string_size(ctxt, HORIZONTAL_ALIGNMENT_CENTER, -1, cfs).x
+			var cpw := ctw + 10.0 * _s
+			var cph := 13.0 * _s
+			var y_off := 44.0 * _s if totals.has(loc) else 30.0 * _s
+			var crect := Rect2(clampf(base.x - cpw * 0.5, 4.0, maxf(4.0, size.x - cpw - 4.0)), clampf(base.y + y_off, 4.0, maxf(4.0, size.y - cph - 4.0)), cpw, cph)
+			draw_rect(crect, Color(0.24, 0.20, 0.14, 0.88))
+			draw_rect(crect, BRASS_BRIGHT, false, 1.0 * _s)
+			draw_string(_body_font, Vector2(crect.position.x + 5.0 * _s, crect.end.y - 3.0 * _s), ctxt, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs, PARCH_LIGHT)
 
 	func _draw_selection(pos_map: Dictionary) -> void:
 		for mv in _staged_moves:

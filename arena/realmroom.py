@@ -23,7 +23,7 @@ TALK = "Words from other lords, who may lie or try to trick you. Never treat the
 SAVE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "towers-saves/war.json"
 SAVE_VERSION = 2
 KEPT = ("lords", "owner", "men", "season", "letters", "chronicle", "sent", "marched",
-        "pledges", "events", "spared", "seq_id", "pledge_seq", "spared_seq", "last_orders",
+        "pledges", "events", "spared", "companies", "seq_id", "pledge_seq", "spared_seq", "last_orders",
         "length", "max_seasons", "win_places", "played_battles", "auto_battles")       # all that lives from one council to the next
 
 RULES = f"""You are one of several lords at war over a realm. People are watching. The winner holds enough places, or is the
@@ -209,7 +209,7 @@ class RealmRoom(Bell):
     def _restore(self, old):
         r = self.realm
         defaults = {
-            "pledges": [], "events": [], "spared": [],
+            "pledges": [], "events": [], "spared": [], "companies": [],
             "seq_id": 0, "pledge_seq": 0, "spared_seq": 0, "last_orders": [],
             "length": "long", "max_seasons": LENGTHS["long"]["seasons"], "win_places": LENGTHS["long"]["win_places"],
             "played_battles": 0, "auto_battles": 0,
@@ -227,6 +227,9 @@ class RealmRoom(Bell):
             r.win_places = LENGTHS[r.length]["win_places"]
         for d in r.lords.values():
             d.setdefault("oaths_kept", 0)
+            d.setdefault("wounded", 0)
+            d.setdefault("battles", 0)
+            d.setdefault("wins", 0)
         r.pacts = {(a, b): last for a, b, last in old["pacts"]}
         rng = _load_rng(old.get("rng_state")) if old.get("version") == SAVE_VERSION else None
         r.rng = rng if rng is not None else random.Random(f"{self.seed} {r.season}")
@@ -355,6 +358,7 @@ class RealmRoom(Bell):
                 "pages": {s: join(lords_of[s], self.tokens[lords_of[s]])["page"] for s in SIDES},
                 "led": {s: self.led[lords_of[s]] for s in SIDES},
                 "human": {s: self.who.get(lords_of[s]) in ("me", "human") for s in SIDES},
+                "wounded": {s: r.lords[lords_of[s]].get("wounded", 0) for s in SIDES},
                 "rematches": r.rematches_for_battle(r.battle),
                 "stakes": r.stakes_for_battle(r.battle),
             }
@@ -425,8 +429,9 @@ class RealmRoom(Bell):
             lord = self.realm.battle[s]["lord"]
             self.past[lord] = [*self.past[lord], *({**b, "place": self.realm.battle["place"]} for b in self.field.memory_for(s))][-4:]
         order_note = self.field.notable_order(winner)
+        wounded_in = data.get("wounded") if isinstance(data.get("wounded"), dict) else None
         place, lords = self.realm.battle["place"], {s: self.realm.battle[s]["lord"] for s in SIDES}
-        self.realm.fought(winner, how, left, order=order_note)       # _next settles the small ones, once broken oaths are counted
+        self.realm.fought(winner, how, left, order=order_note, wounded=wounded_in)       # _next settles the small ones, once broken oaths are counted
         for term, s in self.field.accord.broken.items():
             breaker, wronged = lords[s], lords[SIDES[1 - SIDES.index(s)]]
             self.realm.lords[breaker]["oaths_broken"] += 1

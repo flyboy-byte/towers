@@ -562,6 +562,10 @@ func _realm_battle() -> void:
 	for team in 2:
 		var p: Dictionary = fight.plans[War.SIDE[team]]
 		p.advance_after = 0.0
+		if fight.has("lords"):
+			var lname := str(fight.lords.get(War.SIDE[team], ""))
+			if lname != "":
+				p["commander"] = lname
 		_deploy(team, p)
 		led[team] = true
 		armies[team].agent = fight.led[War.SIDE[team]]
@@ -570,9 +574,20 @@ func _realm_battle() -> void:
 			war.pages[team] = str(fight.pages.get(War.SIDE[team], ""))
 		if int(fight.get("command_team", -1)) in [0, 1]:
 			war.tell("about", {"command": War.SIDE[int(fight.command_team)]})       # his agent stands aside
+	var w_left := [0, 0]
+	if fight.has("wounded"):
+		for team in 2:
+			w_left[team] = int(fight.wounded.get(War.SIDE[team], 0))
+	var w_shown := w_left.duplicate()
 	for u in men:
 		u.nerve = clampf(u.nerve + float(fight.nerve[War.SIDE[u.team]]), 0.05, 1.0)
+		if w_left[u.team] > 0:
+			u.hp = minf(u.hp, 65.0)
+			w_left[u.team] -= 1
 	hud.say(0, "", "The battle of %s" % fight.place, "event")
+	for team in 2:
+		if w_shown[team] > 0 and fight.has("lords"):
+			hud.say(team, str(fight.lords.get(War.SIDE[team], "")), "%d survivors still carry wounds." % w_shown[team], "event")
 	for rm in fight.get("rematches", []):
 		if typeof(rm) == TYPE_DICTIONARY:
 			var rline := "%s (%d men) face %s again!" % [str(rm.get("name", "Spared men")), int(rm.get("men", 0)), str(rm.get("spared_by", ""))]
@@ -585,12 +600,16 @@ func _realm_battle() -> void:
 # the war goes on: tell the room who is left, look at the field a while, then back to the map
 func _realm_over(how: String) -> void:
 	var left := {"red": {}, "blue": {}}
+	var hurt := {"red": 0, "blue": 0}
 	for u in men:
 		if u.state != "dead" and not accord.kept(u):
-			var side: Dictionary = left[War.SIDE[u.team]]
+			var side_key: String = War.SIDE[u.team]
+			var side: Dictionary = left[side_key]
 			side[u.kind] = side.get(u.kind, 0) + 1
+			if u.hp < 70.0:
+				hurt[side_key] = int(hurt[side_key]) + 1
 	await get_tree().create_timer(0.2 if quick else 9.0).timeout
-	war.tell("result", {"id": int(fight.id), "winner": War.SIDE[winner] if winner >= 0 else null, "how": how, "left": left})
+	war.tell("result", {"id": int(fight.id), "winner": War.SIDE[winner] if winner >= 0 else null, "how": how, "left": left, "wounded": hurt})
 	await get_tree().create_timer(1.0).timeout
 	fought = int(fight.id)
 	fight = {}
