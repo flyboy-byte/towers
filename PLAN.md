@@ -28,6 +28,13 @@ Check each look change on the same recorded battle before and after: same result
 
 **Waits on the owner:** play the siege again; one short war as a lord; frame rate on their screen; whether the pike crowding rule is enough or weapons must really collide (costs speed).
 
+## Gaps when work stopped (2026-12-28)
+
+- **Rematch drift:** Watch again and Change one decision do not always repeat a battle exactly. Cause unknown ([what is known](docs/BACKLOG.md#8-sharing-and-replay-e)).
+- **Never watched or heard:** the new visuals, the end-screen buttons (Watch again, Change one decision) and the What if table, the named soldiers under "Remembered", the on-screen captions, the sound mix.
+- **Phone:** v0.1.1 has not been tried on a real phone. It was built before Watch again and the What if rematch (`c8d49ed`), so it has neither.
+- **Not started:** making a challenge file from a battle in the game and opening one there; soldiers who carry over between campaign battles; environment variations (rain, night, winter); a local model playing as a general (only the generic connection exists); a distributed command experiment.
+
 ## Where it stands (2026-12-27)
 
 State is from reading the code and headless runs. "Played" means by the owner or anyone else, on the version that is on `main` now.
