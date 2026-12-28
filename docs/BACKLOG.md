@@ -1,6 +1,6 @@
 # What the audits found
 
-Every actionable finding from the five audits in [audit/](audit/), sorted by what the player feels. [PLAN.md](../PLAN.md) says what is being worked on; this is where the next item comes from. Status is from **reading the code on 2026-12-27**, not from playing: "built" never means played. C = command, T = troops, W = weekend, P = polish, E = expansion. Sections 7 on are for after the polish stages.
+Every actionable finding from the audits in [audit/](audit/), sorted by what the player feels. [PLAN.md](../PLAN.md) says what is being worked on; this is where the next item comes from. Status is from **reading the code on 2026-12-27**, not from playing: "built" never means played. C = command, T = troops, W = weekend, P = polish, E = expansion. Sections 7 on are for after the polish stages.
 
 ## 1. Giving orders
 
@@ -58,6 +58,8 @@ Done: learned history is keyed by stable `competitor_id` (`memory.json` v2) inst
 - An agent disconnecting mid-battle (W)
 
 ## 7. The duel and the rivalry (E)
+
+[Match integrity audit](audit/2026-12-27-match-integrity.md) · Source findings pending runtime checks. Verify custom generals have separate histories and fresh starts are confirmed. Check the mirror score, final round number, exit after a failed transition and rescue totals.
 
 Built 2026-12-27, merged, not yet played:
 - First Crossing preset duel (`ford` medium, 3,000 credits each, `crossing_host.json` vs `crossing_spear.json`, offline scripted rivals, any MCP/AI general can replace either, launchable from Front page or `--first-crossing`)
