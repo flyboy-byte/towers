@@ -17,6 +17,11 @@ static func load_file(path: String) -> RefCounted:
 	if typeof(raw) != TYPE_ARRAY:
 		push_error("replay file has no inputs array: " + path)
 		return r
+	r.take(raw)
+	return r
+
+# orders given on the same tick keep the order they were recorded in: sort_custom alone does not promise that
+func take(raw: Array) -> void:
 	for item in raw:
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
@@ -25,16 +30,18 @@ static func load_file(path: String) -> RefCounted:
 		var data = item.get("data")
 		if kind not in ["order", "parley"] or side not in ["red", "blue"] or typeof(data) != TYPE_DICTIONARY:
 			continue
-		r.inputs.append({
+		inputs.append({
 			"tick": maxi(0, int(item.get("tick", 0))),
+			"nth": inputs.size(),
 			"side": side,
 			"kind": kind,
 			"data": data,
 		})
-	r.inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.tick) < int(b.tick))
-	r.active = true
-	return r
+	inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.nth < b.nth if a.tick == b.tick else a.tick < b.tick)
+	active = true
 
+# called when a tick is done: an order was recorded with the last tick finished before it arrived
 func step(game) -> void:
 	while _cursor < inputs.size() and int(inputs[_cursor].tick) <= game.ticks:
 		var e: Dictionary = inputs[_cursor]

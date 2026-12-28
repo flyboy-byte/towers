@@ -18,11 +18,10 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 
 **The player gets** a "Watch again" button, and a small file to send: "beat this".
 
-- **Already there:** `replay.gd` feeds recorded orders at the exact step and does not care whether anything is drawn (`fight.gd:1996`), though it has only ever been used without a window. Logs carry `inputs` and `checkpoints`; `arena/record.py` turns a log into a record and checks build and rules; `arena/challenge.py` validates a challenge without running anything.
-- **Watch again, first:** from the chronicle, the battle just fought: same two armies, seed, map and size, `replay` filled from `input_log` in memory, no war room orders accepted, no model called. Compare the checkpoints as it runs and say plainly if it goes another way. Then a page "Past battles" listing logs that can be replayed. **None of the 34 battles kept here can be:** they were fought before orders were recorded, or were cut short.
-- **Untested risk:** talk, truces, prisoners and champions during a battle must also be in `inputs`. Only `order` and `parley` with an ending are replayed today. Find out first with one battle that has an exchange; if it differs, record what is missing before building any screen.
+- **Already there:** Watch again on the end screen (`fight/what_if.gd`, built 2026-12-28) reruns the battle just fought from memory and warns if it parts from it. `arena/record.py` turns a log into a record and checks build and rules; `arena/challenge.py` validates a challenge without running anything.
+- **Past battles, next:** a page listing logs that can be replayed, once a battle repeats exactly every time ([backlog, section 8](BACKLOG.md#8-sharing-and-replay-e)). Talk, truces, prisoners and champions during a battle must also be in `inputs`; only `order` and `parley` with an ending are replayed.
 - **Challenge:** "Save as a challenge" on the chronicle writes the file (map, size, purse, seed, terms; no names, paths or plans); "Open a challenge" on the front page takes a file, runs it through `validate_challenge` in the room, shows what it asks, and sets up the match. A file from a friend is data from a stranger: size limit, no text shown as markup, never a path or address.
-- **Done when:** a battle with orders from both sides replays to the same result on screen, and a challenge saved here opens in a fresh copy of the game.
+- **Done when:** a battle with orders from both sides replays to the same result on screen every time, and a challenge saved here opens in a fresh copy of the game.
 
 ## D. A local model as a general
 

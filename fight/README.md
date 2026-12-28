@@ -148,7 +148,7 @@ While the game is paused no order is accepted from anyone and AI generals are no
 
 ## When it is over
 
-The battle ends on an open book, the chronicle: an ink map of the field, the turning points with their times and why the line broke, both predictions, the losses, and the winner's own words if an AI wrote them. **The full tally** has the rest. From there: **Rematch**, **Swap sides**, **Change one decision**, or **Make it a three-battle rivalry** (open fields only): round 2 is the same plans from the other side, round 3 both plan again. All three are always fought.
+The battle ends on an open book, the chronicle: an ink map of the field, the turning points with their times and why the line broke, both predictions, the losses, and the winner's own words if an AI wrote them. **The full tally** has the rest. From there: **Watch again** (the same battle with the orders given in it), **Change one decision** (your army, or the loser's if you only watched, against the same enemy army on the same field and seed; the two results are shown side by side), **Rematch**, **Swap sides**, or **Make it a three-battle rivalry** (open fields only). Watch again and Change one decision ask no AI: the other side keeps its opening plan and its orders during the battle are not repeated. In the rivalry, round 2 is the same plans from the other side, round 3 both plan again. All three are always fought.
 
 ## Challenges and replays
 

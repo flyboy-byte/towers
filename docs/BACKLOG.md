@@ -85,6 +85,8 @@ Built 2026-12-27 (not yet played or exercised across all ending types). Command 
 - Replay (`fight/replay.gd`, `arena/record.py`): same-build headless rerun (`--replay=`) with no models comparing outcome and checkpoints; plain event timeline returned when build, rules or content version differs
 
 Open:
+- **A battle does not always repeat exactly** (2026-12-28). Headless with no war room, reloading repeats on meadow, ford keep, ridge and village, at any camera distance. From the front page, some battles part from their second run at about 10 to 40 seconds with no orders given, others match on every check; second and later runs matched each other in the cases compared. Cause not found. Watch again and Change one decision say when it happens; checkpoints every 10 s are the test
+- Watch again does not carry champions' orders, or an exchange or quarter sworn during the battle (not tried; the checkpoint warning is what catches it)
 - Test replay with a delayed charge, a cancelled order, surrender then rescue, and a negotiated end
 - First export: a result card with three timestamped moments; seeking later; no video pipeline yet
 

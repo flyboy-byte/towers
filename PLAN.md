@@ -45,7 +45,8 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | First Crossing duel (secret plans, reveal, prediction checked) | Built. The reveal now goes field, one army, the other, both, with company names, pause, skip and a watcher's own call; claims are worded from their condition (2026-12-28; stills looked at off-screen, never watched moving or heard) | No | Play on a real screen |
 | Three-round rivalry | Built: "Make it a three-battle rivalry" after a standard desktop open-field battle with a war room (First Crossing excluded); all three are always fought. Round 2 swaps sides, round 3 swaps back; both plan afresh every round (changed 2026-12-27, not run since) | No | Play one; then Sol against Sonnet |
 | Commander records and shields | Built 2026-12-28 from the logs on this computer; nothing is told to an AI. Guests and the computer have none | No | Play some battles and see whether the two lines say anything worth reading |
-| Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
+| Watch again and What if | Built 2026-12-28: from the end screen, no AI asked (RAN headless, not seen on screen). **Not always exact:** some battles come out a little differently the second time, and the end screen says so | No | Find why some battles drift; look at both screens |
+| Challenge file, match record, replay | Command line; recorded orders now replay in the order and on the tick they were given | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
 | Phone and friend seat (reconnect, revoke, swap, watch link) | Built; revoke, swap and watch have no button in the game | No real phone | Try on a phone |
 | Wing captains (AI helpers under a general) | Built, off by default, 0 to 3 a side, Sonnet or Haiku ([design](docs/MULTI_AGENT.md)). No model has played one yet | No | One battle with 1 captain a side |

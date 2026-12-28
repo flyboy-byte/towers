@@ -74,6 +74,7 @@ const ReplayScript := preload("res://replay.gd")
 var input_log: Array = []   # orders/parley with tick injected and effective_tick when delivered
 var _tracked_orders := {}   # order_no -> true for orders logged from _answer/replay
 var replay_checks: Array = []
+var _parted := false        # said once that a battle watched again has gone its own way
 
 func _ready() -> void:
 	var url := ""
@@ -394,7 +395,7 @@ func _ask_series(what: Dictionary) -> bool:
 	return false
 
 func _after(what: String) -> void:
-	if what != "tweak":
+	if what != "tweak" and what != "watch":
 		WhatIf.stop()
 	if what == "rivalry":
 		_next_round()
@@ -409,8 +410,11 @@ func _after(what: String) -> void:
 	if what == "swap":
 		Lobby.leads.reverse()
 		files.reverse()
-	if what == "tweak":
-		WhatIf.start(self)
+	if what == "tweak" or what == "watch":
+		if what == "watch":
+			WhatIf.watch()
+		else:
+			WhatIf.start(self)
 		Front.seen = true
 		Front.going = false
 		get_tree().reload_current_scene()
@@ -608,7 +612,9 @@ func _begin_battle() -> void:
 			kept[War.SIDE[team]] = {"name": armies[team].name, "cost": armies[team].cost, "units": a.units, "works": a.get("works", []), "rules": a.get("rules", [])}
 		war.tell("about", {"seed": luck_seed, "map": field[0], "size": field[1], "armies": kept})
 		war.phase("battle")
-		if not realm and not (Duel.deploy_only or war.deployment_only):
+		if WhatIf.watching:
+			pass        # nobody commands a battle that has been fought
+		elif not realm and not (Duel.deploy_only or war.deployment_only):
 			for team in 2:
 				if Lobby.leads[team] == 1 and led[team] and not reins:
 					reins = Reins.new()
@@ -789,7 +795,11 @@ func _plans(red: Variant, blue: Variant) -> void:
 # a second try: the player changes his army, and the battle begins as soon as he is ready
 func _try_again(mine: Variant) -> void:
 	var team := WhatIf.side
-	if typeof(mine) == TYPE_DICTIONARY:
+	if WhatIf.watching:
+		replay = ReplayScript.new()
+		replay.take(WhatIf.kept.inputs)
+		_go()
+	elif typeof(mine) == TYPE_DICTIONARY:
 		mine.advance_after = 0.0
 		_deploy(team, mine)
 		_go()
@@ -865,6 +875,15 @@ func standing(team: int) -> int:
 		if u.team == team and u.alive() and not u.safe and (u.state != "flee" or u.feigning()):
 			n += 1
 	return n
+
+# what the end screen's choices would cost: only a rematch asks anybody for a new plan
+func _usage_line() -> String:
+	var leads: Array = WhatIf.leads if WhatIf.on else Lobby.leads
+	var asked: Array = leads.filter(func(l: int) -> bool: return l >= 3)
+	if asked.is_empty() or WhatIf.kept.is_empty():
+		return ""
+	var plans := {3: "your connected AI", 4: "Sol (your Codex plan)", 5: "Sonnet (your Claude plan)", 6: "Opus (your Claude plan)"}
+	return "Watch again and Change one decision ask no AI. Rematch and Swap sides ask %s for a new plan." % " and ".join(asked.map(func(l: int) -> String: return plans[l]))
 
 # why the losing side lost, in a line or two
 func _causes(lost: int) -> Array:
@@ -969,7 +988,10 @@ func _finish(won: int, how: String) -> void:
 		hud.verdict(self, {"title": title, "why": why, "dead": dead, "worth": worth,
 			"story": told, "duel": duel.result_lines(self, won, how, dead),
 			"ceiling": Duel.ceiling_text(self), "what_if": not WhatIf.kept.is_empty(),
-			"compare": WhatIf.rows() if WhatIf.on else [], "note": WhatIf.note() if WhatIf.on else "",
+			"compare": WhatIf.rows() if WhatIf.on else [],
+			"note": WhatIf.note(self) if WhatIf.on and not WhatIf.watching else "",
+			"replayed": WhatIf.verdict_on_replay(self, won, dead) if WhatIf.watching else "",
+			"can_watch": not WhatIf.kept.is_empty() and (not WhatIf.on or WhatIf.watching), "usage": _usage_line(),
 			"call": {"winner": duel.call_winner, "decider": duel.call_decider, "won": won}, "predictions": duel.check_predictions(self, won, how)})
 	hud.hint("")
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
@@ -1216,6 +1238,9 @@ func _muster() -> void:
 		var ck := hash([sum, command.runners.size(), combat.arrows.size()])
 		if replay_checks.size() < 120:
 			replay_checks.append({"tick": ticks, "hash": ck})
+		if WhatIf.watching and not _parted and WhatIf.parted(self) >= 0:
+			_parted = true
+			hud.say(0, "", "This is no longer the battle that was fought: the replay has gone another way.", "event")
 		if quick:
 			print("CHECK ", ticks, " ", ck)
 	if quick and int(clock * 2.0) % 40 == 0:
@@ -2068,8 +2093,6 @@ func _tick() -> void:
 	fighting = clock > 4.0
 	grid.build()
 	if fighting and not over:
-		if replay and replay.active:
-			replay.step(self)
 		_think()
 		if duel:
 			duel.tick(self)
@@ -2128,6 +2151,8 @@ func _tick() -> void:
 			return
 		if up[0] == 0 or up[1] == 0:
 			_finish(-1 if up[0] == up[1] else (0 if up[0] > 0 else 1), "field" if up[0] != up[1] else "draw")
+	if replay and replay.active and fighting and not over:
+		replay.step(self)
 
 func _emit_measure() -> void:
 	var wall_s := maxf(0.001, (Time.get_ticks_usec() - _measure_start_usec) / 1000000.0)

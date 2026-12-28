@@ -275,6 +275,9 @@ func _illustrate() -> void:
 	_words(_illustration, key, "small", "soft", centre)
 
 func _write() -> void:
+	if _result.replayed != "":
+		_words(_notes, _result.replayed, "body", "mark")
+		_notes.add_child(Look.divider())
 	if not _result.compare.is_empty():
 		_write_compare()
 	_words(_notes, "The course of battle", "head", "title")
@@ -377,9 +380,11 @@ func _make_footer(page: VBoxContainer) -> void:
 		grid.add_theme_constant_override("v_separation", Look.GAP.tight)
 		_choices = grid
 	page.add_child(_choices)
+	if _result.usage != "":
+		_words(page, _result.usage, "small", "soft", HORIZONTAL_ALIGNMENT_CENTER)
 	for action: Array in [["Rematch (R)", "again"], ["Swap sides", "swap"],
-			["Change one decision", "tweak"], ["Main menu (Esc)", "menu"]]:
-		if action[1] == "tweak" and not _result.what_if:
+			["Watch again", "watch"], ["Change one decision", "tweak"], ["Main menu (Esc)", "menu"]]:
+		if (action[1] == "tweak" and not _result.what_if) or (action[1] == "watch" and not _result.can_watch):
 			continue
 		var button := Look.button(action[0], after.emit.bind(action[1]), "lead" if action[1] == "again" else "plate")
 		if not _spread:
