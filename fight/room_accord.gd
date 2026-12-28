@@ -5,6 +5,8 @@ extends RefCounted
 
 const SIDES := ["red", "blue"]
 const TERMS := ["tent", "quarter", "exchange"]
+const KINDS := ["offer_terms", "accept_terms", "refuse_terms", "break_terms", "accept_exchange", "refuse_exchange"]
+const EXCHANGE_KINDS := ["accept_exchange", "refuse_exchange"]
 const MOST_SAID := 12
 
 var offers := {"red": null, "blue": null}
@@ -14,6 +16,7 @@ var said := []
 var computer := []
 var wary := []
 var count := {"red": 0, "blue": 0}
+var exchange = null
 var n := 0
 
 func _say(side: String, kind: String, terms: Array, words: String) -> void:
@@ -45,10 +48,69 @@ func computers(sides: Array) -> void:
 			var take := from.filter(func(t: String) -> bool: return t in left)
 			_agree(take)
 			_say(foe if foe in sides else side, "accept_terms", take, "Agreed. On our honour.")
+	if exchange != null and str(exchange.get("status", "")) == "open":
+		for s in sides:
+			if exchange.votes.get(s) == null:
+				exchange.votes[s] = "accept"
+		_resolve_exchange()
+
+func set_exchange(offer: Variant) -> void:
+	if offer == null:
+		exchange = null
+		return
+	if typeof(offer) != TYPE_DICTIONARY:
+		return
+	var raw_id = offer.get("id")
+	if typeof(raw_id) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(raw_id)):
+		return
+	var oid := int(raw_id)
+	if exchange == null or int(exchange.get("id", -1)) != oid:
+		var names_in = offer.get("names") if typeof(offer.get("names")) == TYPE_DICTIONARY else {}
+		var clean_names := {}
+		for s in SIDES:
+			var arr = names_in.get(s, [])
+			clean_names[s] = arr.slice(0, 3) if typeof(arr) == TYPE_ARRAY else []
+		exchange = {
+			"id": oid,
+			"status": "open" if str(offer.get("status", "")) == "open" else str(offer.get("status", "lapsed")),
+			"red_gets": int(offer.get("red_gets", 0)),
+			"blue_gets": int(offer.get("blue_gets", 0)),
+			"names": clean_names,
+			"summary": str(offer.get("summary", "")).left(240),
+			"effect": str(offer.get("effect", "")).left(200),
+			"votes": {"red": null, "blue": null},
+		}
+		if exchange.status == "open":
+			for s in computer:
+				exchange.votes[s] = "accept"
+			_resolve_exchange()
+	elif str(offer.get("status", "")) == "lapsed" and str(exchange.get("status", "")) == "open":
+		exchange.status = "lapsed"
+
+func _resolve_exchange() -> void:
+	if exchange == null or str(exchange.get("status", "")) != "open":
+		return
+	if exchange.votes.values().any(func(v: Variant) -> bool: return v == "refuse"):
+		exchange.status = "refused"
+	elif SIDES.all(func(s: String) -> bool: return exchange.votes.get(s) == "accept"):
+		exchange.status = "accepted"
 
 # "" when it was said; otherwise why not
 func speak(side: String, kind: String, words: String, terms: Variant = null, battle := false) -> String:
 	var foe: String = SIDES[1 - SIDES.find(side)]
+	if kind in EXCHANGE_KINDS:
+		if not battle:
+			return "there is no exchange offer outside battle"
+		if broken.has("exchange"):
+			return "exchange has been broken"
+		if exchange == null or str(exchange.get("status", "")) != "open":
+			return "there is no open exchange offer"
+		if exchange.votes.get(side) != null:
+			return "you have already answered this exchange offer"
+		exchange.votes[side] = "accept" if kind == "accept_exchange" else "refuse"
+		_say(side, kind, ["exchange"], words)
+		_resolve_exchange()
+		return ""
 	if terms != null and (typeof(terms) != TYPE_ARRAY or terms.any(func(t: Variant) -> bool: return typeof(t) != TYPE_STRING or t not in TERMS)):
 		return "terms is a list from %s" % str(TERMS)
 	if count[side] >= MOST_SAID:
@@ -99,7 +161,7 @@ func speak(side: String, kind: String, words: String, terms: Variant = null, bat
 	return ""
 
 func state() -> Dictionary:
-	return {"offers": offers, "agreed": agreed, "broken": broken, "said": said}
+	return {"offers": offers, "agreed": agreed, "broken": broken, "said": said, "exchange": exchange}
 
 func view(side: String) -> Dictionary:
 	var foe: String = SIDES[1 - SIDES.find(side)]
@@ -107,4 +169,17 @@ func view(side: String) -> Dictionary:
 	var by := {}
 	for t in broken:
 		by[t] = who[broken[t]]
-	return {"sworn": agreed, "broken_by": by, "enemy_offers": offers[foe] if offers[foe] != null else [], "you_offered": offers[side] if offers[side] != null else []}
+	var out := {"sworn": agreed, "broken_by": by, "enemy_offers": offers[foe] if offers[foe] != null else [], "you_offered": offers[side] if offers[side] != null else []}
+	if exchange != null and str(exchange.get("status", "")) == "open":
+		out["exchange_offer"] = {
+			"id": exchange.id,
+			"you_get": exchange[side + "_gets"],
+			"they_get": exchange[foe + "_gets"],
+			"names_returning_to_you": exchange.names.get(side, []),
+			"names_returning_to_them": exchange.names.get(foe, []),
+			"summary": exchange.summary,
+			"effect": exchange.effect,
+			"your_vote": exchange.votes.get(side),
+			"enemy_vote": exchange.votes.get(foe),
+		}
+	return out

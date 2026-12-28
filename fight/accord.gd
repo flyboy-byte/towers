@@ -9,6 +9,8 @@ const TERMS := ["tent", "quarter", "exchange"]
 const NAMES := {"tent": "medic tents", "quarter": "quarter", "exchange": "exchange of prisoners"}
 const R := 4.5             # how close to his tent a man is under its protection
 const WALK := 1.5          # a prisoner's pace, m/s
+const KNEEL_TIME := 2.8    # seconds a yielding man kneels with weapon dropped before marching off
+const EXCHANGE_EFFECT := "Accept to send prisoners home now. Refuse to keep them held until battle ends."
 
 var game                   # fight.gd
 var unasked := ""          # what two computers swear when there is no war room
@@ -21,12 +23,18 @@ var tents := [null, null]
 var walking := {}          # man -> {from, until}: on his way to the tent, or lying in it
 var inside := {}           # man -> true once he has got there
 var been := {}             # once a battle each
-var held := {}             # prisoner -> {by, at}
+var held := {}             # prisoner -> {by, at, kneel}
 var going := {}            # exchanged man -> where he walks home to
-var taken := [0, 0]        # prisoners each side has taken
-var freed := [0, 0]        # of each side's men, how many came home
+var gave_up := {}          # man -> true: every man who ever surrendered under quarter (once each)
+var exchanged := {}        # man -> true: every man who was ever exchanged home (once each)
+var slain_held := {}       # man -> true: prisoners slain after quarter was broken or dead while held
+var taken := [0, 0]        # distinct prisoners each side has taken
+var freed := [0, 0]        # distinct men of each side who came home by exchange
 var tended := [0, 0]
 var _heard := 0
+var _exchange_id := 0
+var _exchange_offer := {}  # current lull exchange offer: {id, status, red_gets, blue_gets, names, summary, effect, votes}
+var _exchange_sending := false
 var pens := [null, null]    # where each side keeps the men it has taken
 var _signs := {}
 
@@ -94,14 +102,36 @@ func send(u: Unit) -> bool:
 	u.form = ""
 	return true
 
+# Each man is judged himself: nobody far off is swept up for sharing a company name,
+# never during a feigned retreat or calm lull, never mounted or sworn. He gives up only
+# when genuinely in trouble right where he stands.
+func _in_trouble(u: Unit) -> bool:
+	if u.mounted or u.feigning() or u.kind in game.SWORN or game.lull.calm:
+		return false
+	if u.state not in ["flee", "waver"] or u.foes <= 0:
+		return false
+	var hurt: bool = u.hp < u.k.hp * 0.25
+	var cornered := u.allies == 0 and u.foes >= 2
+	var overwhelmed := u.foes >= u.allies + 3 and u.foes >= 3
+	var routed: bool = u.state == "flee" and u.allies <= 1 and (hurt or u.foes >= 2)
+	var army_broken: bool = game.up[u.team] < maxf(4.0, game.began[u.team] * 0.2) and u.foes >= 2 and u.allies <= 1
+	return (routed or army_broken) or (u.state == "waver" and hurt and (cornered or overwhelmed))
+
+func _reason(u: Unit) -> String:
+	if game.of.has(u) and game.of[u].shaken > game.clock and str(game.of[u].why) != "":
+		return str(game.of[u].why)
+	if u.state == "flee":
+		return "routed and cornered" if u.foes >= 2 else "hurt and caught fleeing"
+	return "hurt and cut off"
+
 # True if this has settled what he does
 func decide(u: Unit) -> bool:
 	if u.state in ["strike", "down", "ride", "laststand"] or game.tricks.held(u):
 		return false
 	var e := u.target
 	var d := u.position.distance_to(e.position) if e and e.alive() else 1e9
-	# a beaten man with an enemy on him gives up, if that enemy has sworn to spare him
-	if holds("quarter") and u.state in ["flee", "waver"] and u.foes > 0 and not u.mounted and not u.feigning() and u.kind not in game.SWORN and (u.hp < u.k.hp * 0.3 or u.allies == 0 and u.foes > 1):
+	# sworn quarter is honoured automatically: a man truly beaten drops arms and kneels
+	if holds("quarter") and _in_trouble(u):
 		_take(u)
 		return true
 	if not walking.has(u):
@@ -147,8 +177,31 @@ func _safe(u: Unit, on: bool) -> void:
 		if o.target == u:
 			o.target = null
 
+# Visually toss a loose copy of his weapon onto the ground while hiding the held one,
+# so exchange can later hand his weapon back cleanly via show_arms(true).
+func _drop_arms(u: Unit) -> void:
+	u.show_arms(false)
+	if game.quick or u.flesh == null or u.weapon == null or game.fx == null:
+		return
+	var node := Node3D.new()
+	add_child(node)
+	node.global_transform = u.weapon.global_transform
+	for p: String in u.wears:
+		if p.begins_with("w_"):
+			var thing := MeshInstance3D.new()
+			thing.mesh = Men.loose(p)
+			node.add_child(thing)
+			thing.set_instance_shader_parameter("state", Vector4(u.flesh.state.x, 0, u.flesh.state.z, 0))
+	if node.get_child_count() == 0:
+		node.queue_free()
+		return
+	var away := Vector3(u.basis.z.x, 0.0, u.basis.z.z)
+	away = away.normalized() if away.length_squared() > 0.01 else Vector3.FORWARD
+	game.fx.toss(node, away * 1.1 + Vector3(0.0, 1.4, 0.0), 0.04, Vector3.ZERO)
+
 func _take(u: Unit) -> void:
 	var by := 1 - u.team
+	var why := _reason(u)
 	_drop(u)
 	game.care.rest.erase(u)
 	game.care.helps.erase(u)
@@ -156,22 +209,32 @@ func _take(u: Unit) -> void:
 	# a pen of their own behind the captor's line, well apart from any tent
 	if pens[by] == null:
 		pens[by] = Land.open_near(Vector3(-back(by) * (World.half - 6.0), 0, back(by) * minf(World.edge - 4.0, Land.gap() + 24.0)))
-	var n: int = taken[by]
+	var n := 0
+	for o: Unit in held:
+		n += 1 if held[o].by == by else 0
 	var at: Vector3 = Land.open_near(pens[by] + Vector3((n % 8) * 1.1 - 4.0, 0, back(by) * (n / 8) * 1.1))
-	held[u] = {"by": by, "at": at}
+	held[u] = {"by": by, "at": at, "kneel": game.clock + KNEEL_TIME}
 	_safe(u, true)
+	u.vel = Vector3.ZERO
 	u.state = "yield"
-	u.show_arms(false)
-	taken[by] += 1
-	print("ACCORD t=%d %s takes a prisoner" % [game.battle_time(), game.armies[by].name])
-	if taken[by] == 1 or taken[by] % 5 == 0:
-		var words: String = "%s's men give up, and are spared (%d so far)" % [game.armies[u.team].name, taken[by]]
+	_drop_arms(u)
+	var first_time := not gave_up.has(u)
+	if first_time:
+		gave_up[u] = true
+		taken[by] += 1
+	print("ACCORD t=%d %s takes a prisoner (%s, %s)" % [game.battle_time(), game.armies[by].name, u.group, why])
+	if first_time and (taken[by] == 1 or taken[by] % 5 == 0):
+		var words: String = "%s's %s gives up (%s) and is spared (%d so far)" % [game.armies[u.team].name, u.group, why, taken[by]]
 		game.hud.say(by, "", words, "event")
 		for team in 2:
 			game.command.news(team, words)
 
-# a man out of the fight walks where he is taken, or lies where he is
+# a man out of the fight kneels visibly where he yielded, then walks where he is taken
 func act(u: Unit, delta: float) -> void:
+	if held.has(u) and game.clock < float(held[u].get("kneel", 0.0)):
+		u.vel = Vector3.ZERO
+		u.state = "yield"
+		return
 	var goal = held[u].at if held.has(u) else going.get(u)
 	var way := Vector3.ZERO
 	if goal != null:
@@ -233,7 +296,10 @@ func tick(passed: float) -> void:
 	for book: Dictionary in [walking, inside, held, going]:
 		for u: Unit in book.keys():
 			if not u.alive():
+				if book == held:
+					slain_held[u] = true
 				book.erase(u)
+	_show_exchange()
 	var surgeon := [false, false]
 	for u: Unit in game.men:
 		if u.kind == "surgeon" and u.alive() and not u.safe and u.state != "flee" and tents[u.team] and u.position.distance_to(tents[u.team].position) < 12.0:
@@ -259,18 +325,160 @@ func tick(passed: float) -> void:
 	for u: Unit in held:
 		u.hp = maxf(u.hp, minf(u.k.hp * 0.65, u.hp + u.k.hp * 0.015 * passed))
 
-# at a lull and when it is over, everyone's prisoners go home
-func exchange() -> void:
+# champions first, then officers/knights, up to 3 notable names for a side's captives
+func _notable_names(list: Array) -> Array:
+	var out: Array[String] = []
+	var champ_by_unit := {}
+	if game.intent and typeof(game.intent._champs) == TYPE_DICTIONARY:
+		for seat in game.intent._champs:
+			var c: Dictionary = game.intent._champs[seat]
+			if typeof(c.get("unit")) == TYPE_OBJECT and c.unit != null:
+				champ_by_unit[c.unit] = str(c.get("name", ""))
+	for u: Unit in list:
+		if champ_by_unit.has(u) and champ_by_unit[u] != "":
+			out.append("%s (%s)" % [champ_by_unit[u], u.kind.replace("_", " ")])
+			if out.size() >= 3:
+				return out
+	for u: Unit in list:
+		if u.kind in ["standard", "sergeant", "drummer", "surgeon", "carpenter", "knight"]:
+			var role := "standard bearer" if u.kind == "standard" else u.kind
+			var label := "%s %s" % [u.group, role] if u.group != "" and u.group != u.kind else role
+			if label not in out:
+				out.append(label)
+			if out.size() >= 3:
+				return out
+	return out
+
+func _side_phrase(team: int, count: int, names: Array) -> String:
+	var base := "%d to %s" % [count, game.armies[team].name]
+	if names.is_empty():
+		return base
+	return "%s (%s)" % [base, ", ".join(names)]
+
+# the sides a player at this computer leads (same rule as AccordPanel)
+func _player_sides() -> Array:
+	if not game.war or game.realm:
+		return []
+	return range(2).filter(func(t: int) -> bool: return Lobby.leads[t] == 1 and game.war.pages[t] != "")
+
+func _show_exchange() -> void:
+	if game.quick:
+		return
+	if _exchange_offer.is_empty() or str(_exchange_offer.get("status", "")) != "open" or game.over:
+		game.hud.exchange_clear()
+		return
+	var sides := _player_sides()
+	if sides.is_empty():
+		game.hud.exchange_clear()
+		return
+	var team: int = sides[0]
+	var side_name: String = War.SIDE[team]
+	var my_vote = _exchange_offer.votes.get(side_name)
+	var text := "%s\n%s" % [_exchange_offer.summary, _exchange_offer.effect]
+	if my_vote != null or _exchange_sending:
+		var note := "Waiting for %s to answer..." % game.armies[1 - team].name if my_vote == "accept" else "Sending your answer..."
+		game.hud.exchange_offer(text, false, note, Callable(), Callable())
+	else:
+		game.hud.exchange_offer(
+			text,
+			true,
+			"",
+			func() -> void: _answer_exchange(team, true),
+			func() -> void: _answer_exchange(team, false)
+		)
+
+func _answer_exchange(team: int, yes: bool) -> void:
+	if _exchange_sending or _exchange_offer.is_empty() or str(_exchange_offer.get("status", "")) != "open":
+		return
+	_exchange_sending = true
+	var kind := "accept_exchange" if yes else "refuse_exchange"
+	var msg := "We accept the exchange." if yes else "We refuse the exchange."
+	_show_exchange()
+	game.war.seat(team, "parley", {"kind": kind, "message": msg}, func(ok: bool, said: Dictionary) -> void:
+		_exchange_sending = false
+		if ok:
+			_exchange_offer.votes[War.SIDE[team]] = "accept" if yes else "refuse"
+		else:
+			var note := str(said.get("error", "The war room did not answer."))
+			game.hud.say(team, "", note, "event")
+		_show_exchange())
+
+func exchange_wire() -> Variant:
+	if _exchange_offer.is_empty():
+		return null
+	return _exchange_offer.duplicate(true)
+
+func open_exchange() -> Dictionary:
+	if _exchange_offer.is_empty() or str(_exchange_offer.get("status", "")) != "open":
+		return {}
+	return _exchange_offer
+
+# ONE exchange offer made when a lull turns calm: numbers, notable names, and effect
+func offer_exchange() -> void:
 	if not holds("exchange") or held.is_empty():
+		return
+	if not _exchange_offer.is_empty() and str(_exchange_offer.get("status", "")) == "open":
+		return
+	var lists := [[], []]
+	for u: Unit in held.keys():
+		if u.alive():
+			lists[u.team].append(u)
+	if lists[0].is_empty() and lists[1].is_empty():
+		return
+	_exchange_id += 1
+	var red_names := _notable_names(lists[0])
+	var blue_names := _notable_names(lists[1])
+	var summary := "Exchange offer: %s for %s." % [_side_phrase(0, lists[0].size(), red_names), _side_phrase(1, lists[1].size(), blue_names)]
+	_exchange_offer = {
+		"id": _exchange_id,
+		"status": "open",
+		"red_gets": lists[0].size(),
+		"blue_gets": lists[1].size(),
+		"names": {"red": red_names, "blue": blue_names},
+		"summary": summary,
+		"effect": EXCHANGE_EFFECT,
+		"votes": {"red": null, "blue": null},
+	}
+	_exchange_sending = false
+	game.hud.say(0, "", "%s %s" % [summary, EXCHANGE_EFFECT], "event")
+	print("ACCORD ", summary)
+	for team in 2:
+		game.command.news(team, "%s %s Answer with parley('accept_exchange', ...) or parley('refuse_exchange', ...)." % [summary, EXCHANGE_EFFECT])
+	if not game.war and not game.led[0] and not game.led[1]:
+		_exchange_offer.votes = {"red": "accept", "blue": "accept"}
+		_exchange_offer.status = "accepted"
+		_do_exchange()
+	else:
+		_show_exchange()
+
+func close_exchange(why: String) -> void:
+	if _exchange_offer.is_empty() or str(_exchange_offer.get("status", "")) != "open":
+		return
+	_exchange_offer.status = "lapsed"
+	_exchange_sending = false
+	var words := "Exchange offer lapsed (%s)." % why.to_lower()
+	game.hud.say(0, "", words, "event")
+	print("ACCORD ", words)
+	for team in 2:
+		game.command.news(team, words)
+	_show_exchange()
+
+# execute an agreed exchange: everyone currently held goes home
+func _do_exchange() -> void:
+	if held.is_empty():
 		return
 	var home := [0, 0]
 	for u: Unit in held.keys():
 		if not u.alive():
+			slain_held[u] = true
+			held.erase(u)
 			continue
 		going[u] = game.lull.home.get(u, u.position)
 		u.show_arms(true)
 		home[u.team] += 1
-		freed[u.team] += 1
+		if not exchanged.has(u):
+			exchanged[u] = true
+			freed[u.team] += 1
 		held.erase(u)
 	var words: String = "Prisoners are exchanged: %d go back to %s, %d to %s" % [home[0], game.armies[0].name, home[1], game.armies[1].name]
 	game.hud.say(0, "", words, "event")
@@ -278,7 +486,17 @@ func exchange() -> void:
 	for team in 2:
 		game.command.news(team, words)
 
+# when the battle is over, sworn exchange returns prisoners automatically
+func exchange() -> void:
+	if not holds("exchange") or held.is_empty():
+		return
+	_do_exchange()
+
 func after() -> void:
+	if not _exchange_offer.is_empty() and str(_exchange_offer.get("status", "")) == "open":
+		_exchange_offer.status = "lapsed"
+	if not game.quick:
+		game.hud.exchange_clear()
 	exchange()
 
 # still a prisoner: a war does not get him back
@@ -307,7 +525,7 @@ func hear(state: Dictionary) -> void:
 		_heard = int(line.n)
 		var team := War.SIDE.find(line.side)
 		var about := ", ".join(line.terms.map(func(t: String) -> String: return NAMES.get(t, t)))
-		var verb: String = {"offer_terms": "offers", "accept_terms": "swears to", "refuse_terms": "refuses", "break_terms": "breaks"}[line.kind]
+		var verb: String = {"offer_terms": "offers", "accept_terms": "swears to", "refuse_terms": "refuses", "break_terms": "breaks", "accept_exchange": "accepts", "refuse_exchange": "refuses"}[line.kind]
 		var who: String = game.armies[team].name
 		game.hud.say(team, who, "%s (%s %s)" % [line.words, verb, about], "parley")
 		print("ACCORD %s %s %s" % [who, verb, about])
@@ -316,6 +534,25 @@ func hear(state: Dictionary) -> void:
 	for term: String in state.broken:
 		if game.started and not broken.has(term):
 			_break(term, War.SIDE.find(state.broken[term]))
+	var room_ex = state.get("exchange")
+	if typeof(room_ex) == TYPE_DICTIONARY and not _exchange_offer.is_empty() and int(room_ex.get("id", -1)) == int(_exchange_offer.get("id", -2)):
+		if typeof(room_ex.get("votes")) == TYPE_DICTIONARY:
+			_exchange_offer.votes = room_ex.votes.duplicate()
+		var st := str(room_ex.get("status", ""))
+		if str(_exchange_offer.get("status", "")) == "open":
+			if st == "accepted":
+				_exchange_offer.status = "accepted"
+				_exchange_sending = false
+				_do_exchange()
+			elif st == "refused":
+				_exchange_offer.status = "refused"
+				_exchange_sending = false
+				var words := "Exchange offer refused. Prisoners stay held."
+				game.hud.say(0, "", words, "event")
+				print("ACCORD ", words)
+				for t in 2:
+					game.command.news(t, words)
+		_show_exchange()
 	for team in 2:
 		pitch(team)
 	for u: Unit in inside.keys():
@@ -331,10 +568,13 @@ func _break(term: String, team: int) -> void:
 	game.hud.say(team, "", words, "event")
 	for t in 2:
 		game.command.news(t, words + (". Your men are ashamed of it" if t == team else ". Your men are roused"))
+	if term == "exchange":
+		close_exchange("exchange broken")
 	if term == "quarter":
 		for u: Unit in held.keys():
 			if held[u].by == team and u.alive():
 				held.erase(u)
+				slain_held[u] = true
 				u.safe = false
 				game.combat.hurt(u, u.hp + 1.0, Vector3.FORWARD, "%d sword" % team)
 
@@ -354,20 +594,69 @@ func counts(team: int) -> Dictionary:
 	for u: Unit in held:
 		lost += 1 if u.team == team else 0
 		have += 1 if u.team != team else 0
-	return {"in_your_tent": lying, "you_hold": have, "they_hold_of_yours": lost}
+	var out := {"in_your_tent": lying, "you_hold": have, "they_hold_of_yours": lost}
+	if not _exchange_offer.is_empty() and str(_exchange_offer.get("status", "")) == "open":
+		out["exchange_offer"] = _exchange_offer.duplicate(true)
+	return out
+
+# Count every man of `team` once in his final fate (stayed, fled, killed, lost) plus
+# hurt (alive and wounded/resting) and distinct prisoner events (gave_up, exchanged).
+func roster(team: int) -> Dictionary:
+	var killed := 0
+	var fled := 0
+	var stayed := 0
+	var hurt := 0
+	var gave_up_n := 0
+	var exchanged_n := 0
+	var lost_n := 0
+	var slain_held_n := 0
+	for u: Unit in game.men:
+		if u.team != team:
+			continue
+		if gave_up.has(u):
+			gave_up_n += 1
+		if exchanged.has(u):
+			exchanged_n += 1
+		if held.has(u):
+			lost_n += 1
+		elif slain_held.has(u):
+			lost_n += 1
+			slain_held_n += 1
+		elif u.state == "dead":
+			killed += 1
+		elif u.state == "gone" or (u.state == "flee" and not u.feigning()):
+			fled += 1
+		else:
+			stayed += 1
+			if u.alive() and (u.hp < u.k.hp * 0.65 or inside.has(u) or walking.has(u) or game.care.rest.has(u)):
+				hurt += 1
+	return {
+		"killed": killed,
+		"fled": fled,
+		"gave_up": gave_up_n,
+		"stayed": stayed,
+		"hurt": hurt,
+		"exchanged": exchanged_n,
+		"lost": lost_n,
+		"slain_held": slain_held_n,
+	}
 
 func record() -> Dictionary:
 	var by := {}
 	for term: String in broken:
 		by[term] = War.SIDE[broken[term]]
-	return {"agreed": agreed, "broken": by, "prisoners_taken": taken, "came_home": freed, "tended": tended}
+	return {"agreed": agreed, "broken": by, "prisoners_taken": taken, "came_home": freed, "tended": tended, "counts": {"red": roster(0), "blue": roster(1)}}
 
 func story() -> Array:
 	var out := []
 	for term: String in broken:
 		out.append("%s broke their word on %s." % [game.armies[broken[term]].name, NAMES[term]])
-	if taken[0] + taken[1] > 0:
-		out.append("Prisoners: %d taken by %s, %d by %s; %d exchanged." % [taken[0], game.armies[0].name, taken[1], game.armies[1].name, freed[0] + freed[1]])
+	for team in 2:
+		var r := roster(team)
+		var p_part := " · prisoners: %d gave up, %d exchanged, %d lost" % [r.gave_up, r.exchanged, r.lost] if (r.gave_up + r.exchanged + r.lost > 0) else ""
+		if r.slain_held > 0:
+			p_part += " (%d slain after surrender)" % r.slain_held
+		out.append("%s: %d stayed, %d fled, %d killed, %d hurt%s." % [game.armies[team].name, r.stayed, r.fled, r.killed, r.hurt, p_part])
 	if tended[0] + tended[1] > 0:
 		out.append("The tents sent %d men back to the line." % (tended[0] + tended[1]))
 	return out

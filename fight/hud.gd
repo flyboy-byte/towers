@@ -66,6 +66,15 @@ var _siege_bar: ProgressBar
 var _siege_prog: Label
 var _siege_note := ""
 
+var _exchange_panel: PanelContainer
+var _exchange_text: Label
+var _exchange_note: Label
+var _exchange_btns: HBoxContainer
+var _exchange_accept: Button
+var _exchange_refuse: Button
+var _on_exchange_accept := Callable()
+var _on_exchange_refuse := Callable()
+
 var _verdict_card: PanelContainer
 var _verdict_title: Label
 var _verdict_detail: Label
@@ -90,6 +99,7 @@ var _verdict_showing := false
 func _ready() -> void:
 	_build_score_bar()
 	_build_siege()
+	_build_exchange()
 	_build_captions()
 	_build_parley_card()
 	_build_hint()
@@ -311,6 +321,62 @@ func _build_siege() -> void:
 	_siege_prog = _label(12, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 2)
 	_siege_prog.custom_minimum_size = Vector2(58.0, 0.0)
 	bar_row.add_child(_siege_prog)
+
+func _build_exchange() -> void:
+	_exchange_panel = PanelContainer.new()
+	_exchange_panel.add_theme_stylebox_override("panel", _style_box(UMBER_DEEP, BRASS, 1, 4, 14, 10, 12))
+	_exchange_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_exchange_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_exchange_panel.offset_top = 86.0
+	_exchange_panel.custom_minimum_size = Vector2(360.0, 0.0)
+	_exchange_panel.visible = false
+	add_child(_exchange_panel)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	_exchange_panel.add_child(col)
+
+	var head := _label(12, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	head.text = "PRISONER EXCHANGE OFFER"
+	col.add_child(head)
+
+	_exchange_text = _label(13, PARCHMENT, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_exchange_text.custom_minimum_size = Vector2(340.0, 0.0)
+	_exchange_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_exchange_text)
+
+	_exchange_note = _label(12, PARCHMENT_DIM, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_exchange_note.visible = false
+	col.add_child(_exchange_note)
+
+	_exchange_btns = HBoxContainer.new()
+	_exchange_btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	_exchange_btns.add_theme_constant_override("separation", 10)
+	col.add_child(_exchange_btns)
+
+	_exchange_accept = Camp.button("Accept exchange", func() -> void:
+		if _on_exchange_accept.is_valid():
+			_on_exchange_accept.call(), 145)
+	_exchange_refuse = Camp.button("Refuse exchange", func() -> void:
+		if _on_exchange_refuse.is_valid():
+			_on_exchange_refuse.call(), 145)
+	_exchange_btns.add_child(_exchange_accept)
+	_exchange_btns.add_child(_exchange_refuse)
+
+func exchange_offer(text: String, can_answer: bool, note: String, on_accept: Callable, on_refuse: Callable) -> void:
+	_on_exchange_accept = on_accept
+	_on_exchange_refuse = on_refuse
+	_exchange_text.text = text
+	_exchange_note.text = note
+	_exchange_note.visible = note.strip_edges() != ""
+	_exchange_btns.visible = can_answer
+	_exchange_panel.offset_top = 152.0 if _siege_panel.visible else 86.0
+	_exchange_panel.visible = true
+
+func exchange_clear() -> void:
+	_exchange_panel.visible = false
+	_on_exchange_accept = Callable()
+	_on_exchange_refuse = Callable()
 
 func _build_captions() -> void:
 	_captions = VBoxContainer.new()
@@ -879,6 +945,7 @@ func siege_ring(def_n: int, atk_n: int, need: int, held: float, goal: float, tre
 
 func verdict(title: String, detail: String) -> void:
 	_siege_panel.visible = false
+	exchange_clear()
 	_verdict_title.text = title
 	_verdict_detail.text = detail
 	_verdict_detail.visible = detail.strip_edges() != ""
