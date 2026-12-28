@@ -13,7 +13,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Surrender, exchange, late rescue (stage 3) | Built | No | Play: how often men give up; can a rescue land |
 | Siege ending (stage 4) | Built | No | Play |
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
-| Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars all had 3 or 4 battles, for 2, 3 or 4 lords | No | Let a person be a lord (branch `war2`, in progress) |
+| Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Let a person be a lord (branch `war2`, in progress) |
 | First Crossing duel (secret plans, reveal, result card) | Built | No | Play on a real screen |
 | Three-round rematch series | Host code only; **no screen in the game** | No | A lobby screen, if play asks for rematches |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
