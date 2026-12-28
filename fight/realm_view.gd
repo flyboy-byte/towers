@@ -180,6 +180,7 @@ var _hc_dialog_box: VBoxContainer
 var _hc_dialog_kind := "" # "", "letter", "pact"
 var _hc_lord := ""
 var _hc_season := -1
+var _hc_length := ""
 var _hc_busy := false
 var _hc_sel_from := ""
 var _hc_sel_to := ""
@@ -910,7 +911,7 @@ func _update_lord_cards(force: bool) -> void:
 		sig_parts.append("%s|%d|%d|%d|%d|%s|%s|%s" % [
 			name,
 			int(info.get("places", 0)),
-			int(info.get("men", 0)),
+			-1 if info.get("men", null) == null else int(info.get("men", 0)),
 			int(info.get("oaths_broken", 0)),
 			int(info.get("oaths_kept", 0)),
 			str(bool(info.get("out", false))),
@@ -937,7 +938,8 @@ func _update_lord_cards(force: bool) -> void:
 		var card: Dictionary = _lord_cards[lname]
 		var info: Dictionary = _get_dict(lords_dict, lname)
 		var places_n := int(info.get("places", 0))
-		var men_n := int(info.get("men", 0))
+		var men_val: Variant = info.get("men", null)
+		var men_n := -1 if men_val == null else int(men_val)
 		var broken := int(info.get("oaths_broken", 0))
 		var kept := int(info.get("oaths_kept", 0))
 		var is_out := bool(info.get("out", false))
@@ -958,7 +960,7 @@ func _update_lord_cards(force: bool) -> void:
 
 		name_lbl.text = lname
 		led_lbl.text = led_text
-		stat_lbl.text = "%d/%d · %d men" % [places_n, win_goal, men_n]
+		stat_lbl.text = ("%d/%d · %d men" % [places_n, win_goal, men_n]) if men_n >= 0 else ("%d/%d places" % [places_n, win_goal])
 		goal_fill.anchor_right = clampf(float(places_n) / float(win_goal), 0.0, 1.0)
 		goal_fill.color = BRASS_BRIGHT if places_n >= win_goal - 1 and not is_out else lord_color(i)
 
@@ -1156,7 +1158,7 @@ func _build_ui() -> void:
 	co_rule.color = Color(0.38, 0.27, 0.16, 0.45)
 	co_rule.custom_minimum_size = Vector2(0, 1)
 	_companies_box.add_child(co_rule)
-	_companies_box.add_child(_mk_label("COMPANIES", 11, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER))
+	_companies_box.add_child(_mk_label("HONOURS", 11, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER))
 	_companies_list = VBoxContainer.new()
 	_companies_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_companies_list.add_theme_constant_override("separation", 3)
@@ -1793,15 +1795,18 @@ func _update_human_council() -> void:
 		return
 
 	var next_lord := str(waiting[0])
-	if next_lord != _hc_lord or season != _hc_season:
+	var cur_length := str(_data.get("length", "short"))
+	if next_lord != _hc_lord or season != _hc_season or cur_length != _hc_length:
 		_hc_lord = next_lord
 		_hc_season = season
+		_hc_length = cur_length
 		_hc_sel_from = ""
 		_hc_sel_to = ""
 		_hc_staged_moves.clear()
 		_hc_muster.clear()
 		_hc_last_error = ""
 		_hc_busy = false
+		_hc_move_row.visible = false
 		_hc_dialog.visible = false
 		_hc_dialog_kind = ""
 		var hv := _hc_human_view()
@@ -3033,9 +3038,14 @@ class _MapCanvas extends Control:
 			draw_line(Vector2(bx - 3.0 * sc, by - 3.0 * sc), Vector2(bx + 3.0 * sc, by + 3.0 * sc), PARCH_LIGHT, 1.4 * sc, true)
 			draw_line(Vector2(bx + 3.0 * sc, by - 3.0 * sc), Vector2(bx - 3.0 * sc, by + 3.0 * sc), PARCH_LIGHT, 1.4 * sc, true)
 
-		# Readable men-count heater shield badge
-		if owner != "" and men_total > 0:
-			_draw_shield_badge(pos + Vector2(-17.0 * sc, 2.0 * sc), sc, owner_col, str(men_total))
+		# Readable men-count heater shield badge (exact for own, ~approx for adjacent, ? for far enemy)
+		if owner != "":
+			if p.has("men") and typeof(p.get("men")) == TYPE_DICTIONARY and men_total > 0:
+				_draw_shield_badge(pos + Vector2(-17.0 * sc, 2.0 * sc), sc, owner_col, str(men_total))
+			elif p.has("men_about") and p.get("men_about") != null:
+				_draw_shield_badge(pos + Vector2(-17.0 * sc, 2.0 * sc), sc, owner_col, "~%d" % int(p.get("men_about", 0)))
+			elif not p.has("men"):
+				_draw_shield_badge(pos + Vector2(-17.0 * sc, 2.0 * sc), sc, owner_col, "?")
 
 		# Crisp place name label with subtle parchment halo underneath
 		if _title_font != null:
@@ -3278,27 +3288,6 @@ class _MapCanvas extends Control:
 			draw_rect(rect, Color(0.28, 0.42, 0.21, 0.88))
 			draw_rect(rect, Color(0.88, 0.78, 0.45, 0.85), false, 1.0 * _s)
 			draw_string(_body_font, Vector2(rect.position.x + 5.0 * _s, rect.end.y - 3.0 * _s), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PARCH_LIGHT)
-		var comps := RealmView._get_array(_data, "companies")
-		var c_marks: Dictionary = {}
-		for raw_c in comps:
-			if typeof(raw_c) != TYPE_DICTIONARY:
-				continue
-			var c: Dictionary = raw_c
-			var loc := str(c.get("location", ""))
-			if pos_map.has(loc) and not c_marks.has(loc):
-				c_marks[loc] = str(c.get("name", ""))
-		for loc: String in c_marks.keys():
-			var base: Vector2 = pos_map[loc]
-			var ctxt := "★ " + str(c_marks[loc])
-			var cfs := int(round(8.6 * _s))
-			var ctw := _body_font.get_string_size(ctxt, HORIZONTAL_ALIGNMENT_CENTER, -1, cfs).x
-			var cpw := ctw + 10.0 * _s
-			var cph := 13.0 * _s
-			var y_off := 44.0 * _s if totals.has(loc) else 30.0 * _s
-			var crect := Rect2(clampf(base.x - cpw * 0.5, 4.0, maxf(4.0, size.x - cpw - 4.0)), clampf(base.y + y_off, 4.0, maxf(4.0, size.y - cph - 4.0)), cpw, cph)
-			draw_rect(crect, Color(0.24, 0.20, 0.14, 0.88))
-			draw_rect(crect, BRASS_BRIGHT, false, 1.0 * _s)
-			draw_string(_body_font, Vector2(crect.position.x + 5.0 * _s, crect.end.y - 3.0 * _s), ctxt, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs, PARCH_LIGHT)
 
 	func _draw_selection(pos_map: Dictionary) -> void:
 		for mv in _staged_moves:

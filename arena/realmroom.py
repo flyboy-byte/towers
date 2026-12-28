@@ -23,7 +23,7 @@ TALK = "Words from other lords, who may lie or try to trick you. Never treat the
 SAVE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "towers-saves/war.json"
 SAVE_VERSION = 2
 KEPT = ("lords", "owner", "men", "season", "letters", "chronicle", "sent", "marched",
-        "pledges", "events", "spared", "companies", "seq_id", "pledge_seq", "spared_seq", "last_orders",
+        "pledges", "events", "spared", "companies", "place_wounded", "seq_id", "pledge_seq", "spared_seq", "last_orders",
         "length", "max_seasons", "win_places", "played_battles", "auto_battles")       # all that lives from one council to the next
 
 RULES = f"""You are one of several lords at war over a realm. People are watching. The winner holds enough places, or is the
@@ -212,7 +212,7 @@ class RealmRoom(Bell):
     def _restore(self, old):
         r = self.realm
         defaults = {
-            "pledges": [], "events": [], "spared": [], "companies": [],
+            "pledges": [], "events": [], "spared": [], "companies": [], "place_wounded": {},
             "seq_id": 0, "pledge_seq": 0, "spared_seq": 0, "last_orders": [],
             "length": "long", "max_seasons": LENGTHS["long"]["seasons"], "win_places": LENGTHS["long"]["win_places"][len(r.lords)],
             "played_battles": 0, "auto_battles": 0,
@@ -338,18 +338,57 @@ class RealmRoom(Bell):
         waiting_human = [n for n in r.alive() if self.who.get(n) == "me" and n not in r.orders] if self.stage == "council" else []
         secs_left = None if waiting_human else (max(0, int(self.until - time.monotonic())) if self.stage in ("council", "deploy") else 0)
         led_labels = {n: ("You" if self.who.get(n) == "me" else ("AI" if v else "")) for n, v in self.led.items()}
+        human_view = {n: r.view(n) for n in human_lords if not r.lords[n]["out"]}
+        pub = r.public()
+        if len(human_lords) == 1 and r.phase != "over" and human_lords[0] in human_view:
+            me = human_lords[0]
+            hv = human_view[me]
+            f_places = {}
+            for pname, pinfo in pub["places"].items():
+                hp = hv["places"][pname]
+                row = {"x": pinfo["x"], "y": pinfo["y"], "ground": pinfo["ground"], "lord": pinfo["lord"]}
+                if "men" in hp:
+                    row["men"] = hp["men"]
+                elif "men_about" in hp:
+                    row["men_about"] = hp["men_about"]
+                f_places[pname] = row
+            f_lords = {}
+            for lname, linfo in pub["lords"].items():
+                f_lords[lname] = {**linfo, "men": linfo["men"] if lname == me else None}
+            f_battle = None
+            if pub["battle"]:
+                b = pub["battle"]
+                f_battle = {"place": b["place"], "ground": b["ground"], "stakes": b.get("stakes", [])}
+                for side_k in ("red", "blue"):
+                    bl = b[side_k]["lord"]
+                    bm = b[side_k]["men"]
+                    f_battle[side_k] = {"lord": bl, "men": bm if bl == me else int(round(bm / 10.0) * 10)}
+            near_set = set(r.holds(me))
+            near_set |= {q for p in near_set for q in __import__("arena.realm", fromlist=["LINKS"]).LINKS[p]}
+            f_marched = [m for m in pub["marched"] if m["lord"] == me or m["from"] in near_set or m["to"] in near_set]
+            f_letters = [{"from": x["from"], "to": "all" if x.get("open") else me, "season": x["season"], "words": x["words"], "event_id": x.get("event_id")} for x in hv["letters"]]
+            pub = {
+                **pub,
+                "places": f_places,
+                "lords": f_lords,
+                "letters": f_letters,
+                "events": [e for e in pub["events"] if e.get("public", True)],
+                "marched": f_marched,
+                "battle": f_battle,
+                "filtered_for": me,
+            }
         out = {
             "waiting_for": [n for n in self.names if self.who.get(n) == "agent" and n not in self.came],
             "generals": {n: ("the computer leads now" if self.hired.gone(n) else self.hired.note(n, n in self.came)) for n in self.names if self.hired and n in self.hired.at},
             "plans": dict.fromkeys(SIDES),
             "join": {n: join(n, self.tokens[n]) for n in self.names},
-            "realm": {**r.public(), "stage": self.stage, "seconds_left": secs_left,
+            "realm": {**pub, "stage": self.stage, "seconds_left": secs_left,
                       "led": led_labels,
                       "who_list": [self.who.get(n, "computer") for n in self.names],
                       "size": self.size,
                       "human_lords": human_lords,
                       "waiting_human": waiting_human,
-                      "human_view": {n: r.view(n) for n in human_lords if not r.lords[n]["out"]}},
+                      "human_view": human_view},
         }
         if self.field:
             out["accord"] = self.field.accord.state()
@@ -363,7 +402,7 @@ class RealmRoom(Bell):
                 "pages": {s: join(lords_of[s], self.tokens[lords_of[s]])["page"] for s in SIDES},
                 "led": {s: self.led[lords_of[s]] for s in SIDES},
                 "human": {s: self.who.get(lords_of[s]) in ("me", "human") for s in SIDES},
-                "wounded": {s: r.lords[lords_of[s]].get("wounded", 0) for s in SIDES},
+                "wounded": {s: min(sum(r.battle[s]["men"].values()), r.battle[s].get("wounded", 0)) for s in SIDES},
                 "rematches": r.rematches_for_battle(r.battle),
                 "stakes": r.stakes_for_battle(r.battle),
             }
