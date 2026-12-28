@@ -83,7 +83,7 @@ Generals can shape the ground before the battle, out of the same credits as thei
 | stakes | stop and gore horses; men on foot climb through slowly |
 | ditch | a trench with a bank behind it; horses cannot cross |
 | barricade, wagons | nobody passes until they are hacked down; cover from arrows |
-| mantlet | a standing plank shield (2 m wide) for two or three shooters |
+| mantlet | a plank shield (2 m wide) on wheels, for two or three shooters. Bowmen told to advance push the one beside them to 20 m from the enemy; told to hold, they stand behind it. Water, walls and other works stop it |
 | caltrops | lame horses, slow men; the enemy is not told until someone treads on them |
 | wall | 3 m stone wall with defender stairs on your side; ballistae break breaches |
 | gate | gatehouse with oak doors; shut to enemies until broken down |

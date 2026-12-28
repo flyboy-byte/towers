@@ -14,6 +14,7 @@ const REVEAL_SECONDS := 10.0
 
 static var active := false           # true for the First Crossing preset duel
 static var deploy_only := false      # no orders, champions, recaps or model calls after lock
+static var before := {}              # what was set before First Crossing, given back at the menu
 static var tweak_team := -1          # >= 0 when returning via "Change one decision"
 
 var _overlay: Control

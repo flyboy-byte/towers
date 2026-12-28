@@ -35,6 +35,8 @@ Still open: where the key decisions happen, and physics chaos versus gritty war.
 - **Wars are short:** about 20 minutes, 3 or 4 big battles.
 - In a war he chooses, **per battle**, to command or to watch.
 - How big battles should get **depends**: not decided. He wants to see the numbers on his own screen first ([scope](SCOPE-campaign-and-scale.md)).
+- Moving barricades should work on every map, not only the siege.
+- Likes the medieval manuscript look for the menus.
 - From [the battle record](BATTLES.md): he does not like the keep winning on the clock when the defenders lost far more men.
 
 

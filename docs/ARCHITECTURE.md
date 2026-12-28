@@ -12,12 +12,12 @@ Called codex / claude ───┘        │
 
 | Part | Files |
 | --- | --- |
-| Start screens, lobby, army camp | `fight/front.gd`, `lobby.gd`, `camp.gd` |
+| Start screens, lobby, army camp | `fight/front.gd`, `lobby.gd`, `camp.gd`; `look.gd` holds the palettes, shields and page parts, `broadcast.gd` the two battle scrolls |
 | Player's orders, on screen | `reins.gd`, `hud.gd`, `intent.gd`, `warbar.gd`, `camera.gd`, `touch.gd` |
 | Battle | `fight.gd` (the step), `unit.gd`, `combat.gd`, `command.gd` (orders, runners, reports), `care.gd`, `tricks.gd`, `form.gd`, `lull.gd`, `accord.gd` |
-| Ground, works, sieges, scenarios | `land.gd`, `world.gd`, `works.gd`, `works_view.gd`, `siege.gd`, `relief.gd`, `duel.gd`, `replay.gd` |
+| Ground, works, sieges, scenarios | `land.gd`, `world.gd`, `works.gd`, `works_view.gd`, `raising.gd` (works going up in the opening, looks only), `siege.gd` (also rolls mantlets on open fields), `relief.gd`, `duel.gd`, `replay.gd` |
 | Host link / no-host play | `war.gd` / `local_war.gd`, `room.gd` |
-| War room | `arena/fightroom.py` (extends `warroom.py`), `hired.py` (starts `codex`/`claude`), `guide.py`, `warhost.py`, `accord.py`, `series.py`, `seat/` |
+| War room | `arena/fightroom.py` (extends `warroom.py`), `hired.py` (starts `codex`/`claude`), `guide.py`, `warhost.py`, `accord.py`, `series.py`, `captains.py` (hired wing captains), `seat/` |
 | Wars | `arena/realm.py` (rules, no network), `bots.py`, `realmroom.py`, `fight/realm_view.gd` |
 | Records | `arena/journal.py`, `record.py`, `challenge.py`, `compare.py`, `fairness.py`, `measure.py`, `compat.py` |
 
@@ -26,6 +26,9 @@ Called codex / claude ───┘        │
 ## Things that break easily
 
 - **Determinism.** `luck.gd` holds the only dice a battle may use; `_tick` in `fight.gd` is the battle and `_process` only draws. New looks need dice of their own: `figure.gd`, `gear.gd`, `fx.gd` and `looks_engine.gd` still throw global dice in a fixed order, and a battle with other throws ends differently. `--quick` prints `CHECK` lines to compare.
+- **What outlives a battle.** Every battle reloads the scene, but `static var`s stay (`Duel`, `Lobby`, `Front`, `Rivalry`, `field`). A mode that sets them must put them back at the menu: First Crossing once left its no-orders rule and its purse on the next battle (`Duel.before`).
+- **The opening shot.** While works go up, `raising.gd` moves only the drawn picture, not `cam`: anything placed with `cam.unproject_position` must hide until it ends.
+- **Drawing without a screen.** Under `xvfb-run` Godot fails here and opens on the real desktop instead. Use a headless Wayland compositor (`WLR_BACKENDS=headless sway`) with its own `XDG_RUNTIME_DIR`.
 - **No luck in blows.** `Unit.due` lets a chance build up until it comes due.
 - **`Grid.about` and `Grid.just`** are only right while men make up their minds, before anyone moves.
 - **Godot 4.8:** never name a static variable `changed` (from another script `Works.changed` is the script's own signal).

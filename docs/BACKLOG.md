@@ -51,7 +51,7 @@ Done: learned history is keyed by stable `competitor_id` (`memory.json` v2) inst
 
 ## 6. Nobody has tried
 
-- A full war by hand or live agents; restart it midway (W)
+- A full war by hand or with live agents on screen (W). Headless: computer lords, one battle by hand, and resuming a saved war all work (2026-12-27)
 - A cousin or friend on a phone: reconnect, delay, setup (W); Android app on a real phone (P)
 - Frame rate at 50, 100, 200 a side on the owner's screen; a second machine (W). Simulation timed without drawing: [scope](SCOPE-campaign-and-scale.md)
 - One recorded close fight: banners against the new ground, what hides what, sound, missed clicks (P)
@@ -99,7 +99,6 @@ Built 2026-12-27 (not yet run against a full tournament): `python3 -m arena.comp
 ## 11. Left from before the audits
 
 - Watch a close clash on a real screen and note what reads badly (review F-02; [the old guide](archive/BATTLE_EXPERIENCE.md))
-- Before giving anyone a build of the browser game: add the three.js licence text to `game/public/THIRD_PARTY_NOTICES.txt` ([F-03](evidence/F-03.md))
 - The browser game still steps by frame time and sees everything ([F-04](evidence/F-04-control.md)); parked with it
 
 ## Method (how to work)

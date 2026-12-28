@@ -52,7 +52,7 @@ func begin(pieces: Array, men: Array[Unit], fx: Fx) -> void:
 	for pair: Array in pieces:
 		if pair[0].type == "stakes":
 			stakes += int(pair[0].half * 2.0 / 0.42)
-	_busy = pieces.size() > 9 or stakes > 100
+	_busy = pieces.size() > 9 or stakes > 100 or Quality.level == Quality.LOW
 	_length = BUSY if _busy else FULL
 	var left := INF
 	var right := -INF
@@ -310,7 +310,7 @@ func _choose_worker(site: Site, p: Dictionary, men: Array[Unit], crew: Dictionar
 
 func draw(clock: float, near: Dictionary = {}, camera: StoryCamera = null) -> void:
 	_elapsed = clock
-	if clock >= _length or Quality.level == Quality.LOW:
+	if clock >= _length:
 		finish()
 		return
 	if camera and not camera.manual:

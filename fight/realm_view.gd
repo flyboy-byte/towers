@@ -1057,8 +1057,8 @@ func _build_ui() -> void:
 	_length_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	_length_row.add_theme_constant_override("separation", 4)
 	_length_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_short_btn = _mk_length_btn("Short (5s)", "short")
-	_long_btn = _mk_length_btn("Long (10s)", "long")
+	_short_btn = _mk_length_btn("Short: 5 seasons", "short")
+	_long_btn = _mk_length_btn("Long: 10 seasons", "long")
 	_length_row.add_child(_short_btn)
 	_length_row.add_child(_long_btn)
 	left_meta.add_child(_length_row)

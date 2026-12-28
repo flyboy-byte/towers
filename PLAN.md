@@ -1,6 +1,6 @@
 # Towers · the plan
 
-**2026-12-27.** The one status page. It plays and it is pushed. **Everything built on 2026-12-27 is checked without a window only and nobody has played it.** The direction is polish: flow, clarity and completeness. [What the owner wants](docs/INTENT.md) outranks everything here.
+**2026-12-27.** The one status page. It plays and it is pushed. **Everything built on 2026-12-27 has been run by scripts and looked at in pictures; nobody has played it.** The direction is polish: flow, clarity and completeness. [What the owner wants](docs/INTENT.md) outranks everything here.
 
 ## Where it stands (2026-12-27)
 
@@ -8,6 +8,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 
 | Track | State | Played | Next |
 | --- | --- | --- | --- |
+| Every way in and out (audit, 2026-12-27) | RAN by pressing the real buttons: quick battle, watch, First Crossing, rematch, swap, change one decision, rivalry, a war with one battle by hand, resuming a saved war. Fixed: First Crossing's no-orders rule, purse and champions leaking into the next battle; name tags adrift in the opening shot | n/a | Same again after big changes |
 | Command by hand (stage 1) | Built | No | Owner plays it |
 | Reading the battle (stage 2) | Built | No | Play |
 | Surrender, exchange, late rescue (stage 3) | Built | No | Play: how often men give up; can a rescue land |
@@ -15,13 +16,14 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |
 | First Crossing duel (secret plans, reveal, result card) | Built | No | Play on a real screen |
-| Three-round rivalry | Built: "Make it best of three" on the end screen of any open-field battle. Round 2 swaps sides with the same plans, round 3 both plan again. RAN headless, player against computer; not yet with two AI generals | No | Play one; then Sol against Sonnet |
+| Three-round rivalry | Built: "Make it best of three" on the end screen of any open-field battle. Round 2 swaps sides with the same plans, round 3 both plan again. RAN all three rounds headless, player against computer; not yet with two AI generals | No | Play one; then Sol against Sonnet |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
 | Phone and friend seat (reconnect, revoke, swap, watch link) | Built; revoke, swap and watch have no button in the game | No real phone | Try on a phone |
 | Wing captains (AI helpers under a general) | Built, off by default, 0 to 3 a side, Sonnet or Haiku ([design](docs/MULTI_AGENT.md)). No model has played one yet | No | One battle with 1 captain a side |
 | Manuscript menus and battle scrolls | Built: front page, match-ups and score scrolls; one line in `fight/look.gd` changes the look. By-hand setup, deployment and end screens still have the old style | No | Bring those screens over |
-| Works assembled before battle | Built: bought stakes, ditches and engines go up in the four-second opening. Looks only, skippable, off on low quality | No | Judge it on a real screen |
+| Works assembled before battle | Built: bought stakes, ditches and engines go up in the four-second opening. Looks only, skippable; shorter on low quality, which is what a laptop without its own graphics card gets | No | Judge it on a real screen |
+| Moving barricades on every map | Built: bowmen told to advance push the mantlet beside them, both sides, any field; on hold it stands. RAN on meadow, ford and village | No | Buy two, order the bows forward |
 | AI generals | Work over MCP. The owner played GPT Sol on 2026-12-26 and 27, on earlier versions ([results](docs/BATTLES.md)) | Older version | Rematch after the controls pass |
 | Big battles | Size **not decided**. Simulation timed, drawing not ([scope](docs/SCOPE-campaign-and-scale.md)) | No | Measure frame rate on his screen |
 | Comparison report, compatibility exercise, scale measure | Built as commands | n/a | Real runs |
@@ -64,7 +66,7 @@ From the Codex review of 2026-12-27 (agreed): the risk is no longer direction bu
 | 2 | Play one short war as a lord, and fix what is wrong | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
 | 3 | Measure frame rate at 50, 100 and 200 a side on his screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
 | 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
-| 5 | Save a war half way and resume it | A campaign that is known to hold up |
+| 5 | Bring the by-hand start screen, army placing and end screen into the manuscript look | One game from the first page to the last |
 | 6 | Challenges and replays in the game itself, not only as commands | Send a battle to a friend; watch one again |
 | 7 | One real local model, and one captain on another machine, against a scripted rival | Small models against a big one |
 

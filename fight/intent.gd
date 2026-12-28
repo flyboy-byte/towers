@@ -735,8 +735,8 @@ func _spot(at: Vector3, up := 0.1) -> Vector3:
 
 func _draw_field() -> void:
 	var cam: Camera3D = game.cam
-	if game.over or cam == null:
-		return
+	if game.over or cam == null or (is_instance_valid(game.raising) and game.raising._lens):
+		return      # while the works go up the picture is not taken from where this camera stands
 	var far := clampf((game.cam.dist - 9.0) / 4.0, 0.0, 1.0)
 	if far > 0.0:
 		for a in arrows:
@@ -828,7 +828,10 @@ func _draw_reason_callout(cam: Camera3D) -> void:
 		place_right = true
 	var bx := (p.x + 52.0) if place_right else (p.x - 52.0 - box_w)
 	var by := p.y - box_h * 0.5 - 12.0
-	bx = clampf(bx, 12.0, maxf(12.0, vp.x - box_w - 12.0))
+	# between the corner panels, never under them
+	var from: float = _boards[0].panel.size.x + 18.0 if _boards[0].panel.visible else 12.0
+	var to: float = vp.x - box_w - (_boards[1].panel.size.x + 18.0 if _boards[1].panel.visible else 12.0)
+	bx = clampf(bx, from, maxf(from, to))
 	by = clampf(by, 92.0, maxf(92.0, vp.y - box_h - 78.0))
 	var alpha := clampf(float(pick.until) - float(game.clock), 0.0, 1.0)
 	if alpha <= 0.02:

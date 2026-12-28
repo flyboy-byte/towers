@@ -244,6 +244,15 @@ func _ready() -> void:
 
 func _open_lobby() -> void:
 	hud.visible = false
+	if not Front.seen and Duel.before:      # First Crossing is over: its rules and its purse go with it
+		Duel.active = false
+		Duel.deploy_only = false
+		Front.purse = Duel.before.credits
+		Lobby.purse = Duel.before.credits
+		field[1] = Duel.before.size
+		Duel.before = {}
+		if war:
+			war.tell("about", {"credits": Front.purse})
 	lobby = Lobby.new()
 	add_child(lobby)
 	var found := []
@@ -312,6 +321,7 @@ func _open_front(found: Array) -> void:
 		field[0] = Lobby.FIELD_MAPS[Front.land - 1] if Front.land > 0 else Lobby.FIELD_MAPS.pick_random()
 		_again())
 	front.first_crossing.connect(func(leads: Array, dep_only: bool) -> void:
+		Duel.before = {"credits": Front.purse if Front.purse else Lobby.purse, "size": field[1]}
 		Duel.active = true
 		Duel.deploy_only = dep_only
 		Lobby.leads.assign(leads)
@@ -392,7 +402,6 @@ func _after(what: String) -> void:
 		get_tree().reload_current_scene()
 		return
 	if what == "menu":
-		Duel.active = false
 		Front.seen = false
 		Front.going = false
 		get_tree().reload_current_scene()
@@ -424,6 +433,9 @@ func _flow() -> void:
 		return
 	if Front.purse and war.purse and war.purse != Front.purse:
 		war.tell("about", {"credits": Front.purse})
+		return
+	if war.deployment_only != Duel.deploy_only:
+		_tell_leads()
 		return
 	if not flowing:
 		flowing = true
@@ -576,7 +588,7 @@ func _begin_battle() -> void:
 			hud.say(team, armies[team].name, armies[team].says, "order")
 	if not reins:
 		hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans · G: picture quality")
-	if Men.on and Quality.level > Quality.LOW and not quick and replay == null:
+	if Men.on and not quick and replay == null:
 		works_view.sync()
 		if not works_view.bought.is_empty():
 			raising = Raising.new()
@@ -1435,7 +1447,7 @@ func _decide(u: Unit) -> void:
 		return
 	if u.state == "waver" and u.timer > 0.0:
 		return
-	if Siege.on and siege.decide(u, e, d):
+	if (Siege.on or siege.engines) and siege.decide(u, e, d):
 		return
 	if tricks.decide(u, e, d) or care.decide(u, e, d):
 		return
@@ -1964,7 +1976,7 @@ func _tick() -> void:
 			accord.tick(0.5)
 			lull.tick(0.5)
 			command.tick()
-			if Siege.on and not over:
+			if (Siege.on or siege.engines) and not over:
 				siege.slow(0.5)
 			if Relief.on and not over:
 				relief.tick(0.5)
@@ -1980,7 +1992,7 @@ func _tick() -> void:
 		u.carry(TICK)
 	if fighting:
 		tricks.tick(TICK)
-		if Siege.on and not over:
+		if (Siege.on or siege.engines) and not over:
 			siege.tick(TICK)
 	if Works.pieces:
 		if ticks % 8 == 0:
