@@ -57,6 +57,11 @@ const TICK := 1.0 / 30.0    # the battle moves in steps of this, however fast it
 var ticks := 0
 var owed := 0.0
 var luck_seed := 0
+var replay: RefCounted      # optional --replay=<inputs.json> for headless deterministic rerun (preload avoids needing class cache rebuild)
+const ReplayScript := preload("res://replay.gd")
+var input_log: Array = []   # orders/parley with tick injected and effective_tick when delivered
+var _tracked_orders := {}   # order_no -> true for orders logged from _answer/replay
+var replay_checks: Array = []
 
 func _ready() -> void:
 	var url := ""
@@ -84,6 +89,8 @@ func _ready() -> void:
 			terms = a.trim_prefix("--terms=")
 		elif a.begins_with("--seed="):
 			chosen = int(a.trim_prefix("--seed="))
+		elif a.begins_with("--replay="):
+			replay = ReplayScript.load_file(a.trim_prefix("--replay="))
 		elif a.ends_with(".json") and n < 2:
 			files[n] = a
 			n += 1
@@ -141,6 +148,10 @@ func _ready() -> void:
 	command = Command.new()
 	command.game = self
 	add_child(command)
+	command.arrived.connect(func(team: int, o: Dictionary, status: String, detail: String) -> void:
+		var no := int(o.get("no", 0))
+		if _tracked_orders.has(no):
+			input_log.append({"tick": ticks, "effective_tick": ticks, "side": War.SIDE[team], "kind": "order_arrived", "order_no": no, "status": status, "detail": detail}))
 	intent = Intent.new()
 	intent.game = self
 	add_child(intent)
@@ -484,13 +495,17 @@ func _answer(orders: Dictionary, parley: Array) -> void:
 			var clean := Command.clean(o)
 			if clean.when.is_empty():
 				command.send(team, clean)
+				_tracked_orders[command.sent_count] = true
+				input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "order", "order_no": command.sent_count, "data": o})
 			else:
 				command.keep(team, clean)
+				input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "order", "order_no": 0, "data": o})
 			print("ORDER t=%d %s: %s %s \"%s\"" % [battle_time(), armies[team].name, o.who, o.do, o.say])
 	for p in parley:
 		var team := War.SIDE.find(p.side)
 		if team < 0 or not led[team]:
 			continue
+		input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "parley", "data": {"kind": str(p.kind), "words": str(p.words), "end": p.end}})
 		hud.say(team, armies[team].name, str(p.words), "parley")
 		if reins and team != reins.team and p.kind in ["ask_quarter", "demand_surrender", "offer_truce"]:
 			reins.offered(str(p.words))
@@ -643,7 +658,7 @@ func _finish(won: int, how: String) -> void:
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
-		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "support": sup, "accord": accord.record()}})
+		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "support": sup, "accord": accord.record(), "inputs": input_log, "checkpoints": replay_checks}})
 		await get_tree().create_timer(1.2).timeout
 		war.phase("over")
 		if realm:
@@ -847,11 +862,15 @@ func _find_way(u: Unit) -> void:
 
 # where each company's line is, and whether it still is one
 func _muster() -> void:
-	if quick and ticks % 300 == 0:
+	if (quick or war) and ticks % 300 == 0:
 		var sum := []
 		for u in men:
 			sum.append([u.position if u.alive() else Vector3.ZERO, u.hp, u.morale, u.stamina, u.state, u.order, u.heard])
-		print("CHECK ", ticks, " ", hash([sum, command.runners.size(), combat.arrows.size()]))
+		var ck := hash([sum, command.runners.size(), combat.arrows.size()])
+		if replay_checks.size() < 120:
+			replay_checks.append({"tick": ticks, "hash": ck})
+		if quick:
+			print("CHECK ", ticks, " ", ck)
 	if quick and int(clock * 2.0) % 40 == 0:
 		var now := {}
 		for u in men:
@@ -1651,6 +1670,8 @@ func _tick() -> void:
 	fighting = clock > 4.0
 	grid.build()
 	if fighting and not over:
+		if replay and replay.active:
+			replay.step(self)
 		_think()
 		if ticks % 15 == 0:
 			_read_orders()
