@@ -24,6 +24,7 @@ var over := false
 var auto := false          # begin by itself once both agents have sent a plan
 var led := [false, false] # sides an agent commands
 var plan_seen := ["", ""]
+var _won := -1
 static var field := ["meadow", "medium"]
 static var war_url := ""         # a war opened from the front page has its own war room
 var home_url := ""
@@ -125,6 +126,8 @@ func _ready() -> void:
 	if war_url:
 		home_url = url
 		url = war_url
+	if Rivalry.round_no == 2 and Rivalry.dice >= 0:
+		chosen = Rivalry.dice
 	seed(chosen)
 	luck_seed = chosen
 	print("SEED ", chosen)      # same seed: same land, same men, same nerves
@@ -330,7 +333,52 @@ func _again() -> void:
 	Front.going = war != null
 	get_tree().reload_current_scene()
 
+# the battle just fought becomes round one; then the same plans from the other side; then new plans
+func _next_round() -> void:
+	if not war or Rivalry.round_no >= 3:
+		return
+	hud.rivalry("", "")
+	var ok := true
+	if Rivalry.round_no == 0:
+		Rivalry.begin([armies[0].name, armies[1].name], _won, luck_seed)
+		ok = await _ask_series({"action": "start", "study": Front.study})
+	if ok:
+		ok = await _ask_series({"action": "next", "to": Rivalry.round_no + 1})
+	if not ok:
+		Rivalry.clear()
+		hud.rivalry("The war room does not answer; no rivalry this time.", "")
+		return
+	Rivalry.round_no += 1
+	Rivalry.waited = 0.0
+	Lobby.leads.reverse()
+	files.reverse()
+	_again()
+
+# the room may still be hearing how the battle ended, so ask a few times
+func _ask_series(what: Dictionary) -> bool:
+	for i in 8:
+		var got := [0]
+		war.ask("about", {"series": what}, func(ok: bool, _data: Dictionary) -> void: got[0] = 1 if ok else -1)
+		while got[0] == 0:
+			await get_tree().process_frame
+		if got[0] == 1:
+			return true
+		var until := Time.get_ticks_msec() + 400
+		while Time.get_ticks_msec() < until:
+			await get_tree().process_frame
+	return false
+
 func _after(what: String) -> void:
+	if what == "rivalry":
+		_next_round()
+		return
+	if Rivalry.round_no > 0 and war:
+		if Rivalry.round_no == 2:       # back to the sides they began on
+			Lobby.leads.reverse()
+			files.reverse()
+		Rivalry.clear()
+		war.ask("about", {"series": {"action": "stop"}}, func(_ok: bool, _data: Dictionary) -> void: _after(what))
+		return
 	if what == "swap":
 		Lobby.leads.reverse()
 		files.reverse()
@@ -378,9 +426,15 @@ func _flow() -> void:
 		flowing = true
 		lobby._call_generals()
 		for team in 2:
-			if Lobby.leads[team] == 1:
+			if Lobby.leads[team] == 1 and not (Rivalry.round_no == 2 and war.plan_locked[team]):
 				lobby.camp.emit(team)
 		return
+	if Rivalry.round_no == 2:       # their plans are already set: give a called general time to arrive
+		if Rivalry.waited == 0.0:
+			Rivalry.waited = Time.get_ticks_msec()
+		for team in 2:
+			if Lobby.CALLED.has(Lobby.leads[team]) and not war.joined[team] and Time.get_ticks_msec() - Rivalry.waited < 60000:
+				return
 	if lobby._missing().is_empty():
 		_go()
 
@@ -862,6 +916,11 @@ func _finish(won: int, how: String) -> void:
 			_realm_over(how)
 			return
 		await get_tree().create_timer(1.0).timeout
+		_won = won
+		Rivalry.score_battle(won)
+		# not where the two sides have different tasks: the same plan cannot storm and hold
+		if not (quick or auto or Siege.on or Relief.on or Duel.active or Front.phone):
+			hud.rivalry(Rivalry.score() if Rivalry.round_no > 0 else "", Rivalry.button())
 	if quick or auto:
 		get_tree().quit()
 
