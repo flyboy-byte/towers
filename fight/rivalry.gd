@@ -40,4 +40,4 @@ static func score() -> String:
 	return "%s wins the rivalry:  %s" % [names[0 if wins[0] > wins[1] else 1], line]
 
 static func button() -> String:
-	return ["Make it best of three", "Round 2: same plans, other side", "Round 3: both plan again", ""][round_no]
+	return ["Make it a three-battle rivalry", "Round 2: same plans, other side", "Round 3: both plan again", ""][round_no]

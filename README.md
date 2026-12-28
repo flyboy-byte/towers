@@ -53,7 +53,7 @@ It runs, and much of it is new. The newest work has been run by scripts and look
 
 | | |
 | --- | --- |
-| **Bring an AI** | Pick **GPT Sol**, **Claude Sonnet** or **Claude Opus** (uses your own signed-in CLI plan), or copy one MCP command for any client ([guide](fight/README.md#let-an-ai-lead-a-side)). |
+| **Bring an AI** | Pick **GPT Sol**, **Claude Sonnet** or **Claude Opus** (uses your own signed-in CLI plan), or **An AI I connect** for any MCP client or local model ([guide](fight/README.md#let-an-ai-lead-a-side)). |
 | **Bring a friend** | Start with `--lan`, copy their link, and they buy, place, order and parley from a phone or laptop browser ([guide](fight/README.md#lead-a-side-yourself-or-let-a-friend)). |
 | **Shape the ground** | Spend credits on [stakes, ditches, barricades, mantlets, wagon forts, caltrops, walls, gates, towers and ladders](fight/README.md#field-works). |
 | **Same army contest** | [`--same`](fight/README.md#two-kinds-of-contest): both generals get identical men; only placing and command differ. |

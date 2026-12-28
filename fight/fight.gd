@@ -51,6 +51,7 @@ var lull: Lull
 var lod := Lod.new()        # how much of each man is drawn
 var works_view: WorksView
 var raising: Raising
+var joining: Connect        # what to paste into an AI of your own
 var began := [0, 0]         # men at the start
 var up := [0, 0]            # standing() as of the end of the last tick
 var _centres := {}          # "team:group" -> centre(), good for one tick
@@ -440,18 +441,30 @@ func _flow() -> void:
 	if not flowing:
 		flowing = true
 		lobby._call_generals()
-		for team in 2:
-			if Lobby.leads[team] == 1 and not (Rivalry.round_no == 2 and war.plan_locked[team]):
-				lobby.camp.emit(team)
+		if Connect.wanted(war):
+			joining = Connect.new()
+			joining.game = self
+			add_child(joining)
+			joining.done.connect(func() -> void:
+				joining.queue_free()
+				joining = null
+				_open_camps())
+		else:
+			_open_camps()
 		return
 	if Rivalry.round_no == 2:       # their plans are already set: give a called general time to arrive
 		if Rivalry.waited == 0.0:
 			Rivalry.waited = Time.get_ticks_msec()
 		for team in 2:
-			if Lobby.CALLED.has(Lobby.leads[team]) and not war.joined[team] and Time.get_ticks_msec() - Rivalry.waited < 60000:
+			if (Lobby.CALLED.has(Lobby.leads[team]) or Lobby.leads[team] == 3) and not war.joined[team] and Time.get_ticks_msec() - Rivalry.waited < 60000:
 				return
 	if lobby._missing().is_empty():
 		_go()
+
+func _open_camps() -> void:
+	for team in 2:
+		if Lobby.leads[team] == 1 and not (Rivalry.round_no == 2 and war.plan_locked[team]):
+			lobby.camp.emit(team)
 
 const LEADS := ["computer", "me", "friend", "agent", "sol", "sonnet", "opus"]
 
@@ -528,6 +541,9 @@ func _go() -> void:
 	if started:
 		return
 	started = true
+	if joining:
+		joining.queue_free()
+		joining = null
 	WorksView.hide_teams = [false, false]
 	for u: Unit in men:
 		u.visible = true

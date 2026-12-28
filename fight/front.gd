@@ -9,8 +9,8 @@ signal first_crossing(leads: Array, deploy_only: bool)
 signal by_hand                           # the full start screen
 signal war_wanted(what: Dictionary)      # a whole war: {"who", "size"} or {"resume"}
 
-const AI := [["GPT Sol", 4], ["Claude Sonnet", 5], ["Claude Opus", 6]]
-const ANYONE := [["The computer", 0], ["GPT Sol", 4], ["Claude Sonnet", 5], ["Claude Opus", 6]]
+const AI := [["GPT Sol", 4], ["Claude Sonnet", 5], ["Claude Opus", 6], ["An AI I connect", 3]]
+const ANYONE := [["The computer", 0]] + AI
 const LORDS := ["Lady Aldith", "Baron Roderic", "Duke Osric", "Marshal Ines"]
 const LEAD_A_WAR := [["Me", "me"], ["The computer", "computer"], ["GPT Sol", "sol"], ["Claude Sonnet", "sonnet"], ["Claude Opus", "opus"], ["An AI I connect", "agent"]]
 
@@ -217,7 +217,7 @@ func home() -> void:
 	if phone:
 		_big("Watch a battle", "The computer on both sides", func() -> void: _march(func() -> void: go.emit([0, 0])))
 	else:
-		_big("Challenge an AI", "GPT Sol or Claude plans while you place", _pick_rival)
+		_big("Challenge an AI", "GPT Sol, Claude, or any AI you connect", _pick_rival)
 		_big("Watch a battle", "Computer or AI generals on both sides", _pick_two)
 	_big("First Crossing", "3,000 credits at the ford, secret plans", _first_crossing)
 	if not phone:
@@ -300,6 +300,8 @@ func _about(who: int) -> String:
 		return "Scripted, costs nothing"
 	if who == 1:
 		return "You buy, place and lead"
+	if who == 3:
+		return "Any MCP client or local model"
 	return "Uses your Codex plan" if who == 4 else "Uses your Claude plan"
 
 # one general under arms: shield, name, what he is, and who else it could be
