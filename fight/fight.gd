@@ -929,7 +929,7 @@ func _finish(won: int, how: String) -> void:
 			hud.chronicle.use_native_touch()
 		hud.verdict(self, {"title": title, "why": why, "dead": dead, "worth": worth,
 			"story": told, "duel": duel.result_lines(self, won, how, dead),
-			"ceiling": Duel.ceiling_text(self), "predictions": duel.check_predictions(self, won, how)})
+			"ceiling": Duel.ceiling_text(self), "call": {"winner": duel.call_winner, "decider": duel.call_decider, "won": won}, "predictions": duel.check_predictions(self, won, how)})
 	hud.hint("")
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
 	if measure_s > 0.0:

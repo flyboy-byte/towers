@@ -11,7 +11,9 @@ const PRESET_CREDITS := 3000
 const PRESET_SEED := 1415
 const RED_ARMY := "res://armies/crossing_host.json"
 const BLUE_ARMY := "res://armies/crossing_spear.json"
-const REVEAL_SECONDS := 10.0
+const REVEAL_SECONDS := 12.0
+# what a watcher may say will decide it; said aloud, never judged by the game
+const DECIDERS := ["cavalry", "archers", "morale", "terrain", "formation", "command"]
 
 static var active := false           # true for the First Crossing preset duel
 static var deploy_only := false      # no orders, champions, recaps or model calls after lock
@@ -21,9 +23,19 @@ static var tweak_team := -1          # >= 0 when returning via "Change one decis
 var _overlay: Control
 var _timer_bar: ProgressBar
 var _timer_lbl: Label
+var _pause: Button
+var _cards: Array[Control] = []
+var _call_row: Control
+var _tags: Array[Label] = []         # a name over each company while the armies are shown
 var _on_done := Callable()
-var _left := 0.0
+var _at := 0.0
+var _step := -1
+var _paused := false
 var _revealing := false
+var _game: Node
+var _was_manual := false
+var call_winner := -1                # the watcher's own guess, if they made one
+var call_decider := ""
 
 # Tracked factual milestones for prediction checking (never touches combat RNG).
 var _tracking := false
@@ -75,157 +87,243 @@ func show_reveal(game: Node, on_done: Callable) -> void:
 	if _revealing:
 		return
 	_revealing = true
+	_game = game
 	_on_done = on_done
-	_left = REVEAL_SECONDS
+	_at = 0.0
+	_step = -1
+	_paused = false
+	call_winner = -1
+	call_decider = ""
+	_was_manual = game.cam.manual
+	game.cam.manual = false
+	game.cam.guided = true
 	layer = 14
-	if is_instance_valid(_overlay):
-		_overlay.queue_free()
 
+	# nothing but the cards and the buttons takes the mouse: the field stays free to look round
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.theme = Look.theme()
 	add_child(_overlay)
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var narrow := Look.compact(screen)
 
-	var dim := ColorRect.new()
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.03, 0.024, 0.018, 0.72)
-	_overlay.add_child(dim)
+	var head := VBoxContainer.new()
+	head.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	head.offset_top = 10
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.add_child(head)
+	for line: Array in [["First Crossing" if active else World.map.replace("_", " ").capitalize(), "head", "lead_ink"], [_objective(), "small", "lead_ink"], [ceiling_text(game), "small", "lead_ink"]]:
+		var l := Look.label(line[0], line[1], line[2], screen)
+		l.add_theme_color_override("font_outline_color", Look.col("ground"))
+		l.add_theme_constant_override("outline_size", 6)
+		head.add_child(l)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_overlay.add_child(center)
+	var foot := VBoxContainer.new()
+	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	foot.offset_bottom = -10
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.add_theme_constant_override("separation", 8)
+	_overlay.add_child(foot)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(780, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Lobby.UMBER_DEEP
-	style.border_color = Lobby.GOLD
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(22)
-	style.shadow_color = Color(0, 0, 0, 0.55)
-	style.shadow_size = 14
-	card.add_theme_stylebox_override("panel", style)
-	center.add_child(card)
-
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 12)
-	card.add_child(root)
-
-	var title := Camp.text("FIRST CROSSING · PLANS REVEALED" if active else "PLANS REVEALED", 26, Lobby.GOLD_BRIGHT)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(title)
-
-	var sub := Camp.text(ceiling_text(game), 13, Lobby.INK_MUTED)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(sub)
-
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 16)
-	root.add_child(cols)
+	var cards := BoxContainer.new()
+	cards.vertical = screen.x < 720.0
+	cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cards.add_theme_constant_override("separation", 8 if narrow else int(maxf(16.0, screen.x - 2 * 400.0 - 48.0)))
+	foot.add_child(cards)
+	var wide := 400.0 if not narrow else (screen.x - 24.0 if cards.vertical else (screen.x - 24.0) / 2.0)
+	_cards = []
 	for team in 2:
-		cols.add_child(_build_side_card(game, team))
+		var card := _build_side_card(game, team, wide, screen)
+		cards.add_child(card)
+		_cards.append(card)
 
-	var foot := HBoxContainer.new()
-	foot.alignment = BoxContainer.ALIGNMENT_CENTER
-	foot.add_theme_constant_override("separation", 12)
-	root.add_child(foot)
+	# someone who commands a side is not asked to bet on it
+	_call_row = null
+	if game.reins == null and 1 not in Lobby.leads:
+		_call_row = _build_call(game, screen)
+		foot.add_child(_call_row)
 
+	var bar := HBoxContainer.new()
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_constant_override("separation", 10)
+	foot.add_child(bar)
 	_timer_bar = ProgressBar.new()
 	_timer_bar.max_value = REVEAL_SECONDS
-	_timer_bar.value = REVEAL_SECONDS
 	_timer_bar.show_percentage = false
-	_timer_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_timer_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_timer_bar.custom_minimum_size = Vector2(260, 10)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Lobby.GOLD
-	fill.set_corner_radius_all(3)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.16, 0.12, 0.08, 0.9)
-	bg.set_corner_radius_all(3)
-	_timer_bar.add_theme_stylebox_override("fill", fill)
-	_timer_bar.add_theme_stylebox_override("background", bg)
-	foot.add_child(_timer_bar)
+	_timer_bar.custom_minimum_size = Vector2(120 if narrow else 260, 10)
+	_timer_bar.add_theme_stylebox_override("fill", Look.box(Look.col("gold"), Look.col("gold"), 0, 3, 0))
+	_timer_bar.add_theme_stylebox_override("background", Look.box(Look.col("ground", 0.9), Look.col("frame_edge"), 1, 3, 0))
+	bar.add_child(_timer_bar)
+	_timer_lbl = Look.label("", "small", "lead_ink", screen)
+	_timer_lbl.custom_minimum_size = Vector2(44, 0)
+	bar.add_child(_timer_lbl)
+	_pause = Look.button("Pause", _toggle_pause, "plate", 110)
+	bar.add_child(_pause)
+	bar.add_child(Look.button("Skip to battle", finish_reveal, "lead", 170))
 
-	_timer_lbl = Camp.text("Starting in 10s", 13, Lobby.INK_MUTED)
-	_timer_lbl.custom_minimum_size = Vector2(120, 0)
-	foot.add_child(_timer_lbl)
-
-	var skip := Camp.button("Skip → Fight", finish_reveal, 136)
-	foot.add_child(skip)
+	_raise_tags(game)
 	visible = true
+	_show_step(0)
 
-func _build_side_card(game: Node, team: int) -> PanelContainer:
+func _objective() -> String:
+	if Siege.on:
+		return "Take the keep courtyard, or hold it until the time runs out"
+	if Relief.on:
+		return "Hold until relieved"
+	return "Break the other army"
+
+func _toggle_pause() -> void:
+	_paused = not _paused
+	_pause.text = "Go on" if _paused else "Pause"
+	_show_step(_step)
+
+# 0 the field, 1 red, 2 blue, 3 both from above. Paused, both cards are there to compare.
+func _show_step(step: int) -> void:
+	_step = step
+	for team in 2:
+		_cards[team].modulate.a = 1.0 if _paused or step == 3 or step == team + 1 else 0.0
+		_cards[team].mouse_filter = Control.MOUSE_FILTER_STOP if _cards[team].modulate.a > 0.0 else Control.MOUSE_FILTER_IGNORE
+	for tag in _tags:
+		tag.set_meta("on", _paused or step == 3 or (step > 0 and int(tag.get_meta("team")) == step - 1))
+
+# where the lens goes for each part; a drag or the wheel takes it over for good
+func _aim(delta: float) -> void:
+	var cam: StoryCamera = _game.cam
+	if cam.manual:
+		return
+	var step := 3 if _paused else _step      # paused, take in both
+	var only := step - 1 if step in [1, 2] else -1
+	var sum := Vector3.ZERO
+	var n := 0
+	for u: Unit in _game.men:
+		if only < 0 or u.team == only:
+			sum += u.position
+			n += 1
+	var mid: Vector3 = sum / maxi(n, 1)
+	var spread := 6.0
+	for u: Unit in _game.men:
+		if only < 0 or u.team == only:
+			spread = maxf(spread, u.position.distance_to(mid))
+	# red is looked at from the front, then blue, then both side on from high up
+	var view: Array = [[0.9, 0.45, spread * 2.2], [PI - 0.3, 0.7, spread * 2.3], [0.3, 0.7, spread * 2.3], [-PI / 2.0 + 0.3, 1.0, spread * 3.1]][step]
+	var ease := 1.0 - exp(-delta * 2.2)
+	# aim a little short of the men on a small screen, so that they stand above the cards
+	var low := 0.2 if Look.compact(get_viewport().get_visible_rect().size) else 0.0
+	cam.want = mid + Vector3(sin(view[0]), 0.0, -cos(view[0])) * cam.dist * low
+	cam.yaw = lerp_angle(cam.yaw, view[0], ease)
+	cam.pitch = lerpf(cam.pitch, view[1], ease)
+	cam.dist = lerpf(cam.dist, clampf(view[2], 14.0, 96.0), ease)
+
+func _raise_tags(game: Node) -> void:
+	_tags = []
+	var found := {}
+	for u: Unit in game.men:
+		var key := "%d:%s" % [u.team, u.group]
+		var c: Dictionary = found.get_or_add(key, {"team": u.team, "name": u.group, "n": 0, "sum": Vector3.ZERO, "kinds": {}})
+		c.n += 1
+		c.sum += u.position
+		c.kinds[u.kind] = int(c.kinds.get(u.kind, 0)) + 1
+	# the biggest first, so that they get the best places; a lone surgeon or engine needs no flag
+	var list: Array = found.values().filter(func(c: Dictionary) -> bool: return c.n >= 3)
+	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.n > y.n)
+	for c: Dictionary in list:
+		var kind: String = c.kinds.keys()[0]
+		var what: String = "%d %s" % [c.n, game.PLURAL.get(kind, kind) if c.kinds.size() == 1 else "men"]
+		var tag := Look.label("%s · %s" % [str(c.name).replace("_", " "), what], "small", "lead_ink")
+		tag.add_theme_stylebox_override("normal", Look.box(Look.col("red" if c.team == 0 else "blue", 0.92), Look.col("gold"), 1, 3, 4))
+		tag.set_meta("team", c.team)
+		tag.set_meta("at", c.sum / c.n + Vector3(0, 2.6, 0))
+		_overlay.add_child(tag)
+		_overlay.move_child(tag, 0)      # under the cards and buttons
+		_tags.append(tag)
+
+# hold each name over its company, stacked upwards where two would sit on each other
+func _place_tags() -> void:
+	var taken: Array[Rect2] = []
+	for tag in _tags:
+		var at: Vector3 = tag.get_meta("at")
+		if not tag.has_meta("on") or not tag.get_meta("on") or _game.cam.is_position_behind(at):
+			tag.visible = false
+			continue
+		var r := Rect2(_game.cam.unproject_position(at) - Vector2(tag.size.x / 2.0, tag.size.y), tag.size)
+		for i in 8:
+			var hit := taken.filter(func(o: Rect2) -> bool: return o.intersects(r))
+			if hit.is_empty():
+				break
+			r.position.y = hit[0].position.y - r.size.y - 2.0
+		taken.append(r)
+		tag.position = r.position
+		tag.visible = true
+
+func _build_call(game: Node, screen: Vector2) -> Control:
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 8)
+	var ask := Look.label("Your call, if you like:", "small", "lead_ink", screen)
+	ask.add_theme_color_override("font_outline_color", Look.col("ground"))
+	ask.add_theme_constant_override("outline_size", 6)
+	row.add_child(ask)
+	var who := Look.options(["Who wins?", str(game.armies[0].name), str(game.armies[1].name)], func(i: int) -> void:
+		call_winner = i - 1
+		_hold())
+	who.custom_minimum_size.x = 190
+	row.add_child(who)
+	var why := Look.options(["What decides it?"] + DECIDERS.map(func(d: String) -> String: return d.capitalize()), func(i: int) -> void:
+		call_decider = DECIDERS[i - 1] if i > 0 else ""
+		_hold())
+	why.custom_minimum_size.x = 210
+	row.add_child(why)
+	return row
+
+# choosing takes a moment: stop the clock for it
+func _hold() -> void:
+	if not _paused:
+		_toggle_pause()
+
+func _build_side_card(game: Node, team: int, wide: float, screen: Vector2) -> PanelContainer:
 	var a: Dictionary = game.armies[team]
 	var raw: Dictionary = a.get("raw", {})
-	var accent: Color = Unit.TEAM[team].lightened(0.22)
-
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.10, 0.08, 0.06, 0.92)
-	s.border_color = accent
-	s.border_width_top = 3
-	s.border_width_bottom = 1
-	s.border_width_left = 1
-	s.border_width_right = 1
-	s.set_corner_radius_all(4)
-	s.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", s)
-
+	var panel := Look.panel("plate")
+	panel.custom_minimum_size = Vector2(wide, 0)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 3)
 	panel.add_child(col)
 
-	var side_lbl := Camp.text("RED HOST" if team == 0 else "BLUE HOST", 11, accent.lightened(0.25))
-	col.add_child(side_lbl)
-
-	var name_lbl := Camp.text(str(a.get("name", "Unnamed")), 20, Lobby.INK)
-	col.add_child(name_lbl)
-
-	var works_list: Array = raw.get("works", []) if typeof(raw.get("works")) == TYPE_ARRAY else []
 	var works_cost := 0
-	for w in works_list:
+	for w in (raw.get("works", []) if typeof(raw.get("works")) == TYPE_ARRAY else []):
 		if typeof(w) == TYPE_DICTIONARY:
 			works_cost += game.works_price(w)
-	var men_cost: int = int(a.get("cost", 0)) - works_cost
-	var stats := Camp.text(
-		"%d men · %d credits (%d men%s)" % [
-			int(a.get("men", 0)),
-			int(a.get("cost", 0)),
-			men_cost,
-			(" + %d works" % works_cost) if works_cost > 0 else "",
-		],
-		13,
-		Lobby.GOLD_BRIGHT
-	)
-	col.add_child(stats)
-
-	var comp_lbl := Camp.text(_format_composition(raw), 12, Lobby.INK)
-	comp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	comp_lbl.custom_minimum_size = Vector2(320, 0)
-	col.add_child(comp_lbl)
-
-	var form_lbl := Camp.text(_format_formations(raw), 12, Lobby.INK_MUTED)
-	form_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	form_lbl.custom_minimum_size = Vector2(320, 0)
-	col.add_child(form_lbl)
-
-	var pred := _prediction_label_text(game, a)
-	var p_box := PanelContainer.new()
-	var ps := StyleBoxFlat.new()
-	ps.bg_color = Color(0.06, 0.048, 0.036, 0.85)
-	ps.border_color = Lobby.GOLD_DIM
-	ps.set_border_width_all(1)
-	ps.set_corner_radius_all(3)
-	ps.set_content_margin_all(7)
-	p_box.add_theme_stylebox_override("panel", ps)
-	col.add_child(p_box)
-
-	var p_lbl := Camp.text(pred, 12, Lobby.INK_QUOTE)
-	p_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	p_lbl.custom_minimum_size = Vector2(300, 0)
-	p_box.add_child(p_lbl)
+	var mounted := 0
+	var shooting := 0
+	var foot := 0
+	for u: Unit in game.men:
+		if u.team == team:
+			if u.mounted:
+				mounted += 1
+			elif u.shoots():
+				shooting += 1
+			else:
+				foot += 1
+	var lines: Array = [
+		[str(a.get("name", "Unnamed")), "head", "red" if team == 0 else "blue"],
+		["%d men · %d credits%s" % [int(a.get("men", 0)), int(a.get("cost", 0)), (" (%d on works)" % works_cost) if works_cost > 0 else ""], "body", "plate_ink"],
+		["%d mounted · %d shooting · %d on foot" % [mounted, shooting, foot], "body", "plate_ink"],
+		[_format_composition(raw), "small", "plate_ink"],
+		[_format_formations(raw), "small", "soft"],
+		[_prediction_label_text(game, a), "small", "mark"],
+	]
+	for line: Array in lines:
+		var l := Look.label(line[0], line[1], line[2], screen)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(wide - 36.0, 0)
+		col.add_child(l)
 	return panel
 
 static func _format_composition(raw: Dictionary) -> String:
@@ -319,7 +417,13 @@ func finish_reveal() -> void:
 	if is_instance_valid(_overlay):
 		_overlay.queue_free()
 		_overlay = null
+	_tags = []
 	visible = false
+	# whoever was steering the view keeps it
+	_game.cam.guided = false
+	_game.cam.manual = _game.cam.manual or _was_manual
+	if _game.fx:
+		_game.fx.sound("horn", Vector3.ZERO)
 	var cb := _on_done
 	_on_done = Callable()
 	if cb.is_valid():
@@ -328,21 +432,28 @@ func finish_reveal() -> void:
 func _process(delta: float) -> void:
 	if not _revealing:
 		return
-	_left -= minf(delta, 0.05)
-	if is_instance_valid(_timer_bar):
-		_timer_bar.value = maxf(0.0, _left)
-	if is_instance_valid(_timer_lbl):
-		_timer_lbl.text = "Starting in %ds" % maxi(0, ceili(_left))
-	if _left <= 0.0:
+	if not _paused:
+		_at += minf(delta, 0.05)
+		var step := mini(3, int(_at / (REVEAL_SECONDS / 4.0)))
+		if step != _step:
+			_show_step(step)
+	_aim(minf(delta, 0.05))
+	_place_tags()
+	_timer_bar.value = _at
+	_timer_lbl.text = "%ds" % maxi(0, ceili(REVEAL_SECONDS - _at))
+	if _at >= REVEAL_SECONDS:
 		finish_reveal()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _revealing:
+	if not _revealing or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
-			finish_reveal()
-			get_viewport().set_input_as_handled()
+	if event.keycode in [KEY_SPACE, KEY_P]:
+		_toggle_pause()
+	elif event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+		finish_reveal()
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 # ---------------------------------------------------------------- tracking & checks
 func begin(game: Node) -> void:

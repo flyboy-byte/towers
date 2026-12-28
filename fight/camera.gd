@@ -9,6 +9,7 @@ var focus := Vector3.ZERO
 var want := Vector3.ZERO
 var drift := Vector3.ZERO
 var manual := false
+var guided := false          # the reveal is pointing it; a hand still takes over
 var _dice := RandomNumberGenerator.new()      # the lens never touches the dice of the battle
 var _began := [0, 0]      # men a side, when first looked
 var _routing := [0, 0]     # men a side running, when last counted
@@ -49,7 +50,7 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 	if clock - _noticed >= 0.5:
 		_noticed = clock
 		_notice(men, _game(), clock)
-	if not manual:
+	if not manual and not guided:
 		shot_left -= delta
 		_shot_age += delta
 		if star and (not is_instance_valid(star) or not star.alive()) and shot_left > 1.6:

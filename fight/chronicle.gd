@@ -300,6 +300,14 @@ func _write() -> void:
 				if c.said != "":
 					line += "\nThey said: “%s”" % c.said
 		_words(_notes, line, "small", _ink(team))
+	var mine: Dictionary = _result.get("call", {})
+	if int(mine.get("winner", -1)) >= 0 or str(mine.get("decider", "")) != "":
+		var said := []
+		if int(mine.winner) >= 0:
+			said.append("%s to win: %s" % [_names[mine.winner], "you called it" if mine.won == mine.winner else "not so"])
+		if mine.decider != "":
+			said.append("%s to decide it: you judge" % str(mine.decider).capitalize())
+		_words(_notes, "Your call · " + " · ".join(said), "small", "soft")
 	_words(_notes, "Losses", "head", "title")
 	for team in 2:
 		_words(_notes, "%s · %s" % [_names[team], _losses[team]], "small", _ink(team))

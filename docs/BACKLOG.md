@@ -61,14 +61,15 @@ Done: learned history is keyed by stable `competitor_id` (`memory.json` v2) inst
 
 [Match integrity audit](audit/2026-12-27-match-integrity.md) · All five findings fixed 2026-12-27. A general who came by a link is known only while that link lives, and nothing about them is kept on disk; the battle waits until the war room confirms studied or fresh; the score names what each round tested; round 3 is final; a failed round can be tried again or left cleanly; rescues are counted and told to the chronicle directly. Also fixed: in a rivalry a linked AI now changes sides with its army. Open: two copies of the same called model still share one history; a late rescue has not been seen in play.
 
-Built 2026-12-27, merged, not yet played:
+Built 2026-12-27, merged, not yet played (the reveal was rebuilt 2026-12-28: twelve seconds in four parts, pausable):
 - First Crossing preset duel (`ford` medium, 3,000 credits each, `crossing_host.json` vs `crossing_spear.json`, offline scripted rivals, any MCP/AI general can replace either, launchable from Front page or `--first-crossing`)
 - Secret plans until both lock: `setup()` redacts plans in lobby until both sides lock (even from a hosting human); lobby shows only `Plan sealed` / `? men · ? credits` and hides 3D soldiers and field works until both lock
-- Skippable ten-second reveal (`fight/duel.gd`): commander names, credit breakdown (men + works), headcounts, formations/composition, one checkable prediction each, countdown bar and Skip button
+- Skippable reveal (`fight/duel.gd`): commander names, credit breakdown (men + works), headcounts, formations/composition, one checkable prediction each, countdown bar and Skip button
 - Deployment-only mode (`--deploy-only` or Front/Lobby toggle): refuses orders, parley, champions and winner summaries after lock, dismisses hired generals on battle start, returns immediately from `wait_for_news`, records mode in journal, and shows session ceiling with `usage: unknown`
 - Chronicle, the end screen (`fight/chronicle.gd`, facts from `fight/duel.gd`): objective, losses tally (killed/fled/yielded/exchanged/hurt/standing), deterministic prediction check (`TRUE` / `FALSE` / `UNCHECKED`, no invented causes), with a caption during the battle once a verdict is settled, and Rematch / Swap sides / Change one decision / Main menu. Standouts by name (`fight/heroes.gd`): kills, last stands, rescue, back from a wound, a standard kept; no bonuses
 
 Open:
+- Watch the new reveal moving: camera pace, whether 3 s a side is enough, the horn, and the cards on a phone (at 720 px wide they cover much of the field)
 - Play First Crossing on a real screen (reveal layout, skip timing, Camp tweak flow, AI general replacing either seat); check that no model is called after lock, and that both frame rates and a hand-moved camera give the same result
 - Fixed 2026-12-28 from a source audit (READ, then reference battles RAN): the story camera could call a false last stand from a half-finished count at first contact, and forgot a rescue or a rout that lost to a bigger shot; claims were judged by army order when both sides did a thing at once (now "both at once"), counted losses differently for the two sides, and showed the general's own words as the thing proved (now words made from the condition, theirs as a remark). One meaning of a loss (`Duel.fate`). UNCHECKED on screen: all of it
 - Spectators see only what is needed: wide, short close-up of a consequence, back; show the seconds leading into an event; let the viewer pin a company; a manual camera always wins
