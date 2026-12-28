@@ -1,5 +1,7 @@
 # 001 · Build on a fork of Legiomachia
 
+> Archived 2026-12-27. Superseded: on 2026-12-26 the owner said yes to the Godot game in `fight/`.
+
 Status: **proposed** by Claude, 2026-12-26. The maintainer decides. F-06, written before F-02 (nobody has judged the look on a real screen).
 
 ## Recommendation

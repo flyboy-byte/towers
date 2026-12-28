@@ -1,8 +1,10 @@
 # Foundation review (historical Phase 0)
 
-> Historical Phase 0 comparison. The owner lifted the no-gameplay gate on 2026-12-26 and a playable build is live on a fork of Legiomachia (`game/`). Kept for F-05 fallback comparisons and links from [INTENT.md](INTENT.md).
+> Archived 2026-12-27.
 
-**Earlier starting point:** [Source-level comparison](archive/FOUNDATIONS.md) and [stock demo evaluation](archive/EVALUATION.md).
+> Historical Phase 0 comparison. The owner lifted the no-gameplay gate on 2026-12-26 and a playable build is live on a fork of Legiomachia (`game/`). Kept for F-05 fallback comparisons and links from [INTENT.md](../INTENT.md).
+
+**Earlier starting point:** [Source-level comparison](FOUNDATIONS.md) and [stock demo evaluation](EVALUATION.md).
 
 Include [the two camera views, deployment fidelity and living balance](BATTLE_EXPERIENCE.md) in every finalist comparison.
 **Decision question:** Which existing Linux stack gives Towers convincing individual physical interactions and sustained army-scale play with the least new code to maintain?
@@ -22,7 +24,7 @@ These are upstream leads from documentation, not local performance results. No c
 | Existing medieval RTS | [0 A.D. Linux builds](https://play0ad.com/download/), [Millennium A.D.](https://github.com/0ADMods/millenniumad), [external stepping example](https://github.com/0xrushi/openenv-0ad-bridge) | Can the exact mod and game versions run together and expose live physical reactions without replacing combat? The bridge describes omniscient state. |
 | Existing large-army RTS engine | [Recoil](https://recoilengine.org/) and [headless runner](https://recoilengine.org/docs/guides/getting-started/headless-and-dedicated/) | Is there a compatible, reusable humanoid melee project? Large unit support alone leaves the hardest animation work open. |
 | Modular 3D stack | [Godot for Linux](https://godotengine.org/download/linux/), [Jolt](https://docs.godotengine.org/en/stable/tutorials/physics/using_jolt_physics.html), [active ragdoll candidate](https://github.com/DanilKhmyrov/godot-active-ragdoll), [RTS starter](https://godotengine.org/asset-library/asset/5562) | Can the controller, imported rig and movement systems share one authority? An active ragdoll demo proves little about crowded melee. Confirm plugin versions, license files and performance. |
-| [Legiomachia](archive/FOUNDATIONS.md) and further simulator search | Search upstream games and mods for a closer physical melee implementation, including projects distributed through Steam with independently available builds | Does a clean Linux machine run the required game data without an account? Record excluded projects and exact reasons, including any missing license. |
+| [Legiomachia](FOUNDATIONS.md) and further simulator search | Search upstream games and mods for a closer physical melee implementation, including projects distributed through Steam with independently available builds | Does a clean Linux machine run the required game data without an account? Record excluded projects and exact reasons, including any missing license. |
 
 **Working hypothesis.** Legiomachia leads on integrated reuse. Godot plus Jolt is the comparison for individual motion. Pyrogenesis is the comparison for how much gameplay we can inherit. Recoil is the comparison for scale. A reusable battle simulator that passes all gates could outrank all three. The existing Godot viewer is disposable.
 
@@ -55,4 +57,4 @@ For eligible stacks use provisional weights of 30% living-body contact and recov
 
 Use stock demos for this review. Different scenes cannot supply directly comparable FPS figures. Record workload, active bodies, visible units, rendering settings, frame-time percentiles, simulation rate, memory and duration. Mark a missing workload unmeasured. Record why the runner-up lost and what finding would change that result.
 
-**Deliverable:** one reviewed [decision record](DECISION.md) covering the whole stack. Only then start [the one-soldier phase](../PLAN.md).
+**Deliverable:** one reviewed [decision record](DECISION.md) covering the whole stack. Only then start [the one-soldier phase](../../PLAN.md).

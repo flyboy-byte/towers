@@ -1,5 +1,7 @@
 # Decision title
 
+> Archived 2026-12-27. Unused decision template.
+
 Status — proposed / trial / accepted / superseded
 
 Owner, date, relevant issue and revision —

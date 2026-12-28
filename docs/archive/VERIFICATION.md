@@ -1,5 +1,7 @@
 # Initial verification (2026-12-26)
 
+> Archived 2026-12-27. Smoke test of the grid prototype on 2026-12-26.
+
 Environment: Python 3.12.16, MCP SDK 1.29.0, HTTPX 0.28.1, Uvicorn 0.52.1, Godot 4.8 stable, Linux workspace. This is a development smoke test, not a security certification or hardware performance study.
 
 ## RAN

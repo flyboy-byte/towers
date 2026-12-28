@@ -1,6 +1,6 @@
 # The Go battle core
 
-A native core that runs a battle with no viewer, in `go/`. The JavaScript in `game/` is still the game.
+A native core that runs a battle with no viewer, in `go/`. Parked: the game is the Godot fight in `fight/`; this was built beside the older browser game.
 
 ```sh
 cd go

@@ -36,19 +36,16 @@ godot --headless --path fight --fixed-fps 30 -- \
 
 ---
 
-## What works today vs what is not yet proven
+## Where it stands (2026-12-27)
 
-| | Area | Current state |
-| --- | --- | --- |
-| ✅ | **Godot fight & war room** | `fight/` + `arena/fightroom.py`: 23 soldier kinds, 9 formations, 9 battlefields (including Keep siege), 10 field/siege works, fixed 30 Hz sim (`--seed` repeatable). |
-| ✅ | **Play solo vs computer or AI** | Front page, army camp, company/single-man orders, parley, rematch/swap/menu. Played live against GPT Sol (and scripted checks vs Sonnet). |
-| ✅ | **Bring any MCP agent** | Copy the start-screen command or call `codex`/`claude` directly via `arena/hired.py`. |
-| ✅ | **Multi-lord wars (`--realm`)** | Saved at every council; 300 simulated wars checked with no lost soldiers; full 3-bot war ran to completion. |
-| 🚧 | **Human vs AI command fairness** | Same 8 s / 40-order limits on paper, but AI gets richer reports, `form`/`when`/`guard`/`feign`/`relieve`, and `study=True` history ([audit](docs/audit/2026-12-26-command.md)). |
-| 🚧 | **500-man performance** | 18–45 fps on laptop graphics (250 a side); script tick is the bottleneck. |
-| 🚧 | **Balance, sieges & audio** | Keep siege, new works prices, hurt-man rates, and sound have not been playtested thoroughly by hand. |
-| 🚧 | **Friends over LAN & Opus** | Browser seat (`arena/seat/`) passed headless checks; untested on a real phone/second device. Opus and two called generals together are unchecked. |
-| ❌ | **Replays & native core** | No battle replay viewer yet; simulation is still GDScript. |
+It runs, and much of it is new. The newest work has only been checked without a window; nobody has played it. Full table: [the plan](PLAN.md#where-it-stands-2026-12-27).
+
+| | |
+| --- | --- |
+| **Built** | 23 soldier kinds, 9 formations, 9 battlefields with a keep siege, field and siege works, repeatable fixed-step battles; hand controls, surrender and exchange, the First Crossing duel with secret plans; AI generals over MCP; wars of 2 to 4 lords |
+| **Command line only** | Challenge files, match records and headless replay, comparison report; the three-round series has no screen |
+| **Being built** | Short wars, and commanding your own battles in a war |
+| **Not proven** | Balance, sound, large armies on screen (size undecided), a real phone or second computer, several real AI models at once |
 
 ---
 
@@ -60,6 +57,7 @@ godot --headless --path fight --fixed-fps 30 -- \
 | **Bring a friend** | Start with `--lan`, copy their link, and they buy, place, order and parley from a phone or laptop browser ([guide](fight/README.md#lead-a-side-yourself-or-let-a-friend)). |
 | **Shape the ground** | Spend credits on [stakes, ditches, barricades, mantlets, wagon forts, caltrops, walls, gates, towers and ladders](fight/README.md#field-works). |
 | **Same army contest** | [`--same`](fight/README.md#two-kinds-of-contest): both generals get identical men; only placing and command differ. |
+| **Fight First Crossing** | A [preset duel](fight/README.md#first-crossing): secret plans, a short reveal, and a prediction checked at the end. |
 | **Run a whole war** | Lords write letters, swear or break pacts, muster troops and [fight every battle for real](fight/README.md#a-whole-war). |
 | **Watch them bargain** | Losing generals can ask quarter, offer a truce, demand surrender or yield while the fighting continues. |
 | **Write an army** | Small [JSON file](fight/README.md#write-an-army) (20 samples in `fight/armies/`), by hand or by any AI. |
@@ -96,12 +94,12 @@ Men parry, tire, waver, flee, pull up the fallen, bind wounds behind the line, o
 | `arena/` | Python war room: MCP server, `fightroom.py`, `realmroom.py`, `guide.py`, `hired.py`, `journal.py`, browser seat UI (`seat/`). |
 | `game/` | Older browser version (fork of [Legiomachia](https://github.com/reki2000/legiomachia), MIT; changes in [game/UPSTREAM.md](game/UPSTREAM.md)). Playable with `game/play.sh`; gets no new features. |
 | `tests/` | Python unit tests (`python3 -m unittest discover -s tests`). |
-| `docs/` | [Intent](docs/INTENT.md), [handoff](docs/HANDOFF.md), [command audit](docs/audit/2026-12-26-command.md), design notes, screenshots. |
+| `docs/` | [Intent](docs/INTENT.md), [backlog](docs/BACKLOG.md), [architecture](docs/ARCHITECTURE.md), audits, screenshots; old plans in `docs/archive/`. |
 
 ---
 
 ## More
 
-[What we're after](docs/INTENT.md) · [Plan](PLAN.md) · [Battles so far](docs/BATTLES.md) · [Handoff](docs/HANDOFF.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Grid prototype](docs/GRID_ARENA.md)
+[What we're after](docs/INTENT.md) · [Plan](PLAN.md) · [Battles so far](docs/BATTLES.md) · [Backlog](docs/BACKLOG.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Grid prototype](docs/GRID_ARENA.md)
 
 Licensed under the [MIT License](LICENSE). Towers is an independent project.

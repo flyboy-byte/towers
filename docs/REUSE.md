@@ -16,6 +16,6 @@ Status: **no code vendored**; the pictures of `fight/` are changed copies of CC0
 | [Godot Blood Effect](https://godotengine.org/asset-library/asset/5506) | Optional cosmetic 3D effects | MIT listing; compatibility Godot-specific | Candidate |
 | [Jolt](https://github.com/jrouwe/JoltPhysics) | Existing physics if needed | MIT; Godot integrates it | Candidate |
 
-If Pyrogenesis is selected, verify mod compatibility and filtered player observations before exposing the bridge. See [stack review](STACK.md) first.
+If Pyrogenesis is selected, verify mod compatibility and filtered player observations before exposing the bridge. See [stack review](archive/STACK.md) first.
 
 Prefer process-separated engine adapters. Separate processes do not automatically resolve license obligations; assess combined distribution before shipping. Original scaffold uses an MIT license as a provisional maintainer decision; third-party files retain their own terms. If the owner prefers copyleft, decide before accepting outside code. Keep upstream revisions, origin URLs, licenses, modifications and attribution in a manifest whenever adding files. Avoid copied proprietary game assets, book text, character designs, music or branding.

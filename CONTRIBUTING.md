@@ -12,9 +12,13 @@ The main game is **`fight/`** (Godot 4) with its war room in **`arena/fightroom.
    ```sh
    fight/install.sh    # installs the `towers` launcher; or run fight/run.sh directly
    ```
-4. **Pick a spot where help is wanted:** see [PLAN.md](PLAN.md) (plus the [command audit](docs/audit/2026-12-26-command.md) and visual review **F-02** on real hardware). Check [docs/HANDOFF.md](docs/HANDOFF.md) first so you don't duplicate active work.
+4. **Pick a spot where help is wanted:** see [PLAN.md](PLAN.md) and [docs/BACKLOG.md](docs/BACKLOG.md). The plan's table says what is in progress, so you don't duplicate it.
 
-## Check your change
+## Agent handoff
+
+Start at [PLAN.md](PLAN.md), the one status page. When you finish, change its table and the backlog line in place.
+
+## Evidence workflow
 
 Run what matches what you touched:
 

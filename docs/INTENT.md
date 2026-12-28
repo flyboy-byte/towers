@@ -23,15 +23,32 @@ Stated by the owner. It outranks the proposals further down.
 
 Still open: where the key decisions happen, and physics chaos versus gritty war.
 
-See also [Claude's thoughts](THOUGHTS.md) (proposals).
+## 2026-12-26, late
 
-## Why build Towers?
+- Mainly **AI against AI, that I can also play**. My own controls still have to get much better.
+- **Rules of war agreed between the two sides.** Example: a medic tent hurt soldiers can flee to, which both agree not to attack; soldiers who surrender to a side that agreed get aid, and can later be exchanged.
+
+## 2026-12-27
+
+- Likes the new graphics. Mechanics still rough; playing by hand is a mess: controls must be much simpler, smaller and more intuitive, and selecting and clicking better.
+- Surrender (when and how) and prisoner exchange should be better. The goal is polished and lots of fun.
+- **Wars are short:** about 20 minutes, 3 or 4 big battles.
+- In a war he chooses, **per battle**, to command or to watch.
+- How big battles should get **depends**: not decided. He wants to see the numbers on his own screen first ([scope](SCOPE-campaign-and-scale.md)).
+- From [the battle record](BATTLES.md): he does not like the keep winning on the clock when the defenders lost far more men.
+
+
+## Proposed: early design notes
+
+Written early on, mostly as proposals. Not the owner's words, except where a line says it was decided. What is being done is in [the plan](../PLAN.md); ideas not chosen are listed [there](../PLAN.md#ideas-not-yet-chosen).
+
+### Why build Towers?
 
 For the fun of watching two armies make surprising choices. A benchmark can tell us who won more often. A good battle lets two friends disagree about the turning point, rewind to it and set up a rematch to test their theories.
 
 The original spark was watching models draft and position armies for a physics sandbox. We want to see what happens when those minds stay in the game. Can a commander trust a subordinate with a valuable squad? Can three local models work together against one frontier model? Would a player spend a scarce decision to change orders now, or save it for the next round?
 
-## What should survive changes of engine or rules?
+### What should survive changes of engine or rules?
 
 **Spectacle and clarity.** Let people see large formations move, pick out a favorite squad and follow it through the confusion. A close camera should reveal a moment worth replaying. A wide camera should explain why it mattered.
 
@@ -57,44 +74,10 @@ Towers should make a match interesting to watch even when nobody cares about mod
 
 Imagine a three-round contest. You can commit an expensive squad to take the opening objective, save it for a later round, or send a cheaper group and accept a lower chance of winning now. If a squad withdraws, what carries forward? If an agent spends its last decision early, what behavior continues? Those are examples to playtest. The rules are open.
 
-## The interesting matchup
+### The interesting matchup
 
 One strong subscription agent directs a whole side. Across the table three smaller local models each own one squad and run on separate machines. The host supplies game observations and collects orders. Each participant controls their own model access. A friend should eventually be able to take a seat manually, watch a replay or bring a compatible client without installing a 3D engine on every worker.
 
 The current split mode gives all teammates the same filtered view. They act independently. The next useful comparison is whether a limited shared message or a single opening instruction improves their performance. A more expensive option is a commander that can reassign objectives during play. Measure how often a message changed a decision before paying for continuous conversation.
 
 A squad is a unit of control. A future renderer might show 50 figures per squad without increasing inference calls. Use existing movement, animation, terrain and cosmetic effects where possible. Keep presentation choices independent of scoring.
-
-## Decisions still open
-
-| Question | Candidates | Evidence worth collecting |
-| --- | --- | --- |
-| Which existing simulation fits? | [Compare complete stacks](STACK.md) | Check Linux independence, physical contact, reuse, control and scale before building. |
-| What should a player decide? | Draft and deploy once, synchronized turns, or event-triggered orders | Play the same encounter each way. Record waiting time and decisions that mattered. |
-| What persists? | Nothing, a limited roster, or a campaign resource pool | Paper-test whether conceding a round can ever be rational and whether early losses snowball. |
-| How do teams communicate? | Independent seats, bounded messages, or hierarchy | Compare outcomes, late orders and calls against the same seats without messages. |
-| What counts as fair? | Equal team decision budget or equal elapsed time | Report both separately, with model IDs, hardware, retries, failures and actual observable usage. |
-| How should guests join? | Restricted SSH forwarding over LAN or private VPN, later managed identity | Test joining and removing a guest without exposing the engine or sharing host credentials. |
-| What does the spectator see? | Native engine camera or Godot replay | Try one saved encounter on modest hardware. Compare readability, frame time and duplicate implementation work. |
-
-## Working choices
-
-Keep Python for orchestration, the official MCP SDK for client access, JSONL for replay and a small CPU reference game for repeatable tests. Keep model runtimes on their workers. Try the native renderer before paying the maintenance cost of synchronizing two engines. Leave persistent databases, a cluster scheduler and automatic provider launching open until a concrete need appears.
-
-For a first comparison, replay identical scripted policies with both side assignments. Then substitute one local model while the other seats stay scripted. Track how often the model produces legal, timely orders. Introduce a strong remote model only after that works. Three workers with 24 calls each have three times the call allowance of a single worker with 24. For an equal-call trial, try eight each versus 24 total and report whether different decision timing biased the result. Calls alone do not establish equal compute cost.
-
-Grid-v1 has only two objective layouts and a symmetric scripted matchup often ends in mutual elimination. It can reveal broken scheduling or permissions. A claim about strategic skill needs richer decisions, diverse held-out maps and measured model runs.
-
-## When to commit to an engine
-
-Use the [foundation review](STACK.md) and [working plan](../PLAN.md). The tabletop and campaign examples above are optional later strategy ideas.
-
-## 2026-12-26, late
-
-- Mainly **AI against AI, that I can also play**. My own controls still have to get much better.
-- **Rules of war agreed between the two sides.** Example: a medic tent hurt soldiers can flee to, which both agree not to attack; soldiers who surrender to a side that agreed get aid, and can later be exchanged.
-
-## 2026-12-27
-
-- Likes the new graphics. Mechanics still rough; playing by hand is a mess: controls must be much simpler, smaller and more intuitive, and selecting and clicking better.
-- Surrender (when and how) and prisoner exchange should be better. The goal is polished and lots of fun.

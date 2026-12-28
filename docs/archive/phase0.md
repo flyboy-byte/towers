@@ -15,4 +15,4 @@ Foundation reports written during Phase 0 remain live in `docs/evidence/`:
 - [F-01 · Linux baseline](../evidence/F-01.md) — stock Legiomachia installs, builds, runs offline and repeats headlessly.
 - [F-03 · Distribution audit](../evidence/F-03.md) — MIT license, no Steam runtime, no external runtime calls.
 - [F-04 · Command fairness](../evidence/F-04.md) and [F-04 follow-up](../evidence/F-04-control.md) — order ownership, `manual` flag duality, visibility and spectator view findings.
-- [Decision 001 (proposed)](../decisions/001-foundation.md) — Legiomachia fork proposal.
+- [Decision 001 (proposed)](001-foundation.md) — Legiomachia fork proposal.
