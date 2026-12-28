@@ -342,7 +342,7 @@ class RealmRoom(Bell):
         self.field.remember()
         for s in SIDES:
             lord = self.realm.battle[s]["lord"]
-            self.past[lord] = [*self.past[lord], *({**b, "place": self.realm.battle["place"]} for b in self.field.past[s])][-4:]
+            self.past[lord] = [*self.past[lord], *({**b, "place": self.realm.battle["place"]} for b in self.field.memory_for(s))][-4:]
         order_note = self.field.notable_order(winner)
         place, lords = self.realm.battle["place"], {s: self.realm.battle[s]["lord"] for s in SIDES}
         self.realm.fought(winner, how, left, order=order_note)
