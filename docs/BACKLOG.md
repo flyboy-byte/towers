@@ -18,7 +18,7 @@ Built 2026-12-27, not yet played: men give up only when really in trouble, kneel
 Open:
 - Play it: how often men give up now; does a generals' answer arrive inside a lull (P, W)
 - Compare the same collapse with and without terms before touching thresholds (P, W)
-- **Late rescue is missing:** prisoners walk off protected, so nobody can free them; check victory detection lets a last reserve try (E)
+- Late rescue built (Rally beside unguarded prisoners frees them); play it: is the window long enough, and can a last reserve pull it off (E)
 
 ## 3. Siege ending
 

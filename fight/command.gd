@@ -249,11 +249,12 @@ func _rally(team: int, who: Array, o := {}) -> void:
 			u.timer = 1.2
 			u.order = "hold"
 			back += 1
-	news(team, "rally: %d turned back" % back if names else "rally: they have been rallied once already")
-	if names:
-		arrived.emit(team, o, "ok", "%d turned back" % back)
+	var freed: int = game.accord.rescue(team, who)       # and whoever a friend has got to
+	news(team, "rally: %d turned back, %d freed" % [back, freed] if names or freed else "rally: nobody here to call back")
+	if names or freed:
+		arrived.emit(team, o, "ok", "%d turned back, %d freed" % [back, freed])
 	else:
-		arrived.emit(team, o, "lapsed", "already rallied once")
+		arrived.emit(team, o, "lapsed", "nobody to call back")
 
 func news(team: int, words: String) -> void:
 	heard[team].append("%ds: %s" % [int(game.battle_time()), words])

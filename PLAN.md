@@ -40,7 +40,7 @@ Every new feature answers four questions: what decision does someone gain; what 
 - A company is seen to be in trouble first: cause named, an answer possible (open a retreat, rally).
 - Giving up is visible and much rarer; each man judged himself, nobody far off swept up.
 - Sworn quarter is automatic, breaking it deliberate. One exchange offer at a lull, with numbers and names, then the walk home.
-- **Late rescue** (not built yet): a company has yielded; a reserve breaks through, opens a way and brings Rally while the fight is live. Fit men it reaches reform with the health and breath they had, the wounded are tended, men still under guard stay held, each man counted once. A whole army that lays down arms still ends the battle. Camps, escapes and revolts are separate later experiments.
+- **Late rescue** (built, not played): a company has yielded; a reserve breaks through, opens a way and brings Rally while the fight is live. Fit men it reaches reform with the health and breath they had, the wounded are tended, men still under guard stay held, each man counted once. A whole army that lays down arms still ends the battle. Camps, escapes and revolts are separate later experiments.
 - **Done when:** a watcher can explain every surrender, the loser had a fair chance to stop it, and a last reserve can really save people.
 
 ### 4. The siege ends like a climax

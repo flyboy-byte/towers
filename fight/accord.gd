@@ -10,6 +10,8 @@ const NAMES := {"tent": "medic tents", "quarter": "quarter", "exchange": "exchan
 const R := 4.5             # how close to his tent a man is under its protection
 const WALK := 1.5          # a prisoner's pace, m/s
 const KNEEL_TIME := 2.8    # seconds a yielding man kneels with weapon dropped before marching off
+const RESCUE := 6.0        # how close a friend must come to free a prisoner
+const GUARDED := 5.0       # no captor's man this near him
 const EXCHANGE_EFFECT := "Accept to send prisoners home now. Refuse to keep them held until battle ends."
 
 var game                   # fight.gd
@@ -28,6 +30,7 @@ var going := {}            # exchanged man -> where he walks home to
 var gave_up := {}          # man -> true: every man who ever surrendered under quarter (once each)
 var exchanged := {}        # man -> true: every man who was ever exchanged home (once each)
 var slain_held := {}       # man -> true: prisoners slain after quarter was broken or dead while held
+var rescued := {}          # man -> true: freed by his own side while the fight was live
 var taken := [0, 0]        # distinct prisoners each side has taken
 var freed := [0, 0]        # distinct men of each side who came home by exchange
 var tended := [0, 0]
@@ -228,6 +231,48 @@ func _take(u: Unit) -> void:
 		game.hud.say(by, "", words, "event")
 		for team in 2:
 			game.command.news(team, words)
+
+# prisoners of `team` a friend has got to, with no guard on them
+func reachable(team: int, who: Array = ["all"]) -> Array:
+	var out := []
+	for u: Unit in held:
+		if u.team != team or not u.alive():
+			continue
+		var friend := false
+		var guarded := false
+		for o: Unit in game.men:
+			if o == u or not o.alive() or o.safe or o.state in ["flee", "waver", "down"]:
+				continue
+			var d := o.position.distance_squared_to(u.position)
+			if o.team != team:
+				guarded = guarded or d < GUARDED * GUARDED
+			elif d < RESCUE * RESCUE and (game.command.listens(o, who) or game.command.listens(u, who)):
+				friend = true
+		if friend and not guarded:
+			out.append(u)
+	return out
+
+# a late rescue: he takes up his arms again, as hurt and as tired as he was
+func rescue(team: int, who: Array) -> int:
+	var found := reachable(team, who)
+	for u: Unit in found:
+		held.erase(u)
+		rescued[u] = true
+		u.safe = false
+		u.show_arms(true)
+		u.state = "hold"
+		u.order = "hold"
+		u.morale = maxf(u.morale, 0.6)
+		u.slide = Vector3.ZERO
+		u.lane = u.position.x
+		u.target = null
+	if not found.is_empty():
+		var words := "%d of %s's men are freed and take up arms again" % [found.size(), game.armies[team].name]
+		game.hud.say(team, "", words, "event")
+		print("ACCORD ", words)
+		for t in 2:
+			game.command.news(t, words)
+	return found.size()
 
 # a man out of the fight kneels visibly where he yielded, then walks where he is taken
 func act(u: Unit, delta: float) -> void:
@@ -654,6 +699,9 @@ func story() -> Array:
 	for team in 2:
 		var r := roster(team)
 		var p_part := " · prisoners: %d gave up, %d exchanged, %d lost" % [r.gave_up, r.exchanged, r.lost] if (r.gave_up + r.exchanged + r.lost > 0) else ""
+		var back_n := rescued.keys().filter(func(u: Unit) -> bool: return u.team == team).size()
+		if back_n > 0:
+			p_part += " · %d rescued" % back_n
 		if r.slain_held > 0:
 			p_part += " (%d slain after surrender)" % r.slain_held
 		out.append("%s: %d stayed, %d fled, %d killed, %d hurt%s." % [game.armies[team].name, r.stayed, r.fled, r.killed, r.hurt, p_part])

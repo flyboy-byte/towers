@@ -530,6 +530,9 @@ func _tell_field() -> void:
 			bits.append("%d %s" % [d[k], game.PLURAL.get(k, k)] if pair[1] == "You see" else "%s %d" % [k, d[k]])
 		if bits:
 			parts.append("%s: %s" % [pair[1], " · ".join(bits)])
+	var free: int = game.accord.reachable(team).size()
+	if free > 0:
+		parts.push_front("%d of yours can be freed: pick the company beside them and press Rally" % free)
 	_field_lbl.text = "     |     ".join(parts)
 
 func _rebuild_type_chips() -> void:
@@ -995,7 +998,7 @@ func _process(delta: float) -> void:
 			_sel_lbl.text += " · %s %s: Fall back to get out, or send help" % [name, c.why]
 			break
 	_skirmish_btn.visible = st.shooters
-	_rally_btn.visible = some and st.shaken > 0
+	_rally_btn.visible = some and (st.shaken > 0 or not game.accord.reachable(team, _who()).is_empty())
 
 	var wait_line := _waiting_text()
 	_waiting_lbl.text = wait_line
