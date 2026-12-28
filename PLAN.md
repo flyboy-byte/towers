@@ -38,7 +38,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Siege | 2026-12-27: the owner played it, attackers could never win. Now: engines and works have their own build credits (650 attack, 200 defend), attacker army 1.2x, fire pots toned down, foot wait for a way in and storm together, ram drags clear, a beaten assault ends early. Replays of the owner's battles: attackers kill far more, still lose with old plans | Yes (old rules) | Play it again |
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |
-| First Crossing duel (secret plans, reveal, prediction checked) | Built | No | Play on a real screen |
+| First Crossing duel (secret plans, reveal, prediction checked) | Built. A prediction is also called on screen as soon as it is settled (2026-12-28; RAN headless, not seen on screen) | No | Play on a real screen |
 | Three-round rivalry | Built: "Make it a three-battle rivalry" after a standard desktop open-field battle with a war room (First Crossing excluded); all three are always fought. Round 2 swaps sides, round 3 swaps back; both plan afresh every round (changed 2026-12-27, not run since) | No | Play one; then Sol against Sonnet |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
