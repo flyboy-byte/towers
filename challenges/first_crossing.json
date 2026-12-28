@@ -1,0 +1,22 @@
+{
+  "schema": "towers-challenge/v1",
+  "id": "first_crossing",
+  "title": "First Crossing",
+  "description": "Blind-draft reference duel across the ford. Equal purse, no live orders after lock, optional diagnostic mirror on the same seed.",
+  "map": "ford",
+  "size": "medium",
+  "rules_version": "fight-rules/v1",
+  "content_version": "fight-content/31a28dbb97e1",
+  "objective": "pitch",
+  "purse": 3000,
+  "roles": {
+    "red": "any",
+    "blue": "any",
+    "allow_captains": false
+  },
+  "observation": "filtered",
+  "seed_policy": "paired_swap",
+  "seed": 7,
+  "deployment_only": true,
+  "terms": ["tent", "quarter", "exchange"]
+}

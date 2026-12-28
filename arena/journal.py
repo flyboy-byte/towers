@@ -4,6 +4,7 @@ ordered and when, how it went, how it ended. For learning from. Nothing is sent 
     python -m arena.journal          the last battles in plain words
     python -m arena.journal 20       more of them
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -14,6 +15,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "towers-saves/battles"
+RULES_VERSION = "fight-rules/v1"
+PRICES_PATH = ROOT / "fight/prices.json"
+
+
+@lru_cache(maxsize=1)
+def content_version():
+    """Short deterministic version tag derived from fight/prices.json."""
+    try:
+        raw = PRICES_PATH.read_bytes()
+    except OSError:
+        return "fight-content/unknown"
+    return f"fight-content/{hashlib.sha256(raw).hexdigest()[:12]}"
 
 
 @lru_cache(maxsize=1)
@@ -110,12 +123,16 @@ class Journal:
             self.path = self.home / f"{stamp}_{n}.json"
         build = known.pop("build", None) or build_rev()
         engine = known.pop("engine", None) or engine_version()
+        rules_ver = known.pop("rules_version", None) or RULES_VERSION
+        content_ver = known.pop("content_version", None) or content_version()
         purse = known.get("purse", known.get("credits"))
         memory = known.get("memory") or (("studied" if known["study"] else "fresh") if "study" in known else "unknown")
         self.now = {
             "when": stamp,
             "build": build,
             "engine": engine,
+            "rules_version": rules_ver,
+            "content_version": content_ver,
             "purse": purse,
             "memory": memory,
             **known,
