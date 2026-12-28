@@ -64,7 +64,7 @@ fight/run.sh -- --terms=none    # two army files: what they swear (default tent,
 
 ## First Crossing
 
-A fixed duel on the ford: 3,000 credits each, two preset armies, computer against computer unless you or an AI take a seat. Both plans stay hidden until both are locked, then a ten-second reveal (skippable) shows names, costs and one prediction each. A prediction is called on screen as soon as it is settled ("Prediction confirmed"), and the result card checks the ones it can and offers rematch, swap sides or change one decision. Deployment-only (the default) takes no orders and calls no model after the lock.
+A fixed duel on the ford: 3,000 credits each, two preset armies, computer against computer unless you or an AI take a seat. Both plans stay hidden until both are locked, then the reveal shows the field, each army and both together with names, costs and one prediction each (twelve seconds; Space pauses, Enter or Esc skips, and a watcher can make their own call). A prediction is called on screen as soon as it is settled ("Prediction confirmed"), and the result card checks the ones it can and offers rematch, swap sides or change one decision. Deployment-only (the default) takes no orders and calls no model after the lock.
 
 ## Hold until relieved
 
