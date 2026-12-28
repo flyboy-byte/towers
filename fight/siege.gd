@@ -13,7 +13,7 @@ const LIMIT := 240.0      # seconds of battle
 const HOLD := 10.0        # seconds the courtyard must be held
 const RADIUS := 8.0
 const MIN_ATK := 3
-const PURSE := 1.0        # the attacker's credits against the defender's
+const PURSE := 1.2        # the attacker's credits against the defender's
 # metres a second, and how many men it takes to push at that
 const BOWSHOT := 20.0       # on an open field a mantlet stops this far from the nearest enemy
 const BESIDE := 8.0         # and is pushed by bowmen this near to it
@@ -28,6 +28,7 @@ var engines: Array = []     # pieces of Works still to be pushed or swung
 var crew := {}              # man -> [piece, place]
 var held := 0.0
 var inside := 0             # attackers in the courtyard
+var foot_left := 100        # attackers on foot who fight hand to hand
 var open_at := -1.0         # when the first way in was opened
 var still := 0.0            # how long a beaten assault has done nothing
 var overtime := false       # true while attackers hold one unbroken try after LIMIT
@@ -52,6 +53,7 @@ func begin() -> void:
 	inside = 0
 	overtime = false
 	open_at = -1.0
+	foot_left = 100
 	still = 0.0
 	engines = Works.pieces.filter(func(p: Dictionary) -> bool: return p.get("moves", false))
 	if game and game.hud:
@@ -246,6 +248,10 @@ func slow(delta: float) -> void:
 		if foes and Works.strike(p, 18.0 * mini(foes, 4) * delta):
 			game._down(p)
 	if Siege.on:
+		foot_left = 0
+		for u: Unit in game.men:
+			if u.team == ATK and not u.mounted and not u.shoots() and u.kind not in ["surgeon", "carpenter", "drummer"] and _fit(u):
+				foot_left += 1
 		_court(delta)
 
 # behind it, in two files
@@ -343,7 +349,8 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 		return true
 	if not Siege.on:
 		return false
-	if u.shoots() or u.kind in ["surgeon", "carpenter", "drummer"]:
+	# bowmen hang back and shoot, until there is hardly anyone left to storm for them
+	if u.kind in ["surgeon", "carpenter", "drummer", "ballista"] or u.shoots() and not (u.team == ATK and foot_left < MIN_ATK * 3):
 		return false
 	# the storming side makes for the courtyard; a captain-less garrison turns out to meet them there
 	var storm: bool = u.team == ATK and u.order in ["", "advance", "charge"] and (not u.mounted or gate_open())

@@ -22,7 +22,7 @@ const WORKS_MOST := 12
 const WORKS_BOUNDS := {"z": [0.0, 28.0, 6.0], "length": [2.0, 20.0, 4.0], "turn": [-90.0, 90.0, 0.0]}
 const WORKS_FIXED_LENGTH := {"mantlet": 2.0, "ladder": 2.6, "ram": 2.6, "belfry": 3.2}
 const ENGINES := ["ram", "belfry"]
-const SIEGE_FREE := {"ram": 2, "belfry": 3, "mantlet": 6, "ladder": 4}      # as in arena/fightroom.py
+const BUILD := {"attack": 650, "defend": 200}      # as in arena/fightroom.py
 const MOMENTS := ["time", "enemy_within", "enemy_wavering", "losses", "arrived", "way_open"]
 const PARLEY := ["talk", "ask_quarter", "demand_surrender", "offer_truce", "accept", "refuse", "yield"]
 const OFFERS := ["ask_quarter", "demand_surrender", "offer_truce"]
@@ -40,9 +40,9 @@ const MODES := ["standard", "first_crossing"]
 const KINDS := {
 	"shield": "tower shield; hard to hurt; covers the men beside him in a closed line",
 	"sword": "quick; good at getting round a flank",
-	"pike": "3 m reach, kills a horse that charges its points; safe only beside shields or in a ring",
-	"halberd": "heavy blows, floors men, opens up knights",
-	"axe": "two-handed axe, fast and fearless, gets past shields; almost no guard; arrows eat him",
+	"pike": "3 m reach, kills a horse that charges its points; safe only beside shields or in a ring; clumsy once a man is past the point",
+	"halberd": "heavy blows, floors men, opens up knights; needs elbow room, slow when packed",
+	"axe": "two-handed axe, fast and fearless, gets past shields; almost no guard; arrows eat him; needs elbow room",
 	"levy": "farmhand; cheap; fights poorly and frightens easily, but there are many",
 	"standard": "carries your banner; men within 9 m are braver and rally better; if he falls all near him lose heart",
 	"archer": "shoots about 38 m; gives ground when reached; helpless if caught",
@@ -267,16 +267,14 @@ func works_offer(side: String) -> Dictionary:
 		for e in ENGINES:
 			w.erase(e)
 			p.erase(e)
-	else:
-		for e in SIEGE_FREE:
-			p[e] = 0
-	return {"works": w, "works_price_per_metre": p,
-		"works_limits": {"pieces": WORKS_MOST, "bounds": {"z": [0, 28, 6], "length": [2, 20, 4], "turn": [-90, 90, 0]}, "fixed_lengths": WORKS_FIXED_LENGTH}}
+	var build := {"build_credits": BUILD[role(side)]} if role(side) != "" else {}
+	return build.merged({"works": w, "works_price_per_metre": p,
+		"works_limits": {"pieces": WORKS_MOST, "bounds": {"z": [0, 28, 6], "length": [2, 20, 4], "turn": [-90, 90, 0]}, "fixed_lengths": WORKS_FIXED_LENGTH}})
 
 func your_army(side: String) -> Dictionary:
 	var most := _most(purse(side), role(side) != "")
 	var out := {"mode": "credits", "credits": purse(side), "prices": prices, "men_max": most[0], "most_of_a_kind": most[1],
-		"note": "Buy any army you like. Your enemy cannot see what you buy (equal credits). Have an idea first, then buy the men for it."}
+		"note": "Buy any army you like. Your enemy cannot see what you buy (whoever storms a keep has more). Have an idea first, then buy the men for it."}
 	out.merge(works_offer(side))
 	return out
 
@@ -310,13 +308,15 @@ func submit_plan(side: String, raw: Variant) -> Dictionary:
 				or absf(float(tent.get("x", 0))) > half or not (3.0 <= float(tent.get("z", 24)) and float(tent.get("z", 24)) <= 28.0):
 			return _no("tent is {x, z}: x from -%d to %d, z from 3 to 28" % [half, half])
 		tent = {"x": tent.get("x", 0), "z": tent.get("z", 24)}
-	var built := _works(raw.get("works"), _reach()[0] - 2.0, SIEGE_FREE if role(side) == "attack" else {})
+	var built := _works(raw.get("works"), _reach()[0] - 2.0)
 	if error:
 		return {}
 	var spent: int = built.pop_back()
 	if role(side) != "attack" and built.any(func(w: Dictionary) -> bool: return w.type in ENGINES):
 		return _no("siege engines are for whoever storms the keep")
-	var units := _army(raw.get("army"), _reach()[0] - 2.0, purse(side) - spent, purse(side), role(side) != "")
+	if role(side) != "" and spent > BUILD[role(side)]:
+		return _no("those works cost %d credits; you have %d for works" % [spent, BUILD[role(side)]])
+	var units := _army(raw.get("army"), _reach()[0] - 2.0, purse(side) - (0 if role(side) != "" else spent), purse(side), role(side) != "")
 	if error:
 		return {}
 	var made := {}
@@ -359,7 +359,7 @@ func submit_plan(side: String, raw: Variant) -> Dictionary:
 		cost += int(prices[u.type]) * u.count
 	return {"accepted": true, "men": men, "credits_left": purse(side) - spent - cost, "general": commander}
 
-func _works(raw: Variant, half: float, free: Dictionary) -> Array:
+func _works(raw: Variant, half: float) -> Array:
 	if raw == null:
 		return [0]
 	if typeof(raw) != TYPE_ARRAY or raw.size() > WORKS_MOST:
@@ -388,12 +388,7 @@ func _works(raw: Variant, half: float, free: Dictionary) -> Array:
 				return []
 			clean[key] = value
 		clean.length = WORKS_FIXED_LENGTH.get(kind, clean.length)
-		if free.has(kind):
-			if out.filter(func(w: Dictionary) -> bool: return w.type == kind).size() >= free[kind]:
-				_no("at most %d of %s" % [free[kind], kind])
-				return []
-		else:
-			spent += ceili(float(works_price[kind]) * (1.0 if WORKS_FIXED_LENGTH.has(kind) else float(clean.length)))
+		spent += ceili(float(works_price[kind]) * (1.0 if WORKS_FIXED_LENGTH.has(kind) else float(clean.length)))
 		out.append(clean)
 	out.append(spent)
 	return out

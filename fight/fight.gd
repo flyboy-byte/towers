@@ -508,9 +508,9 @@ static func price(kind: String) -> int:
 	return int(shop.prices.get(kind, 0))
 static var shop := {}
 
-static func works_price(w: Dictionary, team: int) -> int:
+static func works_price(w: Dictionary) -> int:
 	price("")
-	if Siege.on and w.get("type") in Room.SIEGE_FREE and team == Siege.ATK:
+	if Siege.on:       # engines and works come out of their own build credits
 		return 0
 	return ceili(float(shop.works.get(w.get("type"), 0)) * (1.0 if w.get("type") in ["mantlet", "ladder", "ram", "belfry"] else float(w.get("length", 4.0))))
 
@@ -1029,7 +1029,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 	if typeof(army.get("works")) == TYPE_ARRAY:
 		for w in army.works:
 			if typeof(w) == TYPE_DICTIONARY and Works.add(w, team):
-				cost += works_price(w, team)
+				cost += works_price(w)
 	Land.works()
 	for e in army.units:
 		if typeof(e) != TYPE_DICTIONARY or not Unit.KINDS.has(e.get("type")):

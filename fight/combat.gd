@@ -83,6 +83,7 @@ func attack(u: Unit) -> void:
 		u.cooldown *= 1.35      # men who have lost heart hang back
 	if u.form == "roof":
 		u.cooldown *= 1.3
+	u.cooldown *= _crush(u, e)
 	if u.shoots():
 		if not tricks.clear_shot(u, e):
 			u.cooldown = 0.6
@@ -126,6 +127,20 @@ func attack(u: Unit) -> void:
 			e.raise_guard(GUARD[what], seconds)
 			e.cooldown = maxf(e.cooldown, seconds + 0.15)
 			u.expect_block = true
+
+# Long arms need room. A swung weapon packed in among friends catches on them, and a pike
+# is no use against a man already past its point.
+func _crush(u: Unit, e: Unit) -> float:
+	if u.like == "pike":
+		return 1.45 if u.position.distance_squared_to(e.position) < 2.25 else 1.0
+	if u.like != "halberd" or u.mounted:
+		return 1.0
+	var packed := 0
+	for i in grid.near(u.position, 1.15, u.team):
+		var o := men[i]
+		if o != u and o.alive() and o.position.distance_squared_to(u.position) < 1.32:
+			packed += 1
+	return 1.0 + 0.17 * clampi(packed - 1, 0, 4)
 
 # a shield bearer at your shoulder is worth more than your own arm; lose the line and it is gone
 func _in_wall(v: Unit) -> bool:

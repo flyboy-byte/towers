@@ -40,9 +40,9 @@ MOST = {"standard": 2, "sergeant": 4, "drummer": 2, "firepot": 8, "ballista": 3,
 KINDS = {
     "shield": "tower shield; hard to hurt; covers the men beside him in a closed line",
     "sword": "quick; good at getting round a flank",
-    "pike": "3 m reach, kills a horse that charges its points; safe only beside shields or in a ring",
-    "halberd": "heavy blows, floors men, opens up knights",
-    "axe": "two-handed axe, fast and fearless, gets past shields; almost no guard; arrows eat him",
+    "pike": "3 m reach, kills a horse that charges its points; safe only beside shields or in a ring; clumsy once a man is past the point",
+    "halberd": "heavy blows, floors men, opens up knights; needs elbow room, slow when packed",
+    "axe": "two-handed axe, fast and fearless, gets past shields; almost no guard; arrows eat him; needs elbow room",
     "levy": "farmhand; cheap; fights poorly and frightens easily, but there are many",
     "standard": "carries your banner; men within 9 m are braver and rally better; if he falls all near him lose heart",
     "archer": "shoots about 38 m; gives ground when reached; helpless if caught",
@@ -77,15 +77,14 @@ WORKS = {
     "belfry": "siege tower, for storming a keep only: eight of your foot push it to the wall, where it becomes a wide way up",
 }
 ENGINES = ("ram", "belfry")
-SIEGE_FREE = {"ram": 2, "belfry": 3, "mantlet": 6, "ladder": 4}      # the storming side gets these for nothing, as the other gets its walls
-SIEGE_WORKS = 400      # credits for engines when both have the same men
+BUILD = {"attack": 650, "defend": 200}      # a keep: credits for engines and works alone, so a side must choose what to field
 SIEGE_RULES = {
     "attack": "THE KEEP: you storm it. You win by holding the courtyard (see land.siege.courtyard: stand 3 or more there, more than the defenders, for hold_seconds); "
-              "if time_limit seconds of battle pass first, the defenders win, unless you hold the courtyard at that moment: then you get one unbroken try to finish the count. Your siege gear is free, as their walls are: up to 2 rams, 3 belfries, 6 mantlets and 4 ladders, 12 works in all. Put them in works: ram (breaks the gate, then its crew drags it clear), "
+              "if time_limit seconds of battle pass first, the defenders win, unless you hold the courtyard at that moment: then you get one unbroken try to finish the count. You have build credits (your_army.build_credits) that buy only works, apart from your army credits: not enough for everything, so choose. Put them in works: ram (breaks the gate, then its crew drags it clear), "
               "belfry (becomes a way up the wall), mantlet (on this side your men roll it forward and shoot from behind it). Your men crew them by themselves; "
               "arrows do engines no harm and bolts only a little; hacking wrecks them (four men at once, also from the wall above), so protect yours and clear the wall over the gate. Order your foot to advance and they wait out of reach until the first way in opens, then storm the courtyard together; for half a minute they do not lose heart at being surrounded. Give reserves when {\"way_open\": true} rather than guessing a time. Horses get in only through a broken gate.",
     "defend": "THE KEEP: you hold it. You win if the attackers have not held the courtyard (land.siege.courtyard) for hold_seconds when time_limit seconds of battle "
-              "have passed (if they stand in it at that moment they get one unbroken try: break it and you win), or if none are left. The walls, gate and towers cost you nothing. Place your men on and behind the wall (land.siege.your_z). The enemy "
+              "have passed (if they stand in it at that moment they get one unbroken try: break it and you win), or if none are left. The walls, gate and towers cost you nothing, and you have a few build credits for field works, apart from your army credits. Place your men on and behind the wall (land.siege.your_z). The enemy "
               "may bring a ram against the gate, siege towers against the wall and rolling mantlets: kill the crews, hack the engines (four men at once, even from the wall above; arrows are useless against them), keep a reserve for the yard.",
 }
 WORKS_MOST = 12
@@ -298,7 +297,7 @@ The killing goes on while you talk. Men saved by a deal are counted and shown.
 """ + ACCORD_RULES
 
 
-def works(raw, half=30, free=()):
+def works(raw, half=30):
     if raw is None:
         return [], 0
     if not isinstance(raw, list) or len(raw) > WORKS_MOST:
@@ -317,11 +316,7 @@ def works(raw, half=30, free=()):
                 raise ValueError(f"{key} must be a number from {low} to {high}")
             clean[key] = value
         clean["length"] = WORKS_FIXED_LENGTH.get(kind, clean["length"])
-        if kind in free:
-            if sum(w["type"] == kind for w in out) >= free[kind]:
-                raise ValueError(f"at most {free[kind]} of {kind}")
-        else:
-            spent += math.ceil(WORKS_PRICE[kind] * (1 if kind in WORKS_FIXED_LENGTH else clean["length"]))
+        spent += math.ceil(WORKS_PRICE[kind] * (1 if kind in WORKS_FIXED_LENGTH else clean["length"]))
         out.append(clean)
     return out, spent
 
@@ -502,7 +497,7 @@ class FightRoom(Captains, Room):
             p = self.plans.get(s)
             if p:
                 by_kind = _roll(p["units"])
-                works_cost = sum(math.ceil(WORKS_PRICE[w["type"]] * (1 if w["type"] in WORKS_FIXED_LENGTH else w["length"])) for w in p.get("works", []) if w["type"] not in self.free_works(s))
+                works_cost = sum(math.ceil(WORKS_PRICE[w["type"]] * (1 if w["type"] in WORKS_FIXED_LENGTH else w["length"])) for w in p.get("works", []))
                 out[s] = {
                     "general": p["commander"],
                     "says": p["says"],
@@ -1037,15 +1032,16 @@ class FightRoom(Captains, Room):
                 raise ValueError(f"tent is {{x, z}}: x from -{half} to {half}, z from 3 to 28")
             tent = {"x": tent.get("x", 0), "z": tent.get("z", 24)}
         side_men = self.allowed.get(side)
-        built, spent = works(raw.get("works"), self._reach()[0] - 2, self.free_works(side))
+        built, spent = works(raw.get("works"), self._reach()[0] - 2)
         if self.role(side) != "attack" and any(w["type"] in ENGINES for w in built):
             raise ValueError("siege engines are for whoever storms the keep")
         have = self.works_credits(side)
+        apart = bool(side_men) or bool(self.role(side))       # works are not paid out of the army's purse
         if spent and side_men and not have:
             raise ValueError("no time for field works: only a lord on their own land can dig in")
-        if side_men and spent > have:
+        if apart and spent > have:
             raise ValueError(f"those works cost {spent} credits; you have {have} for works")
-        units = army(raw.get("army"), side_men, self._reach()[0] - 2, self.purse(side) - spent, self.purse(side), bool(self.role(side)), allow_reserve=(self.relief_role(side) == "defend"))
+        units = army(raw.get("army"), side_men, self._reach()[0] - 2, self.purse(side) - (0 if apart else spent), self.purse(side), bool(self.role(side)), allow_reserve=(self.relief_role(side) == "defend"))
         groups = {}
         for u in units:
             half = (u["count"] - 1) / 2 * u["gap"]
@@ -1076,12 +1072,13 @@ class FightRoom(Captains, Room):
         men = {}
         for u in units:
             men[u["type"]] = men.get(u["type"], 0) + u["count"]
-        left = {"men_left_behind": {k: n - men.get(k, 0) for k, n in self.allowed[side].items() if n > men.get(k, 0)}} if self.allowed.get(side) else {"credits_left": self.purse(side) - spent - cost(men)}
+        left = {"men_left_behind": {k: n - men.get(k, 0) for k, n in self.allowed[side].items() if n > men.get(k, 0)}} if self.allowed.get(side) else {"credits_left": self.purse(side) - (0 if self.role(side) else spent) - cost(men),
+                                                                                  **({"build_credits_left": self.works_credits(side) - spent} if self.role(side) else {})}
         return {"accepted": True, "men": sum(men.values()), **left, "general": self.plans[side]["commander"]}
 
     def works_credits(self, side):
         """For works alone, when the men are given and not bought."""
-        return (SIEGE_WORKS if self.role(side) == "attack" else SAME_WORKS) if self.same else 0
+        return BUILD[self.role(side)] if self.role(side) else (SAME_WORKS if self.same else 0)
 
     def role(self, side):
         """"attack" or "defend" on a keep, as the game says; "" elsewhere."""
@@ -1094,13 +1091,11 @@ class FightRoom(Captains, Room):
     def purse(self, side):
         return round(self.credits * (self.land.get(side, {}).get("siege") or {}).get("purse_times", 1))
 
-    def free_works(self, side):
-        return SIEGE_FREE if self.role(side) == "attack" else {}
-
     def works_offer(self, side):
+        build = {"build_credits": BUILD[self.role(side)]} if self.role(side) else {}
         if self.role(side) == "attack":
-            return {**WORKS_OFFER, "works_price_per_metre": {**WORKS_PRICE, **dict.fromkeys(SIEGE_FREE, 0)}, "free_at_most": SIEGE_FREE}
-        return {**WORKS_OFFER, "works": {k: v for k, v in WORKS.items() if k not in ENGINES},
+            return {**WORKS_OFFER, **build}
+        return {**WORKS_OFFER, **build, "works": {k: v for k, v in WORKS.items() if k not in ENGINES},
                 "works_price_per_metre": {k: v for k, v in WORKS_PRICE.items() if k not in ENGINES}}
 
     def your_army(self, side):
@@ -1110,7 +1105,7 @@ class FightRoom(Captains, Room):
                     "note": "Your enemy has exactly the same men. Where you put them and how you lead them is all the difference."}
         most = _most(self.purse(side), bool(self.role(side)))
         return {"mode": "credits", "credits": self.purse(side), "prices": PRICES, **self.works_offer(side), "men_max": most[0], "most_of_a_kind": most[1],
-                "note": "Buy any army you like. Your enemy cannot see what you buy (equal credits). Have an idea first, then buy the men for it."}
+                "note": "Buy any army you like. Your enemy cannot see what you buy (whoever storms a keep has more). Have an idea first, then buy the men for it."}
 
     def briefing(self, seat):
         if parse_champion_seat(seat) is not None:

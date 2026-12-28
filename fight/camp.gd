@@ -64,6 +64,7 @@ const PRESETS := [
 var game                       # fight.gd
 var team := 0
 var files: Array = []
+var _works_head: Label
 var offer := {}                # the shop, as the war room gives it
 var units: Array = []
 var works: Array = []
@@ -219,10 +220,20 @@ func _cost(w: Dictionary) -> int:
 	var each: bool = offer.works_limits.fixed_lengths.has(w.type)
 	return ceili(float(offer.works_price_per_metre[w.type]) * (1.0 if each else float(w.length)))
 
+# on a keep, engines and works have a pot of their own
+func _build_left() -> int:
+	if not offer.has("build_credits"):
+		return _left()
+	var left := int(offer.build_credits)
+	for w in works:
+		left -= _cost(w)
+	return left
+
 func _left() -> int:
 	var spent := 0
-	for w in works:
-		spent += _cost(w)
+	if not offer.has("build_credits"):
+		for w in works:
+			spent += _cost(w)
 	for u in units:
 		spent += _price(u.type) * int(u.count)
 	return _budget() - spent
@@ -253,7 +264,7 @@ func _fits(army_data: Dictionary) -> bool:
 	works = army_data.get("works", [])
 	var fine: bool = units.all(func(u: Dictionary) -> bool: return offer.types.has(u.get("type"))) and (works.is_empty() or offer.has("works_limits"))
 	if fine:
-		fine = _left() >= 0
+		fine = _left() >= 0 and _build_left() >= 0
 		for u in units:
 			fine = fine and (_have(u.type) <= int(offer.men.get(u.type, 0)) if _fixed() else _have(u.type) <= int(offer.most_of_a_kind.get(u.type, offer.men_max)))
 		if not _fixed():
@@ -409,7 +420,7 @@ func _build_work(kind: String) -> void:
 	var w := {"type": kind, "x": 0.0, "z": float(lim.bounds.z[2]), "length": long, "turn": 0.0}
 	while works.any(func(o: Dictionary) -> bool: return absf(o.x - w.x) < 4.0 and absf(o.z - w.z) < 1.5) and w.x < World.half - 6.0:
 		w.x += 7.0
-	if works.size() >= int(lim.pieces) or _cost(w) > _left():
+	if works.size() >= int(lim.pieces) or _cost(w) > _build_left():
 		_say("Not enough credits left." if works.size() < int(lim.pieces) else "That is the maximum of %d field works." % int(lim.pieces))
 		return
 	_snap()
@@ -600,7 +611,7 @@ func _add_preset_stakes() -> void:
 	var long := clampf(8.0, float(lim.bounds.length[0]), float(lim.bounds.length[1]))
 	for x in [-9.0, 9.0]:
 		var w := {"type": "stakes", "x": x, "z": 5.0, "length": long, "turn": 0.0}
-		if works.size() < int(lim.pieces) and _cost(w) <= _left():
+		if works.size() < int(lim.pieces) and _cost(w) <= _build_left():
 			works.append(w)
 
 # ---------------------------------------------------------------- rules
@@ -1064,7 +1075,7 @@ func _longer(by: float) -> void:
 		return
 	_snap()
 	w.length = want
-	if _left() < 0:
+	if _left() < 0 or _build_left() < 0:
 		w.length = was
 		_undo.pop_back()
 		_say("Not enough credits left.")
@@ -1416,12 +1427,13 @@ func _fill_shop() -> void:
 			_add_shop_btn(kind)
 	if offer.has("works_limits"):
 		var hdr := text("FIELD WORKS", 11, Lobby.GOLD)
+		_works_head = hdr
 		hdr.custom_minimum_size = Vector2(0, 22)
 		hdr.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		_shop.add_child(hdr)
 		for kind: String in offer.works_price_per_metre:
 			var each: bool = offer.works_limits.fixed_lengths.has(kind)
-			var b := button("%s   %s" % [kind.capitalize(), "free" if offer.works_price_per_metre[kind] == 0 else "%d%s" % [int(offer.works_price_per_metre[kind]), " ea" if each else "/m"]], _build_work.bind(kind))
+			var b := button("%s   %d%s" % [kind.capitalize(), int(offer.works_price_per_metre[kind]), " ea" if each else "/m"], _build_work.bind(kind))
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.custom_minimum_size = Vector2(0, 28)
 			b.add_theme_font_size_override("font_size", 13)
@@ -1468,6 +1480,8 @@ func _refresh() -> void:
 		_purse.text = "%d credits left" % left
 		_purse_bar.value = clampf(float(budget - left) / maxf(1.0, float(budget)), 0.0, 1.0)
 		_army_stat.text = "%d / %d men · %d / %d companies" % [_have(), int(offer.get("men_max", 80)), units.size(), ENTRIES]
+	if _works_head and offer.has("build_credits"):
+		_works_head.text = "ENGINES AND WORKS  ·  %d build credits left" % _build_left()
 	_undo_btn.disabled = _undo.is_empty()
 	_undo_btn.tooltip_text = "Undo last change (Ctrl+Z)" if _undo.is_empty() else "Undo (%d steps · Ctrl+Z)" % _undo.size()
 	for kind: String in _rows:

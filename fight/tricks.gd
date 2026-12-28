@@ -297,7 +297,7 @@ func burn(at: Vector3, by: Unit) -> void:
 	var flames := Node3D.new()
 	flames.position = Vector3(at.x, World.ground(at.x, at.z), at.z)
 	add_child(flames)
-	fires.append([flames.position, game.clock + 6.0, by, flames])
+	fires.append([flames.position, game.clock + 4.0, by, flames])
 	fx.sound("hit", flames.position)
 
 func _fire_at(at: Vector3, more: float) -> Array:
@@ -354,7 +354,7 @@ func _scorch() -> void:
 			continue
 		for f: Array in fires:
 			if Vector2(v.position.x - f[0].x, v.position.z - f[0].z).length() < FIRE_R:
-				var hurt := 5.0
+				var hurt := 4.0
 				if v.form == "roof":
 					hurt *= 1.7       # no getting out from under each other
 				v.morale -= (0.09 if v.mounted else 0.045) * (1.2 - v.nerve)

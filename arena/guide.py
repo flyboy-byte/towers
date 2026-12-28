@@ -71,7 +71,7 @@ SOLDIERS = {
     "netman": "24 cr. 1 net (1.2-5.5 m) holds horse 3 s / foot 4 s (no guard, no strike), then 2.2 m spear. Kill before contact.",
     "drummer": "28 cr. Rear support; 14 m aura: +15% march/form speed, +stamina, runner time x0.55. Fragile if reached.",
     "berserker": "29 cr. Never flees; hurt gives up to +40% dmg, +50% speed, -45% cooldown; 0.05 block. Worn out (0.12 stamina) for 14 s after 5 s fight ends. Shoot him.",
-    "firepot": "32 cr. 3 pots at 14 m, 1.8 m fire for 6 s; hurts friends too, breaks forms, 1.7x vs roof, damages works. Loose spacing or fast rush.",
+    "firepot": "40 cr. 3 pots at 14 m, 1.8 m fire for 4 s; hurts friends too, breaks forms, 1.7x vs roof, damages works. Loose spacing or fast rush.",
     "ballista": "75 cr. 55 m range, 9 s reload, 110-150 piercing dmg down a file (up to 7 men), 0.5 m/s, helpless under 6 m. Flank with fast foot/horse.",
     "surgeon": "40 cr. Rear support; heals 4 hurt resting men at a time to 85% hp (best in a lull). Hardly fights.",
     "carpenter": "32 cr. Mends damaged/broken works when enemy is >8 m away. Hardly fights.",
@@ -98,7 +98,7 @@ MAPS = {
     "village": "Mirrored crossroads hamlet of cottages and solid yard walls. Use column through lanes, watch tight flanks, horses lose room.",
     "bridge": "Mirrored deep river (10-14.4 m wide) at z=0. ONLY one arched stone bridge west of centre (x=-0.24*half, 6-8 m wide, dry) and one far east gravel ford (x=+0.62*half, 9.2-15.6 m wide, ~0.58x wade). Hold the masonry chokepoint with shields/pikes/fire or flank hard through the east ford.",
     "hillfort": "Mirrored central turf ringwork: raised flat inner garth (+1.05 to +1.85 m), steep bank (+2.45 to +3.95 m), outer ditch (-0.65 to -1.05 m), 4 causeway gates (N/S wider than E/W). Bank gives max melee height bonus (+25% / -20%), and steep scarp breaks enemy hedge formations.",
-    "keep": "Siege, not mirrored: red holds wall, gate and towers, blue (rams, siege towers, rolling mantlets, all free; same credits for men) must hold the courtyard behind the gate 10 s within 240 s of battle.",
+    "keep": "Siege, not mirrored: red holds wall, gate and towers, blue (rams, siege towers, rolling mantlets from build credits; 1.2 times red's army credits) must hold the courtyard behind the gate 10 s within 240 s of battle.",
     "sunken_road": "Mirrored deep east-west hollowway along z=0 (-1.55 to -2.25 m) with raised banks and dense hawthorn hedges (wood 0.92: hides still men past 12 m, stops ~55% arrows, slows horse 46%). Only 3 open crossing gaps: centre and x=+/-17.5 (small), +/-31 (medium), +/-50 (large). Ambush on rim; don't get caught inside.",
 }
 
@@ -157,10 +157,12 @@ HUMAN = [
 ]
 
 NEW = [
+    "Long arms need room: halberds, axes and berserkers packed shoulder to shoulder swing far less often (open them out, loose order or a gap of 1.4 or more), and a pike is clumsy against a man within 1.5 m. Put shields or spears where the crush is.",
+    "2026-12-27 night. Fire pots cost 40 and burn less. The keep: the attacker now has 1.2 times the defender's army credits, and its last bowmen storm too when its foot are nearly gone.",
     "2026-12-27. Your past_battles may be from before these changes.",
     "Mantlets are on wheels on every field, for both sides: bowmen told to advance push the one beside them to 20 m from the enemy, shooting as they go; told to hold, they stand behind it. Men and horses can now pass a mantlet, so it is cover, not a fence.",
     "Rally frees your prisoners while the battle is live (friend within 6 m, no captor within 5 m). observe.prisoners.can_be_freed_now tells you when. Guard those you hold, or they fight again.",
-    "The keep: the attacker's siege gear is free (2 rams, 3 belfries, 6 mantlets, 4 ladders at most; 12 works in all). Foot told to advance wait out of reach until the first way in opens, then storm together and keep their heart for 30 s. Use when {\"way_open\": true} for reserves. Once the gate is down the ram is dragged aside. A beaten attacker no longer waits for the clock.",
+    "The keep: engines and works are bought with build credits (attacker 650, defender 200), apart from army credits. Foot told to advance wait out of reach until the first way in opens, then storm together and keep their heart for 30 s. Use when {\"way_open\": true} for reserves. Once the gate is down the ram is dragged aside. A beaten attacker no longer waits for the clock.",
     "past_battles now carry lessons, what you ordered, and your_record. Act on them.",
     "The keep: attackers standing in the courtyard when time runs out get one unbroken try. Do not stop at the bell on either side.",
     "Wing captains may serve under you (your_captains in briefing): give each a goal in submit_plan, answer a cry for help, and order his wing only to change his goal.",

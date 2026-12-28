@@ -184,7 +184,7 @@ func _build_side_card(game: Node, team: int) -> PanelContainer:
 	var works_cost := 0
 	for w in works_list:
 		if typeof(w) == TYPE_DICTIONARY:
-			works_cost += game.works_price(w, team)
+			works_cost += game.works_price(w)
 	var men_cost: int = int(a.get("cost", 0)) - works_cost
 	var stats := Camp.text(
 		"%d men · %d credits (%d men%s)" % [

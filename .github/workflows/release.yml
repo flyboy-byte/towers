@@ -64,7 +64,7 @@ jobs:
           "$RUNNER_TEMP/godot" --headless --path fight --import
           "$RUNNER_TEMP/godot" --headless --path fight --fixed-fps 30 -- --quick --seed=7 \
             res://armies/wall.json res://armies/hammer.json | tee battle.txt
-          grep -F 'RESULT Lady Ysolde wins how=field left=14 dead=[26, 31] t=127' battle.txt
+          grep -F 'RESULT Lady Ysolde wins how=field left=14 dead=[24, 30] t=117' battle.txt
 
       - name: Export, unsigned
         run: |
