@@ -152,7 +152,10 @@ func _ready() -> void:
 		offer.forms = data.forms
 		_fill_shop()
 		var kept = JSON.parse_string(FileAccess.get_file_as_string(KEPT)) if FileAccess.file_exists(KEPT) else null
-		if typeof(data.get("your_plan")) == TYPE_DICTIONARY:
+		if WhatIf.on:       # as it stood in the battle just fought
+			_take(WhatIf.kept.armies[team])
+			WhatIf.loaded = JSON.stringify(army())
+		elif typeof(data.get("your_plan")) == TYPE_DICTIONARY:
 			_take(data.your_plan)
 		elif typeof(kept) == TYPE_DICTIONARY and _fits(kept):
 			_take(kept)
@@ -160,6 +163,9 @@ func _ready() -> void:
 			_everyone()
 		else:
 			_take({})
+		if WhatIf.on:
+			_note.text = "Your army as it stood. Change one thing, then READY: the field and the enemy are the same."
+			return
 		_note.text = ("Tap a troop to buy it, or drag it sideways onto the field." if Look.touch() else "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above.") if units.is_empty() else ("Your last army is back. Drag to move or box-select, hold then drag to draw a line." if Look.touch() else "Your last army is back. Drag companies to move, drag empty ground to box-select, right-drag to draw a line."))
 
 func _exit_tree() -> void:
@@ -723,7 +729,7 @@ func _send() -> void:
 		if not ok:
 			_say("Not accepted: " + str(data.get("error", "no connection")))
 			return
-		var f := FileAccess.open(KEPT, FileAccess.WRITE)
+		var f := FileAccess.open(KEPT, FileAccess.WRITE) if not WhatIf.on else null
 		if f:
 			f.store_string(JSON.stringify(army()))
 		done.emit(true))

@@ -275,6 +275,8 @@ func _illustrate() -> void:
 	_words(_illustration, key, "small", "soft", centre)
 
 func _write() -> void:
+	if not _result.compare.is_empty():
+		_write_compare()
 	_words(_notes, "The course of battle", "head", "title")
 	_notes.add_child(Look.divider())
 	for entry in _entries:
@@ -318,6 +320,20 @@ func _write() -> void:
 		_words(_notes, "%s · %s" % [_names[team], _losses[team]], "small", _ink(team))
 	_summary_by = _words(_notes, "", "small", "mark")
 	_summary_text = _words(_notes, "", "small", "ink")
+
+# "What if?": the first battle and this try, side by side
+func _write_compare() -> void:
+	_words(_notes, "What if?", "head", "title")
+	var table := GridContainer.new()
+	table.columns = 3
+	table.add_theme_constant_override("h_separation", Look.GAP.gap)
+	table.add_theme_constant_override("v_separation", Look.GAP.tight)
+	_notes.add_child(table)
+	for row: Array in [["", "First time", "This time"]] + _result.compare:
+		for i in 3:
+			_words(table, row[i], "small", "mark" if row[0] == "" else ("soft" if i < 2 else "ink"))
+	_words(_notes, _result.note, "small", "soft")
+	_notes.add_child(Look.divider())
 
 func _write_tally() -> void:
 	_words(_tally, "The full tally", "head", "title")
@@ -363,6 +379,8 @@ func _make_footer(page: VBoxContainer) -> void:
 	page.add_child(_choices)
 	for action: Array in [["Rematch (R)", "again"], ["Swap sides", "swap"],
 			["Change one decision", "tweak"], ["Main menu (Esc)", "menu"]]:
+		if action[1] == "tweak" and not _result.what_if:
+			continue
 		var button := Look.button(action[0], after.emit.bind(action[1]), "lead" if action[1] == "again" else "plate")
 		if not _spread:
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

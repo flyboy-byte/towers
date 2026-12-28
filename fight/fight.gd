@@ -133,6 +133,9 @@ func _ready() -> void:
 		url = war_url
 	if Rivalry.round_no == 2 and Rivalry.dice >= 0:
 		chosen = Rivalry.dice
+	if WhatIf.on:
+		chosen = int(WhatIf.kept.seed)
+		field = WhatIf.kept.field.duplicate()
 	seed(chosen)
 	luck_seed = chosen
 	print("SEED ", chosen)      # same seed: same land, same men, same nerves
@@ -220,18 +223,24 @@ func _ready() -> void:
 	add_child(cam)
 	# no war room beside the game (a phone): the game keeps the seats itself
 	var local := not url and not (shot_dir or quick or n > 0) and (OS.has_feature("mobile") or "--local" in OS.get_cmdline_user_args())
-	if url or local:
-		war = LocalWar.new() if local else War.new()
-		Front.phone = local
+	# a second try keeps its own seats: the war room is not told, and nobody is asked to plan
+	if url or local or WhatIf.on:
+		war = LocalWar.new() if local or WhatIf.on else War.new()
+		Front.phone = local and not WhatIf.on
 		war.base = url
 		add_child(war)
 		war.plans.connect(_plans)
 		war.answered.connect(_answer)
 		war.told.connect(_realm_says)
-		war.sworn.connect(accord.hear)
+		if not WhatIf.on:
+			war.sworn.connect(accord.hear)
 		if not realm:
 			war.phase("lobby")
 		war.tell("land", {"red": Land.told(0), "blue": Land.told(1)})
+		if WhatIf.on:
+			war.tell("about", {"credits": int(WhatIf.kept.purse), "ready": {War.SIDE[1 - WhatIf.side]: true}})
+			# a ready army may cost a few credits over the purse; as it stood must stay allowed
+			war.room.credits = maxi(war.room.credits, int(WhatIf.kept.cost[WhatIf.side]))
 	if war_url:
 		war_bar = WarBar.new()
 		add_child(war_bar)
@@ -297,7 +306,7 @@ func _open_lobby() -> void:
 		war.tell("about", {"call": {"side": War.SIDE[team], "who": who}}))
 	lobby.camp.connect(_open_camp.bind(found))
 	_tell_leads()
-	if war and not Front.seen and not auto and Duel.tweak_team < 0:      # nobody is there to press its buttons
+	if war and not Front.seen and not auto and not WhatIf.on:      # nobody is there to press its buttons
 		_open_front(found)
 
 # ---------------------------------------------------------------- the front page, and what follows a battle
@@ -385,6 +394,8 @@ func _ask_series(what: Dictionary) -> bool:
 	return false
 
 func _after(what: String) -> void:
+	if what != "tweak":
+		WhatIf.stop()
 	if what == "rivalry":
 		_next_round()
 		return
@@ -399,7 +410,7 @@ func _after(what: String) -> void:
 		Lobby.leads.reverse()
 		files.reverse()
 	if what == "tweak":
-		Duel.tweak_team = reins.team if reins else (0 if Lobby.leads[0] == 1 else (1 if Lobby.leads[1] == 1 else -1))
+		WhatIf.start(self)
 		Front.seen = true
 		Front.going = false
 		get_tree().reload_current_scene()
@@ -426,12 +437,6 @@ func _leave_war() -> void:
 
 # from the front page or a rematch: the player places his men while the others plan, then it begins
 func _flow() -> void:
-	if Duel.tweak_team >= 0 and not started and not camp and war.pages[0] != "":
-		var t := Duel.tweak_team
-		Duel.tweak_team = -1
-		if t in [0, 1] and Lobby.leads[t] == 1:
-			lobby.camp.emit(t)
-		return
 	if not Front.going or started or camp or war.pages[0] == "":
 		return
 	if Front.purse and war.purse and war.purse != Front.purse:
@@ -487,6 +492,8 @@ func _open_camp(team: int, found: Array) -> void:
 	camp.files = found.filter(func(f: String) -> bool: return not f.get_file().begins_with("big_") and not f.get_file().begins_with("horde"))
 	add_child(camp)
 	camp.done.connect(func(ready: bool) -> void:
+		if WhatIf.on:
+			WhatIf.edited = JSON.stringify(camp.army()) != WhatIf.loaded
 		camp.queue_free()
 		camp = null
 		cam.manual = was
@@ -496,7 +503,9 @@ func _open_camp(team: int, found: Array) -> void:
 			war.poll()
 		else:
 			Front.going = false
-		if ready:
+		if WhatIf.on and not ready:      # thought better of it
+			_after("menu")
+		elif ready:
 			pass
 		elif not led[team]:
 			_deploy(team, _grown(_load_army(files[team])))
@@ -517,7 +526,7 @@ static func works_price(w: Dictionary) -> int:
 	return ceili(float(shop.works.get(w.get("type"), 0)) * (1.0 if w.get("type") in ["mantlet", "ladder", "ram", "belfry"] else float(w.get("length", 4.0))))
 
 func _side_secret(team: int) -> bool:
-	if started or war == null or realm or shot_dir or quick:
+	if started or war == null or realm or shot_dir or quick or WhatIf.on:
 		return false
 	return not war.plans_revealed
 
@@ -549,13 +558,14 @@ func _go() -> void:
 	if lobby:
 		lobby.queue_free()
 		lobby = null
-	Look.Banner.keys = {}
-	if war:
+	if not WhatIf.on:        # a second try keeps the shields of the first
+		Look.Banner.keys = {}
+	if war and not WhatIf.on:
 		for team in 2:
 			var key := str(war.arms.get(War.SIDE[team], ""))
 			if key != "":
 				Look.Banner.keys[armies[team].name] = key
-	var want_reveal: bool = not quick and not shot_dir and not realm and duel != null and (Duel.active or (war != null and war.plans_revealed))
+	var want_reveal: bool = not quick and not shot_dir and not realm and not WhatIf.on and duel != null and (Duel.active or (war != null and war.plans_revealed))
 	if want_reveal:
 		hud.visible = false
 		duel.show_reveal(self, _begin_battle)
@@ -564,6 +574,11 @@ func _go() -> void:
 
 func _begin_battle() -> void:
 	# the same men in the same order with the same dice, whatever happened on the start screen
+	# (not a war, whose wounds are on the men already, nor relief, which changes an army as it is set down)
+	if not quick and not realm and not Relief.on:
+		WhatIf.level(self)
+	elif not WhatIf.on:
+		WhatIf.kept = {}
 	men.assign(men.filter(func(u: Unit) -> bool: return u.team == 0) + men.filter(func(u: Unit) -> bool: return u.team == 1))
 	for i in men.size():
 		men[i].number = i
@@ -738,6 +753,9 @@ func _plans(red: Variant, blue: Variant) -> void:
 	if started or camp:
 		return
 	var sent := [red, blue]
+	if WhatIf.on:
+		_try_again(sent[WhatIf.side])
+		return
 	for team in 2:
 		var p = sent[team]
 		var mark := JSON.stringify(p)
@@ -767,6 +785,16 @@ func _plans(red: Variant, blue: Variant) -> void:
 		_go()
 		return
 	_flow()
+
+# a second try: the player changes his army, and the battle begins as soon as he is ready
+func _try_again(mine: Variant) -> void:
+	var team := WhatIf.side
+	if typeof(mine) == TYPE_DICTIONARY:
+		mine.advance_after = 0.0
+		_deploy(team, mine)
+		_go()
+	elif not camp and war.pages[team] != "":
+		lobby.camp.emit(team)
 
 func _answer(orders: Dictionary, parley: Array) -> void:
 	if over or not started:
@@ -933,13 +961,16 @@ func _finish(won: int, how: String) -> void:
 	for u in men:
 		worth[u.team].had += price(u.kind)
 		worth[u.team].lost += price(u.kind) if u.state == "dead" else 0
+	WhatIf.record(self, won, dead)
 	if hud.chronicle:
 		if _touch_ui:
 			_touch_ui.set_process_input(false)
 			hud.chronicle.use_native_touch()
 		hud.verdict(self, {"title": title, "why": why, "dead": dead, "worth": worth,
 			"story": told, "duel": duel.result_lines(self, won, how, dead),
-			"ceiling": Duel.ceiling_text(self), "call": {"winner": duel.call_winner, "decider": duel.call_decider, "won": won}, "predictions": duel.check_predictions(self, won, how)})
+			"ceiling": Duel.ceiling_text(self), "what_if": not WhatIf.kept.is_empty(),
+			"compare": WhatIf.rows() if WhatIf.on else [], "note": WhatIf.note() if WhatIf.on else "",
+			"call": {"winner": duel.call_winner, "decider": duel.call_decider, "won": won}, "predictions": duel.check_predictions(self, won, how)})
 	hud.hint("")
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
 	if measure_s > 0.0:
@@ -975,7 +1006,7 @@ func _finish(won: int, how: String) -> void:
 		_won = won
 		Rivalry.score_battle(won)
 		# not where the two sides have different tasks: the same plan cannot storm and hold
-		if not (quick or auto or Siege.on or Relief.on or Duel.active or Front.phone):
+		if not (quick or auto or Siege.on or Relief.on or Duel.active or Front.phone or WhatIf.on):
 			hud.rivalry(Rivalry.score() if Rivalry.round_no > 0 else "", Rivalry.button())
 	if quick or auto:
 		get_tree().quit()
@@ -1031,6 +1062,8 @@ func _dismiss(team: int) -> void:
 	command.clear(team)
 
 func _deploy(team: int, army: Dictionary) -> void:
+	if WhatIf.on and team != WhatIf.side:      # the other army stands as it stood
+		army = WhatIf.kept.armies[team].duplicate(true)
 	_dismiss(team)
 	if Relief.on and team == Relief.DEF:
 		army = relief.prepare(army)
@@ -2028,6 +2061,7 @@ func _advance(step: float) -> void:
 
 func _tick() -> void:
 	ticks += 1
+	seed(hash([luck_seed, ticks]))
 	clock = ticks * TICK
 	if ticks == 420:
 		hud.hint("")
