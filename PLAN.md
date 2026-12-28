@@ -16,10 +16,12 @@ The direction is settled; the risk is whether the parts feel good together. The 
 | 2 | Play one short war as a lord, and fix what is wrong | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
 | 3 | Measure frame rate at 50, 100 and 200 a side on their screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
 | 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
-| 5 | Bring the by-hand start screen and army placing into the manuscript look | One game from the first page to the last |
-| 6 | **A lasting coat of arms for each general** (proposed by an outside review and Claude, not yet the owner): the same shield, victories, favourite formation, oaths broken and past meetings shown at every match-up. The shield from the name and the memory by competitor exist already | Rivals you recognise |
-| 7 | Challenges and replays in the game itself, not only as commands | Send a battle to a friend; watch one again |
-| 8 | One real local model, and one captain on another machine, against a scripted rival | Small models against a big one |
+| 5 | Bring the by-hand start screen and army placing into the manuscript look, with a prediction of your own ([brief A](docs/BRIEFS.md#a-placing-your-army-and-the-by-hand-start-screen-step-5)) | One game from the first page to the last |
+| 6 | **A lasting coat of arms** and a short record for each general; proposed, not yet the owner's decision ([brief B](docs/BRIEFS.md#b-a-lasting-coat-of-arms-step-6)) | Rivals you recognise |
+| 7 | "Watch again", then challenges, in the game itself ([brief C](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend-step-7)) | Send a battle to a friend; watch one again |
+| 8 | One real local model, and one captain on another machine, against a scripted rival ([brief D](docs/BRIEFS.md#d-a-local-model-as-a-general-step-8)) | Small models against a big one |
+
+Steps 1 to 3 need the owner. **Steps 5 to 7 do not:** they can be built any time, in that order, by a person or an agent, and each has a [brief](docs/BRIEFS.md) saying where to start, what is fragile and when it is done. Spectacle ([brief E](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-spectacle-beside-the-steps-above)) runs beside them. Step 8 needs a model installed.
 
 ## Where it stands (2026-12-27)
 
@@ -156,6 +158,7 @@ The stages and their pass marks are proposals built from the owner's words and t
 | What the owner wants | [INTENT](docs/INTENT.md) |
 | Every audit finding and its status | [BACKLOG](docs/BACKLOG.md), [audits](docs/audit/) |
 | Wars and big battles | [SCOPE](docs/SCOPE-campaign-and-scale.md) |
+| How to build the next steps | [BRIEFS](docs/BRIEFS.md) |
 | How to play | [fight/README](fight/README.md) |
 | How the code fits, what breaks easily | [ARCHITECTURE](docs/ARCHITECTURE.md) |
 | Results so far | [BATTLES](docs/BATTLES.md) |

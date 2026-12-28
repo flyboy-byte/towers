@@ -12,7 +12,7 @@ The main game is **`fight/`** (Godot 4) with its war room in **`arena/fightroom.
    ```sh
    fight/install.sh    # installs the `towers` launcher; or run fight/run.sh directly
    ```
-4. **Pick a spot where help is wanted:** see [PLAN.md](PLAN.md) and [docs/BACKLOG.md](docs/BACKLOG.md). The plan's table says what is in progress, so you don't duplicate it.
+4. **Pick a spot where help is wanted:** the next steps have ready [briefs](docs/BRIEFS.md); see also [PLAN.md](PLAN.md) and [docs/BACKLOG.md](docs/BACKLOG.md). The plan's table says what is in progress, so you don't duplicate it.
 
 ## Agent handoff
 

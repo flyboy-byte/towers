@@ -1,6 +1,6 @@
 # Towers agent instructions
 
-Read in this order: [the plan](PLAN.md) (what is done, what is next), [what the owner wants](docs/INTENT.md) (it outranks everything else), [how the code fits and what breaks easily](docs/ARCHITECTURE.md). If you were given a task or a list of files, stay inside it.
+Read in this order: [the plan](PLAN.md) (what is done, what is next), [what the owner wants](docs/INTENT.md) (it outranks everything else), [how the code fits and what breaks easily](docs/ARCHITECTURE.md). The next steps have [briefs](docs/BRIEFS.md) you can start from cold. If you were given a task or a list of files, stay inside it.
 
 The game is `fight/` (Godot 4) with its war room `arena/fightroom.py` (Python, MCP). The browser game in `game/` and the grid prototype are parked: keep them running, add nothing.
 
