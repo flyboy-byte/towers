@@ -64,12 +64,12 @@ Built 2026-12-27, merged, not yet played:
 - Secret plans until both lock: `setup()` redacts plans in lobby until both sides lock (even from a hosting human); lobby shows only `Plan sealed` / `? men · ? credits` and hides 3D soldiers and field works until both lock
 - Skippable ten-second reveal (`fight/duel.gd`): commander names, credit breakdown (men + works), headcounts, formations/composition, one checkable prediction each, countdown bar and Skip button
 - Deployment-only mode (`--deploy-only` or Front/Lobby toggle): refuses orders, parley, champions and winner summaries after lock, dismisses hired generals on battle start, returns immediately from `wait_for_news`, records mode in journal, and shows session ceiling with `usage: unknown`
-- Result card (`fight/hud.gd` + `fight/duel.gd`): objective, losses tally (killed/fled/yielded/exchanged/hurt/standing), deterministic prediction check (`TRUE` / `FALSE` / `UNCHECKED`, no invented causes), and Rematch / Swap sides / Change one decision / Main menu
+- Chronicle, the end screen (`fight/chronicle.gd`, facts from `fight/duel.gd`): objective, losses tally (killed/fled/yielded/exchanged/hurt/standing), deterministic prediction check (`TRUE` / `FALSE` / `UNCHECKED`, no invented causes), and Rematch / Swap sides / Change one decision / Main menu
 
 Open:
 - Play First Crossing on a real screen (reveal layout, skip timing, Camp tweak flow, AI general replacing either seat); check that no model is called after lock, and that both frame rates and a hand-moved camera give the same result
 - Spectators see only what is needed: wide, short close-up of a consequence, back; show the seconds leading into an event; let the viewer pin a company; a manual camera always wins
-- Rematch series: **no screen in the game**; only the host request `/api/host/about` with `"series"` starts one. Built 2026-12-27: `arena/series.py` + `arena/fightroom.py` support optional blind draft (plans redacted in `setup()` until both lock), diagnostic mirror (same locked plans and seed, swapped sides keeping commander-local left/right), adapt (identical public recap for both), stable competitor IDs, and fresh/studied toggle; never forced
+- Rivalry between two AI generals is untried (player against computer RAN all three rounds). It starts from the end screen (`fight/rivalry.gd`); `arena/series.py` + `arena/fightroom.py` support optional blind draft (plans redacted in `setup()` until both lock), diagnostic mirror (same locked plans and seed, swapped sides keeping commander-local left/right), adapt (identical public recap for both), stable competitor IDs, and fresh/studied toggle; never forced
 
 ## 8. Sharing and replay (E)
 

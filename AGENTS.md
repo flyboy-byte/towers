@@ -1,22 +1,30 @@
 # Towers agent instructions
 
-Start at [the plan](PLAN.md), [how the code fits](docs/ARCHITECTURE.md), and [contribution workflow](CONTRIBUTING.md#evidence-workflow). If given a task ID or file ownership list, stay inside it.
+Read in this order: [the plan](PLAN.md) (what is done, what is next), [what the owner wants](docs/INTENT.md) (it outranks everything else), [how the code fits and what breaks easily](docs/ARCHITECTURE.md). If you were given a task or a list of files, stay inside it.
 
-The owner lifted the Phase 0 no-gameplay gate on **2026-12-26**. The main game is the Godot fight in `fight/` ([README](fight/README.md)), with its war room in `arena/fightroom.py`. The older browser game lives in `game/` (fork of Legiomachia `e3ee9c5`, MIT) with a desktop installer (`game/install.sh`) and LAN/MCP war room in `arena/warroom.py`. See [PLAY_WITH_AGENTS.md](docs/PLAY_WITH_AGENTS.md), [MAPS.md](docs/MAPS.md), and [GRID_ARENA.md](docs/GRID_ARENA.md). Earlier Phase 0 rules live in [docs/archive/phase0.md](docs/archive/phase0.md).
+The game is `fight/` (Godot 4) with its war room `arena/fightroom.py` (Python, MCP). The browser game in `game/` and the grid prototype are parked: keep them running, add nothing.
 
-## Priorities
+## What matters
 
-- Towers is a game people should enjoy watching and playing with friends. For design work, explain what the player decides or what the spectator sees.
-- Check existing licensed components before building new systems. Preserve lightweight hosting and affordable agent participation.
-- Keep proposed features distinct from verified behavior. F-02 (real-screen visual/FPS review) is still the main missing visual evidence.
-- Treat architecture docs as hypotheses, not guarantees. Engineer first: read the code and reason to the answer. Don't write bloated test piles or scripts just to prove a point.
+- People should enjoy watching it and playing it with friends. For design work, say what the player decides and what a watcher sees.
+- **Now is polish, not more systems.** One beautifully shown battle beats another dozen mechanics. No new troops, maps, resources or campaign rules unless the owner asks.
+- Engineer first: read the code, reason to the cause, make the change. A check confirms an answer. No piles of tests or proof scripts.
+- Built is not played. Never write "works" for something only a script has run.
+- Use licensed parts that exist before building new ones. Keep it light to host and cheap for agents to join.
 
-## Working rules
+## Working here
 
-- Read `README.md`, `SECURITY.md`, `docs/ARCHITECTURE.md`, and the relevant files before changes.
-- Work in small, reviewable commits. Maintainers and agents working for them push straight to `main` (use your own git worktree when another session holds the main checkout); outside contributors open a PR.
+- Small commits. Maintainers and their agents push straight to `main`; use your own git worktree when another session holds the main checkout. Outside contributors open a PR.
+- When you finish, change the line in [PLAN.md](PLAN.md) and [the backlog](docs/BACKLOG.md) in place. No diaries.
+- Run the checks in [CLAUDE.md](CLAUDE.md) when you change code. A change to looks must leave the reference battles exactly the same.
+- Seat rules exist twice, `arena/fightroom.py` and `fight/room.gd`: change both. A new mechanic also goes into what the AI generals are told (`arena/fightroom.py`, `arena/guide.py`, including its `new` page).
+- Never draw on the owner's desktop: `xvfb-run` falls back to the real screen here ([how to do it](docs/ARCHITECTURE.md#things-that-break-easily)). One drawn game at a time; each takes nearly 1 GB of memory.
+- Say what you RAN, READ, INFERRED or left UNCHECKED. If something blocks you, finish what you can and name the blocker; don't blame Linux or the engine for a restricted runner.
+
+## Limits
+
 - Never expose an underlying engine debug or eval interface to players. Keep authoritative simulation stepping in the host where fairness matters, identity derived from request auth, immutable seat ownership, filtered observations and bounded orders.
 - Don't add generic command/file tools. Never use real subscription credentials in tests or commit any tokens. Only spend model usage if the maintainer explicitly asks. Don't publish or contact people outside the requested repo/task.
-- Report RAN / READ / INFERRED / UNCHECKED for meaningful claims. Run the existing tests when you change code. Maintain the offline grid-v1 reference backend and deterministic replay verification. Keep 3D rendering cosmetic and optional where practical.
-- For imported code/assets, record provenance, version, license and changes. Don't recreate any specific protected game or fictional-world artwork.
-- If access fails, finish independent checks, document the precise blocker and mark missing results UNCHECKED. Stop before unapproved spending, credential use or licensing commitments. Do not infer that Linux or an engine failed from a restricted runner.
+- Looks, sound and cameras never change who wins. Keep the offline grid-v1 reference backend and its replay check running.
+- Medieval only, people and horses only, original art and names. For imported code or assets record provenance, version, license and changes. Don't recreate any specific protected game or fictional-world artwork.
+- Stop before unapproved spending, credential use or licensing commitments.

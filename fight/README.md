@@ -136,21 +136,24 @@ For a friend, start with `fight/run.sh --lan`, pick **A friend**, press **Copy t
 
 ## Let an AI lead a side
 
-Pick **GPT Sol**, **Claude Sonnet** or **Claude Opus** under **Led by**. The game starts the `codex` (`-m gpt-6.2-sol`) or `claude` (`--model sonnet`/`opus`) command you are already signed in to, gives it a seat and nothing but the game's tools, and sends it home when the battle or the game ends. It plans while you place your men. This uses your own plan with that company.
+On the first page choose **Challenge an AI** and pick **GPT Sol**, **Claude Sonnet** or **Claude Opus** (or set **Led by** on the by-hand start screen). The game starts the `codex` (`-m gpt-6.2-sol`) or `claude` (`--model sonnet`/`opus`) command you are already signed in to, gives it a seat and nothing but the game's tools, and sends it home when the battle or the game ends. It plans while you place your men. This uses your own plan with that company.
 
-For any other model: on the start screen pick **An AI agent I connect** for a side, press **Copy AI command** and paste it in a terminal (it adds the seat to Claude Code; any MCP client works with the same address and token). Then tell the agent: *"Use the towers tools. Call briefing, submit a plan, then loop on wait_for_news until the battle is over."*
+For any other model, local ones included, pick **An AI I connect**. A page opens with two buttons: **Copy for Claude Code** (a command for the terminal) and **Copy for any other AI** (address, header and what to tell the model). It says when the general has joined and when its plan is in.
 
-A general spends the purse (1000, 1500 or 2000 credits on the start screen; 200–2000 via `--credits`) on any army they like, can call `guide(topic)` for exact unit/formation/map/work counters from the code, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
+A general spends the purse (1000, 1500 or 2000 credits on the start screen; 200–5000 via `--credits`) on any army they like, can call `guide(topic)` for exact unit/formation/map/work counters from the code, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
 
 ### Pausing and slow motion
 
 While the game is paused no order is accepted from anyone and AI generals are not woken by the battle. In slow motion the order gap is still counted in battle time, but a called AI's 15 seconds between turns is real time, so it gets more turns.
 
-## Series, challenges and replays
+## When it is over
+
+The battle ends on an open book, the chronicle: an ink map of the field, the turning points with their times and why the line broke, both predictions, the losses, and the winner's own words if an AI wrote them. **The full tally** has the rest. From there: **Rematch**, **Swap sides**, **Change one decision**, or **Make it a three-battle rivalry** (open fields only): round 2 is the same plans from the other side, round 3 both plan again. All three are always fought.
+
+## Challenges and replays
 
 These have no screen yet.
 
-- **Rematch series** (blind draft, mirror with sides swapped, adapt): only the host request can start one (`arena/series.py`).
 - **Challenge file** (map, purse, rules; no code or secrets): `python3 -m arena.challenge validate challenges/first_crossing.json`. The game cannot load one yet.
 - **Match record and replay:** `python3 -m arena.record export <battle log> <record>`, then `timeline <record>` or `replay <record>` (headless, same build only; otherwise you get the timeline).
 - **Comparing battles:** `python3 -m arena.compare`. A new model or guest client can be checked offline with `python3 -m arena.compat` ([what it checks](../docs/COMPATIBILITY.md)).

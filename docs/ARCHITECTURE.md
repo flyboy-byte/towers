@@ -28,7 +28,7 @@ Called codex / claude ───┘        │
 - **Determinism.** `luck.gd` holds the only dice a battle may use; `_tick` in `fight.gd` is the battle and `_process` only draws. New looks need dice of their own: `figure.gd`, `gear.gd`, `fx.gd` and `looks_engine.gd` still throw global dice in a fixed order, and a battle with other throws ends differently. `--quick` prints `CHECK` lines to compare.
 - **What outlives a battle.** Every battle reloads the scene, but `static var`s stay (`Duel`, `Lobby`, `Front`, `Rivalry`, `field`). A mode that sets them must put them back at the menu: First Crossing once left its no-orders rule and its purse on the next battle (`Duel.before`).
 - **The opening shot.** While works go up, `raising.gd` moves only the drawn picture, not `cam`: anything placed with `cam.unproject_position` must hide until it ends.
-- **Drawing without a screen.** Under `xvfb-run` Godot fails here and opens on the real desktop instead. Use a headless Wayland compositor (`WLR_BACKENDS=headless sway`) with its own `XDG_RUNTIME_DIR`.
+- **Drawing without a screen.** Under `xvfb-run` Godot fails here and opens on the real desktop instead. Use a headless Wayland compositor (`WLR_BACKENDS=headless sway`) with its own `XDG_RUNTIME_DIR`, one at a time: each drawn game takes nearly 1 GB.
 - **No luck in blows.** `Unit.due` lets a chance build up until it comes due.
 - **`Grid.about` and `Grid.just`** are only right while men make up their minds, before anyone moves.
 - **Godot 4.8:** never name a static variable `changed` (from another script `Works.changed` is the script's own signal).
@@ -47,7 +47,7 @@ Browser / MCP clients (2 generals + up to 6 wing captains)
 
 - **Host server (`arena/warroom.py`):** binds `127.0.0.1` by default (`--lan` plain HTTP on trusted networks). Serves `game/dist/`, host-only `/api/host/*`, seat-authenticated `/api/seat/*`, and Streamable HTTP `/mcp` with `briefing`, `submit_plan`, `observe`, `wait_for_news`, and `order`.
 - **Generals and captains:** generals submit a JSON plan (`game/public/plans/`); captains command one wing with filtered sight (`130 m`) and lower order budgets; general orders override captains.
-- **Known boundary gap:** the host browser currently steps simulation by frame time and holds full world truth. A native fixed-step Go headless core is planned beside JS (Claude's track) to separate authoritative stepping from rendering.
+- **Known boundary gap:** the host browser currently steps simulation by frame time and holds full world truth. The Go core meant to fix that is parked ([GO.md](GO.md)); the Godot fight steps at a fixed rate.
 - **Maps:** data-driven battlefield compiler documented in [docs/MAPS.md](MAPS.md).
 
 ## Grid-v1 reference backend (`arena/`)

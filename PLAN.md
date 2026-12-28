@@ -1,6 +1,25 @@
 # Towers · the plan
 
-**2026-12-27.** The one status page. It plays and it is pushed. **Everything built on 2026-12-27 has been run by scripts and looked at in pictures; nobody has played it.** The direction is polish: flow, clarity and completeness. [What the owner wants](docs/INTENT.md) outranks everything here.
+**2026-12-27, evening.** The one status page. [What the owner wants](docs/INTENT.md) outranks everything here.
+
+- **Done:** the whole game runs from the first page to the end screen, against the computer, Sol, Claude or any AI you connect, and it is all on `main`.
+- **Not proven:** everything built on 2026-12-27 has been run by scripts, much of it looked at in pictures; **nobody has played it.**
+- **Next:** the owner plays one quick battle to the end. What feels wrong there comes before anything else below.
+
+## Next, in order
+
+The direction is settled; the risk is whether the parts feel good together. The next cycle is **playability** (play, note every frustration, fix it), **spectacle** (animation, formation movement, impacts, camera, sound, surroundings) and **access** (rivalries, challenges and replays inside the game). No further campaign rules or mechanics for now: one beautifully shown battle with a strong ending is worth more than another dozen. First Crossing uses the ford, which is not the same for both sides: fine for a show; compare models on ridge, village, hillfort or sunken road.
+
+| | Step | What the player gets |
+| --- | --- | --- |
+| 1 | The owner plays; fix what is wrong, stage 1 first | Controls that do what was meant |
+| 2 | Play one short war as a lord, and fix what is wrong | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
+| 3 | Measure frame rate at 50, 100 and 200 a side on their screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
+| 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
+| 5 | Bring the by-hand start screen and army placing into the manuscript look | One game from the first page to the last |
+| 6 | **A lasting coat of arms for each general** (proposed by an outside review and Claude, not yet the owner): the same shield, victories, favourite formation, oaths broken and past meetings shown at every match-up. The shield from the name and the memory by competitor exist already | Rivals you recognise |
+| 7 | Challenges and replays in the game itself, not only as commands | Send a battle to a friend; watch one again |
+| 8 | One real local model, and one captain on another machine, against a scripted rival | Small models against a big one |
 
 ## Where it stands (2026-12-27)
 
@@ -15,7 +34,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Siege ending (stage 4) | Built | No | Play |
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |
-| First Crossing duel (secret plans, reveal, result card) | Built | No | Play on a real screen |
+| First Crossing duel (secret plans, reveal, prediction checked) | Built | No | Play on a real screen |
 | Three-round rivalry | Built: "Make it a three-battle rivalry" on the end screen of any open-field battle; all three are always fought. Round 2 swaps sides with the same plans, round 3 both plan again. RAN all three rounds headless, player against computer; not yet with two AI generals | No | Play one; then Sol against Sonnet |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
@@ -27,7 +46,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Moving barricades on every map | Built: bowmen told to advance push the mantlet beside them, both sides, any field; on hold it stands. RAN on meadow, ford and village | No | Buy two, order the bows forward |
 | Any AI, not only Sol and Claude | Built: "An AI I connect" stands beside them on every match-up; a page then gives the text to paste (Claude Code, or address and header for any MCP client or local model) and says when its plan is in. RAN with a scripted stand-in | No | A local model for real |
 | AI generals | Work over MCP. The owner played GPT Sol on 2026-12-26 and 27, on earlier versions ([results](docs/BATTLES.md)) | Older version | Rematch after the controls pass |
-| Big battles | Size **not decided**. Simulation timed, drawing not ([scope](docs/SCOPE-campaign-and-scale.md)) | No | Measure frame rate on his screen |
+| Big battles | Size **not decided**. Simulation timed, drawing not ([scope](docs/SCOPE-campaign-and-scale.md)) | No | Measure frame rate on their screen |
 | Comparison report, compatibility exercise, scale measure | Built as commands | n/a | Real runs |
 | Android app | Built, controls for touch | Never on a phone | Install and try |
 | Browser game (`game/`) and grid prototype | Parked; still run | n/a | Nothing |
@@ -58,21 +77,6 @@ Already there and what makes it good. Later work must not break it. Sources: [IN
 - The look the owner likes, on four quality levels. A manual camera always wins over the story camera.
 - Light, Linux-first, free software, no Steam, no public server.
 
-## Next, in order
-
-From the Codex review of 2026-12-27 (agreed): the risk is no longer direction but whether the parts feel good together. So the next cycle is **playability** (play, note every frustration, fix it), **spectacle** (animation, formation movement, impacts, camera, sound, surroundings) and **access** (rivalries, challenges and replays inside the game). No further campaign rules or mechanics for now: one beautifully shown battle with a strong ending is worth more than another dozen. First Crossing uses the ford, which is not the same for both sides: fine for a show; compare models on ridge, village, hillfort or sunken road.
-
-| | Step | What the player gets |
-| --- | --- | --- |
-| 1 | The owner plays; fix what is wrong, stage 1 first | Controls that do what was meant |
-| 2 | Play one short war as a lord, and fix what is wrong | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
-| 3 | Measure frame rate at 50, 100 and 200 a side on his screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
-| 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
-| 5 | Bring the by-hand start screen and army placing into the manuscript look | One game from the first page to the last |
-| 5b | **A lasting coat of arms for each general** (same source): the same shield, victories, favourite formation, oaths broken and past meetings shown at every match-up. The shield from the name and the memory by competitor exist already | Rivals you recognise |
-| 6 | Challenges and replays in the game itself, not only as commands | Send a battle to a friend; watch one again |
-| 7 | One real local model, and one captain on another machine, against a scripted rival | Small models against a big one |
-
 ## Ideas not yet chosen
 
 None of these is decided. Proposed by Claude, Codex or an outside audit unless [INTENT](docs/INTENT.md) says the owner asked.
@@ -80,7 +84,7 @@ None of these is decided. Proposed by Claude, Codex or an outside audit unless [
 - **Gore and physics pass** (the owner asked for it; only blood and death effects exist so far).
 - **Any map:** nine built-in fields today; no way to load your own (the owner asked for an engine that works with any map).
 - **Soldiers with motives,** speeches and promises ([FEELINGS](docs/FEELINGS.md)); **generals that keep a war journal** ([LEARNING](docs/LEARNING.md)); **general and captains** as a named event ([MULTI_AGENT](docs/MULTI_AGENT.md)).
-- The story after a battle: the prediction, the moment it broke, the men who broke it; a result card with three timestamped moments; replay seeking.
+- More story after a battle: the men who broke the line by name, what each general would change next time, replay seeking.
 - **Build time before battle** (the owner likes it, nothing decided): works go up on screen, and maybe a separate build allotment for sieges ([scope](docs/SCOPE-build-time.md)).
 - One objective that punishes both sides for waiting (the computer already advances after 20 quiet seconds).
 - One scarce thing in wars (such as food), only if play shows a missing choice.

@@ -64,7 +64,7 @@ It runs, and much of it is new. The newest work has been run by scripts and look
 
 Men parry, tire, waver, flee, pull up the fallen, bind wounds behind the line, or make a last stand. Shield walls hold only while closed. Flanks, rear attacks and isolation shake a whole company.
 
-<img src="docs/art/plans.png" alt="Two armies with each general's plan on screen" width="76%">
+<img src="docs/art/chronicle.png" alt="The end of a battle: an open book with an ink map of the field and the turning points" width="76%">
 
 <img src="docs/art/realm.png" alt="The war map" width="76%">
 
