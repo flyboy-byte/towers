@@ -821,6 +821,7 @@ func _answer(orders: Dictionary, parley: Array) -> void:
 			else:
 				command.keep(team, clean)
 				input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "order", "order_no": 0, "data": o})
+				input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "order", "order_no": 0, "data": o})
 			print("ORDER t=%d %s: %s %s \"%s\"" % [battle_time(), armies[team].name, o.who, o.do, o.say])
 	for p in parley:
 		var team := War.SIDE.find(p.side)
@@ -1179,6 +1180,7 @@ func _read_orders() -> void:
 			full.who = str(group).left(16)
 			full.say = str(full.get("say", "%s, %s!" % [full.who, str(full.get("do", "")).replace("_", " ")]))
 			command.send(team, Command.clean(full))
+			input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "order", "order_no": command.sent_count, "data": full})
 
 # ---------------------------------------------------------------- minds
 # Men take turns to look about them and make up their minds. The closer the man

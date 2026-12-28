@@ -66,6 +66,8 @@ WHO = {"sol": ("GPT Sol", "codex", _codex), "sonnet": ("Claude Sonnet", "claude"
 
 def _find(tool):
     """A game started from the app menu has a short PATH; Claude installs itself in ~/.local/bin."""
+    if os.environ.get("TOWERS_NO_MODELS"):
+        return None          # for test runs: nothing may spend the owner's plan
     return shutil.which(tool) or shutil.which(tool, path=str(Path.home() / ".local" / "bin"))
 
 

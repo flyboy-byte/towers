@@ -400,9 +400,11 @@ func _tick_champions(delta: float) -> void:
 	var reports := {}
 	for seat: String in _champs:
 		var c: Dictionary = _champs[seat]
+		if not is_instance_valid(c.unit):      # the armies were set down again: choose afresh
+			_champs.clear()
+			_champs_picked = false
+			return
 		var u: Unit = c.unit
-		if not is_instance_valid(u):
-			continue
 		var alive := u.alive()
 		if not alive:
 			if c.dead_sent:
@@ -509,6 +511,7 @@ func _on_champion_orders(orders: Array, shouts: Array) -> void:
 			_:
 				continue
 		game.command.send(team, Command.clean(cmd))
+		game.input_log.append({"tick": game.ticks, "side": War.SIDE[team], "kind": "order", "order_no": game.command.sent_count, "data": cmd})
 
 # ---------------------------------------------------------------- panel rendering
 func _set_list(box: VBoxContainer, lines: Array) -> void:

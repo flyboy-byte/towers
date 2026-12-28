@@ -20,4 +20,4 @@ Reference battles at seed 7, to run after touching `fight/` (they can run side b
 | `--map=keep` | `Baron Roderic wins how=keep left=27 dead=[26, 16] t=64` |
 | `--first-crossing`, no army files | `Warden Edric wins how=field left=97 dead=[38, 81] t=127` |
 
-If you change the rules of battle on purpose, update this table in the same commit. Set `XDG_DATA_HOME` to a temporary folder so tests stay out of the owner's battle logs.
+If you change the rules of battle on purpose, update this table in the same commit. Set `XDG_DATA_HOME` to a temporary folder so tests stay out of the owner's battle logs, and `TOWERS_NO_MODELS=1` for any run with a war room: champions are on by default and are real Claude agents.
