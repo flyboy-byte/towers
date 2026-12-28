@@ -858,6 +858,7 @@ func _causes(lost: int) -> Array:
 
 const PLURAL := {"surgeon": "surgeons", "carpenter": "carpenters", "shield": "shields", "sword": "swordsmen", "pike": "pikes", "archer": "archers", "halberd": "halberds", "horse": "horsemen", "knight": "knights", "crossbow": "crossbows", "javelin": "javelins", "axe": "axemen", "lancer": "lancers", "levy": "levies", "standard": "standard bearers", "heavy_spear": "heavy spearmen", "sergeant": "sergeants", "spearman": "spearmen", "netman": "net fighters", "drummer": "drummers", "berserker": "berserkers", "firepot": "fire-pot throwers", "ballista": "ballistae"}
 var first_break := {}       # team -> [company, seconds]
+var last_stands := {}       # man -> true: fought on alone. Only the chronicle reads it.
 
 # how: "field" (nobody left to fight), "surrender", "quarter" (let go) or "truce"
 func _finish(won: int, how: String) -> void:
@@ -866,6 +867,9 @@ func _finish(won: int, how: String) -> void:
 	over = true
 	winner = won
 	accord.after()
+	var heroes: Array[Dictionary] = []
+	if quick:
+		heroes = Heroes.pick(self)
 	if hud.chronicle:
 		hud.chronicle.record_final_positions(self, won, how)
 	var dead := [0, 0]
@@ -936,6 +940,7 @@ func _finish(won: int, how: String) -> void:
 		if Relief.on:
 			print("RELIEF ", JSON.stringify(relief.result_info(how)))
 		print("STORY ", " | ".join(told))
+		print("HEROES ", " | ".join(heroes.map(func(h: Dictionary) -> String: return h.words)))
 		if duel:
 			print("PREDICT ", " | ".join(duel.check_predictions(self, won, how).map(func(c: Dictionary) -> String: return "%s %s: %s (%s)" % [c.status, c.name, c.text, c.evidence])))
 	for team in 2:
@@ -1440,6 +1445,7 @@ func _decide(u: Unit) -> void:
 	var d := u.position.distance_to(e.position)
 	if u.order != "fall_back" and not tricks.shift.has(u) and u.foes >= 3 and u.allies == 0 and u.kind not in ["drummer", "ballista", "surgeon", "carpenter"] and u.nerve > 0.6 and u.hp < u.k.hp * 0.6:
 		u.state = "laststand"
+		last_stands[u] = true
 		if hud.chronicle:
 			hud.chronicle.record_stand(u, int(battle_time()))
 		u.morale = 1.0

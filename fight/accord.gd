@@ -373,6 +373,7 @@ func tick(passed: float) -> void:
 			u.state = "hold"
 			u.morale = maxf(u.morale, 0.6)
 			tended[u.team] += 1
+			game.care.returned[u] = true
 			if u.order in ["hold", "guard"]:
 				game.tricks.shift[u] = [from, game.clock + 20.0]
 	for u: Unit in held:

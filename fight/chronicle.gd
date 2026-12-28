@@ -8,6 +8,8 @@ var _breaks := [{}, {}]
 var _yields := [{}, {}]
 var _rescues := [{}, {}]
 var _exchanges: Array[Dictionary] = []
+var _heroes: Array[Dictionary] = []
+var _game: Node
 var _stands := [{}, {}]
 var _last: Dictionary
 var _blow := {}        # the company that lost most after it was taken at a disadvantage, and how
@@ -40,6 +42,7 @@ var _tally_button: Button
 var _restore_touch := false
 
 func record_opening(game: Node) -> void:
+	_game = game
 	for army: Dictionary in game.armies:
 		_names.append(army.name)
 	for company: Dictionary in game.companies.values():
@@ -65,7 +68,7 @@ func record_yield(u: Unit, time: int) -> void:
 
 func record_stand(u: Unit, time: int) -> void:
 	_stands[u.team] = {"kind": "stand", "team": u.team, "t": time, "at": _point(u),
-		"words": "A soldier of %s’s %s made a last stand." % [_names[u.team], u.group]}
+		"words": "%s of %s’s %s made a last stand." % [Heroes.name_of(_game, u), _names[u.team], u.group]}
 
 # Accord tells these as they happen, while the men are still where it happened. The first of each is kept.
 func record_rescue(team: int, freed: Array, time: int) -> void:
@@ -83,6 +86,7 @@ func record_exchange(home: Array, time: int, words: String) -> void:
 
 func record_final_positions(game: Node, won: int, how: String) -> void:
 	# The verdict changes unit states (cheer, yield, flee). Read positions before that happens.
+	_heroes = Heroes.pick(game)
 	var most := 2
 	for c: Dictionary in game.companies.values():
 		if c.turn.is_empty() or c.turn.up - game._up(c) <= most:
@@ -279,6 +283,11 @@ func _write() -> void:
 		row.add_child(date)
 		_words(row, entry.words)
 	_notes.add_child(Look.divider())
+	if not _heroes.is_empty():
+		_words(_notes, "Remembered", "head", "title")
+		for man in _heroes:
+			_words(_notes, man.words, "small", _ink(man.team))
+		_notes.add_child(Look.divider())
 	_words(_notes, "Predictions", "head", "title")
 	for team in 2:
 		var line := "%s · Not checked (no prediction)" % _names[team]

@@ -20,6 +20,7 @@ var from := {}              # helper -> where he stood
 var shot_at := {}           # man -> when an arrow last came his way
 var tended := {}            # man -> when a surgeon last had his hands on him
 var tended_by := {}         # man -> surgeon who tended him
+var returned := {}        # man -> true: went back to the fight mended. Only the chronicle reads it.
 var hid := {}               # man -> not before then again
 var post := {}              # shooter -> [the order he had, where he held]
 var stepped := {}           # companies whose shooters have been seen to step up
@@ -122,6 +123,7 @@ func _return(u: Unit) -> void:
 	if u.alive() and u.state not in ["flee", "waver"] and u.hp >= u.k.hp * MENDED:
 		var credit := "surgeon" if tended_by.has(u) and tended.get(u, -9.0) > game.clock - 20.0 else u.kind
 		game.combat.note(u.team, credit, "returned", 1.0)
+		returned[u] = true
 	if u.heard == r.heard and u.form == "" and r.form != "":
 		u.form = r.form
 	if u.order in ["hold", "guard"] and u.state not in ["flee", "waver"]:
