@@ -1,6 +1,6 @@
 # Campaign and big battles: scope (2026-12-27)
 
-From reading the code and one headless timing run. Status is in [the plan](../PLAN.md): C1, C2 and C3 are **in progress** on branch `war`, not merged.
+From reading the code and one headless timing run. Status is in [the plan](../PLAN.md): C1, C2 and C3 are built, not played; C1 still gives too few battles with 2 or 3 lords (branch `war2`).
 
 **Owner, 2026-12-27:** wars are **short** (about 20 minutes, 3 or 4 big battles). In a war he picks, **per battle**, to command or to watch. How big battles should get **depends**: not decided; see the numbers on his own screen first.
 
@@ -41,4 +41,4 @@ So 200 a side keeps up at normal speed but **not at the 2.5 fast-forward**. Draw
 
 ## Order proposed
 
-C2, C1 and C3 (in progress), then S1, then S2 and S3 as S1 shows, then C4. More than 200 a side only if 200 is smooth and you want it.
+Fix C1, then S1, then S2 and S3 as S1 shows, then C4. More than 200 a side only if 200 is smooth and you want it.
