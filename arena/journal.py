@@ -275,6 +275,8 @@ def tell(b):
         meta.append(f"purse {purse}")
     if b.get("memory"):
         meta.append(str(b["memory"]))
+    if b.get("deployment_only"):
+        meta.append("deployment-only")
     head = f"{b['when']}  {b.get('map', '?')} {b.get('size', '')}  seed {b.get('seed', '?')}"
     if meta:
         head += "  [" + " · ".join(meta) + "]"

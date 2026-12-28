@@ -190,6 +190,58 @@ CHAMP_ACTIONS = ("move", "strike", "guard", "fall_back", "stay")
 CHAMP_GAP, CHAMP_WAKE_GAP, CHAMP_MAX, CHAMP_STEP_MAX = 20.0, 30.0, 20, 15.0
 CHAMP_HOLD = 55.0
 WHY_LIMIT, EXPECTS_LIMIT, THOUGHT_LIMIT, SUMMARY_LIMIT, SHOUT_LIMIT = 280, 280, 220, 600, 120
+PREDICT_KINDS = ("kills_by", "cross_first", "first_break", "enemy_casualties", "losses_under", "works_hold", "win_by", "hold_line", "survive_kind")
+MODES = ("standard", "first_crossing")
+
+
+def clean_predict(raw):
+    """Validate an optional structured prediction: plain data only, never code."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError("predict must be an object")
+    allowed = {"kind", "side", "unit", "work", "group", "at_least", "pct", "within", "seconds", "text"}
+    if set(raw) - allowed:
+        raise ValueError(f"predict has only {sorted(allowed)}")
+    kind = raw.get("kind")
+    if not isinstance(kind, str) or kind not in PREDICT_KINDS:
+        raise ValueError(f"predict.kind must be from {list(PREDICT_KINDS)}")
+    out = {"kind": kind}
+    if "side" in raw and raw["side"] is not None:
+        if raw["side"] not in ("own", "enemy"):
+            raise ValueError("predict.side must be 'own' or 'enemy'")
+        out["side"] = raw["side"]
+    if "unit" in raw and raw["unit"] is not None:
+        if not isinstance(raw["unit"], str) or raw["unit"] not in KINDS:
+            raise ValueError(f"predict.unit must be from {sorted(KINDS)}")
+        out["unit"] = raw["unit"]
+    if "work" in raw and raw["work"] is not None:
+        if not isinstance(raw["work"], str) or raw["work"] not in WORKS:
+            raise ValueError(f"predict.work must be from {sorted(WORKS)}")
+        out["work"] = raw["work"]
+    if "group" in raw and raw["group"] is not None:
+        if not isinstance(raw["group"], str) or not GROUP.fullmatch(raw["group"]):
+            raise ValueError("predict.group must be a valid group name")
+        out["group"] = raw["group"]
+    if "at_least" in raw and raw["at_least"] is not None:
+        v = raw["at_least"]
+        if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 200:
+            raise ValueError("predict.at_least must be a whole number from 1 to 200")
+        out["at_least"] = v
+    if "pct" in raw and raw["pct"] is not None:
+        v = raw["pct"]
+        if not _finite_num(v) or not 1 <= v <= 100:
+            raise ValueError("predict.pct must be a number from 1 to 100")
+        out["pct"] = float(v)
+    for k in ("within", "seconds"):
+        if k in raw and raw[k] is not None:
+            v = raw[k]
+            if not _finite_num(v) or not 5 <= v <= 600:
+                raise ValueError(f"predict.{k} must be a number from 5 to 600")
+            out[k] = float(v)
+    if "text" in raw and raw["text"] is not None:
+        out["text"] = text(raw["text"], "predict.text", 160)
+    return out
 
 HOW = f"""You command one side of a medieval battle that people are watching. `your_army` says what men you may bring.
 
@@ -354,6 +406,10 @@ class FightRoom(Room):
         self.competitors = {}                             # optional explicit stable id per side
         self.series = None                                # optional 3-round rematch series
         self.study = True
+        self.deployment_only = False
+        self.mode = "standard"
+        self.host_ready = {s: False for s in SIDES}
+        self.post_lock_calls = 0
         self.champions_count = _champions_kept() if journal else 0    # Haiku champions a side; the last pick is kept
         self.wakes = {}
         self.thoughts = {s: [] for s in SIDES}
@@ -370,6 +426,8 @@ class FightRoom(Room):
         self.summaries = {}
         self.awaiting_summary = None
         self.last_result = None
+        self.host_ready = {s: False for s in SIDES}
+        self.post_lock_calls = 0
         super().__init__()
         # Pre-allocate champion bearer tokens so AuthGate knows their hashes, never exposed in setup()["join"].
         for seat in CHAMP_SEATS:
@@ -390,8 +448,28 @@ class FightRoom(Room):
 
     def _count_wake(self, seat):
         self.wakes[seat] = self.wakes.get(seat, 0) + 1
+        if self.phase != "lobby":
+            self.post_lock_calls += 1
         if self.journal:
             self.journal.wakes(self._wake_summary())
+
+    def session_ceiling(self):
+        drafts = sum(1 for s in SIDES if self._is_ai_side(s))
+        return {
+            "deployment_only": self.deployment_only,
+            "mode": self.mode,
+            "draft_calls_planned": drafts,
+            "max_post_lock_calls": 0 if self.deployment_only else None,
+            "post_lock_calls": self.post_lock_calls,
+            "wakes": self._wake_summary(),
+            "usage": "unknown",
+        }
+
+    def _side_locked(self, side):
+        return bool(self.plans.get(side)) or bool(self.host_ready.get(side))
+
+    def plans_revealed(self):
+        return self.phase != "lobby" or all(self._side_locked(s) for s in SIDES)
 
     def _wake_summary(self):
         by_side = {s: 0 for s in SIDES}
@@ -412,6 +490,7 @@ class FightRoom(Room):
                     "general": p["commander"],
                     "says": p["says"],
                     "expects": p["expects"],
+                    **({"predict": p["predict"]} if p.get("predict") else {}),
                     "cost": cost(by_kind) + works_cost,
                     "men": sum(by_kind.values()),
                     "by_kind": by_kind,
@@ -428,6 +507,8 @@ class FightRoom(Room):
         side = seat.partition("-")[0]
         if thought is not None and side in SIDES:
             self._note_thought(side, thought)
+        if self.deployment_only and self.phase != "lobby":
+            return {"woke": False, "deployment_only": True, **self.observe(seat)}
         # Battle just ended: wake the winner at once for one last summary turn.
         if self.phase == "over" and self.awaiting_summary == seat:
             self._count_wake(seat)
@@ -583,10 +664,21 @@ class FightRoom(Room):
                     self.competitors[s] = clean_competitor_id(data["competitors"][s], s)
         if isinstance(data.get("series"), dict) and self.phase in ("lobby", "over"):
             self._apply_series_action(data["series"])
+        if "deployment_only" in data and isinstance(data["deployment_only"], bool) and self.phase == "lobby":
+            self.deployment_only = data["deployment_only"]
+            if self.deployment_only:
+                self.champions_count = 0
+        if isinstance(data.get("mode"), str) and data["mode"] in MODES and self.phase == "lobby":
+            self.mode = data["mode"]
+        if isinstance(data.get("ready"), dict) and self.phase == "lobby":
+            for s in SIDES:
+                if s in data["ready"] and isinstance(data["ready"][s], bool):
+                    self.host_ready[s] = data["ready"][s]
+            self._notify()
         champs = data.get("champions")
         if champs is not None and not isinstance(champs, bool) and champs in (0, 1, 2) and self.phase == "lobby":
-            self.champions_count = champs
-            if self.journal:
+            self.champions_count = 0 if self.deployment_only else champs
+            if self.journal and not self.deployment_only:
                 _champions_file().parent.mkdir(parents=True, exist_ok=True)
                 _champions_file().write_text(str(champs))
         if isinstance(data.get("champion_reports"), dict):
@@ -628,7 +720,7 @@ class FightRoom(Room):
                 self.journal.wakes(self._wake_summary())
                 self.journal.end(data["result"])
             winner = data["result"].get("winner")
-            if winner in SIDES and self._is_ai_side(winner):
+            if not self.deployment_only and winner in SIDES and self._is_ai_side(winner):
                 self.awaiting_summary = winner
                 self._notify([winner])
         return {}
@@ -639,7 +731,7 @@ class FightRoom(Room):
 
     def _champ_enabled(self, seat):
         parsed = parse_champion_seat(seat)
-        return parsed is not None and parsed[1] <= self.champions_count
+        return not self.deployment_only and parsed is not None and parsed[1] <= self.champions_count
 
     def _ingest_champions(self, reports):
         for seat, raw in reports.items():
@@ -701,14 +793,21 @@ class FightRoom(Room):
     def set_phase(self, phase):
         if phase == "battle" and self.phase != "battle":
             self._clock = 0.0
+            if self.deployment_only and self.hired:
+                # Guarantee zero post-lock model calls: dismiss hired generals and never spawn champions.
+                for side in list(self.hired.at):
+                    self.hired.dismiss(side)
             if self.journal:
                 comps = {s: self.competitor_id(s) for s in SIDES}
                 self.journal.start(credits=self.credits, same=self.same, study=self.study,
-                                   studied=self._studied_counts(), champions=self.champions_count,
+                                   deployment_only=self.deployment_only, mode=self.mode,
+                                   session_ceiling=self.session_ceiling(),
+                                   studied=self._studied_counts(),
+                                   champions=0 if self.deployment_only else self.champions_count,
                                    competitors=comps, plans=self._journal_plans(),
                                    **({"series": self.series.summary()} if self.series else {}),
                                    **self.known)
-            if self.hired and self.champions_count > 0:
+            if self.hired and not self.deployment_only and self.champions_count > 0:
                 for side in SIDES:
                     for idx in range(1, self.champions_count + 1):
                         seat = f"{side}-champ-{idx}"
@@ -743,6 +842,15 @@ class FightRoom(Room):
 
     def setup(self, join):
         out = super().setup(join)
+        revealed = self.plans_revealed()
+        if not revealed:
+            # Plans stay secret (even from a hosting human) until both sides lock.
+            out["plans"] = {s: None for s in SIDES}
+        out["plans_revealed"] = revealed
+        out["plan_locked"] = {s: self._side_locked(s) for s in SIDES}
+        out["deployment_only"] = self.deployment_only
+        out["mode"] = self.mode
+        out["session_ceiling"] = self.session_ceiling()
         out["accord"] = self.accord.state()
         if self.series:
             out["series"] = self.series.summary()
@@ -755,7 +863,7 @@ class FightRoom(Room):
             out["hired"] = {s: self.hired.note(s, bool(self.plans[s])) for s in SIDES}
             out["studied"] = {s: len(self._player(s, None).get("your_enemy_before", {}).get("battles", [])) for s in SIDES if s in self.hired.at}
             out["study"] = self.study
-            out["champions"] = self.champions_count
+            out["champions"] = 0 if self.deployment_only else self.champions_count
         return out
 
     def new_battle(self):
@@ -799,6 +907,8 @@ class FightRoom(Room):
         self.summaries = {}
         self.awaiting_summary = None
         self.last_result = None
+        self.host_ready = {s: False for s in SIDES}
+        self.post_lock_calls = 0
         for side in forget:
             self.plans[side] = None
             self.groups[side] = {}
@@ -872,8 +982,9 @@ class FightRoom(Room):
             raise ValueError("the battle has started; use order")
         if self.series and self.series.current_kind() == "mirror":
             raise ValueError("mirror round uses the locked plans from round 1")
-        if not isinstance(raw, dict) or set(raw) - {"general", "says", "expects", "army", "works", "rules", "tent"}:
-            raise ValueError("plan has only general, says, expects, army, works, rules, tent")
+        if not isinstance(raw, dict) or set(raw) - {"general", "says", "expects", "predict", "army", "works", "rules", "tent"}:
+            raise ValueError("plan has only general, says, expects, predict, army, works, rules, tent")
+        predict = clean_predict(raw.get("predict"))
         tent = raw.get("tent")
         if tent is not None:
             half = self._reach()[0] - 2
@@ -903,6 +1014,7 @@ class FightRoom(Room):
             "commander": text(raw.get("general"), "general", 40),
             "says": text(raw.get("says"), "says", 160),
             "expects": text(raw.get("expects"), "expects", EXPECTS_LIMIT),
+            **({"predict": predict} if predict else {}),
             "units": units,
             "works": built,
             "rules": [self._rule(side, r, names) for r in rules],
@@ -913,7 +1025,8 @@ class FightRoom(Room):
             self.series.lock_plan(side, self.plans[side])
             if not self.series.hides_plans():
                 self._notify()
-        self._notify([side])
+        # Notify the submitting seat, and both seats once both are locked for reveal.
+        self._notify() if self.plans_revealed() else self._notify([side])
         men = {}
         for u in units:
             men[u["type"]] = men.get(u["type"], 0) + u["count"]
@@ -956,12 +1069,15 @@ class FightRoom(Room):
         side, wing = parse_seat(seat)
         most, gap, who = self._limits(wing, side)
         flow = (
+            "Deployment-only mode: call submit_plan once (include a checkable predict if you wish), then stop. No orders, champions or summary after lock."
+            if self.deployment_only and wing is None else
             "submit_plan once, then loop: wait_for_news(since_seq=seq from the last reply), and order or parley only when it matters."
             if wing is None else
             f"You command the {wing} wing under {side}. Never submit_plan or parley. Loop on wait_for_news and order ['{wing}'] when needed."
         )
         return {
             "seat": seat, "side": side, "role": "general" if wing is None else "captain", "wing": wing,
+            "deployment_only": self.deployment_only, "mode": self.mode, "session_ceiling": self.session_ceiling(),
             "how": HOW, "types": KINDS, "your_army": self.your_army(side), "orders": ORDERS, "forms": FORMS,
             "limits": {"orders_max": most, "order_gap_seconds": gap, "allowed_who": who, "do": sorted(ORDERS)},
             "captain_rules": self._captain_rules(side, wing),
@@ -1026,6 +1142,8 @@ class FightRoom(Room):
             return self.swear(side, kind, message, terms)
         if self.phase != "battle" or self.ending:
             raise ValueError("no battle is running")
+        if self.deployment_only:
+            raise ValueError("deployment-only mode: no parley after lock")
         if kind not in PARLEY:
             raise ValueError(f"kind must be from {list(PARLEY)}")
         words = text(message, "message", 160)
@@ -1104,6 +1222,8 @@ class FightRoom(Room):
     def order(self, seat, raw):
         if self.ending:
             raise ValueError("a deal is made; the fighting is over")
+        if self.deployment_only:
+            raise ValueError("deployment-only mode: no orders after lock")
         if not isinstance(raw, dict):
             raise ValueError("order must be an object")
         side, _ = parse_seat(seat)
@@ -1131,6 +1251,8 @@ class FightRoom(Room):
         return out
 
     def submit_summary(self, seat, summary):
+        if self.deployment_only:
+            raise ValueError("deployment-only mode: winner recaps are off")
         side, wing = parse_seat(seat)
         if wing is not None:
             raise ValueError("only the winning general may write the battle summary")
@@ -1216,6 +1338,8 @@ class FightRoom(Room):
             raise ValueError("not an active champion seat")
         if self.phase != "battle" or self.ending:
             raise ValueError("no battle is running")
+        if self.deployment_only:
+            raise ValueError("deployment-only mode: no parley after lock")
         if not isinstance(raw, dict) or set(raw) - {"action", "side", "ahead", "target", "shout", "why"}:
             raise ValueError("champion_act takes only action, side, ahead, target, shout, why")
         st = self.champ_state.get(seat)
@@ -1302,6 +1426,8 @@ class FightRoom(Room):
             "minds": self.minds_view(),
             "summaries": dict(self.summaries),
             "awaiting_summary": self.awaiting_summary,
+            "deployment_only": self.deployment_only,
+            "session_ceiling": self.session_ceiling(),
         }
 
     def host_reply(self, orders):
@@ -1317,6 +1443,8 @@ class FightRoom(Room):
             "minds": self.minds_view(),
             "summaries": dict(self.summaries),
             "awaiting_summary": self.awaiting_summary,
+            "deployment_only": self.deployment_only,
+            "session_ceiling": self.session_ceiling(),
         }
 
 

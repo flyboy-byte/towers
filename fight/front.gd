@@ -4,6 +4,7 @@ extends CanvasLayer
 # straight into its battle. The full start screen stays for setting things up by hand.
 
 signal go(leads: Array)                  # set up and start as soon as everyone is ready
+signal first_crossing(leads: Array, deploy_only: bool)
 signal by_hand                           # the full start screen
 signal war_wanted(what: Dictionary)      # a whole war: {"who", "size"} or {"resume"}
 
@@ -32,6 +33,8 @@ var _box: VBoxContainer
 var _note: Label
 var _busy := false
 var _rivals := [0, 0]
+var _fc_rivals := [0, 0]
+var _fc_deploy_only := true
 var _lords := ["sol", "computer", "computer"]
 
 func _ready() -> void:
@@ -92,6 +95,7 @@ func _row(parts: Array) -> HBoxContainer:
 func home() -> void:
 	_clear("TOWERS")
 	_at_home = true
+	_big("First Crossing", "3,000 credits at the ford · secret plans · 10 s reveal", _first_crossing)
 	_big("Fight the computer", "You buy and place an army, then lead it", func() -> void: go.emit([1, 0]))
 	if phone:
 		# AI generals, wars and friends' seats live in the computer's war room
@@ -156,6 +160,29 @@ func _pick_rival() -> void:
 
 func _names(of: Array) -> Array:
 	return of.map(func(a: Array) -> String: return a[0])
+
+func _first_crossing() -> void:
+	_clear("FIRST CROSSING")
+	var sub := Camp.text("Ford (medium) · 3,000 credits each · both plans hidden until locked", 13, Lobby.INK_MUTED)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_box.add_child(sub)
+	var choices := [["Scripted rival", 0], ["Me", 1]] + (AI if not phone else [])
+	var picks := []
+	for i in 2:
+		var o := Camp.choice(_names(choices), func(n: int) -> void: _fc_rivals[i] = n)
+		o.select(mini(_fc_rivals[i], choices.size() - 1))
+		picks.append(o)
+	_row([picks[0], Camp.text("against", 15), picks[1]])
+	var dep := Camp.choice(["Deployment-only (0 model calls after lock)", "Live orders allowed"], func(i: int) -> void: _fc_deploy_only = i == 0)
+	dep.select(0 if _fc_deploy_only else 1)
+	_row([dep])
+	_big("Start First Crossing", "Secret plans → 10 s skippable reveal → battle", func() -> void:
+		var r0: int = choices[mini(_fc_rivals[0], choices.size() - 1)][1]
+		var r1: int = choices[mini(_fc_rivals[1], choices.size() - 1)][1]
+		first_crossing.emit([r0, r1], _fc_deploy_only))
+	_box.add_child(_note)
+	_row([_back()])
 
 func _pick_two() -> void:
 	_clear("WHO FIGHTS WHOM?")

@@ -5,17 +5,21 @@ extends Node3D
 
 var _seen := -1
 var _made := {}                # how a piece is, and the node that shows it
+static var hide_teams := [false, false]
 
 func _ready() -> void:
 	if Siege.on and Men.on:
 		add_child(Engines.yard(Siege.centre(), Siege.RADIUS, Siege.DEF))
 
 func _process(_delta: float) -> void:
-	if _seen == Works.version or not Men.on:
+	var stamp := Works.version * 4 + (1 if hide_teams[0] else 0) + (2 if hide_teams[1] else 0)
+	if _seen == stamp or not Men.on:
 		return
-	_seen = Works.version
+	_seen = stamp
 	var now := {}
 	for p: Dictionary in Works.pieces:
+		if not p.get("keep", false) and hide_teams[clampi(int(p.team), 0, 1)]:
+			continue
 		var rolls: bool = p.get("moves", false) and not p.broken
 		var key := "%s %d %s %s %.2f %.2f %.3f %.3f %.3f %.2f" % [p.type, p.team, p.broken, rolls or p.get("belfry", false), p.half, p.deep, p.along.x, p.along.y, p.across.y, p.height]
 		if not rolls:

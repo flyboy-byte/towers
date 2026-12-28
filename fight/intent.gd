@@ -245,6 +245,8 @@ func _process(delta: float) -> void:
 	_field.queue_redraw()
 
 func _tick_post_battle(delta: float) -> void:
+	if Duel.deploy_only or (game.war != null and game.war.deployment_only):
+		return
 	if not _end_reported:
 		_end_reported = true
 		var losses := {"red": {}, "blue": {}}
@@ -282,6 +284,12 @@ func _tick_post_battle(delta: float) -> void:
 func _offer_champions() -> void:
 	if not game or game.started or game.realm or not game.war or not game.war.up or not game.lobby:
 		return
+	if Duel.deploy_only or game.war.deployment_only:
+		if is_instance_valid(_champ_pick):
+			_champ_pick.get_parent().visible = false
+		return
+	if is_instance_valid(_champ_pick):
+		_champ_pick.get_parent().visible = true
 	if not is_instance_valid(_champ_pick):
 		var box := HBoxContainer.new()
 		box.add_theme_constant_override("separation", 8)
@@ -331,7 +339,7 @@ func _pick_champions() -> void:
 			}
 
 func _tick_champions(delta: float) -> void:
-	if game.war.champions <= 0:
+	if game.war.champions <= 0 or Duel.deploy_only or game.war.deployment_only:
 		return
 	if not _champs_picked:
 		_pick_champions()

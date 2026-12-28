@@ -18,6 +18,11 @@ var hired := ["", ""]     # what the room says about a general it was asked to c
 var saved := {}            # the war put down earlier
 var purse := 0             # credits a side; 0 when it is not for the start screen to say
 var champions := 0         # 0 = off (default), 1 or 2 Haiku champions per side
+var deployment_only := false
+var mode := "standard"
+var plans_revealed := true
+var plan_locked := [false, false]
+var session_ceiling := {}
 var minds := {}            # per-side reasoning view from the war room
 var summaries := {}        # winner side -> AI battle summary
 var awaiting_summary := "" # side currently writing its battle summary
@@ -64,6 +69,10 @@ func _got_minds(result: int, code: int, _headers: PackedStringArray, body: Packe
 		minds = data.minds
 	if typeof(data.get("summaries")) == TYPE_DICTIONARY:
 		summaries = data.summaries
+	if typeof(data.get("session_ceiling")) == TYPE_DICTIONARY:
+		session_ceiling = data.session_ceiling
+	if data.has("deployment_only"):
+		deployment_only = bool(data.deployment_only)
 	awaiting_summary = str(data.get("awaiting_summary", "")) if data.get("awaiting_summary") else ""
 	minds_got.emit(minds)
 
@@ -143,6 +152,14 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 		saved = data.saved_war if data.get("saved_war") else {}
 		purse = int(data.credits) if data.get("credits") else 0
 		champions = int(data.get("champions", 0))
+		deployment_only = bool(data.get("deployment_only", false))
+		mode = str(data.get("mode", "standard"))
+		plans_revealed = bool(data.get("plans_revealed", true))
+		var pl = data.get("plan_locked", {})
+		if typeof(pl) == TYPE_DICTIONARY:
+			plan_locked = [bool(pl.get("red", false)), bool(pl.get("blue", false))]
+		if typeof(data.get("session_ceiling")) == TYPE_DICTIONARY:
+			session_ceiling = data.session_ceiling
 		plans.emit(data.plans.red, data.plans.blue)
 	elif data.has("orders"):
 		if typeof(data.get("minds")) == TYPE_DICTIONARY:
@@ -150,6 +167,10 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 			minds_got.emit(minds)
 		if typeof(data.get("summaries")) == TYPE_DICTIONARY:
 			summaries = data.summaries
+		if typeof(data.get("session_ceiling")) == TYPE_DICTIONARY:
+			session_ceiling = data.session_ceiling
+		if data.has("deployment_only"):
+			deployment_only = bool(data.deployment_only)
 		awaiting_summary = str(data.get("awaiting_summary", "")) if data.get("awaiting_summary") else ""
 		var ch_orders: Array = data.get("champion_orders", []) if typeof(data.get("champion_orders")) == TYPE_ARRAY else []
 		var shouts: Array = data.get("shouts", []) if typeof(data.get("shouts")) == TYPE_ARRAY else []
