@@ -832,6 +832,16 @@ class FightRoom(Captains, Room):
             if not alive and self.hired:
                 self.hired.dismiss(seat)
 
+    def _computer(self, side):
+        lead = str(self.known.get("leads", {}).get(side, ""))
+        return lead.endswith("(computer)") or lead == "computer" and not self.plans[side]
+
+    # none where nobody may spend: orders locked, or the computer against itself, which should cost nothing to watch
+    def _champions_to_call(self):
+        if self.deployment_only or all(self._computer(s) for s in SIDES):
+            return 0
+        return self.champions_count
+
     def set_phase(self, phase):
         if phase == "battle" and self.phase != "battle":
             self._clock = 0.0
@@ -845,14 +855,14 @@ class FightRoom(Captains, Room):
                                    deployment_only=self.deployment_only, mode=self.mode,
                                    session_ceiling=self.session_ceiling(),
                                    studied=self._studied_counts(),
-                                   champions=0 if self.deployment_only else self.champions_count,
+                                   champions=self._champions_to_call(),
                                    **({"captains": self.captains_on(), "captain_model": self.captain_model} if self.captains_on() else {}),
                                    competitors=comps, plans=self._journal_plans(),
                                    **({"series": self.series.summary()} if self.series else {}),
                                    **self.known)
-            if self.hired and not self.deployment_only and self.champions_count > 0:
+            if self.hired and self._champions_to_call():
                 for side in SIDES:
-                    for idx in range(1, self.champions_count + 1):
+                    for idx in range(1, self._champions_to_call() + 1):
                         seat = f"{side}-champ-{idx}"
                         self.hired.call_champion(seat, self.tokens[seat])
             self._captains_hire()
