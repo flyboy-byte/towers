@@ -1,6 +1,8 @@
 # Campaign and big battles: scope (2026-12-27)
 
-Proposed by Claude from reading the code and one headless timing run. Nothing here is decided until the owner picks.
+From reading the code and one headless timing run.
+
+**Owner, 2026-12-27:** wars are **short** (about 20 minutes, 3 or 4 big battles). In a war he picks, **per battle**, to command or to watch. How big battles should get **depends**: not decided; see the numbers on his own screen first.
 
 ## Campaign
 
