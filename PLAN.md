@@ -67,6 +67,8 @@ Not a bigger world yet: make a three-battle rivalry irresistible. In this order,
 
 If time is short, stop after step 2.
 
+**Campaign and big battles are being scoped:** [docs/SCOPE-campaign-and-scale.md](docs/SCOPE-campaign-and-scale.md).
+
 ## Running alongside (not in the way)
 
 - Battle logs record build, rules and money, so games can be compared.
