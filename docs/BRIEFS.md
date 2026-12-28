@@ -4,7 +4,7 @@ One brief for each coming step of [the plan](../PLAN.md#next-in-order), written 
 
 Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the three reference battles stay the same, Look only (no colours of its own), pictures looked at before it goes in.
 
-## A. Placing your army, and the by-hand start screen (step 5)
+## A. Placing your army, and the by-hand start screen
 
 **The player gets** one book from the first page to the last; today the two screens in the middle still have the old brown panels.
 
@@ -14,7 +14,7 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 - **Careful:** `camp.gd` mixes look and rules in 1,700 lines. Change what is drawn, not `_hire`, `_fits`, `_take`, `_send`. Panels over the field must not swallow drags. The touch layout uses the same code.
 - **Done when:** buy, place, set openings, undo, presets, READY and coming back with the last army all work by button in both layouts, and pictures at 1600x900 and 720x800 are not crowded.
 
-## B. A lasting coat of arms (step 6)
+## B. A lasting coat of arms
 
 **The player gets** rivals they recognise: the same shield every time, with a short record beside it.
 
@@ -25,7 +25,7 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 - **Private:** the record stays on this computer. An AI is told only what it is told today.
 - **Done when:** Sol has the same shield in three battles under three names, two Sonnets can be told apart by side colour, and a new player sees no empty boxes.
 
-## C. Watch it again, and challenge a friend (step 7)
+## C. Watch it again, and challenge a friend
 
 **The player gets** a "Watch again" button, and a small file to send: "beat this".
 
@@ -35,7 +35,7 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 - **Challenge:** "Save as a challenge" on the chronicle writes the file (map, size, purse, seed, terms; no names, paths or plans); "Open a challenge" on the front page takes a file, runs it through `validate_challenge` in the room, shows what it asks, and sets up the match. A file from a friend is data from a stranger: size limit, no text shown as markup, never a path or address.
 - **Done when:** a battle with orders from both sides replays to the same result on screen, and a challenge saved here opens in a fresh copy of the game.
 
-## D. A local model as a general (step 8)
+## D. A local model as a general
 
 **The player gets** a free rival that runs on their own machine, and small models against a big one.
 
@@ -44,7 +44,9 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 - **Needs the owner:** no local model program is installed here, and one is a download of several GB. This laptop has 15 GB of memory and no graphics card of its own, so expect a small model and slow thinking. A second machine would be the better test.
 - **Done when:** a local model finishes three battles against the computer without an illegal plan or a stall, and its orders can be followed on screen.
 
-## E. One battle that looks and sounds great (spectacle, beside the steps above)
+## E. One battle that looks and sounds great (the main work)
+
+The order is now [the plan's five steps](../PLAN.md#next-in-order); the notes below say where and what is fragile.
 
 **The player gets** a battle they would show a friend. The owner asked for gore and physics; only blood and death effects exist.
 

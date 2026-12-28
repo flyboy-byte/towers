@@ -9,6 +9,8 @@ var focus := Vector3.ZERO
 var want := Vector3.ZERO
 var drift := Vector3.ZERO
 var manual := false
+var _dice := RandomNumberGenerator.new()      # the lens never touches the dice of the battle
+var _began := [0, 0]      # men a side, when first looked
 var lock_left_drag := false
 var lock_right_drag := false
 var pan_keys := false
@@ -78,7 +80,7 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 	focus = want + (off + step) * fade
 	var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 	position = focus + back * dist
-	position.y = maxf(position.y, World.ground(position.x, position.z) + Works.height(position.x, position.z) + 0.9)
+	position.y = maxf(position.y, World.ground(position.x, position.z) + _stone(position.x, position.z) + 0.9)
 	look_at(focus + Vector3(0, 0.95 if close else 0.7, 0))
 	Trees.look_at(focus)
 	World.gaze = focus
@@ -116,6 +118,13 @@ func _find_moment(men: Array[Unit], clock: float) -> Dictionary:
 	var best := {}
 	var best_score := 0.0
 
+	# 0. what a watcher would be sorry to miss
+	for m: Dictionary in _turns(men, g, clock):
+		var sc := float(m.priority) * 10.0 + 5.0
+		if sc > best_score:
+			best_score = sc
+			best = m
+
 	# 1. Siege ring contested
 	if Siege.on and g != null and "siege" in g and g.siege != null:
 		var centre := Siege.centre()
@@ -142,8 +151,8 @@ func _find_moment(men: Array[Unit], clock: float) -> Dictionary:
 						"key": "ring", "kind": "ring", "team": Siege.ATK,
 						"label": "Ring in overtime" if overtime else "Keep ring contested",
 						"at": centre, "priority": prio,
-						"dist": randf_range(11.5, 14.5), "low": randf_range(0.50, 0.60),
-						"dur": randf_range(6.0, 8.5), "unit": null, "co": {},
+						"dist": _dice.randf_range(11.5, 14.5), "low": _dice.randf_range(0.50, 0.60),
+						"dur": _dice.randf_range(6.0, 8.5), "unit": null, "co": {},
 					}
 
 	# 2. Cavalry charge landing
@@ -161,8 +170,8 @@ func _find_moment(men: Array[Unit], clock: float) -> Dictionary:
 					best = {
 						"key": key, "kind": "charge", "team": u.team,
 						"label": "Charge landing", "at": mid, "priority": 3,
-						"dist": randf_range(7.0, 9.5), "low": randf_range(0.24, 0.36),
-						"dur": randf_range(5.5, 7.5), "unit": u, "co": {},
+						"dist": _dice.randf_range(7.0, 9.5), "low": _dice.randf_range(0.24, 0.36),
+						"dur": _dice.randf_range(5.5, 7.5), "unit": u, "co": {},
 					}
 
 	# 3. Company about to break or freshly struck in the flank
@@ -197,10 +206,53 @@ func _find_moment(men: Array[Unit], clock: float) -> Dictionary:
 					"key": key, "kind": "charge" if flank_charge else "break",
 					"team": int(c.team), "label": lbl, "at": _co_pos(c), "priority": prio,
 					"dist": clampf(9.0 + sqrt(float(up)) * 0.65, 8.5, 13.5),
-					"low": randf_range(0.30, 0.44), "dur": randf_range(5.5, 8.0),
+					"low": _dice.randf_range(0.30, 0.44), "dur": _dice.randf_range(5.5, 8.0),
 					"unit": null, "co": c,
 				}
 	return best
+
+func _shot(key: String, label: String, at: Vector3, priority: int, far: float, height: float, last: float, team := 0) -> Dictionary:
+	return {"key": key, "kind": key, "team": team, "label": label, "at": at, "priority": priority, "dist": far, "low": height, "dur": last, "unit": null, "co": {}}
+
+# the gate, the assault, the first blows and the last men: each framed wide enough to see what is happening
+func _turns(men: Array[Unit], g: Node, clock: float) -> Array:
+	var out := []
+	if g == null:
+		return out
+	if Siege.on and g.siege != null:
+		var gate: Dictionary = g.siege._gate()
+		if not gate.is_empty():
+			var at := Vector3(gate.x, 0, gate.z)
+			if gate.broken:
+				if not _seen_at.has("gate down"):
+					out.append(_shot("gate down", "The gate is down", at, 5, 17.0, 0.34, 6.5, Siege.ATK))
+			elif gate.hp < gate.tough * 0.35 and clock - float(_seen_at.get("gate going", -99.0)) >= 18.0:
+				out.append(_shot("gate going", "The gate is giving way", at, 4, 12.0, 0.26, 6.0, Siege.ATK))
+		if g.siege.open_at >= 0.0 and not _seen_at.has("assault") and g.battle_time() < g.siege.open_at + 4.0:
+			var there := Vector3.ZERO
+			var n := 0
+			for u in men:
+				if u.team == Siege.ATK and u.alive() and not u.safe and not u.shoots():
+					there += u.position
+					n += 1
+			if n:
+				out.append(_shot("assault", "The assault", there / n, 4, 26.0, 0.42, 7.0, Siege.ATK))
+	var count := [0, 0]
+	var sum := [Vector3.ZERO, Vector3.ZERO]
+	for u in men:
+		if not u.alive() or u.safe or u.state == "flee":
+			continue
+		count[u.team] += 1
+		sum[u.team] += u.position
+		if not _seen_at.has("contact") and u.state == "strike" and not u.shoots() and u.target and u.target.alive() and u.position.distance_to(u.target.position) < 4.0:
+			out.append(_shot("contact", "First blows", u.position.lerp(u.target.position, 0.5), 3, 12.0, 0.3, 6.0, u.team))
+			break
+	for team in 2:
+		_began[team] = maxi(_began[team], count[team])
+		var key := "last %d" % team
+		if count[team] >= 3 and _began[team] >= 24 and count[team] <= _began[team] * 0.2 and not _seen_at.has(key):
+			out.append(_shot(key, "The last of them", sum[team] / count[team], 4, 13.0, 0.3, 7.0, team))
+	return out
 
 func _enter_moment(m: Dictionary, men: Array[Unit], clock: float) -> void:
 	_seen_at[str(m.key)] = clock
@@ -210,7 +262,7 @@ func _enter_moment(m: Dictionary, men: Array[Unit], clock: float) -> void:
 	_moment_prio = int(m.priority)
 	_shot_age = 0.0
 	moment = {"kind": str(m.kind), "team": int(m.team), "label": str(m.label), "at": m.at, "priority": _moment_prio}
-	turn = 1.0 if randf() < 0.5 else -1.0
+	turn = 1.0 if _dice.randf() < 0.5 else -1.0
 	dist = float(m.dist)
 	focus = m.at
 	want = m.at
@@ -218,7 +270,7 @@ func _enter_moment(m: Dictionary, men: Array[Unit], clock: float) -> void:
 	low = float(m.low)
 	var least := 1e9
 	for i in 16:
-		var y := TAU * i / 16.0 + randf() * 0.2
+		var y := TAU * i / 16.0 + _dice.randf() * 0.2
 		var mess := _clutter(men, y, low) + absf(cos(y)) * 0.8      # rather from the side
 		if mess < least:
 			least = mess
@@ -246,7 +298,7 @@ func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
 		for u in men:
 			if not u.alive() or u.state == "flee":
 				continue
-			var v := randf() * 2.0 + minf(u.foes, 4) * 0.5
+			var v := _dice.randf() * 2.0 + minf(u.foes, 4) * 0.5
 			match u.state:
 				"laststand": v += 6.0
 				"strike", "duel": v += 1.5
@@ -270,14 +322,14 @@ func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
 			"at": star.position,
 			"priority": _moment_prio,
 		}
-		turn = 1.0 if randf() < 0.5 else -1.0
-		dist = randf_range(5.5, 8.0)
+		turn = 1.0 if _dice.randf() < 0.5 else -1.0
+		dist = _dice.randf_range(5.5, 8.0)
 		focus = star.position
 		drift = Vector3.ZERO
-		low = randf_range(0.2, 0.36)
+		low = _dice.randf_range(0.2, 0.36)
 		var least := 1e9
 		for i in 16:
-			var y := TAU * i / 16.0 + randf() * 0.2
+			var y := TAU * i / 16.0 + _dice.randf() * 0.2
 			var mess := _clutter(men, y, low) + absf(cos(y)) * 0.8      # rather from the side
 			if mess < least:
 				least = mess
@@ -285,7 +337,7 @@ func _next_shot(men: Array[Unit], clock: float, undecided: bool) -> void:
 		if least > 4.0:
 			low = 0.6
 		pitch = low
-		shot_left = randf_range(6.0, 9.0)
+		shot_left = _dice.randf_range(6.0, 9.0)
 	else:
 		if was:
 			yaw = 0.9 if yaw > 0.0 else -0.9
@@ -314,13 +366,20 @@ func _clutter(men: Array[Unit], y: float, p: float) -> float:
 				mess += 1.5 * (1.0 - along)
 	return mess + (9.0 if _walled(y, p) else 0.0)
 
+# how high castle work stands here, battlements included (they rise above the walk the men stand on)
+func _stone(x: float, z: float) -> float:
+	var high := 0.0
+	for off: Vector2 in [Vector2.ZERO, Vector2(1.2, 0), Vector2(-1.2, 0), Vector2(0, 1.2), Vector2(0, -1.2)]:
+		high = maxf(high, Works.height(x + off.x, z + off.y))
+	return high + 1.4 if high > 0.5 else high
+
 # does a house or a castle wall stand between the lens and what it is looking at, or right behind the lens
 func _walled(y: float, p: float) -> bool:
 	for k in range(1, 10):
 		var out := dist * k / 8.0
 		var x := focus.x + sin(y) * cos(p) * out
 		var z := focus.z - cos(y) * cos(p) * out
-		if World.ground(x, z) + World.built(x, z) > focus.y + 0.95 + sin(p) * out:
+		if World.ground(x, z) + World.built(x, z) + _stone(x, z) > focus.y + 0.95 + sin(p) * out:
 			return true
 	return false
 

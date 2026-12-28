@@ -292,7 +292,7 @@ func _now(team: int, rule: Dictionary) -> bool:
 		var up: int = game.standing(team)
 		if 1.0 - float(up) / maxf(game.armies[team].men, 1) < float(when.losses):
 			return false
-	if when.has("way_open") and game.siege.open_at < 0.0:
+	if when.has("way_open") and not game.siege.way_in():
 		return false
 	if when.has("enemy_wavering"):
 		var shaken := 0

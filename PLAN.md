@@ -1,27 +1,28 @@
 # Towers · the plan
 
-**2026-12-27, evening.** The one status page. [What the owner wants](docs/INTENT.md) outranks everything here.
+**2026-12-28.** The one status page. [What the owner wants](docs/INTENT.md) outranks everything here.
 
 - **Done:** the whole game runs from the first page to the end screen, against the computer, Sol, Claude or any AI you connect, and it is all on `main`.
-- **Not proven:** everything built on 2026-12-27 has been run by scripts, much of it looked at in pictures; **nobody has played it.**
-- **Next:** the owner plays one quick battle to the end. What feels wrong there comes before anything else below.
+- **Played:** the owner, 2026-12-27: slow, attackers could never win the siege, poor sound. Balance and speed fixes since are not yet played.
+- **Next:** make one battle feel great to watch. Presentation, not mechanics.
 
 ## Next, in order
 
-The direction is settled; the risk is whether the parts feel good together. The next cycle is **playability** (play, note every frustration, fix it), **spectacle** (animation, formation movement, impacts, camera, sound, surroundings) and **access** (rivalries, challenges and replays inside the game). No further campaign rules or mechanics for now: one beautifully shown battle with a strong ending is worth more than another dozen. First Crossing uses the ford, which is not the same for both sides: fine for a show; compare models on ridge, village, hillfort or sunken road.
+From the outside review (2026-12-28), merged with what was left. The bar: **50 men fighting should impress more than 500 do now**, before bigger armies. No new campaign rules; more troops wait.
 
-| | Step | What the player gets |
-| --- | --- | --- |
-| 1 | The owner plays; fix what is wrong, stage 1 first | Controls that do what was meant |
-| 2 | Play one short war as a lord, and fix what is wrong | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
-| 3 | Measure frame rate at 50, 100 and 200 a side on their screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
-| 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
-| 5 | Bring the by-hand start screen and army placing into the manuscript look, with a prediction of your own ([brief A](docs/BRIEFS.md#a-placing-your-army-and-the-by-hand-start-screen-step-5)) | One game from the first page to the last |
-| 6 | **A lasting coat of arms** and a short record for each general; proposed, not yet the owner's decision ([brief B](docs/BRIEFS.md#b-a-lasting-coat-of-arms-step-6)) | Rivals you recognise |
-| 7 | "Watch again", then challenges, in the game itself ([brief C](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend-step-7)) | Send a battle to a friend; watch one again |
-| 8 | One real local model, and one captain on another machine, against a scripted rival ([brief D](docs/BRIEFS.md#d-a-local-model-as-a-general-step-8)) | Small models against a big one |
+| | Step | What you see | Built | Left |
+| --- | --- | --- | --- | --- |
+| 1 | **Soldiers with weight** (30% of effort) | Men who march, brake, brace and suffer | Spears lower as the enemy nears; men set their feet against a charge | Staggered steps, visible speeding up and stopping, shields taking the hit, ranks pressing together, wounded falling behind, dust |
+| 2 | **Camera as director** (25%) | The turning moments, held long enough to read | Gate, assault, first blows, last stand. Your own camera control always wins | Encirclement, rescue, reinforcements arriving, the line collapsing |
+| 3 | **Commanding feels good** (20%) | An order you watch happen | Flags, paths, "order received" | See-through shape of the company while you draw, the messenger seen leaving, a distant horn |
+| 4 | **Siege show and sound** (15%) | Anticipation, then the storm | Gate dust, a shout when the ram nears, a horn for the assault | Shields up on the approach, the last blow on the gate, a mix that puts the big event first, charges heard off screen, a losing army that sounds lost, quiet before the storm, recorded free sounds in place of the made-up ones |
+| 5 | **Keep it fast and fair** (10%) | Smooth, quick rematch | Cheaper simulation | Frame times before and after each change, quicker rematch and placing, balance |
 
-Steps 1 to 3 need the owner. **Steps 5 to 7 do not:** they can be built any time, in that order, by a person or an agent, and each has a [brief](docs/BRIEFS.md) saying where to start, what is fragile and when it is done. Spectacle ([brief E](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-spectacle-beside-the-steps-above)) runs beside them. Step 8 needs a model installed.
+Check each look change on the same recorded battle before and after: same result, no slower.
+
+**After those:** commander identity ([brief B](docs/BRIEFS.md#b-a-lasting-coat-of-arms)), richer ground and surroundings, placing screens in the manuscript look ([brief A](docs/BRIEFS.md#a-placing-your-army-and-the-by-hand-start-screen)), watch again and challenges ([brief C](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend)), a local model as a general ([brief D](docs/BRIEFS.md#d-a-local-model-as-a-general)).
+
+**Waits on the owner:** play the siege again; one short war as a lord; frame rate on their screen; whether the pike crowding rule is enough or weapons must really collide (costs speed).
 
 ## Where it stands (2026-12-27)
 
@@ -33,6 +34,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Command by hand (stage 1) | Built | No | Owner plays it |
 | Reading the battle (stage 2) | Built | No | Play |
 | Surrender, exchange, late rescue (stage 3) | Built | No | Play: how often men give up; can a rescue land |
+| Worth watching | The five steps above; first pieces built 2026-12-28, not seen on screen | No | Step 1 |
 | Siege | 2026-12-27: the owner played it, attackers could never win. Now: engines and works have their own build credits (650 attack, 200 defend), attacker army 1.2x, fire pots toned down, foot wait for a way in and storm together, ram drags clear, a beaten assault ends early. Replays of the owner's battles: attackers kill far more, still lose with old plans | Yes (old rules) | Play it again |
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |

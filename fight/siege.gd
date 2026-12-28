@@ -30,6 +30,7 @@ var held := 0.0
 var inside := 0             # attackers in the courtyard
 var foot_left := 100        # attackers on foot who fight hand to hand
 var open_at := -1.0         # when the first way in was opened
+var warned := false         # the wall has seen the ram
 var still := 0.0            # how long a beaten assault has done nothing
 var overtime := false       # true while attackers hold one unbroken try after LIMIT
 
@@ -53,6 +54,7 @@ func begin() -> void:
 	inside = 0
 	overtime = false
 	open_at = -1.0
+	warned = false
 	foot_left = 100
 	still = 0.0
 	engines = Works.pieces.filter(func(p: Dictionary) -> bool: return p.get("moves", false))
@@ -132,9 +134,14 @@ func tick(delta: float) -> void:
 			here = here.move_toward(goal, spec.speed * strength * delta)
 			p.x = here.x
 			p.z = here.y
+			if p.type == "ram" and not warned and here.distance_to(goal) < 9.0:
+				warned = true
+				game.hud.say(DEF, "", "\"The ram! Stand to the gate!\"", "event")
 		elif p.type == "ram" and not gate_open():
 			var g := _gate()
 			p.swing = game.clock
+			if game.ticks % 42 == 0:       # looks only
+				game.fx.gate_dust(Vector3(g.x, 0, g.z + g.deep), g.half)
 			if Works.strike(g, 30.0 * strength * delta):
 				game._down(g)
 		elif p.type == "belfry":
@@ -166,10 +173,18 @@ func _open() -> void:
 	if not ways and coming and game.battle_time() < PATIENCE:
 		return
 	open_at = game.battle_time()
-	_say("A way in is open! The assault goes in together!" if ways else "No engine is left to wait for: to the ladders!")
+	_say("A way in is open! The assault goes in together!" if ways else ("The waiting is over: to the ladders!" if coming else "No engine is left to wait for: to the ladders!"))
+	game.fx.sound("horn", centre())
 	for u: Unit in game.men:
 		if u.team == ATK and u.alive() and not u.safe and u.state != "flee":
 			u.morale = minf(1.0, u.morale + 0.2)
+
+# what "when a way is open" asks: a real way, or nothing left that could make one
+func way_in() -> bool:
+	if not on or open_at < 0.0:
+		return false
+	return gate_open() or Works.pieces.any(func(p: Dictionary) -> bool: return p.type == "ladder" and p.get("belfry", false)) \
+		or not engines.any(func(p: Dictionary) -> bool: return p.type in ["ram", "belfry"] and not p.broken)
 
 # men who storm a wall expect enemies on every side
 func bold(team: int) -> bool:

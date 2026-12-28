@@ -601,7 +601,35 @@ func _stance() -> PackedFloat32Array:
 		_formation_pose(p)
 	if ducks():
 		_duck_pose(p)
+	elif not mounted and state in ["march", "form", "hold", "wait"]:
+		_brace_pose(p)
 	return p
+
+# Looks only. Long points come down as the enemy nears; men with a horse bearing down on them set their feet.
+func _brace_pose(p: PackedFloat32Array) -> void:
+	if target == null or not target.alive():
+		return
+	var far := position.distance_to(target.position)
+	if target.mounted and target.run_up > 0.2 and far < 14.0:
+		p[DROP] = -0.14
+		p[HIP1] = -0.62
+		p[KNEE1] = 0.7
+		p[HIP0] = 0.3
+		p[KNEE0] = 0.45
+		p[LEAN] = 0.26
+		if shield_node:
+			p[LX] = -1.3
+			p[LY] = -0.4
+			p[LB] = 0.75
+		if like == "pike" or kind == "spearman":
+			p[RX] = -0.6
+			p[WP] = 0.1
+			p[RB] = 1.0
+	elif (like == "pike" or kind == "spearman") and far < 9.0:
+		var down := clampf((9.0 - far) / 5.0, 0.0, 1.0)
+		p[RX] = lerpf(p[RX], -0.55, down)
+		p[WP] = lerpf(p[WP], -0.02, down)
+		p[LEAN] += 0.1 * down
 
 # low, head down, and whatever shield there is up in front of it
 func _duck_pose(p: PackedFloat32Array) -> void:

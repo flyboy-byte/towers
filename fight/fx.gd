@@ -118,6 +118,12 @@ func burst(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: floa
 		_spawn_blood_spray(at, base_dir, count, color, v, size)
 
 # kind: "swing", "clang", "hit", "death", "arrow", "charge".
+# grit shaken off a gate by the ram
+func gate_dust(at: Vector3, half: float) -> void:
+	for i in 10:
+		var from := at + Vector3(_air.randf_range(-half, half), _air.randf_range(0.4, 3.2), 0.2)
+		_puff(0, from, Vector3(_air.randf_range(-0.6, 0.6), _air.randf_range(-0.5, 0.2), _air.randf_range(0.3, 1.2)), 0.25, 1.1, _air.randf_range(0.9, 1.7), 0.4, Color(0.62, 0.55, 0.43))
+
 func sound(kind: String, at: Vector3) -> void:
 	if snd != null:
 		snd.play(kind, at)
