@@ -15,7 +15,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |
 | First Crossing duel (secret plans, reveal, result card) | Built | No | Play on a real screen |
-| Three-round rematch series | Host code only; **no screen in the game** | No | A lobby screen, if play asks for rematches |
+| Three-round rivalry | Built: "Make it best of three" on the end screen of any open-field battle. Round 2 swaps sides with the same plans, round 3 both plan again. RAN headless, player against computer; not yet with two AI generals | No | Play one; then Sol against Sonnet |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
 | Phone and friend seat (reconnect, revoke, swap, watch link) | Built; revoke, swap and watch have no button in the game | No real phone | Try on a phone |
@@ -53,6 +53,8 @@ Already there and what makes it good. Later work must not break it. Sources: [IN
 
 ## Next, in order
 
+From the Codex review of 2026-12-27 (agreed): the risk is no longer direction but whether the parts feel good together. So the next cycle is **playability** (play, note every frustration, fix it), **spectacle** (animation, formation movement, impacts, camera, sound, surroundings) and **access** (rivalries, challenges and replays inside the game). No further campaign rules for now. First Crossing uses the ford, which is not the same for both sides: fine for a show; compare models on ridge, village, hillfort or sunken road.
+
 | | Step | What the player gets |
 | --- | --- | --- |
 | 1 | The owner plays; fix what is wrong, stage 1 first | Controls that do what was meant |
@@ -60,7 +62,7 @@ Already there and what makes it good. Later work must not break it. Sources: [IN
 | 3 | Measure frame rate at 50, 100 and 200 a side on his screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
 | 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
 | 5 | Save a war half way and resume it | A campaign that is known to hold up |
-| 6 | Give the series (and perhaps replay) a screen, if play asks for rematches | Three battles that build on each other |
+| 6 | Challenges and replays in the game itself, not only as commands | Send a battle to a friend; watch one again |
 | 7 | One real local model, and one captain on another machine, against a scripted rival | Small models against a big one |
 
 ## Ideas not yet chosen
@@ -71,6 +73,7 @@ None of these is decided. Proposed by Claude, Codex or an outside audit unless [
 - **Any map:** nine built-in fields today; no way to load your own (the owner asked for an engine that works with any map).
 - **Soldiers with motives,** speeches and promises ([FEELINGS](docs/FEELINGS.md)); **generals that keep a war journal** ([LEARNING](docs/LEARNING.md)); **general and captains** as a named event ([MULTI_AGENT](docs/MULTI_AGENT.md)).
 - The story after a battle: the prediction, the moment it broke, the men who broke it; a result card with three timestamped moments; replay seeking.
+- **Build time before battle** (the owner likes it, nothing decided): works go up on screen, and maybe a separate build allotment for sieges ([scope](docs/SCOPE-build-time.md)).
 - One objective that punishes both sides for waiting (the computer already advances after 20 quiet seconds).
 - One scarce thing in wars (such as food), only if play shows a missing choice.
 - A courier batch: a few different orders sent as one dispatch.

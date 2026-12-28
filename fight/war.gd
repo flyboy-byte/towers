@@ -14,6 +14,7 @@ const SIDE := ["red", "blue"]
 var base := ""
 var links := ["", ""]
 var pages := ["", ""]     # what a friend opens in a browser
+var joined := [true, true]      # has the general of this side read the briefing
 var hired := ["", ""]     # what the room says about a general it was asked to call
 var saved := {}            # the war put down earlier
 var purse := 0             # credits a side; 0 when it is not for the start screen to say
@@ -148,6 +149,7 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 			pages[i] = str(data.join[SIDE[i]].page)
 			var h = data.get("hired", {}).get(SIDE[i])
 			hired[i] = str(h) if h else ""
+			joined[i] = bool(data.get("joined", {}).get(SIDE[i], true))
 			var n := int(data.get("studied", {}).get(SIDE[i], 0))
 			if n > 0 and "ready" in hired[i]:
 				hired[i] += ", and has studied your last %s" % ("battle" if n == 1 else "%d battles" % n)

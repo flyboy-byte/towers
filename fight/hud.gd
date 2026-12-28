@@ -89,12 +89,21 @@ var _summary_head: Label
 var _summary_body: Label
 var _purse: VBoxContainer
 var _next: HBoxContainer
+var _rival_lbl: Label
+var _rival_btn: Button
 var _war_note: Label
 var _events: Array[Dictionary] = [] # turning battle events captured from say(..., "event")
 
 var _scroll: ScrollContainer
 var _body: VBoxContainer
 signal after(what: String)      # the battle is over: "again", "swap" or "menu"
+
+# three rounds between the same two generals: the score, and the way to the next round
+func rivalry(score: String, button: String) -> void:
+	_rival_lbl.text = score
+	_rival_lbl.visible = score != ""
+	_rival_btn.text = button
+	_rival_btn.visible = button != ""
 
 # in a war the map decides what comes next
 func no_choice() -> void:
@@ -643,6 +652,13 @@ func _build_verdict() -> void:
 
 	col.add_child(_divider(Color(0.58, 0.45, 0.24, 0.40), 1.0))
 
+	_rival_lbl = _label(16, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_rival_lbl.visible = false
+	col.add_child(_rival_lbl)
+	_rival_btn = Camp.button("", func() -> void: after.emit("rivalry"))
+	_rival_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_rival_btn.visible = false
+	col.add_child(_rival_btn)
 	_next = HBoxContainer.new()
 	_next.alignment = BoxContainer.ALIGNMENT_CENTER
 	_next.mouse_filter = Control.MOUSE_FILTER_IGNORE

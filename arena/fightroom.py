@@ -406,6 +406,7 @@ class FightRoom(Captains, Room):
         self.past = _memory_kept() if journal else {}     # keyed by stable competitor id, never colour
         self.competitors = {}                             # optional explicit stable id per side
         self.series = None                                # optional 3-round rematch series
+        self.joined = set()                               # sides whose general has read the briefing of this battle
         self.study = True
         self.deployment_only = False
         self.mode = "standard"
@@ -596,6 +597,8 @@ class FightRoom(Captains, Room):
         action = spec.get("action")
         if action == "start":
             comps = spec.get("competitors") or {s: self.competitor_id(s) for s in SIDES}
+            if comps.get("red") == comps.get("blue"):       # the same model on both sides is still two generals
+                comps = {s: f"{comps[s]}-{i + 1}" for i, s in enumerate(SIDES)}
             study = bool(spec.get("study", False))
             self.series = Series(
                 comps,
@@ -607,11 +610,16 @@ class FightRoom(Captains, Room):
             )
             self.competitors = dict(self.series.competitors)
             self.study = study
+            if self.phase != "lobby" and self.last_result:        # the battle just fought becomes round one
+                self.series.record_result(self.last_result, plans=self.plans, seed=self.known.get("seed"),
+                                          map_name=self.known.get("map"), size=self.known.get("size"))
         elif action == "next" and self.series:
+            if spec.get("to") == {"mirror": 2, "adapt": 3}.get(self.series.current_kind()):
+                return          # asked twice: already there
+            self.new_battle()           # first, so the last battle is remembered under the names it was fought with
             nxt = self.series.next_round()
             self.competitors = dict(self.series.competitors)
             if nxt.get("kind") == "mirror":
-                self.new_battle()
                 self.plans = {s: nxt["plans"][s] for s in SIDES}
                 self.groups = {s: {} for s in SIDES}
                 for s in SIDES:
@@ -620,7 +628,6 @@ class FightRoom(Captains, Room):
                         for x in (u["x"] - half, u["x"], u["x"] + half):
                             self.groups[s].setdefault(u["group"], set()).add("left" if x < -6 else "right" if x > 6 else "centre")
             elif nxt.get("kind") == "adapt":
-                self.new_battle()
                 self.plans = dict.fromkeys(SIDES)
                 self.groups = {s: {} for s in SIDES}
         elif action == "skip_mirror" and self.series:
@@ -631,6 +638,7 @@ class FightRoom(Captains, Room):
             self.groups = {s: {} for s in SIDES}
         elif action == "stop":
             self.series = None
+            self.competitors = {}
 
     def remember(self):
         """What each general can take from the battle just fought into the next plan, keyed by competitor ID."""
@@ -667,7 +675,9 @@ class FightRoom(Captains, Room):
             for s in SIDES:
                 if isinstance(data["competitors"].get(s), str) and data["competitors"][s].strip():
                     self.competitors[s] = clean_competitor_id(data["competitors"][s], s)
-        if isinstance(data.get("series"), dict) and self.phase in ("lobby", "over"):
+        if isinstance(data.get("series"), dict):
+            if self.phase == "battle" and not self.last_result and data["series"].get("action") != "stop":
+                raise ValueError("the battle is not over yet")
             self._apply_series_action(data["series"])
         if "deployment_only" in data and isinstance(data["deployment_only"], bool) and self.phase == "lobby":
             self.deployment_only = data["deployment_only"]
@@ -856,6 +866,7 @@ class FightRoom(Captains, Room):
             # Plans stay secret (even from a hosting human) until both sides lock.
             out["plans"] = {s: None for s in SIDES}
         out["plans_revealed"] = revealed
+        out["joined"] = {s: s in self.joined for s in SIDES}
         out["plan_locked"] = {s: self._side_locked(s) for s in SIDES}
         out["deployment_only"] = self.deployment_only
         out["mode"] = self.mode
@@ -863,7 +874,7 @@ class FightRoom(Captains, Room):
         out["accord"] = self.accord.state()
         if self.series:
             out["series"] = self.series.summary()
-            if self.phase == "lobby" and self.series.hides_plans():
+            if self.series.hides_plans() and not revealed:      # a side the computer leads never sends a plan
                 out["plans"] = {s: None for s in SIDES}
         if self.hired:
             if self.wars:
@@ -897,6 +908,7 @@ class FightRoom(Captains, Room):
             self.allowed = {s: dict(SAME[self.host]) for s in SIDES}
             # other men this time: a plan for the last ones cannot stand
             forget += [s for s in SIDES if self.plans.get(s) and any(n > self.allowed[s].get(k, 0) for k, n in _roll(self.plans[s]["units"]).items())]
+        self.joined = set()
         self.offer = None            # {"side", "kind", "at"}
         self.accord = Accord()
         self.words = {s: [] for s in SIDES}
@@ -993,7 +1005,7 @@ class FightRoom(Captains, Room):
         if self.phase != "lobby":
             raise ValueError("the battle has started; use order")
         if self.series and self.series.current_kind() == "mirror":
-            raise ValueError("mirror round uses the locked plans from round 1")
+            raise ValueError("round 2 uses the plans of round 1 with the sides swapped: your plan is already set. Go on with wait_for_news and command the battle")
         if not isinstance(raw, dict) or set(raw) - {"general", "says", "expects", "predict", "army", "works", "rules", "tent", *(["goals"] if self.captains_on() else [])}:
             raise ValueError("plan has only general, says, expects, predict, army, works, rules, tent")
         predict = clean_predict(raw.get("predict"))
@@ -1083,8 +1095,12 @@ class FightRoom(Captains, Room):
         if seat in self.captains:
             return self._captain_briefing(seat, ORDERS, FORMS, KINDS)
         self._seat_taken(seat)
+        if wing is None:
+            self.joined.add(side)
         most, gap, who = self._limits(wing, side)
         flow = (
+            "Round 2 of a rivalry: the plans of round 1 with the sides swapped. Your army is already placed (your_plan); do not submit_plan. Loop: wait_for_news, and order or parley only when it matters."
+            if wing is None and self.series and self.series.current_kind() == "mirror" and self.plans[side] else
             "Deployment-only mode: call submit_plan once (include a checkable predict if you wish), then stop. No orders, champions or summary after lock."
             if self.deployment_only and wing is None else
             "submit_plan once, then loop: wait_for_news(since_seq=seq from the last reply), and order or parley only when it matters."
@@ -1119,6 +1135,7 @@ class FightRoom(Captains, Room):
             "land": self.land.get(side, {}),
             **({"siege": SIEGE_RULES[self.role(side)]} if self.role(side) else {}),
             **({"relief": RELIEF_RULES[self.relief_role(side)]} if self.relief_role(side) else {}),
+            **({"your_plan": self.plans[side]} if wing is None and self.series and self.series.current_kind() == "mirror" else {}),
             "guide": "Call guide(topic) for formations, soldiers, ground, works, timing, human, or any soldier/formation/map/work name.",
             **({"competitor_id": self.competitor_id(side)} if wing is None else {}),
             **({"opponent_mode": "studied" if self.study else "fresh"} if wing is None else {}),
