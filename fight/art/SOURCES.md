@@ -36,6 +36,20 @@ The scans were taken from packages that pass them on, because those have fixed v
 
 **What was done to them.** Grounds, barks and stones were brought to one light, one scale and the colours of one afternoon. Building stones were cut out of the rock scans one by one and laid in courses. Leaves were cut off their scans and set on twigs, and the twigs on trees that `trees.py` grew. The rocks were cut down to a few hundred triangles. The sun was taken out of the sky and the ground put under it. The MakeHuman body was shaped into grown men with beards, scars and hair, and dressed.
 
+## Fonts
+
+In `fonts/`, for the menus (`look.gd`). All under the SIL Open Font License 1.1, its text beside them. Taken from [google/fonts](https://github.com/google/fonts) (folder `ofl/`) on 2026-12-27 and cut down to Latin letters and a few signs with `pyftsubset`, hinting dropped.
+
+| files | font | by |
+|---|---|---|
+| `grenze.ttf` | [Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch) | The Grenze Gotisch Project Authors (Omnibus-Type) |
+| `fell.ttf`, `fell-italic.ttf` | [IM Fell English](https://github.com/google/fonts/tree/main/ofl/imfellenglish) | Igino Marini |
+| `cinzel.ttf` | [Cinzel](https://github.com/NDISCOVER/Cinzel) | The Cinzel Project Authors |
+| `garamond.ttf`, `garamond-italic.ttf` | [EB Garamond](https://github.com/octaviopardo/EBGaramond12) | The EB Garamond Project Authors |
+| `barlow.ttf` | [Barlow Condensed SemiBold](https://github.com/jpt/barlow) | The Barlow Project Authors |
+
+The pictures in `docs/art/ui-concepts/` were drawn for this game with these fonts and Cormorant Garamond, Jost and Courier Prime (also OFL, not shipped).
+
 ## No outside source
 
 `men/`: every cloth, mail, leather, steel, fur and hair (`tiles.py`), every garment, helmet, shield and weapon (`dress.py`), and the horse with all it wears (`stable.py`). `wood/wood.bin` and the `far_` pictures of its trees. `built/thatch`, `hay`, `canvas`, `endgrain`, `wattle`. `land/drift`, `country`, `ripple`. All of `air/`.

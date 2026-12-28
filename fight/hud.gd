@@ -27,6 +27,7 @@ const PARLEY_GAP := 0.14
 const PARLEY_BASE_BOTTOM := -50.0
 const CAPTION_BASE_BOTTOM := -42.0
 
+var _scrolls: Broadcast
 var _score_names: Array[Label] = []
 var _score_counts: Array[Label] = []
 var _score_totals: Array[Label] = []
@@ -115,6 +116,8 @@ var _verdict_alpha := 0.0
 var _verdict_showing := false
 
 func _ready() -> void:
+	_scrolls = Broadcast.new()      # who fights and how many still stand, in the look of the menus
+	add_child(_scrolls)
 	_build_score_bar()
 	_build_siege()
 	_build_exchange()
@@ -192,6 +195,7 @@ func _build_score_bar() -> void:
 	outer.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	outer.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	outer.offset_top = 10.0
+	outer.visible = false       # the scrolls took its place
 	add_child(outer)
 
 	var row := HBoxContainer.new()
@@ -308,7 +312,7 @@ func _build_siege() -> void:
 	_siege_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_siege_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	# Touch._bar sits at y=88..128 on phones: place the ring panel cleanly below it
-	_siege_panel.offset_top = 136.0 if has_touch else 74.0
+	_siege_panel.offset_top = 136.0 if has_touch else 12.0
 	_siege_panel.custom_minimum_size = Vector2(296.0, 0.0)
 	_siege_panel.visible = false
 	add_child(_siege_panel)
@@ -909,6 +913,7 @@ func score(team: int, name: String, men: int, of: int) -> void:
 		return
 	var safe_of := maxi(of, 0)
 	var safe_men := clampi(men, 0, safe_of) if safe_of > 0 else maxi(men, 0)
+	_scrolls.score(team, name, safe_men, safe_of)
 	_score_names[team].text = name
 	_score_counts[team].text = str(safe_men)
 	_score_totals[team].text = "/ %d" % safe_of

@@ -80,7 +80,7 @@ func _ready() -> void:
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if team == 0 else Control.PRESET_TOP_RIGHT)
 		panel.grow_horizontal = Control.GROW_DIRECTION_END if team == 0 else Control.GROW_DIRECTION_BEGIN
-		panel.offset_top = 10
+		panel.offset_top = 92      # under the scrolls of the battle bar
 		panel.offset_left = 10 if team == 0 else -10
 		panel.offset_right = panel.offset_left
 		panel.custom_minimum_size = Vector2(212, 0)
