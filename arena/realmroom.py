@@ -342,6 +342,8 @@ class RealmRoom(Bell):
             "join": {n: join(n, self.tokens[n]) for n in self.names},
             "realm": {**r.public(), "stage": self.stage, "seconds_left": secs_left,
                       "led": led_labels,
+                      "who_list": [self.who.get(n, "computer") for n in self.names],
+                      "size": self.size,
                       "human_lords": human_lords,
                       "waiting_human": waiting_human,
                       "human_view": {n: r.view(n) for n in human_lords if not r.lords[n]["out"]}},

@@ -1377,8 +1377,34 @@ class Realm:
                 note = "Nothing truly dramatic turned this war: no oath was tested to a turning point, and no battle order broke the deadlock."
         what_came = " ".join(parts) if parts else note
 
+        # 0. Pick ONE turning battle (honest deterministic rank from recorded battle events)
+        battle_events = [e for e in self.events if e["kind"] == "battle"]
+        turning_battle = None
+        if battle_events:
+            pledged_set = {p["place"] for p in self.pledges}
+            spared_set = {s.get("origin_battle") for s in self.spared}
+            def tb_rank(e):
+                d = e.get("data", {})
+                not_auto = 0 if d.get("auto") else 2
+                won_by_champ = 1 if (self.winner and d.get("winner") == self.winner) else 0
+                on_pledge = 1 if e.get("place") in pledged_set else 0
+                on_mercy = 1 if e["id"] in spared_set else 0
+                left_d = d.get("left", {})
+                size = int(left_d.get("red", 0)) + int(left_d.get("blue", 0))
+                return (not_auto, won_by_champ, on_pledge, on_mercy, size, e["season"])
+            tb = max(battle_events, key=tb_rank)
+            td = tb.get("data", {})
+            turning_battle = {
+                "event_id": tb["id"], "season": tb["season"], "place": tb.get("place"),
+                "winner": td.get("winner"), "loser": td.get("loser"),
+                "how": td.get("how"), "auto": bool(td.get("auto")),
+                "words": tb["words"],
+            }
+
         # 5. Compact linked timeline (chronological, up to 6 key events — always keeping the promise's outcome)
         must_ids = []
+        if turning_battle and turning_battle.get("event_id"):
+            must_ids.append(turning_battle["event_id"])
         if promise:
             if promise.get("event_id"):
                 must_ids.append(promise["event_id"])
@@ -1408,6 +1434,7 @@ class Realm:
         ]
         return {
             "headline": headline, "dramatic": dramatic, "note": note,
+            "turning_battle": turning_battle,
             "promise": promise, "order": order, "mercy": mercy,
             "what_came_of_it": what_came, "timeline": timeline,
         }

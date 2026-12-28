@@ -7,6 +7,8 @@ extends CanvasLayer
 signal finished_intro()
 signal length_picked(length: String)
 signal human_action(payload: Dictionary, cb: Callable)
+signal again_wanted(who: Array, size: String)
+signal leave_wanted()
 
 # Four distinct heraldic medieval colors, indexed by lord order in data.lords.
 const LORD_COLORS: Array[Color] = [
@@ -142,8 +144,12 @@ var _story_promise_lbl: Label
 var _story_promise_bar: ColorRect
 var _story_order_lbl: Label
 var _story_mercy_lbl: Label
+var _story_turn_lbl: Label
+var _story_again_btn: Button
+var _story_menu_btn: Button
 var _story_timeline_row: HBoxContainer
 var _story_sig := ""
+var can_rematch := false
 
 # Pre-battle Command / Watch choice card
 var _battle_panel: PanelContainer
@@ -1517,7 +1523,7 @@ func _make_chronicle_row(season: int, words: String, kind: String = "note", link
 func _build_story_overlay() -> void:
 	_story_panel = PanelContainer.new()
 	_story_panel.visible = false
-	_story_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_story_panel.add_theme_stylebox_override("panel", _parch_panel_style(Color(0.96, 0.91, 0.80, 0.99), Color(0.32, 0.22, 0.12, 0.95), 2, 6, 22, 16))
 	_root.add_child(_story_panel)
 
@@ -1556,6 +1562,10 @@ func _build_story_overlay() -> void:
 	rows.add_theme_constant_override("separation", 8)
 	col.add_child(rows)
 
+	var tb_row := _make_story_entry("TURNING BATTLE", Color(0.56, 0.18, 0.14))
+	_story_turn_lbl = tb_row.lbl
+	rows.add_child(tb_row.root)
+
 	var p_row := _make_story_entry("PROMISE", Color(0.68, 0.48, 0.14))
 	_story_promise_bar = p_row.bar
 	_story_promise_lbl = p_row.lbl
@@ -1583,6 +1593,20 @@ func _build_story_overlay() -> void:
 	_story_timeline_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_story_timeline_row.add_theme_constant_override("separation", 6)
 	col.add_child(_story_timeline_row)
+
+	var act_row := HBoxContainer.new()
+	act_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	act_row.add_theme_constant_override("separation", 10)
+	col.add_child(act_row)
+	_story_again_btn = _mk_hc_btn("Again with the same lords", Color(0.60, 0.18, 0.14), func() -> void:
+		var wl := _get_array(_data, "who_list")
+		var sz := str(_data.get("size", "medium"))
+		again_wanted.emit(wl, sz))
+	_story_again_btn.custom_minimum_size = Vector2(210, 34)
+	act_row.add_child(_story_again_btn)
+	_story_menu_btn = _mk_hc_btn("Main menu", INK_MID, func() -> void: leave_wanted.emit())
+	_story_menu_btn.custom_minimum_size = Vector2(120, 34)
+	act_row.add_child(_story_menu_btn)
 
 
 func _make_story_entry(heading: String, bar_col: Color) -> Dictionary:
@@ -2093,6 +2117,18 @@ func _update_story() -> void:
 	else:
 		_story_note_box.visible = false
 
+	if _story_again_btn != null:
+		_story_again_btn.visible = can_rematch
+	if _story_menu_btn != null:
+		_story_menu_btn.visible = can_rematch
+	var tb_val: Variant = story.get("turning_battle", null)
+	if _story_turn_lbl != null:
+		if typeof(tb_val) == TYPE_DICTIONARY:
+			var tbd: Dictionary = tb_val
+			var tag := "S%d%s: " % [int(tbd.get("season", 1)), " (skirmish)" if bool(tbd.get("auto", false)) else ""]
+			_story_turn_lbl.text = tag + str(tbd.get("words", ""))
+		else:
+			_story_turn_lbl.text = "No decisive battle was fought."
 	var promise_val: Variant = story.get("promise", null)
 	if typeof(promise_val) == TYPE_DICTIONARY:
 		var pr: Dictionary = promise_val

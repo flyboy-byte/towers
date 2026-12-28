@@ -536,6 +536,25 @@ func _open_map() -> void:
 					war.ask("about", payload, cb)
 				elif cb.is_valid():
 					cb.call(false, {"error": "no war room"}))
+		if "can_rematch" in map_view:
+			map_view.can_rematch = home_url != ""
+		if map_view.has_signal("again_wanted"):
+			map_view.again_wanted.connect(func(who: Array, sz: String) -> void:
+				if home_url == "":
+					return
+				var home := War.new()
+				home.base = home_url
+				add_child(home)
+				home.ask("war", {"who": who, "size": sz}, func(ok: bool, data: Dictionary) -> void:
+					if not ok:
+						return
+					war_url = str(data.url)
+					realm = true
+					fight = {}
+					fought = 0
+					get_tree().reload_current_scene.call_deferred()))
+		if map_view.has_signal("leave_wanted"):
+			map_view.leave_wanted.connect(_leave_war)
 
 func _realm_says(data: Dictionary) -> void:
 	if started:
