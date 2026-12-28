@@ -1,21 +1,67 @@
 # Many agents, one battle
 
-> Proposal. Captain seats exist; no run with several real models has been made.
+**2026-12-27.** The owner asked for several agents on one team, "less than a general, but more than a haiku guy". The design is Claude's and is **proposed**. It is built in `arena/captains.py`, off by default, and has run only with scripted captains: no model has played one.
 
-The owner asked for multi-agent play (2026-12-26). The structure below is Claude's proposal.
+| Role | Who | Decides | Sees |
+| --- | --- | --- | --- |
+| **General** | One strong model, or a person | Army, plan, one goal per wing, taking a wing back, terms | Own army, sighted enemies, captains' lines |
+| **Captain** (0 to 3 a side) | A hired Claude, or a friend's agent on a wing seat | How and when to carry out that goal with one wing; may ask for help, or refuse once | His wing and the enemy near it |
+| **Champion** (0 to 2 a side) | Haiku | What one man does | That man |
+| **Soldiers** | No model | Everything local | Their surroundings |
 
-| Role | Who can fill it | Decides | Sees | Asked when |
-| --- | --- | --- | --- | --- |
-| **General** | One strong model, or a person | Army, plan, reserve, retreat or terms | Own army, sighted enemies, captains' reports | Deployment, lulls, big events |
-| **Captains** | Small local models, friends, or scripts | One wing: how to carry out the general's intent | Own wing and what it sights | Events on their wing |
-| **Soldiers** | No model | Everything local | Their surroundings | Always, by the game's own rules |
+## How it works
 
-- **Intent goes down, reports come up.** "Hold the left until the horns." Reports are short and can be wrong or late.
-- **A captain can misjudge or disobey** within limits the general can see afterwards. That is where the arguments come from.
-- **One owner per regiment.** The general takes a wing back by saying so, never by both ordering it.
-- **Runners, not telepathy:** orders take time, more when leaders are dead. The simulator already delays orders this way.
-- **One team allowance** of model calls, so three small agents don't get three times the turns.
+- **Down:** the general may give each wing one goal, a sentence of up to 160 characters (`goals` in its plan, offered only when captains are on). After that it speaks by ordering: an order covering a wing overrides the captain, drops his queued order and locks the wing for 8 s.
+- **Up:** `report(words, kind)`, one line of up to 120 characters, 4 a battle, 20 s apart. `help` and `refuse` (once) wake the general; a plain report waits until it next looks.
+- **Orders:** the wing seats as before: 12 a battle, 10 s apart, own wing only, no plan, no parley. A hired captain orders for now, not for later, so a kept order cannot fire over the general's.
+- **Slow, silent or gone:** nothing waits. The wing keeps its standing orders and its men use their own judgement. The watcher's panel says he has gone quiet.
+- **What the watcher sees:** the captain's name on one banner of his wing and in the side panel with his goal; his battle cries, reports, refusal and "The general has my wing" as captions under his own name. A saved flank is not detected or announced.
+- **Who is hired:** left first, then right, then centre, skipping a wing with no men and any wing seat a person or their own agent has used. A person can still join a wing from another machine: do it before the battle starts.
+- **Model:** Claude Sonnet, or Haiku by choice beside the count. Both picks are remembered. No Opus captains. With a GPT Sol general or a person leading, the captains still spend the Claude plan.
+- **Off:** with 0 captains, or Deploy-only, the battle is as before. A wing agent you connect yourself now also has `report`.
 
-The matchup that started this: one big general with its own captains, against a team of small models who each command a wing and must cooperate.
+## What it costs
 
-**First slice:** one general and two captains, one message each way per review. Everything else stays scripted.
+From the numbers in the code, for a 4 minute battle (an assumed length, not measured). A "turn" is one wake of a model; each order or report inside it is one more request.
+
+| | Turns | Hard limit |
+| --- | --- | --- |
+| A hired general (wakes at most every 15 s) | about 8 to 16 | 40 orders |
+| One hired captain (news at most every 25 s, a quiet wait lasts 55 s) | about 4 to 10, plus reading its briefing | 12 turns, then he is stopped |
+| Three captains on one side | about 13 to 30 more | 36 turns, 36 orders, 12 reports |
+| Three on both sides | twice that | six processes, 72 turns |
+
+So three captains can cost two or three times what their general costs. Sonnet captains under a Sonnet general are the same price a turn.
+
+## Where three captains may be worse than one general
+
+- Each sees only his own part: a threat crossing from one wing to another is nobody's until too late.
+- Nothing lets captains talk to each other. Two can both wait, or both charge.
+- A wing is a third of the line, not a company the general chose. A mixed group across two wings gets split orders.
+- A general that micromanages cancels them constantly, and you pay for both.
+- Twelve turns run out in a long or paused battle; the last part is then fought on standing orders.
+
+The test worth running: the same general with no captains and with three, and one concrete thing delegation saved or lost.
+
+## Your hand on a captain or champion (proposed, not built)
+
+**Today.** You can order your own companies. That overrides a captain for 8 s, after which he may order them again. A champion's man obeys your company order, and the champion may move him again 20 s later. You cannot give either a goal, ask anything, or keep your men from them. Clicking a man shows his card but not whether an agent is inside him. The same clicks work by touch.
+
+**One rule when you both want the same men: your hand wins and keeps them.** Order a captained company and the wing is yours until you press **Hand back**. The bar shows "Led by Aubrey" or "Yours"; the captain says "The general has my wing."
+
+The smallest set worth having:
+
+| Control | Verdict |
+| --- | --- |
+| Pick him by picking his men, as now (banner, man or number key) | Keep. No new selection mode |
+| Take back: just order them | Keep. Nothing to learn |
+| **Hand back**: one button, only when a captained company is picked | Keep. Your last order becomes his goal (go there, attack that company, guard), so no new gesture and no typing |
+| "Understood" or one objection | Keep. It is his `report` and `refuse` |
+| Goal in plain words | Later, through the talk box, if gestures prove too blunt |
+| "What are you doing?" | Drop. Show his last line when picked; asking would cost a turn |
+| A leash or boldness slider | Drop. One more setting; put it in the goal |
+| Controls for champions | Later. Show "Bram is Haiku's" on his card; "guard this man" only if champions earn it |
+
+**Cost and delay.** A new goal goes by runner and counts as one order, waking the captain once. If he is slow or gone, the men keep your last order. **Same for an AI general:** its order keeps a wing until it hands it back, and it sets goals by the same function (`give_goal`), so a person gets nothing extra.
+
+**First step:** the keep-until-handed-back rule in the room and the one button. Questions for the owner: should your hand keep the wing (proposed) or only for 8 s as now? Do you want captains on the side you lead at all, or only for AI generals?
