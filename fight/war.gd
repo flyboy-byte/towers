@@ -19,6 +19,8 @@ var hired := ["", ""]     # what the room says about a general it was asked to c
 var saved := {}            # the war put down earlier
 var purse := 0             # credits a side; 0 when it is not for the start screen to say
 var champions := 0         # 0 = off (default), 1 or 2 Haiku champions per side
+var captains := 0          # 0 = off (default) to 3 hired wing captains per side
+var captain_model := "sonnet"
 var deployment_only := false
 var mode := "standard"
 var plans_revealed := true
@@ -154,6 +156,8 @@ func _got(result: int, code: int, _headers: PackedStringArray, body: PackedByteA
 		saved = data.saved_war if data.get("saved_war") else {}
 		purse = int(data.credits) if data.get("credits") else 0
 		champions = int(data.get("champions", 0))
+		captains = int(data.get("captains", 0))
+		captain_model = str(data.get("captain_model", "sonnet"))
 		deployment_only = bool(data.get("deployment_only", false))
 		mode = str(data.get("mode", "standard"))
 		plans_revealed = bool(data.get("plans_revealed", true))

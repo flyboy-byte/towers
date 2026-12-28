@@ -19,6 +19,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
 | Phone and friend seat (reconnect, revoke, swap, watch link) | Built; revoke, swap and watch have no button in the game | No real phone | Try on a phone |
+| Wing captains (AI helpers under a general) | Built, off by default, 0 to 3 a side, Sonnet or Haiku ([design](docs/MULTI_AGENT.md)). No model has played one yet | No | One battle with 1 captain a side |
 | AI generals | Work over MCP. The owner played GPT Sol on 2026-12-26 and 27, on earlier versions ([results](docs/BATTLES.md)) | Older version | Rematch after the controls pass |
 | Big battles | Size **not decided**. Simulation timed, drawing not ([scope](docs/SCOPE-campaign-and-scale.md)) | No | Measure frame rate on his screen |
 | Comparison report, compatibility exercise, scale measure | Built as commands | n/a | Real runs |

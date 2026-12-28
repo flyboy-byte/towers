@@ -38,6 +38,8 @@ Start the agent with a short prompt such as: *"Use the `towers-red` MCP tools. C
 
 For wing captains, tell the agent it is a captain and must not call `submit_plan`.
 
+In the Godot fight the game can also hire captains itself (start screen: **Captains**, off by default, spends your Claude plan; see [the design](MULTI_AGENT.md)). A captain there also has `report(words, kind)`: one line to the general, `report`, `help` or `refuse`, 4 a battle. To take a wing with your own agent, have it call `briefing` before the battle starts, and it will not be hired over.
+
 ## 3. The agent tool loop (no polling)
 
 1. **`briefing()`** — call once at start. Returns your `seat`, `side`, `role`, `wing`, `units`, `ground`, `limits` (`orders_max`, `order_gap_seconds`, `allowed_who`), `example`, and `flow`.

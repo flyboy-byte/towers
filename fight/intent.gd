@@ -47,6 +47,8 @@ var _champs := {}           # seat -> {team, slot, unit, name, dead_sent, last_h
 var _champs_picked := false
 var _champ_wait := 0.0
 var _champ_pick: OptionButton   # on the start screen only; champions spend the owner's Claude plan
+var _captain_pick: OptionButton # the same, with which model beside it
+var _captain_model: OptionButton
 var _active_until := [0.0, 0.0] # clock time until each side's panel stays visible
 var _panel_alpha := [0.0, 0.0]
 var _last_order_t := [-1, -1]
@@ -219,6 +221,7 @@ func _announce_memory() -> void:
 func _process(delta: float) -> void:
 	_hook_war()
 	_offer_champions()
+	_offer_captains()
 	if game and game.started and game.war:
 		_announce_memory()
 		_tick_champions(delta)
@@ -308,6 +311,48 @@ func _offer_champions() -> void:
 		game.lobby._purse_box.get_parent().add_child(box)
 	if _champ_pick.selected != game.war.champions:
 		_champ_pick.select(game.war.champions)
+
+const CAPTAIN_MODELS := ["sonnet", "haiku"]
+
+# wing captains, beside the champions pick and hidden with it
+func _offer_captains() -> void:
+	if not game or game.started or game.realm or not game.war or not game.war.up or not game.lobby:
+		return
+	var off: bool = Duel.deploy_only or game.war.deployment_only
+	if not is_instance_valid(_captain_pick):
+		if off:
+			return
+		var box := HBoxContainer.new()
+		box.add_theme_constant_override("separation", 8)
+		var name_l := _label(12, BRASS)
+		name_l.text = "CAPTAINS"
+		box.add_child(name_l)
+		_captain_pick = OptionButton.new()
+		_captain_pick.custom_minimum_size = Vector2(96, 30)
+		for item: String in ["Off", "1 a side", "2 a side", "3 a side"]:
+			_captain_pick.add_item(item)
+		_captain_pick.tooltip_text = "An AI for each wing, under the general. Spends your Claude plan."
+		_captain_pick.item_selected.connect(func(i: int) -> void:
+			game.war.captains = i
+			game.war.tell("about", {"captains": i}))
+		box.add_child(_captain_pick)
+		_captain_model = OptionButton.new()
+		_captain_model.custom_minimum_size = Vector2(88, 30)
+		for item: String in CAPTAIN_MODELS:
+			_captain_model.add_item(item.capitalize())
+		_captain_model.tooltip_text = "Which Claude model the captains are. Haiku costs less."
+		_captain_model.item_selected.connect(func(i: int) -> void:
+			game.war.captain_model = CAPTAIN_MODELS[i]
+			game.war.tell("about", {"captain_model": CAPTAIN_MODELS[i]}))
+		box.add_child(_captain_model)
+		game.lobby._purse_box.get_parent().add_child(box)
+	_captain_pick.get_parent().visible = not off
+	_captain_model.visible = game.war.captains > 0
+	if _captain_pick.selected != game.war.captains:
+		_captain_pick.select(game.war.captains)
+	var at := maxi(0, CAPTAIN_MODELS.find(game.war.captain_model))
+	if _captain_model.selected != at:
+		_captain_model.select(at)
 
 func _pick_champions() -> void:
 	_champs_picked = true
@@ -523,7 +568,7 @@ func _refresh() -> void:
 						var o_who := ", ".join(orders[0].get("who", [])) if typeof(orders[0].get("who")) == TYPE_ARRAY else str(orders[0].get("who", ""))
 						_callouts[team] = {
 							"team": team,
-							"head": "%s · %s: %s" % [game.armies[team].name, o_who, str(orders[0].get("do", ""))],
+							"head": "%s · %s: %s" % [("Captain " + str(orders[0].by)) if orders[0].has("by") else str(game.armies[team].name), o_who, str(orders[0].get("do", ""))],
 							"text": ow,
 							"at": game.centre(team, o_who.get_slice(",", 0).strip_edges()),
 							"until": float(game.clock) + 7.5,
@@ -574,6 +619,8 @@ func _refresh() -> void:
 					continue
 				var who_s := ", ".join(od.get("who", [])) if typeof(od.get("who")) == TYPE_ARRAY else str(od.get("who", ""))
 				var head_s := "%ds %s: %s" % [int(od.get("t", 0)), who_s, str(od.get("do", ""))]
+				if od.has("by"):
+					head_s = "%s · %s" % [str(od.by), head_s]
 				if od.get("target"):
 					head_s += " → " + str(od.get("target"))
 				var w_s := str(od.get("why", ""))
@@ -595,6 +642,21 @@ func _refresh() -> void:
 				if mind_mode == 2 and ch.get("why"):
 					txt += "\n  " + str(ch.get("why"))
 				c_lines.append([txt, CHAMP_COL if ch.get("alive", true) else MOOD["destroyed"]])
+		var captain_of := {}      # wing -> his name, for the banner of that wing
+		for cap in m.get("captains", []):
+			if typeof(cap) != TYPE_DICTIONARY:
+				continue
+			var gone: bool = cap.get("gone", false)
+			if not gone:
+				captain_of[str(cap.get("wing", ""))] = str(cap.get("name", ""))
+			if mind_mode == 0:
+				continue
+			var txt := "⚑ %s, %s wing%s" % [str(cap.get("name", "")), str(cap.get("wing", "")), " (gone quiet)" if gone else ""]
+			if cap.get("words"):
+				txt += "\n  “%s”" % str(cap.words)
+			elif cap.get("goal"):
+				txt += "\n  " + str(cap.goal)
+			c_lines.append([txt, MOOD["destroyed"] if gone else CHAMP_COL])
 		b.champs.visible = not c_lines.is_empty()
 		_set_list(b.champs, c_lines)
 
@@ -619,9 +681,11 @@ func _refresh() -> void:
 			if urg >= 3:
 				any_trouble = true
 			if r.men > 0:
+				var led_by: String = captain_of.get(r.wing, "")      # one banner a wing carries his name
+				captain_of.erase(r.wing)
 				var draw_tag: bool = mind_mode == 2 or urg >= 2 or (mind_mode == 1 and (r.order not in ["", "own judgement", "hold"] or r.men < r.of)) or r.order == "charge"
-				if draw_tag:
-					_tags.append([c, "%s · %s" % [r.name, r.mood if r.mood in SHAKEN else doing], COLOR[team], MOOD.get(r.mood, Color.WHITE), float(r.men) / maxi(r.of, 1)])
+				if draw_tag or led_by != "":
+					_tags.append([c, "%s%s · %s" % ["Capt. %s · " % led_by if led_by else "", r.name, r.mood if r.mood in SHAKEN else doing], COLOR[team], MOOD.get(r.mood, Color.WHITE), float(r.men) / maxi(r.of, 1)])
 			list.append({"r": r, "doing": doing, "urg": urg})
 		list.sort_custom(func(a: Dictionary, bb: Dictionary) -> bool:
 			if a.urg != bb.urg:
