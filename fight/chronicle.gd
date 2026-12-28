@@ -1,0 +1,570 @@
+class_name Chronicle
+extends Control
+# The chronicle owns a small, read-only record of the battle. It lays out and draws only after the verdict.
+signal after(what: String)
+
+var _starts: Array[Dictionary] = []
+var _breaks := [{}, {}]
+var _yields := [{}, {}]
+var _rescues := [{}, {}]
+var _exchanges: Array[Dictionary] = []
+var _stands := [{}, {}]
+var _last: Dictionary
+var _names: Array[String] = []
+var _entries: Array[Dictionary] = []
+var _losses: Array[String] = []
+var _result: Dictionary
+var _field: FieldDrawing
+
+var _summary := ""
+var _summary_who := ""
+var _waiting := false
+var _score := ""
+var _rival := ""
+var _war_end := false
+var _full_tally := false
+var _spread := false
+var _book: PanelContainer
+var _illustration: VBoxContainer
+var _notes: VBoxContainer
+var _tally: VBoxContainer
+var _right_scroll: ScrollContainer
+var _summary_text: Label
+var _summary_by: Label
+var _score_label: Label
+var _rival_button: Button
+var _choices: Container
+var _war_note: Label
+var _tally_button: Button
+var _restore_touch := false
+
+func record_opening(game: Node) -> void:
+	for army: Dictionary in game.armies:
+		_names.append(army.name)
+	for company: Dictionary in game.companies.values():
+		var points := PackedVector2Array()
+		for u: Unit in company.men:
+			points.append(_point(u))
+		_starts.append({"name": company.name, "team": company.team, "men": points, "at": _centre(company.men)})
+
+func record_break(company: Dictionary, time: int) -> void:
+	var standing: Array = []
+	for u: Unit in company.men:
+		if u.alive() and not u.safe and (u.state != "flee" or u.feigning()):
+			standing.append(u)
+	var team: int = company.team
+	_breaks[team] = {"kind": "break", "t": time, "team": team,
+		"at": _centre(company.men if standing.is_empty() else standing),
+		"words": "%s’s %s broke." % [_names[team], company.name]}
+
+func record_yield(u: Unit, time: int) -> void:
+	if _yields[u.team].is_empty():
+		_yields[u.team] = {"kind": "yield", "team": u.team, "t": time, "at": _point(u),
+			"words": "%s took a prisoner from %s’s %s." % [_names[1 - u.team], _names[u.team], u.group]}
+
+func record_stand(u: Unit, time: int) -> void:
+	_stands[u.team] = {"kind": "stand", "team": u.team, "t": time, "at": _point(u),
+		"words": "A soldier of %s’s %s made a last stand." % [_names[u.team], u.group]}
+
+# Accord announces these after updating its ledgers. Capture the positions while the men are still there.
+func notice(game: Node, team: int, words: String) -> void:
+	if " men are freed and take up arms again" in words and _rescues[team].is_empty():
+		var freed: Array = game.accord.rescued.keys().filter(func(u: Unit) -> bool: return u.team == team)
+		if not freed.is_empty():
+			_rescues[team] = {"kind": "freed", "team": team, "t": int(game.battle_time()), "at": _centre(freed),
+				"words": "%s’s troops rescued %d of their own from %s." % [_names[team], freed.size(), _names[1 - team]]}
+	elif words.begins_with("Prisoners are exchanged:") and _exchanges.is_empty():
+		for side in 2:
+			var home: Array = game.accord.going.keys().filter(func(u: Unit) -> bool: return u.team == side)
+			if not home.is_empty():
+				_exchanges.append({"kind": "freed", "team": side, "t": int(game.battle_time()), "at": _centre(home),
+					"words": words + "."})
+
+func record_final_positions(game: Node, won: int, how: String) -> void:
+	# The verdict changes unit states (cheer, yield, flee). Read positions before that happens.
+	if how in ["keep", "time"]:
+		var at := Siege.centre()
+		_last = {"kind": "end", "team": won, "at": Vector2(at.x, at.z)}
+	elif how == "surrender":
+		var yielding: Array = game.men.filter(func(u: Unit) -> bool:
+			return u.team != won and u.alive() and not u.safe and u.state != "flee")
+		if not yielding.is_empty():
+			_last = {"kind": "yield", "team": 1 - won, "at": _centre(yielding)}
+
+func record_ending(game: Node, result: Dictionary) -> void:
+	_result = result
+	var breaks := _present(_breaks)
+	breaks.sort_custom(_earlier)
+	var yields := _present(_yields)
+	yields.sort_custom(_earlier)
+	var stands := _present(_stands)
+	stands.sort_custom(_earlier)
+	# Keep the first break and give rescues priority in the remaining space.
+	if not breaks.is_empty():
+		_entries.append(breaks.pop_front())
+	var turns := _present(_rescues) + yields.slice(0, 1) + breaks + stands.slice(-1) + _exchanges.slice(0, 1)
+	for event: Dictionary in turns:
+		if _entries.size() == 3:
+			break
+		_entries.append(event)
+	_entries.sort_custom(_earlier)
+	_entries.append({"t": int(game.battle_time()), "words": result.why + "."})
+
+	for team in 2:
+		var roster: Dictionary = game.accord.roster(team)
+		var losses := ["%d dead" % result.dead[team], "%d fled" % roster.fled, "%d hurt" % roster.hurt]
+		if roster.lost > roster.slain_held:
+			losses.append("%d held" % (roster.lost - roster.slain_held))
+		_losses.append(", ".join(losses))
+	_field = FieldDrawing.new()
+	_field.map_name = World.map
+	_field.features = World.features()
+	_field.half = World.half
+	_field.edge = World.edge
+	_field.keep = World.keep_layout() if World.map == "keep" else []
+	_field.starts = _starts
+	_field.events = _present(_breaks + _yields + _rescues + _exchanges + stands.slice(-1) + [_last])
+	_field.clip_contents = true
+	_fit()
+	show()
+
+static func _point(u: Unit) -> Vector2:
+	return Vector2(u.position.x, u.position.z)
+
+static func _centre(men: Array) -> Vector2:
+	var sum := Vector2.ZERO
+	for u: Unit in men:
+		sum += _point(u)
+	return sum / maxi(1, men.size())
+
+static func _present(events: Array) -> Array:
+	return events.filter(func(event: Dictionary) -> bool: return not event.is_empty())
+
+static func _earlier(a: Dictionary, b: Dictionary) -> bool:
+	return a.t < b.t
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = Look.theme()
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var veil := ColorRect.new()
+	veil.color = Look.col("ground", 0.59)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(veil)
+	resized.connect(_fit)
+
+# During the battle Touch turns a drag into mouse orders. On a page, let Godot scroll it.
+func use_native_touch() -> void:
+	_restore_touch = not Input.emulate_mouse_from_touch
+	Input.emulate_mouse_from_touch = true
+
+func _exit_tree() -> void:
+	if _restore_touch:
+		Input.emulate_mouse_from_touch = false
+
+func _fit() -> void:
+	if _result.is_empty():
+		return
+	var spread := not Look.compact(size) and Look.shape() == "book"
+	if not _book or spread != _spread:
+		_spread = spread
+		_build()
+	var wide := minf(size.x - (48.0 if spread else 16.0), 1220.0 if spread else 594.0)
+	var high := minf(size.y - (48.0 if spread else 16.0), 812.0)
+	var origin := (size - Vector2(wide, high)) / 2.0
+	_book.position = origin
+	_book.size = Vector2(wide, high)
+	_field.custom_minimum_size.y = maxf(246.0, high - 295.0) if spread else clampf(high - 470.0, 210.0, 350.0)
+	_field.queue_redraw()
+
+func _build() -> void:
+	if _book:
+		_field.get_parent().remove_child(_field)
+		remove_child(_book)
+		_book.queue_free()
+	var pages := Look.spread(_spread)
+	_book = pages.root
+	add_child(_book)
+	var right: VBoxContainer = pages.right
+	var left: VBoxContainer = pages.left if _spread else right
+	var left_scroll := _scroll(left)
+	_right_scroll = _scroll(right) if _spread else left_scroll
+	var left_body := _column(left_scroll)
+	_illustration = _column(left_body)
+	var right_body := _column(_right_scroll) if _spread else left_body
+	_notes = _column(right_body)
+	_tally = _column(right_body)
+	_illustrate()
+	_write()
+	_write_tally()
+	_make_footer(right)
+	_refresh_tally()
+	_refresh_summary()
+	_refresh_actions()
+
+func _scroll(page: VBoxContainer) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(scroll)
+	return scroll
+
+func _column(parent: Control) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", Look.GAP.gap)
+	parent.add_child(col)
+	return col
+
+func _words(parent: Control, words: String, kind := "body", ink := "ink",
+		align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var label := Look.label(words, kind, ink)
+	label.horizontal_alignment = align
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(label)
+	return label
+
+func _illustrate() -> void:
+	var centre := HORIZONTAL_ALIGNMENT_CENTER
+	_words(_illustration, "Chronicle of the %s" % World.map.replace("_", " ").capitalize(), "small", "mark", centre)
+	_words(_illustration, _result.title, "title", "title", centre)
+	_words(_illustration, _result.why, "body", "soft", centre)
+	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 16)
+	_illustration.add_child(sides)
+	for team in 2:
+		var side := HBoxContainer.new()
+		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.add_theme_constant_override("separation", 8)
+		sides.add_child(side)
+		side.add_child(Look.banner(_names[team], 32))
+		var name := _words(side, _names[team], "body", _ink(team))
+		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_illustration.add_child(_field)
+	var legend: Array[String] = []
+	for key: String in ["break", "yield", "freed", "stand", "end"]:
+		if _field.events.any(func(event: Dictionary) -> bool: return event.kind == key):
+			legend.append("%s %s" % [FieldDrawing.SIGNS[key], {"break": "First break", "yield": "Yielded",
+				"freed": "Freed", "stand": "Last stand", "end": "Courtyard"}[key]])
+	var key := "Pennants · opening companies"
+	if not legend.is_empty():
+		key += ("    " if _spread else "\n") + "    ".join(legend)
+	_words(_illustration, key, "small", "soft", centre)
+
+func _write() -> void:
+	_words(_notes, "The course of battle", "head", "title")
+	_notes.add_child(Look.divider())
+	for entry in _entries:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 9)
+		_notes.add_child(row)
+		var date := Look.label("%d:%02d" % [entry.t / 60, entry.t % 60], "body", "mark")
+		date.custom_minimum_size.x = 43
+		date.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		date.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(date)
+		_words(row, entry.words)
+	_notes.add_child(Look.divider())
+	_words(_notes, "Predictions", "head", "title")
+	for team in 2:
+		var line := "%s · Not checked (no prediction)" % _names[team]
+		for c: Dictionary in _result.predictions:
+			if c.team == team:
+				var status := "Not checked" if c.status == "UNCHECKED" else str(c.status).capitalize()
+				line = "%s · %s\n“%s”" % [_names[team], status, c.text]
+		_words(_notes, line, "small", _ink(team))
+	_words(_notes, "Losses", "head", "title")
+	for team in 2:
+		_words(_notes, "%s · %s" % [_names[team], _losses[team]], "small", _ink(team))
+	_summary_by = _words(_notes, "", "small", "mark")
+	_summary_text = _words(_notes, "", "small", "ink")
+
+func _write_tally() -> void:
+	_words(_tally, "The full tally", "head", "title")
+	_tally.add_child(Look.divider())
+	if _result.siege != "":
+		_words(_tally, _result.siege, "body", "mark")
+	for side: Dictionary in _result.worth:
+		_words(_tally, "%s · %d of %d credits in men alive, %d lost" % [side.name, side.had - side.lost, side.had, side.lost], "small")
+	for line: String in _result.duel:
+		_words(_tally, line)
+	if _result.ceiling != "":
+		_words(_tally, _result.ceiling, "small", "soft")
+	_tally.add_child(Look.divider())
+	for line: String in _result.story:
+		_words(_tally, line, "small", "soft")
+
+func _make_footer(page: VBoxContainer) -> void:
+	page.add_child(Look.divider())
+	_score_label = _words(page, "", "small", "mark", HORIZONTAL_ALIGNMENT_CENTER)
+	var links := HFlowContainer.new()
+	links.alignment = FlowContainer.ALIGNMENT_CENTER
+	page.add_child(links)
+	_tally_button = Look.button("The full tally", func() -> void:
+		_full_tally = not _full_tally
+		_refresh_tally()
+		_right_scroll.set_deferred("scroll_vertical", 0))
+	links.add_child(_tally_button)
+	_rival_button = Look.button("", func() -> void: after.emit("rivalry"))
+	_rival_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_rival_button.clip_text = true
+	_rival_button.custom_minimum_size.x = 216
+	links.add_child(_rival_button)
+	if _spread:
+		var row := HFlowContainer.new()
+		row.alignment = FlowContainer.ALIGNMENT_CENTER
+		_choices = row
+	else:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", Look.GAP.gap)
+		grid.add_theme_constant_override("v_separation", Look.GAP.tight)
+		_choices = grid
+	page.add_child(_choices)
+	for action: Array in [["Rematch (R)", "again"], ["Swap sides", "swap"],
+			["Change one decision", "tweak"], ["Main menu (Esc)", "menu"]]:
+		var button := Look.button(action[0], after.emit.bind(action[1]), "lead" if action[1] == "again" else "plate")
+		if not _spread:
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.add_theme_font_size_override("font_size", Look.SIZES.small)
+		_choices.add_child(button)
+	_war_note = _words(page, "Returning to the war map…", "small", "soft", HORIZONTAL_ALIGNMENT_CENTER)
+
+func _refresh_tally() -> void:
+	_illustration.visible = _spread or not _full_tally
+	_notes.visible = not _full_tally
+	_tally.visible = _full_tally
+	_tally_button.text = "Back to chronicle" if _full_tally else "The full tally"
+
+func rivalry(score: String, button: String) -> void:
+	_score = score
+	_rival = button
+	if _book:
+		_refresh_actions()
+
+func no_choice() -> void:
+	_war_end = true
+	if _book:
+		_refresh_actions()
+
+func _refresh_actions() -> void:
+	_score_label.text = _score
+	_score_label.visible = _score != ""
+	_rival_button.text = _rival
+	_rival_button.tooltip_text = _rival
+	_rival_button.visible = _rival != ""
+	_choices.visible = not _war_end
+	_war_note.visible = _war_end
+
+func set_summary(who: String, summary: String, waiting: bool) -> void:
+	if who == _summary_who and summary == _summary and waiting == _waiting:
+		return
+	_summary_who = who
+	_summary = summary
+	_waiting = waiting
+	if _book:
+		_refresh_summary()
+
+func _refresh_summary() -> void:
+	var has_words := _summary.strip_edges() != ""
+	_summary_by.text = "In %s’s own words" % _summary_who if has_words else "%s is writing a battle summary…" % _summary_who
+	_summary_by.visible = has_words or (_waiting and _summary_who != "")
+	_summary_text.text = "“%s”" % _summary
+	_summary_text.visible = has_words
+
+static func _ink(team: int) -> String:
+	return "red" if team == 0 else "blue"
+
+class FieldDrawing extends Control:
+	const SIGNS := {"break": "×", "yield": "◇", "freed": "+", "stand": "✦", "end": "◎"}
+
+	var map_name := ""
+	var features: Array
+	var keep: Array
+	var starts: Array[Dictionary]
+	var events: Array
+	var half: float
+	var edge: float
+	var _plot: Rect2
+	var _metres: Rect2
+	var _labels: Array[Rect2] = []
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		if size.x < 40 or size.y < 40:
+			return
+		_plot = Rect2(Vector2(18, 18), size - Vector2(36, 36))
+		_metres = Rect2(-half - 4, -edge - 4, 2 * half + 8, 2 * edge + 8)
+		if map_name == "meadow":
+			_metres.end.y = maxf(_metres.end.y, World.stream_z(half) + 6.0)
+		var sheet := Look.col("sheet")
+		draw_rect(Rect2(Vector2.ZERO, size), sheet.lerp(Look.col("gold"), 0.11))
+		draw_rect(Rect2(Vector2.ONE * 2, size - Vector2.ONE * 4), Look.col("plate_edge"), false, 1.0)
+		draw_rect(Rect2(Vector2.ONE * 6, size - Vector2.ONE * 12), Look.col("gold", 0.8), false, 1.0)
+		_ground()
+		_terrain()
+		_labels.clear()
+		for company: Dictionary in starts:
+			_company(company)
+		for event: Dictionary in events:
+			_mark(event)
+		for company: Dictionary in starts:
+			_caption(company)
+
+	func _paper(at: Vector2) -> Vector2:
+		return _plot.position + (at - _metres.position) / _metres.size * _plot.size
+
+	func _ground() -> void:
+		var rim := PackedVector2Array()
+		var at := _plot.get_center()
+		for i in 80:
+			var t := TAU * i / 80.0
+			var ray := Vector2.from_angle(t)
+			var rounded := Vector2(signf(ray.x) * pow(absf(ray.x), 0.29), signf(ray.y) * pow(absf(ray.y), 0.29))
+			rim.append(at + rounded * (_plot.size / 2.0) * (0.97 + sin(t * 9.0) * 0.017 + cos(t * 17.0) * 0.009))
+		draw_colored_polygon(rim, Look.col("sheet").lerp(Look.col("gold"), 0.20))
+		rim.append(rim[0])
+		draw_polyline(rim, Look.col("soft", 0.58), 1.2, true)
+		for i in range(0, 80, 2):
+			var p := rim[i]
+			draw_line(p, p.lerp(at, 0.045), Look.col("soft", 0.33), 1.0, true)
+		# Small engraved turf strokes. The marks are decorative and use no random numbers.
+		for i in 82:
+			var p := Vector2(fmod(i * 0.61803399, 1.0), fmod(i * 0.41421356, 1.0))
+			p = _plot.position + _plot.size * (Vector2(0.04, 0.04) + p * 0.92)
+			var brown := Look.col("soft", 0.32)
+			draw_polyline(PackedVector2Array([p + Vector2(-5, -2), p, p + Vector2(2, -5)]), brown, 1.0, true)
+			draw_line(p + Vector2(3, 1), p + Vector2(8, -2), brown, 1.0, true)
+		for corner: Vector2 in [Vector2(10, 10), Vector2(size.x - 10, 10), size - Vector2(10, 10), Vector2(10, size.y - 10)]:
+			draw_set_transform(corner, PI / 4)
+			draw_rect(Rect2(-3, -3, 6, 6), Look.col("mark"))
+		draw_set_transform(Vector2.ZERO)
+
+	func _terrain() -> void:
+		for f: Dictionary in features:
+			var at := Vector2(f.x, f.z)
+			var rc := Rect2(_paper(at - Vector2(f.w, f.d) / 2.0), Vector2(f.w, f.d) / _metres.size * _plot.size)
+			match str(f.kind):
+				"river":
+					_river(f.d / 2.0)
+				"road":
+					if map_name == "meadow":
+						var track := PackedVector2Array()
+						for i in 33:
+							var z := lerpf(-edge, _metres.end.y - 4.0, i / 32.0)
+							track.append(_paper(Vector2(World.road_x(z), z)))
+						draw_polyline(track, Look.col("soft", 0.34), maxf(3.0, rc.size.x * 0.58), true)
+						draw_polyline(track, Look.col("sheet", 0.9), maxf(1.0, rc.size.x * 0.43), true)
+					else:
+						draw_rect(rc, Look.col("soft", 0.16))
+				"bridge", "ford":
+					draw_rect(rc, Look.col("sheet", 0.84))
+					draw_rect(rc, Look.col("soft", 0.55), false, 1.0)
+				"house", "ruin", "wall", "tower":
+					if map_name != "keep" or f.kind == "house":
+						var bounds := rc.intersection(_plot)
+						if bounds.size.x > 3 and bounds.size.y > 3:
+							_masonry(bounds, f.kind == "house")
+				"hill":
+					for i in 3:
+						var oval := PackedVector2Array()
+						for j in 49:
+							oval.append(rc.get_center() + Vector2.from_angle(TAU * j / 48.0) * rc.size * (0.46 - i * 0.09))
+						draw_polyline(oval, Look.col("soft", 0.42), 1.1, true)
+				"wood":
+					for i in 28:
+						var p := rc.position + rc.size * Vector2(fmod(i * 0.618 + 0.07, 0.95), fmod(i * 0.414 + 0.05, 0.95))
+						draw_colored_polygon(PackedVector2Array([p + Vector2(-4, 3), p + Vector2(0, -6), p + Vector2(4, 3)]), Look.col("green", 0.65))
+		for piece: Dictionary in keep:
+			if piece.type not in ["wall", "gate", "tower"]:
+				continue
+			var metres := Vector2(piece.length, 3.2 if piece.type != "tower" else piece.length)
+			if absf(piece.turn) > 45.0:
+				metres = Vector2(metres.y, metres.x)
+			var rc := Rect2(_paper(Vector2(piece.x, piece.z) - metres / 2.0), metres / _metres.size * _plot.size)
+			if piece.type == "gate":
+				draw_rect(rc.grow(-1.0), Look.col("mark", 0.28))
+				draw_line(rc.position, rc.end, Look.col("soft"), 1.2, true)
+				draw_line(Vector2(rc.end.x, rc.position.y), Vector2(rc.position.x, rc.end.y), Look.col("soft"), 1.2, true)
+			else:
+				_masonry(rc, piece.type == "tower")
+
+	func _river(width: float) -> void:
+		var banks := PackedVector2Array()
+		for side in [1, -1]:
+			for i in 41:
+				var x := lerpf(-half, half, (i if side > 0 else 40 - i) / 40.0)
+				banks.append(_paper(Vector2(x, World.stream_z(x) + width * side)))
+		draw_colored_polygon(banks, Look.col("sheet").lerp(Look.col("blue"), 0.34))
+		banks.append(banks[0])
+		draw_polyline(banks, Look.col("blue", 0.68), 1.3, true)
+		for i in 12:
+			var x := lerpf(-half, half, (i + 0.25) / 12.0)
+			var z := World.stream_z(x) + sin(i * 3.1) * width * 0.52
+			var p := _paper(Vector2(x, z))
+			draw_polyline(PackedVector2Array([p, p + Vector2(5, -1.5), p + Vector2(11, 0.5)]), Look.col("blue", 0.65), 1.1, true)
+
+	func _masonry(rc: Rect2, tower: bool) -> void:
+		draw_rect(rc, Look.col("soft", 0.29))
+		draw_rect(rc, Look.col("ink", 0.76), false, 1.6)
+		if tower:
+			draw_rect(rc.grow(-3), Look.col("ink", 0.62), false, 1.0)
+		var across := rc.size.x > rc.size.y
+		var long := rc.size.x if across else rc.size.y
+		for i in range(5, int(long), 7):
+			var p := rc.position + (Vector2(i, 1) if across else Vector2(1, i))
+			draw_line(p, p + (Vector2(0, rc.size.y * 0.5) if across else Vector2(rc.size.x * 0.5, 0)), Look.col("ink", 0.52), 1.0, true)
+
+	func _company(company: Dictionary) -> void:
+		var dye := Look.col(Chronicle._ink(company.team))
+		var p := _paper(company.at)
+		for at: Vector2 in company.men:
+			var pos := _paper(at)
+			draw_circle(pos, 1.85, Color(dye, 0.77), true, -1, true)
+		draw_line(p + Vector2(0, 4), p - Vector2(0, 11), dye, 1.5, true)
+		draw_colored_polygon(PackedVector2Array([p - Vector2(0, 11), p + Vector2(11, -8), p - Vector2(0, 4)]), dye)
+		_labels.append(Rect2(p - Vector2(4, 12), Vector2(17, 19)))
+
+	func _caption(company: Dictionary) -> void:
+		var f := Look.font("italic")
+		var px := 13 if size.x < 440 else 15
+		var p := _paper(company.at)
+		var title: String = company.name
+		var w := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 6.0
+		var offsets: Array[Vector2] = [Vector2(-w / 2, 8), Vector2(-w / 2, -30),
+			Vector2(14, -10), Vector2(-w - 7, -10), Vector2(-w / 2, 26), Vector2(-w / 2, -47),
+			Vector2(16, 17), Vector2(-w - 16, 17), Vector2(16, -42), Vector2(-w - 16, -42),
+			Vector2(-w / 2, 46), Vector2(-w / 2, -65)]
+		for offset in offsets:
+			var rc := Rect2(p + offset, Vector2(w, px + 3))
+			if not _plot.encloses(rc) or _labels.any(func(other: Rect2) -> bool: return other.intersects(rc)):
+				continue
+			_labels.append(rc)
+			draw_line(p, rc.get_center(), Look.col(Chronicle._ink(company.team), 0.38), 1.0, true)
+			draw_rect(rc, Look.col("sheet", 0.96))
+			draw_string(f, rc.position + Vector2(3, px - 1), title, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.col(Chronicle._ink(company.team)))
+			return
+
+	func _mark(event: Dictionary) -> void:
+		var origin := _paper(event.at)
+		origin = origin.clamp(_plot.position + Vector2(8, 8), _plot.end - Vector2(8, 8))
+		var p := origin
+		var dye := Look.col(Chronicle._ink(event.team))
+		for offset: Vector2 in [Vector2.ZERO, Vector2(23, -10), Vector2(-23, 10), Vector2(0, 26), Vector2(0, -26)]:
+			p = (origin + offset).clamp(_plot.position + Vector2(11, 11), _plot.end - Vector2(11, 11))
+			if not _labels.any(func(rc: Rect2) -> bool: return rc.grow(9).has_point(p)):
+				break
+		_labels.append(Rect2(p - Vector2(11, 11), Vector2(22, 22)))
+		draw_line(origin, p, dye, 1.1, true)
+		draw_circle(origin, 2.1, dye, true, -1, true)
+		draw_circle(p, 10.5, Look.col("sheet"), true, -1, true)
+		draw_circle(p, 10.5, dye, false, 1.2, true)
+		var f := Look.font("body")
+		var mark: String = SIGNS[event.kind]
+		var w := f.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		draw_string(f, p + Vector2(-w / 2.0, 5), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, dye)

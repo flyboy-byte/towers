@@ -36,6 +36,7 @@ static var fight := {}           # the battle the war room has handed us
 static var fought := 0           # the last one we finished
 var map_view: CanvasLayer
 static var files := ["res://armies/wall.json", "res://armies/hammer.json"]
+var _touch_ui: Touch
 var shot_dir := ""
 var shots: Array = []
 var winner := -1
@@ -203,9 +204,9 @@ func _ready() -> void:
 	add_child(hud)
 	hud.after.connect(_after)
 	if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args():
-		var touch := Touch.new()      # fingers become the mouse the rest of the game expects
-		touch.game = self
-		add_child(touch)
+		_touch_ui = Touch.new()      # fingers become the mouse the rest of the game expects
+		_touch_ui.game = self
+		add_child(_touch_ui)
 	if realm:
 		hud.no_choice()
 	armies = [{}, {}]
@@ -563,6 +564,8 @@ func _begin_battle() -> void:
 	for i in men.size():
 		men[i].number = i
 	grid.build()
+	if not quick:
+		hud.begin_chronicle(self)
 	accord.begin()
 	siege.begin()
 	relief.begin()
@@ -866,6 +869,8 @@ func _finish(won: int, how: String) -> void:
 	over = true
 	winner = won
 	accord.after()
+	if hud.chronicle:
+		hud.chronicle.record_final_positions(self, won, how)
 	var dead := [0, 0]
 	for u in men:
 		if u.state == "dead":
@@ -917,11 +922,13 @@ func _finish(won: int, how: String) -> void:
 	for u in men:
 		worth[u.team].had += price(u.kind)
 		worth[u.team].lost += price(u.kind) if u.state == "dead" else 0
-	hud.credits(worth)
-	var duel_lines := duel.result_lines(self, won, how, dead) if duel else PackedStringArray()
-	if duel:
-		hud.set_duel_card(duel_lines, Duel.ceiling_text(self))
-	hud.verdict(title, "\n".join(told))
+	if hud.chronicle:
+		if _touch_ui:
+			_touch_ui.set_process_input(false)
+			hud.chronicle.use_native_touch()
+		hud.verdict(self, {"title": title, "why": why, "dead": dead, "worth": worth,
+			"story": told, "duel": duel.result_lines(self, won, how, dead),
+			"ceiling": Duel.ceiling_text(self), "predictions": duel.check_predictions(self, won, how)})
 	hud.hint("")
 	print("RESULT ", title, " how=", how, " left=", standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(clock))
 	if measure_s > 0.0:
@@ -1187,6 +1194,8 @@ func _muster() -> void:
 			hud.say(c.team, "", fate, "event")
 			if not first_break.has(c.team):
 				first_break[c.team] = [c.name, int(battle_time())]
+				if hud.chronicle:
+					hud.chronicle.record_break(c, int(battle_time()))
 			for team in 2:
 				command.news(team, fate)
 			for u: Unit in c.men:
@@ -1413,6 +1422,8 @@ func _decide(u: Unit) -> void:
 		u.state = "march"       # he lived through it, or was called back: he fears nothing, but he obeys
 	tricks.temper(u)
 	if accord.decide(u):
+		if hud.chronicle and u.state == "yield":
+			hud.chronicle.record_yield(u, int(battle_time()))
 		return
 	if u.state in ["strike", "down", "laststand", "ride"] or tricks.held(u):
 		return
@@ -1430,6 +1441,8 @@ func _decide(u: Unit) -> void:
 	var d := u.position.distance_to(e.position)
 	if u.order != "fall_back" and not tricks.shift.has(u) and u.foes >= 3 and u.allies == 0 and u.kind not in ["drummer", "ballista", "surgeon", "carpenter"] and u.nerve > 0.6 and u.hp < u.k.hp * 0.6:
 		u.state = "laststand"
+		if hud.chronicle:
+			hud.chronicle.record_stand(u, int(battle_time()))
 		u.morale = 1.0
 		return
 	if u.feigning():
@@ -1901,7 +1914,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_2: speed = 1.0
 			KEY_3: speed = 2.5
 			KEY_ESCAPE:
-				if (war and not realm) or OS.has_feature("mobile"):
+				if ((over or war != null) and not realm) or OS.has_feature("mobile"):
 					_after("menu")      # a phone's back gesture should never close the game
 				else:
 					get_tree().quit()
