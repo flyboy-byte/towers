@@ -71,6 +71,7 @@ None of these is decided. Proposed by Claude, Codex or an outside audit unless [
 - **Any map:** nine built-in fields today; no way to load your own (the owner asked for an engine that works with any map).
 - **Soldiers with motives,** speeches and promises ([FEELINGS](docs/FEELINGS.md)); **generals that keep a war journal** ([LEARNING](docs/LEARNING.md)); **general and captains** as a named event ([MULTI_AGENT](docs/MULTI_AGENT.md)).
 - The story after a battle: the prediction, the moment it broke, the men who broke it; a result card with three timestamped moments; replay seeking.
+- **Build time before battle** (the owner likes it, nothing decided): works go up on screen, and maybe a separate build allotment for sieges ([scope](docs/SCOPE-build-time.md)).
 - One objective that punishes both sides for waiting (the computer already advances after 20 quiet seconds).
 - One scarce thing in wars (such as food), only if play shows a missing choice.
 - A courier batch: a few different orders sent as one dispatch.
