@@ -1,5 +1,7 @@
 # Generals who learn
 
+> Proposal. What exists: a general is told about its last three battles and, if studied, the player's last five. There is no journal and no multi-review battle.
+
 The owner wants bigger lead agents to learn and adapt in longer battles (2026-12-26). The design below is Claude's proposal.
 
 **The idea:** the general keeps a war journal. The model isn't retrained; it gets smarter because it reads its own notes before deciding.

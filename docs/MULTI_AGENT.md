@@ -1,5 +1,7 @@
 # Many agents, one battle
 
+> Proposal. Captain seats exist; no run with several real models has been made.
+
 The owner asked for multi-agent play (2026-12-26). The structure below is Claude's proposal.
 
 | Role | Who can fill it | Decides | Sees | Asked when |

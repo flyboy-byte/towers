@@ -1,6 +1,6 @@
 # The battle we want to watch
 
-> Historical Phase 0 evaluation guide (26 December 2026) — still used for F-02 real-screen checks. Earlier source audit: [FOUNDATIONS.md](archive/FOUNDATIONS.md) · [EVALUATION.md](archive/EVALUATION.md).
+> Historical Phase 0 evaluation guide (26 December 2026) — still used for F-02 real-screen checks. Earlier source audit: [FOUNDATIONS.md](FOUNDATIONS.md) · [EVALUATION.md](EVALUATION.md).
 
 The [reference video](https://www.youtube.com/watch?v=ynmcS9tJrak) makes a contest easy to follow. Two agents get the same allowance, choose different armies and place their soldiers. A spectator can see each plan before discovering which one works. Towers should preserve that clarity with original artwork, maps, units and controls.
 

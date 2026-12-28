@@ -1,16 +1,35 @@
 # Towers · the plan
 
-**2026-12-27.** It plays, it is pushed, and the owner enjoys it. The engineering holds up, and it is not finished. **The direction now is polish: flow, clarity and completeness, engineered stage by stage down this plan.** [What the owner wants](docs/INTENT.md) outranks everything here; every audit finding and its status is in [docs/BACKLOG.md](docs/BACKLOG.md).
+**2026-12-27.** The one status page. It plays and it is pushed. **Everything built on 2026-12-27 is checked without a window only and nobody has played it.** The direction is polish: flow, clarity and completeness. [What the owner wants](docs/INTENT.md) outranks everything here.
+
+## Where it stands (2026-12-27)
+
+State is from reading the code and headless runs. "Played" means by the owner or anyone else, on the version that is on `main` now.
+
+| Track | State | Played | Next |
+| --- | --- | --- | --- |
+| Command by hand (stage 1) | Built | No | Owner plays it |
+| Reading the battle (stage 2) | Built | No | Play |
+| Surrender, exchange, late rescue (stage 3) | Built | No | Play: how often men give up; can a rescue land |
+| Siege ending (stage 4) | Built | No | Play |
+| Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
+| Short wars, command or watch per battle, spared men return | **In progress**, branch `war`, not merged | No | Finish and merge |
+| First Crossing duel (secret plans, reveal, result card) | Built | No | Play on a real screen |
+| Three-round rematch series | Host code only; **no screen in the game** | No | A lobby screen, if play asks for rematches |
+| Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
+| Hold until relieved | Flag only (`--relief`) | No | Try it |
+| Phone and friend seat (reconnect, revoke, swap, watch link) | Built; revoke, swap and watch have no button in the game | No real phone | Try on a phone |
+| AI generals | Work over MCP. The owner played GPT Sol on 2026-12-26 and 27, on earlier versions ([results](docs/BATTLES.md)) | Older version | Rematch after the controls pass |
+| Big battles | Size **not decided**. Simulation timed, drawing not ([scope](docs/SCOPE-campaign-and-scale.md)) | No | Measure frame rate on his screen |
+| Comparison report, compatibility exercise, scale measure | Built as commands | n/a | Real runs |
+| Android app | Built, controls for touch | Never on a phone | Install and try |
+| Browser game (`game/`) and grid prototype | Parked; still run | n/a | Nothing |
 
 ## The game we are polishing toward
 
-Mainly AI generals against each other, which the owner can also play. Medieval, gritty, long battles. Men act on their own; generals make bold calls and keep their word or break it. **A decision should feel consequential:** you see a flank in danger, answer, and watch whether runners and men get there in time.
+Mainly AI generals against each other, which the owner can also play. Medieval, gritty. Men act on their own; generals make bold calls and keep their word or break it. **A decision should feel consequential:** you see a flank in danger, answer, and watch whether runners and men get there in time.
 
-A part is **finished** when:
-1. you **see** it happen,
-2. you know **why**,
-3. you **had a say**, with one obvious action,
-4. and it leads smoothly into what comes next.
+A part is **finished** when you **see** it happen, know **why**, **had a say** with one obvious action, and it leads smoothly into what comes next.
 
 ## Do not drift
 
@@ -18,13 +37,52 @@ The risk is a big strategy game where agents happen to be selectable, or a score
 
 Every new feature answers four questions: what decision does someone gain; what would a watcher see; what does it cost to set up, in credits, frame time and upkeep; and can I still start a quick duel and rematch without it?
 
+## Keep this working
+
+Already there and what makes it good. Later work must not break it. Sources: [INTENT](docs/INTENT.md) and the [audits](docs/audit/).
+
+- A quick local duel is complete: no account, campaign, result file or AI model needed.
+- Skill, not luck: the same seed, armies and build give the same battle at any frame rate, speed or camera. Looks, gore, sound and cameras never change who wins ([how](docs/ARCHITECTURE.md#things-that-break-easily)).
+- Equal money, different ideas, plus the same-army contest. Plans stay secret until locked where the mode says so.
+- Men act sensibly on their own, all through the battle. The owner called this idea perfect.
+- People and AI give orders through the same door, with the same order limits and runners.
+- Generals talk, bargain, surrender and keep or break their word; enemy words reach an agent only as enemy words.
+- Any MCP client can take a seat. Scripted rivals cost nothing, and agents are woken by events, not polled.
+- The look the owner likes, on four quality levels. A manual camera always wins over the story camera.
+- Light, Linux-first, free software, no Steam, no public server.
+
+## Next, in order
+
+| | Step | What the player gets |
+| --- | --- | --- |
+| 1 | The owner plays; fix what is wrong, stage 1 first | Controls that do what was meant |
+| 2 | Finish and merge `war` | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
+| 3 | Measure frame rate at 50, 100 and 200 a side on his screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
+| 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
+| 5 | Play one whole war, save it and resume it | A campaign that is known to hold up |
+| 6 | Give the series (and perhaps replay) a screen, if play asks for rematches | Three battles that build on each other |
+| 7 | One real local model, and one captain on another machine, against a scripted rival | Small models against a big one |
+
+## Ideas not yet chosen
+
+None of these is decided. Proposed by Claude, Codex or an outside audit unless [INTENT](docs/INTENT.md) says the owner asked.
+
+- **Gore and physics pass** (the owner asked for it; only blood and death effects exist so far).
+- **Any map:** nine built-in fields today; no way to load your own (the owner asked for an engine that works with any map).
+- **Soldiers with motives,** speeches and promises ([FEELINGS](docs/FEELINGS.md)); **generals that keep a war journal** ([LEARNING](docs/LEARNING.md)); **general and captains** as a named event ([MULTI_AGENT](docs/MULTI_AGENT.md)).
+- The story after a battle: the prediction, the moment it broke, the men who broke it; a result card with three timestamped moments; replay seeking.
+- One objective that punishes both sides for waiting (the computer already advances after 20 quiet seconds).
+- One scarce thing in wars (such as food), only if play shows a missing choice.
+- A courier batch: a few different orders sent as one dispatch.
+- Speed-up: profile the simulation first, native code only if that is not enough ([Go experiment](docs/GO.md), parked).
+
 ## Stages
 
-**Stages 1 to 5 were built on 2026-12-27 and load and run; none has been played.** A stage ends when the owner has played it and said yes. Next: play stage 1, fix what is wrong, then go down the list. What is still open: [docs/BACKLOG.md](docs/BACKLOG.md).
+**Stages 1 to 5 were built on 2026-12-27 and load and run; none has been played.** A stage ends when the owner has played it and said yes. Open items: [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ### 1. Command feels good
 - **One order you can trust:** nothing selected, selected and everyone are different things; a newer order replaces the waiting one; nothing is lost or recalled silently.
-- **One gesture per thing:** click a company, right-click ground to move or an enemy to attack, Escape to back out. Four buttons (hold, charge, fall back, more); everything else behind *more*.
+- **One gesture per thing:** click a company, right-click ground to move or an enemy to attack, Escape to back out. Hold, charge, fall back, more; everything else behind *more*.
 - **The order is visible:** flag and path, the runner leaving, the company acknowledging it, and a word when it fails.
 - **Less on screen:** small panels, none while only watching.
 - **Done when:** in four of five tries a flank can be moved, redirected and reinforced with no accidental army-wide order.
@@ -40,7 +98,7 @@ Every new feature answers four questions: what decision does someone gain; what 
 - A company is seen to be in trouble first: cause named, an answer possible (open a retreat, rally).
 - Giving up is visible and much rarer; each man judged himself, nobody far off swept up.
 - Sworn quarter is automatic, breaking it deliberate. One exchange offer at a lull, with numbers and names, then the walk home.
-- **Late rescue** (built, not played): a company has yielded; a reserve breaks through, opens a way and brings Rally while the fight is live. Fit men it reaches reform with the health and breath they had, the wounded are tended, men still under guard stay held, each man counted once. A whole army that lays down arms still ends the battle. Camps, escapes and revolts are separate later experiments.
+- **Late rescue:** a company has yielded; a reserve breaks through and brings Rally while the fight is live. Fit men it reaches reform with the health and breath they had, the wounded are tended, men still under guard stay held, each man counted once. A whole army that lays down arms still ends the battle. Camps, escapes and revolts are separate later experiments.
 - **Done when:** a watcher can explain every surrender, the loser had a fair chance to stop it, and a last reserve can really save people.
 
 ### 4. The siege ends like a climax
@@ -55,8 +113,8 @@ Every new feature answers four questions: what decision does someone gain; what 
 - Soldiers stop doing the dumb things listed in the backlog.
 - **Done when:** three battles in a row with nothing confusing or broken.
 
-### 6. Rivalries (after 1 to 5 are passed)
-Not a bigger world yet: make a three-battle rivalry irresistible. In this order, each only if the one before earns it:
+### 6. Rivalries
+Not a bigger world yet: make a three-battle rivalry irresistible. In this order, each only if the one before earns it. Steps 1 to 3 and "Hold until relieved" were built early, on 2026-12-27, and are unplayed (see the table).
 
 1. **First Crossing**, a fixed duel every release must still do well: same public rules, 3,000 credits each, both plans secret until both are locked, a short reveal (names, costs, one prediction each), then result, the prediction checked, and rematch / swap / change one thing. Works offline; no model calls after lock.
 2. **Rematch series:** blind draft, mirror (same plans, swapped sides), adapt (both redraft from the same recap). Each rival keeps its own memory, whatever colour it plays. Never forced.
@@ -67,22 +125,25 @@ Not a bigger world yet: make a three-battle rivalry irresistible. In this order,
 
 If time is short, stop after step 2.
 
-**Campaign and big battles are being scoped:** [docs/SCOPE-campaign-and-scale.md](docs/SCOPE-campaign-and-scale.md).
-
-## Running alongside (not in the way)
-
-- Battle logs record build, rules and money, so games can be compared.
-- The same orders tried against both copies of the seat rules (`arena/fightroom.py`, `fight/room.gd`).
-
 ## How we work
 
-- One active task. One person edits `fight/reins.gd`. Build it, the owner plays it, then the next.
+- One active task. One person edits `fight/reins.gd`. Build it, the owner plays it.
 - Keep the abilities, hide the buttons. No new troops, maps, resources or rewrite until stage 5 is done.
 - Scripted armies for repeat runs, one match against Sol as the final check.
 - After each playtest ask: what decided it, was it clear, what do you want to try next?
 
-## Where it is today
-
-Playable: computer, AI generals over MCP, AI against AI, wars of 2 to 4 lords, nine fields with a siege, medic tents, quarter and exchange, champions, purses to 5000. Shelby's near-photoreal look is in and liked; the Android version is untried on a phone. Weakest: playing by hand. Results: [docs/BATTLES.md](docs/BATTLES.md). Play: `fight/install.sh` once, then open **Towers**; reopen it after updates.
-
 The stages and their pass marks are proposals built from the owner's words and the [polish review](docs/audit/2026-12-27-polish.md); the owner changes them freely.
+
+## Where things are
+
+| For | Read |
+| --- | --- |
+| What the owner wants | [INTENT](docs/INTENT.md) |
+| Every audit finding and its status | [BACKLOG](docs/BACKLOG.md), [audits](docs/audit/) |
+| Wars and big battles | [SCOPE](docs/SCOPE-campaign-and-scale.md) |
+| How to play | [fight/README](fight/README.md) |
+| How the code fits, what breaks easily | [ARCHITECTURE](docs/ARCHITECTURE.md) |
+| Results so far | [BATTLES](docs/BATTLES.md) |
+| Old plans, proposals and Phase 0 | [docs/archive/](docs/archive/) |
+
+Play: `fight/install.sh` once, then open **Towers**; reopen it after updates.

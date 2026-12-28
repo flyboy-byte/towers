@@ -1,6 +1,8 @@
 # The Crossing · paper test 01
 
-> Backlog paper-test sketch only. Active playable direction is in [PLAN.md](../PLAN.md).
+> Archived 2026-12-27. A paper game, not the First Crossing duel in the game.
+
+> Backlog paper-test sketch only. Active playable direction is in [PLAN.md](../../PLAN.md).
 
 A two-player design experiment. The current Python game uses different rules.
 

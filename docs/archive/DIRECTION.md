@@ -1,6 +1,8 @@
 # Our direction
 
-What the [handoff](HANDOFF.md) (written with Codex) is trying to say, and where we go from it. Claude's proposal, 2026-12-26. [INTENT.md](INTENT.md) outranks this.
+> Archived 2026-12-27. Claude's proposal of 2026-12-26; live ideas are in [the plan](../../PLAN.md#ideas-not-yet-chosen).
+
+What the [handoff](HANDOFF.md) (written with Codex) is trying to say, and where we go from it. Claude's proposal, 2026-12-26. [INTENT.md](../INTENT.md) outranks this.
 
 ## The heart of it
 

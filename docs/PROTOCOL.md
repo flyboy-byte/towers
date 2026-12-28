@@ -1,5 +1,7 @@
 # MCP contract 0.1
 
+> About the grid prototype.
+
 Endpoint: Streamable HTTP, stateless JSON response, `http://127.0.0.1:8765/mcp` via trusted tunnel. Header `Authorization: Bearer <assigned-seat-token>`. Use official MCP client discovery and initialization. The API is not an OpenAI-compatible completion endpoint.
 
 | Tool | Args | Output |

@@ -1,5 +1,7 @@
 # Proposed change
 
+> Archived 2026-12-27.
+
 What decision would the player make? What can they see at that moment?
 
 ## Smallest playable example

@@ -1,5 +1,7 @@
 # Network architecture
 
+> About the grid prototype.
+
 ```text
                 central Linux node (host)
       loopback-only MCP :8765 + game clock + replay

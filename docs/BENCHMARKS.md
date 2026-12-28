@@ -1,5 +1,7 @@
 # Benchmarks, credit conservation and local-model competition
 
+> About the grid prototype. For the Godot game use `python3 -m arena.compare`.
+
 The first benchmark compares two deterministic/seeded scripted policies, swaps sides on each seed, and reports scores and aggregate results. This is a software baseline, not an LLM leaderboard.
 
 ## Experiment families

@@ -2,7 +2,7 @@
 
 > Archived Phase 0 source review (26 December 2026). The owner lifted the no-gameplay gate on 2026-12-26 and a playable build lives in `game/`.
 
-Phase 0 source review · 26 December 2026 · [Stack criteria](../STACK.md) · [Development gates](../../PLAN.md)
+Phase 0 source review · 26 December 2026 · [Stack criteria](STACK.md) · [Development gates](../../PLAN.md)
 
 **Recommendation: evaluate Legiomachia first as a complete simulation.** It is the first candidate in this review where the same source tree contains an army simulation, individual contact and recovery, regiment orders, medieval content and a display-free runner. That changes the order of investigation. It does not settle the engine choice. No gameplay work is authorized by this note.
 

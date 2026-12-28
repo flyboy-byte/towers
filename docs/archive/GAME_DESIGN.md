@@ -1,6 +1,8 @@
 # Original game design direction
 
-> Historical early design note (kept for backlog ideas). Active playable direction is in [PLAN.md](../PLAN.md).
+> Archived 2026-12-27.
+
+> Historical early design note (kept for backlog ideas). Active playable direction is in [PLAN.md](../../PLAN.md).
 
 A visually compelling fantasy-inspired tabletop-to-3D strategy sandbox, with original game rules, names, factions, maps and character designs. The working project name is Towers; no fictional-world lore, characters, existing game assets or reconstruction of a published game is required.
 
