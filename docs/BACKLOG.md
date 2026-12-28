@@ -1,14 +1,14 @@
 # What the audits found
 
-Every actionable finding from the five audits in [audit/](audit/), sorted by what the player feels. [PLAN.md](../PLAN.md) says what is being worked on; this is where the next item comes from. Status is from **reading the code on 2026-12-27**, not from playing. C = command, T = troops, W = weekend, P = polish, E = expansion. Sections 7 on are for after the polish stages.
+Every actionable finding from the five audits in [audit/](audit/), sorted by what the player feels. [PLAN.md](../PLAN.md) says what is being worked on; this is where the next item comes from. Status is from **reading the code on 2026-12-27**, not from playing: "built" never means played. C = command, T = troops, W = weekend, P = polish, E = expansion. Sections 7 on are for after the polish stages.
 
 ## 1. Giving orders
 
 Built 2026-12-27, not yet played: nothing / selected / everyone are separate; newer waiting orders replace older ones for the same companies, "later" never pushes out "now", a fifth is refused; right-click moves or attacks (order wheel removed), with the targets outlined first; Hold, Charge, Fall back and More, the rest behind More; flags and paths for moves, "Order received", "Too late" or "Order lapsed" on arrival, the captains' latest report on the panel; formation, target, timing, guard, fake retreat, swap, pause and speed; runner wait in battle time; charge marks; the last three captains' reports; a suggested answer when a picked company is cut off or flanked; a line of what you see and what is killing you; their offer counts down with Accept and Refuse.
 
 Open:
-- Hide the rest of the interface while only watching (P)
-- Generals keep thinking in real time while the player pauses or slows (C, W)
+- Hide the rest of the interface while only watching (P). Partly: Tab hides the plans and the plan boards have a minimal mode (`fight/intent.gd`)
+- Generals keep thinking in real time while the player slows (C, W). Paused is fixed: orders are refused and battle wakes wait (`arena/warroom.py`), and the order gap is battle time. Still wall-clock: the 15 s between a called general's turns (`fightroom.py` `PACE`), so slow motion gives it more turns, and the 25 s an offer stays open, so it can lapse during a pause (`OFFER_LIFE`)
 - Check the panel on a real screen and the phone's hold gesture (P)
 
 ## 2. Surrender and exchange
@@ -18,7 +18,7 @@ Built 2026-12-27, not yet played: men give up only when really in trouble, kneel
 Open:
 - Play it: how often men give up now; does a generals' answer arrive inside a lull (P, W)
 - Compare the same collapse with and without terms before touching thresholds (P, W)
-- Late rescue built (Rally beside unguarded prisoners frees them); play it: is the window long enough, and can a last reserve pull it off (E)
+- Late rescue built (`fight/accord.gd`: Rally beside unguarded prisoners frees them); play it: is the window long enough, and can a last reserve pull it off (E)
 
 ## 3. Siege ending
 
@@ -33,14 +33,17 @@ Open:
 Built 2026-12-27, not yet played: holding men help the friend in trouble; stuck riders break out away from the enemy; falling back keeps faces to close enemies; formations return after rest or fire; standard bearers keep behind; fire-pot and heavy spear throw; support work is counted; "cut off" is stricter and flank warnings easier.
 
 Open:
-- Ballista cap is 3 per 1000 credit, so up to 15 at 5000: play decides whether that is too many (T)
-- Price against worth: recount from new battles before changing (T)
+- Ballista cap is 3 per 1000 credit, so up to 15 at 5000: play decides whether that is too many (T). Bolts now stop in works and woods (`fight/combat.gd`)
+- Price against worth: recount from new battles before changing (T). The audit's suspects: ballista, halberd and archer cheap; shield, sword, lancer, berserker, sergeant, firepot, surgeon, carpenter, heavy spear and levy dear; axe and netman never bought
+- "Room" per man (`places` in `fight/unit.gd`: horse 1.5, knight and lancer 2, levy 0.5) is read nowhere, so levies get no extra numbers; `arena/guide.py` still tells agents a horse takes 1.5 (T)
 
 ## 5. Saves and records
 
 Open:
+- A player who buys by hand cannot write a prediction or their own timed orders in camp: the plan always says "We win." (`fight/camp.gd`), so the result card cannot check it (C, E)
+- No in-game table of which soldier beats which; agents get one from `guide` (C)
 - Battle log also records model calls (`build`, `engine`, `rules_version`, `content_version`, `competitors`, `purse`, `memory`, `champions`, `inputs` and `checkpoints` are now recorded; unavailable provider usage stays `unknown`) (W)
-- Sort cut-short games: rematch, crash, timeout, dull (W)
+- Sort cut-short games: rematch, crash, timeout, dull (W). `arena/compare.py` lists them apart, with a reason only if the log has one
 - Comparing AIs: same build, study off, same money, swap sides on one seed; keep that apart from the learning games (W)
 - The AI studies your last games by default and you learn nothing about it: show its habits, or make fresh the default (C)
 
@@ -50,13 +53,13 @@ Done: learned history is keyed by stable `competitor_id` (`memory.json` v2) inst
 
 - A full war by hand or live agents; restart it midway (W)
 - A cousin or friend on a phone: reconnect, delay, setup (W); Android app on a real phone (P)
-- Frame rate at 50, 100, 200 a side on the owner's screen; a second machine (W)
+- Frame rate at 50, 100, 200 a side on the owner's screen; a second machine (W). Simulation timed without drawing: [scope](SCOPE-campaign-and-scale.md)
 - One recorded close fight: banners against the new ground, what hides what, sound, missed clicks (P)
 - An agent disconnecting mid-battle (W)
 
 ## 7. The duel and the rivalry (E)
 
-Built 2026-12-27 (branch `duel`), not yet played:
+Built 2026-12-27, merged, not yet played:
 - First Crossing preset duel (`ford` medium, 3,000 credits each, `crossing_host.json` vs `crossing_spear.json`, offline scripted rivals, any MCP/AI general can replace either, launchable from Front page or `--first-crossing`)
 - Secret plans until both lock: `setup()` redacts plans in lobby until both sides lock (even from a hosting human); lobby shows only `Plan sealed` / `? men · ? credits` and hides 3D soldiers and field works until both lock
 - Skippable ten-second reveal (`fight/duel.gd`): commander names, credit breakdown (men + works), headcounts, formations/composition, one checkable prediction each, countdown bar and Skip button
@@ -64,13 +67,13 @@ Built 2026-12-27 (branch `duel`), not yet played:
 - Result card (`fight/hud.gd` + `fight/duel.gd`): objective, losses tally (killed/fled/yielded/exchanged/hurt/standing), deterministic prediction check (`TRUE` / `FALSE` / `UNCHECKED`, no invented causes), and Rematch / Swap sides / Change one decision / Main menu
 
 Open:
-- Play First Crossing on a real screen (reveal layout, skip timing, Camp tweak flow, AI general replacing either seat)
+- Play First Crossing on a real screen (reveal layout, skip timing, Camp tweak flow, AI general replacing either seat); check that no model is called after lock, and that both frame rates and a hand-moved camera give the same result
 - Spectators see only what is needed: wide, short close-up of a consequence, back; show the seconds leading into an event; let the viewer pin a company; a manual camera always wins
-- Rematch series (backend built 2026-12-27, unplayed in UI): `arena/series.py` + `arena/fightroom.py` support optional blind draft (plans redacted in `setup()` until both lock), diagnostic mirror (same locked plans and seed, swapped sides keeping commander-local left/right), adapt (identical public recap for both), stable competitor IDs, and fresh/studied toggle; never forced
+- Rematch series: **no screen in the game**; only the host request `/api/host/about` with `"series"` starts one. Built 2026-12-27: `arena/series.py` + `arena/fightroom.py` support optional blind draft (plans redacted in `setup()` until both lock), diagnostic mirror (same locked plans and seed, swapped sides keeping commander-local left/right), adapt (identical public recap for both), stable competitor IDs, and fresh/studied toggle; never forced
 
 ## 8. Sharing and replay (E)
 
-Built 2026-12-27 (not yet played or exercised across all ending types):
+Built 2026-12-27 (not yet played or exercised across all ending types). Command line only, no button in the game:
 - Challenge file (`arena/challenge.py`, `challenges/first_crossing.json`): data-only `towers-challenge/v1` JSON (map, size, rules/content version, objective, purse, roles, seed policy, optional validated baseline plans); validated without running code; rejects tokens, secrets, local paths, URLs, control chars and unknown keys
 - Match record (`arena/record.py`, `arena/journal.py`, `fight/fight.gd`): `towers-match/v1` with locked plans, injected `tick`, `effective_tick` and delivery time for orders/parley, stable IDs, checkpoints, fallbacks, wakes/unknown usage; private logs (tokens, local paths, thoughts, studied history) stripped on export
 - Replay (`fight/replay.gd`, `arena/record.py`): same-build headless rerun (`--replay=`) with no models comparing outcome and checkpoints; plain event timeline returned when build, rules or content version differs
@@ -82,15 +85,22 @@ Open:
 ## 9. Friends, local models, scale (E)
 
 - Built 2026-12-27 (offline scripted check, not yet tried with a real model/guest): [compatibility exercise](COMPATIBILITY.md) and `python3 -m arena.compat`. Still open: one real local-model match and one guest-machine match before claiming either works
-- Time from invitation to first order on real hardware; phone rotate, reconnect, swap sides; private authenticated remote access, seat revocation, filtered watching
+- Built 2026-12-27 (never on a real phone): reconnect, landscape layout, seat revocation, side swap and a filtered watch link (`arena/seat/`, `arena/warroom.py`); revoke, swap and watch have no button in the game. Still open: try it on a phone, time invitation to first order, private authenticated access from outside the house
 - Built 2026-12-27 (code only, not yet played): captain ownership, general override cancellation telling **both** sides (`override_wings`/`cancelled_captains` + `overridden` wake), and `timeout_policy` ("standing orders continue; soldiers use local judgement") in `arena/warroom.py` and `arena/fightroom.py`. Still open: same total team budget comparison, waiting time and real usage recorded; champions rare and opt-in
 - Built 2026-12-27 (not yet played): "Hold until relieved" scenario (`fight/relief.gd`, `--relief` / `--relief-at=<sec>`, default map `ford`): smaller defence, reserve split from the same purse (`"reserve": true` or rear ~35%), published arrival time and zone, single scoring rule (held at arrival = 1-0 defender, broken earlier = overrun), kept out of duel rankings in `arena/fairness.py` and `arena/compare.py`
-- Written 2026-12-27, **not run**: `python3 -m arena.measure` (+ `--measure=<sec>` in `fight/fight.gd`) for 50, 100, 200 a side headless and rendered (frame spikes p50/p95/p99/max, ticks/sec, peak RSS and Godot static peak memory, first-contact time). Still open: run it, measure order delay at first contact, and profile before any native code
-- Campaign: show one consequence across battles (promise, release, save, the spared men return) with scripts first; add one scarce thing only if play shows a missing choice
+- Run headless once on 2026-12-27 (numbers in [scope](SCOPE-campaign-and-scale.md)), not yet with drawing: `python3 -m arena.measure` (+ `--measure=<sec>` in `fight/fight.gd`) for 50, 100, 200 a side headless and rendered (frame spikes p50/p95/p99/max, ticks/sec, peak RSS and Godot static peak memory, first-contact time). Still open: the rendered run, order delay at first contact (only a placeholder), and profile before any native code
+- Campaign: show one consequence across battles (promise, release, save, the spared men return) with scripts first; add one scarce thing only if play shows a missing choice. Built, not played (`arena/realm.py` `rematches_for_battle`)
+- A contributor should be able to add a challenge without editing code, and a second person run it: the file is validated (`arena/challenge.py`), but the game cannot load one yet
 
 ## 10. Fair comparisons (E)
 
 Built 2026-12-27 (not yet run against a full tournament): `python3 -m arena.compare` separates `draft`, `command`, `learning`, `swarm`, `rule` (siege/relief), and `exhibition`; never pools builds, rules versions, model versions, or siege roles; flags buckets below a 12-battle screen; reports interruptions and draws separately. Still open: collect real controlled runs (3 seeds × 2 symmetric maps × sides swapped).
+
+## 11. Left from before the audits
+
+- Watch a close clash on a real screen and note what reads badly (review F-02; [the old guide](archive/BATTLE_EXPERIENCE.md))
+- Before giving anyone a build of the browser game: add the three.js licence text to `game/public/THIRD_PARTY_NOTICES.txt` ([F-03](evidence/F-03.md))
+- The browser game still steps by frame time and sees everything ([F-04](evidence/F-04-control.md)); parked with it
 
 ## Method (how to work)
 

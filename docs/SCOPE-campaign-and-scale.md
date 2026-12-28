@@ -1,6 +1,6 @@
 # Campaign and big battles: scope (2026-12-27)
 
-From reading the code and one headless timing run.
+From reading the code and one headless timing run. Status is in [the plan](../PLAN.md): C1, C2 and C3 are built, not played; a short war opens with all the land taken, so 3 or 4 battles come every time (RAN, scripted lords).
 
 **Owner, 2026-12-27:** wars are **short** (about 20 minutes, 3 or 4 big battles). In a war he picks, **per battle**, to command or to watch. How big battles should get **depends**: not decided; see the numbers on his own screen first.
 
@@ -30,7 +30,7 @@ From reading the code and one headless timing run.
 | 100 | 88 | 2.9 times |
 | 200 | 55 | 1.8 times |
 
-So 200 a side keeps up at normal speed but **not at the 2.5 fast-forward**. Drawing is not measured: that needs the real screen. The frame-spike figures from this run mean nothing (fixed frame step).
+So 200 a side keeps up at normal speed but **not at the 2.5 fast-forward**. Drawing was not measured in this run: that needs the real screen. (Before the newest graphics work, this laptop drew 250 a side at 18 to 45 fps.) The frame-spike figures from this run mean nothing (fixed frame step).
 
 | Step | What you get | Size |
 | --- | --- | --- |
@@ -41,4 +41,4 @@ So 200 a side keeps up at normal speed but **not at the 2.5 fast-forward**. Draw
 
 ## Order proposed
 
-C2, C1, S1, then S2 and S3 as S1 shows, then C3. More than 200 a side only if 200 is smooth and you want it.
+S1, then S2 and S3 as S1 shows, then C4. More than 200 a side only if 200 is smooth and you want it.

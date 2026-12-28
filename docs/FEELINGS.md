@@ -1,5 +1,7 @@
 # Soldiers who feel something
 
+> Proposal from 2026-12-26, written before `fight/`. Nerve, morale, stamina and soldiers acting alone exist now; motives, speeches and promises to the men do not.
+
 The owner asked for lots of strategy and soldiers driven by confidence, feelings and motivation (2026-12-26). Everything below the first section is Claude's proposal.
 
 **The aim:** you can explain a rout as a story. "Their men were hungry and doubted the general, then watched the banner fall."

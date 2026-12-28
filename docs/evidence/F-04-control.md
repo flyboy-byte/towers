@@ -1,6 +1,6 @@
 # F-04 follow-up · Can a thin adapter control Legiomachia fairly?
 
-Status: complete, source-only (nothing run). 2026-12-26, Claude. Answers session B of the [handoff](../HANDOFF.md). Upstream `e3ee9c5`; Towers reviewed at `9843c99`. Paths are under upstream `src/`.
+Status: complete, source-only (nothing run). 2026-12-26, Claude. Answers session B of the [handoff](../archive/HANDOFF.md). Upstream `e3ee9c5`; Towers reviewed at `9843c99`. Paths are under upstream `src/`.
 
 **Verdict: yes for one field battle with medieval armies, probably without patching upstream.** The adapter has to own authority, visibility and order records itself.
 

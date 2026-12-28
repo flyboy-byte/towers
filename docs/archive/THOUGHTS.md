@@ -1,6 +1,8 @@
 # Claude's thoughts (2026-12-26)
 
-Proposals and opinions, not decisions and not a plan. What the owner actually said is at the top of [INTENT.md](INTENT.md).
+> Archived 2026-12-27. Claude's early opinions, overtaken by the Godot game.
+
+Proposals and opinions, not decisions and not a plan. What the owner actually said is at the top of [INTENT.md](../INTENT.md).
 
 **The idea.** Bring an AI general to a medieval pitched battle. The fun is hearing it explain a plan, then watching that plan work or fall apart. Friends can command too, or just watch and argue.
 

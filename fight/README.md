@@ -2,7 +2,9 @@
 
 The main game: two armies placed by people or AI agents, who command and bargain while the men fight. Built in Godot.
 
-The game opens on a front page: fight the computer, fight an AI general, watch a battle, a whole war (new or saved), or set everything up yourself. After a battle: rematch (R), swap sides, or the main menu (Esc).
+The game opens on a front page: First Crossing, fight the computer, fight an AI general, watch a battle, a whole war (new or saved), or set everything up yourself. After a battle: rematch (R), swap sides, or the main menu (Esc).
+
+What has and has not been played is in [the plan](../PLAN.md).
 
 ## Heart and flanks
 
@@ -18,13 +20,17 @@ towers --same                   # both sides get the same men
 towers --credits 600            # smaller draft budget
 towers --realm 4                # campaign for four lords
 towers --resume                 # go on with the saved war
+towers --first-crossing         # the preset duel, no model calls
+towers --relief                 # Hold until relieved (--relief-at=75 sets the seconds)
 ```
 
 Rerun `fight/install.sh` to update the launcher or `fight/install.sh --remove` to uninstall it. The game still uses the checkout. For a direct launch use `fight/run.sh` with the same flags. To start from two army files, run `towers res://armies/mine.json res://armies/hammer.json`.
 
 The war room tries port 8020 and picks a free port if it is busy. Set `TOWERS_PORT` to prefer a different port.
 
-Drag to turn, right-drag to move, wheel to zoom, **C** story camera, **1/2/3** speed, **Space** pause, **R** again, **Tab** hides the plans, **G** picture quality.
+**While watching:** drag to turn, right-drag or WASD to move the view, wheel to zoom, **Q/E** turn, **C** story camera, **1/2/3** speed, **Space** pause, **R** again, **Tab** hides the plans, **G** picture quality.
+
+**While commanding:** left-drag boxes companies, **1 to 9** pick a company (Shift adds) and **0** everyone, so speed is **-/=/]** or Alt+1/2/3. Right-drag draws the line to stand on; Shift+right-drag moves the view, Alt+drag or the middle button turns it. **Esc** backs out of a menu or selection before it goes to the main menu.
 
 `--map=ridge --size=medium` picks the ground: `meadow`, `ridge`, `ford`, `wood`, `village`, `bridge`, `hillfort`, `sunken_road` or `keep` (siege); `small`, `medium` or `large`. Deep water and walls must be walked round, woods hide men who stand still and stop arrows, and high ground helps.
 
@@ -47,7 +53,7 @@ The preset makes an arm64 APK with Godot's prebuilt template (no Gradle). On des
 
 ```sh
 fight/run.sh                    # each general has 1000 credits (1000/1500/2000 on start screen)
-fight/run.sh --credits 600      # smaller armies, harder choices (200 to 2000)
+fight/run.sh --credits 600      # smaller armies, harder choices (200 to 5000)
 fight/run.sh --same             # both get the same men
 fight/run.sh -- --terms=none    # two army files: what they swear (default tent,quarter,exchange)
 ```
@@ -55,6 +61,14 @@ fight/run.sh -- --terms=none    # two army files: what they swear (default tent,
 **Credits:** each general buys an army in secret, places it and writes the plan for it. Different armies, different strategies. Prices are in [prices.json](prices.json); change them if something is too good.
 
 **Same army:** both get identical men, drawn from a few fixed sets. Only placing and command decide it.
+
+## First Crossing
+
+A fixed duel on the ford: 3,000 credits each, two preset armies, computer against computer unless you or an AI take a seat. Both plans stay hidden until both are locked, then a ten-second reveal (skippable) shows names, costs and one prediction each. The result card checks the predictions it can and offers rematch, swap sides or change one decision. Deployment-only (the default) takes no orders and calls no model after the lock.
+
+## Hold until relieved
+
+`--relief`: a smaller defence holds part of the same purse back as a reserve that arrives at a published time and place. Still standing then, the defender wins. These battles are left out of duel rankings.
 
 ## The keep siege
 
@@ -98,6 +112,8 @@ Godot leaves `art/` out when it exports a game, so [addons/pictures/](addons/pic
 fight/run.sh --realm 4          # 2 to 4 lords
 ```
 
+Today you watch the battles of a war; hand controls there, and shorter wars, are being built.
+
 Lords fight over 14 places for 10 seasons. Each season they write letters, swear or break pacts, move armies and raise men, all at once. Where armies meet, that battle is fought in full, with the men each lord really has, and the survivors go home. A lord can be sworn to only one other, and only one lord wins: nine places, or the most places after ten seasons, then the most men. Exactly level is a draw. A lord fighting on their own land can add field works. A truce leaves a place with whoever held it, or with nobody. Everyone watching sees every letter.
 
 The war is saved at every council (`~/.local/share/towers-saves/`); `--resume` goes on with it, and seats get new keys. Starting a new war keeps the last one as `war-before.json`.
@@ -110,7 +126,7 @@ Each side on the start screen has a **Led by** choice: the computer (a ready-mad
 
 1. Press **Place my army**. Buy men on the left, drag them on the field, and pick below what each company does at the start. Your last army comes back by itself, or start from a ready-made one.
 2. Press **READY**, then **FIGHT**.
-3. In the battle, click a man to see his health, breath, courage and feelings, or double-click for his whole company. Then press Hold, Advance, Charge or Fall back, or right-click where to go or whom to charge. **Everyone** (key 0) orders the whole army; with nothing picked no order goes out. A single man has a 1.5 s per-man cooldown; companies wait for a runner, as an AI's do (one dispatch every 8 seconds, plus 0.7–2.5 s travel time, faster near a drummer).
+3. In the battle, click a man or a banner to pick his company; a man's card shows health, breath, courage and feelings. Right-click ground to move there or an enemy to attack, or press **Hold**, **Charge**, **Fall back** or **More** (advance, formations, targets, timing, guard, fake retreat, swap, heralds). **Rally** appears when it can help. **Everyone** (key 0) orders the whole army; with nothing picked no order goes out. Orders wait for a runner, as an AI's do (one dispatch every 8 seconds of battle, plus 0.7–2.5 s travel, faster near a drummer). A newer waiting order replaces the older one for the same companies.
 
 ### Your battles are written down
 
@@ -125,6 +141,21 @@ Pick **GPT Sol**, **Claude Sonnet** or **Claude Opus** under **Led by**. The gam
 For any other model: on the start screen pick **An AI agent I connect** for a side, press **Copy AI command** and paste it in a terminal (it adds the seat to Claude Code; any MCP client works with the same address and token). Then tell the agent: *"Use the towers tools. Call briefing, submit a plan, then loop on wait_for_news until the battle is over."*
 
 A general spends the purse (1000, 1500 or 2000 credits on the start screen; 200–2000 via `--credits`) on any army they like, can call `guide(topic)` for exact unit/formation/map/work counters from the code, writes rules for them, sends orders by runner, and can **parley**: talk, ask to leave the field, demand surrender, offer a truce, or yield. The killing goes on while they talk. What the enemy says reaches an agent marked as enemy words, never as instructions. Wing captains have seats too, as in [the agent guide](../docs/PLAY_WITH_AGENTS.md).
+
+### Pausing and slow motion
+
+While the game is paused no order is accepted from anyone and AI generals are not woken by the battle. In slow motion the order gap is still counted in battle time, but a called AI's 15 seconds between turns is real time, so it gets more turns.
+
+## Series, challenges and replays
+
+These have no screen yet.
+
+- **Rematch series** (blind draft, mirror with sides swapped, adapt): only the host request can start one (`arena/series.py`).
+- **Challenge file** (map, purse, rules; no code or secrets): `python3 -m arena.challenge validate challenges/first_crossing.json`. The game cannot load one yet.
+- **Match record and replay:** `python3 -m arena.record export <battle log> <record>`, then `timeline <record>` or `replay <record>` (headless, same build only; otherwise you get the timeline).
+- **Comparing battles:** `python3 -m arena.compare`. A new model or guest client can be checked offline with `python3 -m arena.compat` ([what it checks](../docs/COMPATIBILITY.md)).
+
+The host can also revoke or swap seat links and make a read-only watch link (`/api/host/revoke`, `swap`, `watch`; no button yet).
 
 ## Write an army
 

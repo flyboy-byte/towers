@@ -6,7 +6,7 @@ Towers is a private experiment for trusted friends, **not a hardened public mult
 
 - **Default bind is loopback.** Bare `python -m arena.warroom` defaults to `127.0.0.1:8000`; `fight/run.sh` prefers `127.0.0.1:8020` (override with `TOWERS_PORT`, falling back to a free port). `--lan` binds `0.0.0.0` over **plain HTTP** (no TLS): use it only on a trusted private network.
 - **Host-only control routes (`/api/host/*`):** require client IP `127.0.0.1`, loopback `Host` header (`127.0.0.1`/`localhost`), no `Authorization` header, and `Content-Type: application/json` for `POST`.
-- **Seat auth (`/api/seat/*` and `/mcp`):** per-seat 128-bit URL-safe random bearer tokens (22 chars, short enough for phone links). Strict `Bearer ` prefix is required on both `/api/seat/*` and `/mcp`, compared with constant-time `compare_digest`. Friend links carry the token in the URL `#fragment` so it stays out of HTTP request lines. Tokens do not expire or revoke mid-process — restart the server to rotate them.
+- **Seat auth (`/api/seat/*` and `/mcp`):** per-seat 128-bit URL-safe random bearer tokens (22 chars, short enough for phone links). Strict `Bearer ` prefix is required on both `/api/seat/*` and `/mcp`, compared with constant-time `compare_digest`. Friend links carry the token in the URL `#fragment` so it stays out of HTTP request lines. Tokens do not expire. The host can revoke or swap seat links while running (`/api/host/revoke`, `/api/host/swap`) and can make a read-only watch link (`/api/host/watch`); the game has no button for these yet.
 - **Bounds and filtering:** `120 req/min` per-seat rate limit on both `/mcp` and `/api/seat/*`; request bodies capped (32 KiB MCP, 64 KiB JSON); non-finite JSON (`NaN`/`Infinity`), non-object roots, control characters, and invalid orders/targets/forms are rejected.
   - `fightroom.py` caps: at most 24 army entries, 80 men per 1000 credits (scaling with purse), 12 field/siege work pieces, 24 opening rules, 40 orders per general (8 s gap), 12 per wing captain (10 s gap), and 15 parley dispatches per side (5 s gap, 160 chars).
   - Wing captains see only their own wing, nearby enemies, and wing-relevant news; general orders override captains.
@@ -44,6 +44,6 @@ Do not publish live tokens or full game state. Contact the repository owner priv
 
 ## Before public deployment
 
-TLS, OAuth audience/resource validation, token expiry and revocation, separated spectator view, bounded concurrent requests, OS process isolation, sanitized logs, dependency auditing, and replay verification. Keep any engine debug/eval interface inaccessible to contestants.
+TLS, OAuth audience/resource validation, token expiry, bounded concurrent requests, OS process isolation, sanitized logs, dependency auditing, and replay verification. Keep any engine debug/eval interface inaccessible to contestants.
 
 References: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization and https://modelcontextprotocol.io/specification/2026-07-28/server/tools.

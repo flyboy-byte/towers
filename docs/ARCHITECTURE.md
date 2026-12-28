@@ -1,6 +1,38 @@
 # Architecture
 
-## Current playable (`game/` + `arena/warroom.py`)
+## The game (`fight/` + `arena/fightroom.py`)
+
+```text
+Player at this computer ─┐
+Friend's browser (/seat/) ┼─► arena/fightroom.py (MCP + HTTP) ◄── AI agents (/mcp)
+Called codex / claude ───┘        │
+                                  ▼
+                     fight/ (Godot 4, 30 steps a second)
+```
+
+| Part | Files |
+| --- | --- |
+| Start screens, lobby, army camp | `fight/front.gd`, `lobby.gd`, `camp.gd` |
+| Player's orders, on screen | `reins.gd`, `hud.gd`, `intent.gd`, `warbar.gd`, `camera.gd`, `touch.gd` |
+| Battle | `fight.gd` (the step), `unit.gd`, `combat.gd`, `command.gd` (orders, runners, reports), `care.gd`, `tricks.gd`, `form.gd`, `lull.gd`, `accord.gd` |
+| Ground, works, sieges, scenarios | `land.gd`, `world.gd`, `works.gd`, `works_view.gd`, `siege.gd`, `relief.gd`, `duel.gd`, `replay.gd` |
+| Host link / no-host play | `war.gd` / `local_war.gd`, `room.gd` |
+| War room | `arena/fightroom.py` (extends `warroom.py`), `hired.py` (starts `codex`/`claude`), `guide.py`, `warhost.py`, `accord.py`, `series.py`, `seat/` |
+| Wars | `arena/realm.py` (rules, no network), `bots.py`, `realmroom.py`, `fight/realm_view.gd` |
+| Records | `arena/journal.py`, `record.py`, `challenge.py`, `compare.py`, `fairness.py`, `measure.py`, `compat.py` |
+
+`fight/run.sh` starts both; `fight/install.sh` installs it as `towers`. The rules of the seats exist twice, in `arena/fightroom.py` and `fight/room.gd`: change both.
+
+## Things that break easily
+
+- **Determinism.** `luck.gd` holds the only dice a battle may use; `_tick` in `fight.gd` is the battle and `_process` only draws. New looks need dice of their own: `figure.gd`, `gear.gd`, `fx.gd` and `looks_engine.gd` still throw global dice in a fixed order, and a battle with other throws ends differently. `--quick` prints `CHECK` lines to compare.
+- **No luck in blows.** `Unit.due` lets a chance build up until it comes due.
+- **`Grid.about` and `Grid.just`** are only right while men make up their minds, before anyone moves.
+- **Godot 4.8:** never name a static variable `changed` (from another script `Works.changed` is the script's own signal).
+- **Wars** are saved only at a council, so no battle is half saved. Nothing in `realm.py` depends on whose orders arrive first. `STARTS` were chosen by playing computer lords with coin-flip battles; still rotate seats when comparing.
+- **Scale.** `grid.gd` finds neighbours, `lod.gd` draws far men as one mesh. Past about 100 a side a slow machine plays in slow motion.
+
+## Older browser game (`game/` + `arena/warroom.py`)
 
 ```text
 Browser / MCP clients (2 generals + up to 6 wing captains)
@@ -33,4 +65,4 @@ The offline grid-v1 reference engine (`arena/engine.py`) remains maintained with
 - Never expose raw engine debug/eval interfaces, shell, or arbitrary file tools to contestants.
 - Keep inference on each participant's machine or chosen provider.
 - Keep 3D cosmetic effects (gore, camera cuts, sound) independent of authoritative win/loss state.
-- Historical candidate comparisons from Phase 0 live in [docs/STACK.md](STACK.md) and [docs/archive/phase0.md](archive/phase0.md).
+- Historical candidate comparisons from Phase 0 live in [docs/archive/STACK.md](archive/STACK.md) and [docs/archive/phase0.md](archive/phase0.md).
