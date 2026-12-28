@@ -252,6 +252,8 @@ func _build_side_panel(parent: Control, team: int, files: Array, chosen: Array) 
 	side_lbl.text = "RED HOST" if is_left else "BLUE HOST"
 	if Siege.on:
 		side_lbl.text += " · HOLDS THE KEEP" if is_left else " · STORMS THE KEEP"
+	elif Relief.on:
+		side_lbl.text += " · HOLDS FOR RELIEF" if is_left else " · CUTS OFF RELIEF"
 	side_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side_lbl.add_theme_font_override("font", _body_font)

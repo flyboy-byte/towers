@@ -43,6 +43,7 @@ var camp: Camp              # open while the player places his men
 var reins: Reins            # his orders during the battle
 var care: Care              # hurt men, and the friends who see to them
 var siege: Siege            # the keep: who storms it, their engines, and how it is won
+var relief: Relief          # "Hold until relieved": smaller defence + delayed reserve from same purse
 var accord: Accord          # the rules of war the two sides have sworn: tents, quarter, exchange
 var lull: Lull
 var lod := Lod.new()        # how much of each man is drawn
@@ -70,6 +71,10 @@ func _ready() -> void:
 			chosen = 11
 		elif a == "--quick":
 			quick = true            # stop when it is decided
+		elif a == "--relief" or a == "--scenario=relief":
+			Relief.on = true
+		elif a.begins_with("--relief-at="):
+			Relief.arrive_s = maxf(5.0, float(a.trim_prefix("--relief-at=")))
 		elif a.begins_with("--map="):
 			field[0] = a.trim_prefix("--map=")
 		elif a.begins_with("--size="):
@@ -95,8 +100,12 @@ func _ready() -> void:
 	print("SEED ", chosen)      # same seed: same land, same men, same nerves
 	if fight:
 		field = [str(fight.map), str(fight.size)]
+	if Relief.on and not OS.get_cmdline_user_args().any(func(x: String) -> bool: return x.begins_with("--map=")) and not fight:
+		field[0] = "ford"
 	World.choose(field[0], field[1])
 	Siege.on = field[0] == "keep" and not fight
+	if Siege.on or fight:
+		Relief.on = false
 	# the keep has its own two ready armies: one to hold it, one to storm it
 	for team in 2:
 		if team >= n and Siege.on:
@@ -129,6 +138,8 @@ func _ready() -> void:
 	combat.care = care
 	siege = Siege.new()
 	siege.game = self
+	relief = Relief.new()
+	relief.game = self
 	accord = Accord.new()
 	accord.game = self
 	accord.unasked = terms
@@ -368,6 +379,7 @@ func _go() -> void:
 	grid.build()
 	accord.begin()
 	siege.begin()
+	relief.begin()
 	up = [standing(0), standing(1)]
 	began = up.duplicate()
 	lull.begin()
@@ -600,11 +612,13 @@ func _finish(won: int, how: String) -> void:
 			u.state = "flee"
 	var title: String = {"truce": "Truce", "draw": "Nobody wins"}.get(how, "No battle") if won < 0 else armies[won].name + " wins"
 	var lost: String = armies[1 - maxi(won, 0)].name
-	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "draw": "Nobody is left standing on either side", "standoff": "Neither side would come on, and both went home", "keep": "The courtyard is taken: the keep has fallen", "time": "The keep has held out"}[how]
+	var why: String = {"field": "%s has no one left standing" % lost, "surrender": "%s lays down arms" % lost, "quarter": "%s is allowed to leave the field" % lost, "truce": "Both armies go home", "draw": "Nobody is left standing on either side", "standoff": "Neither side would come on, and both went home", "keep": "The courtyard is taken: the keep has fallen", "time": "The keep has held out", "overrun": "%s broke before relief arrived" % lost, "relieved": "%s held until the relief column arrived" % armies[maxi(won, 0)].name}[how]
 	var cost := "%d dead under %s, %d under %s" % [dead[0], armies[0].name, dead[1], armies[1].name]
 	var causes := _causes(1 - won) if won >= 0 else []
 	var sup := combat.support_summary()
 	var told := [why + ". " + cost + "."] + causes + accord.story()
+	if Relief.on:
+		told.append(relief.story_line())
 	for team in 2:
 		var blk := 0
 		var heal := 0
@@ -634,6 +648,8 @@ func _finish(won: int, how: String) -> void:
 	if quick:
 		print("TALLY ", combat.tally)
 		print("SUPPORT ", sup)
+		if Relief.on:
+			print("RELIEF ", JSON.stringify(relief.result_info(how)))
 		print("STORY ", " | ".join(told))
 	for team in 2:
 		command.news(team, "VERDICT: %s. %s. %s. %s" % [title, why, cost, " ".join(causes)])
@@ -643,7 +659,11 @@ func _finish(won: int, how: String) -> void:
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
-		war.tell("about", {"result": {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "support": sup, "accord": accord.record()}})
+		var result_payload := {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "support": sup, "accord": accord.record()}
+		if Relief.on:
+			result_payload["scenario"] = "relief"
+			result_payload["relief"] = relief.result_info(how)
+		war.tell("about", {"result": result_payload})
 		await get_tree().create_timer(1.2).timeout
 		war.phase("over")
 		if realm:
@@ -705,6 +725,8 @@ func _dismiss(team: int) -> void:
 
 func _deploy(team: int, army: Dictionary) -> void:
 	_dismiss(team)
+	if Relief.on and team == Relief.DEF:
+		army = relief.prepare(army)
 	Luck.start(luck_seed + 1)       # the same luck in men for both sides
 	var zone := Siege.zone(team)
 	var count := 0
@@ -1662,6 +1684,8 @@ func _tick() -> void:
 			command.tick()
 			if Siege.on and not over:
 				siege.slow(0.5)
+			if Relief.on and not over:
+				relief.tick(0.5)
 		elif war and ticks % 15 == 7:
 			# on a tick of its own: the half-second's work is felt when it all lands on one frame
 			war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire())
