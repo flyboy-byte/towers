@@ -49,6 +49,8 @@ var relief: Relief          # "Hold until relieved": smaller defence + delayed r
 var accord: Accord          # the rules of war the two sides have sworn: tents, quarter, exchange
 var lull: Lull
 var lod := Lod.new()        # how much of each man is drawn
+var works_view: WorksView
+var raising: Raising
 var began := [0, 0]         # men at the start
 var up := [0, 0]            # standing() as of the end of the last tick
 var _centres := {}          # "team:group" -> centre(), good for one tick
@@ -147,7 +149,8 @@ func _ready() -> void:
 			files[team] = ["res://armies/wall.json", "res://armies/hammer.json"][team]
 	Works.clear()
 	Land.survey()
-	add_child(WorksView.new())
+	works_view = WorksView.new()
+	add_child(works_view)
 	add_child(World.new())
 	seed(chosen)            # however many trees it planted, the men find the dice as they were
 	fx = Fx.new()
@@ -573,6 +576,12 @@ func _begin_battle() -> void:
 			hud.say(team, armies[team].name, armies[team].says, "order")
 	if not reins:
 		hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans · G: picture quality")
+	if Men.on and Quality.level > Quality.LOW and not quick and replay == null:
+		works_view.sync()
+		if not works_view.bought.is_empty():
+			raising = Raising.new()
+			add_child(raising)
+			raising.begin(works_view.bought, men, fx)
 
 # ---------------------------------------------------------------- a whole war
 func _open_map() -> void:
@@ -1898,6 +1907,8 @@ func _process(delta: float) -> void:
 	Unit.eye = cam.global_position
 	Unit.now = clock
 	lod.draw(men, cam, step)
+	if is_instance_valid(raising) and not raising.is_queued_for_deletion():
+		raising.draw(clock + owed, lod.near, cam)
 	for team in 2:
 		if up[team] != armies[team].get("shown", -1):
 			armies[team].shown = up[team]

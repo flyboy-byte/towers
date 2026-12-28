@@ -5,6 +5,7 @@ extends Node3D
 
 var _seen := -1
 var _made := {}                # how a piece is, and the node that shows it
+var bought: Array = []
 static var hide_teams := [false, false]
 
 func _ready() -> void:
@@ -12,11 +13,15 @@ func _ready() -> void:
 		add_child(Engines.yard(Siege.centre(), Siege.RADIUS, Siege.DEF))
 
 func _process(_delta: float) -> void:
+	sync()
+
+func sync() -> void:
 	var stamp := Works.version * 4 + (1 if hide_teams[0] else 0) + (2 if hide_teams[1] else 0)
 	if _seen == stamp or not Men.on:
 		return
 	_seen = stamp
 	var now := {}
+	bought.clear()
 	for p: Dictionary in Works.pieces:
 		if not p.get("keep", false) and hide_teams[clampi(int(p.team), 0, 1)]:
 			continue
@@ -36,6 +41,9 @@ func _process(_delta: float) -> void:
 			add_child(now[key])
 		if rolls:
 			now[key].p = p
+		if not p.get("keep", false) and not p.broken:
+			bought.append([p, now[key]])
 	for gone: Node in _made.values():
+		gone.hide()
 		gone.queue_free()
 	_made = now
