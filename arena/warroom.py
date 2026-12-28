@@ -839,6 +839,11 @@ def build_mcp(room, hosts):
             return room.submit_summary(principal.get(), summary)
 
         @mcp.tool()
+        async def report(words: str, kind: str = "report") -> dict:
+            """Wing captain only: one line to your general, shown to the audience. kind: report, help, refuse (once a battle, with the reason)."""
+            return room.captain_report(principal.get(), words, kind)
+
+        @mcp.tool()
         async def champion_act(action: str, side: float | None = None, ahead: float | None = None,
                                target: str | None = None, shout: str | None = None, why: str | None = None) -> dict:
             """Champion soldier only: act for yourself alone. action: move, strike, guard, fall_back, stay. side/ahead: metres (-15 to 15) from you, only with move. target: enemy soldier kind from enemies_near, only with strike. shout: optional 1-line cry the audience sees. why: optional short reason."""
