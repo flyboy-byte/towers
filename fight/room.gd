@@ -22,7 +22,8 @@ const WORKS_MOST := 12
 const WORKS_BOUNDS := {"z": [0.0, 28.0, 6.0], "length": [2.0, 20.0, 4.0], "turn": [-90.0, 90.0, 0.0]}
 const WORKS_FIXED_LENGTH := {"mantlet": 2.0, "ladder": 2.6, "ram": 2.6, "belfry": 3.2}
 const ENGINES := ["ram", "belfry"]
-const MOMENTS := ["time", "enemy_within", "enemy_wavering", "losses", "arrived"]
+const SIEGE_FREE := {"ram": 2, "belfry": 3, "mantlet": 6, "ladder": 4}      # as in arena/fightroom.py
+const MOMENTS := ["time", "enemy_within", "enemy_wavering", "losses", "arrived", "way_open"]
 const PARLEY := ["talk", "ask_quarter", "demand_surrender", "offer_truce", "accept", "refuse", "yield"]
 const OFFERS := ["ask_quarter", "demand_surrender", "offer_truce"]
 const TERM_KINDS := ["offer_terms", "accept_terms", "refuse_terms", "break_terms", "accept_exchange", "refuse_exchange"]
@@ -266,6 +267,9 @@ func works_offer(side: String) -> Dictionary:
 		for e in ENGINES:
 			w.erase(e)
 			p.erase(e)
+	else:
+		for e in SIEGE_FREE:
+			p[e] = 0
 	return {"works": w, "works_price_per_metre": p,
 		"works_limits": {"pieces": WORKS_MOST, "bounds": {"z": [0, 28, 6], "length": [2, 20, 4], "turn": [-90, 90, 0]}, "fixed_lengths": WORKS_FIXED_LENGTH}}
 
@@ -306,7 +310,7 @@ func submit_plan(side: String, raw: Variant) -> Dictionary:
 				or absf(float(tent.get("x", 0))) > half or not (3.0 <= float(tent.get("z", 24)) and float(tent.get("z", 24)) <= 28.0):
 			return _no("tent is {x, z}: x from -%d to %d, z from 3 to 28" % [half, half])
 		tent = {"x": tent.get("x", 0), "z": tent.get("z", 24)}
-	var built := _works(raw.get("works"), _reach()[0] - 2.0)
+	var built := _works(raw.get("works"), _reach()[0] - 2.0, SIEGE_FREE if role(side) == "attack" else {})
 	if error:
 		return {}
 	var spent: int = built.pop_back()
@@ -355,7 +359,7 @@ func submit_plan(side: String, raw: Variant) -> Dictionary:
 		cost += int(prices[u.type]) * u.count
 	return {"accepted": true, "men": men, "credits_left": purse(side) - spent - cost, "general": commander}
 
-func _works(raw: Variant, half: float) -> Array:
+func _works(raw: Variant, half: float, free: Dictionary) -> Array:
 	if raw == null:
 		return [0]
 	if typeof(raw) != TYPE_ARRAY or raw.size() > WORKS_MOST:
@@ -384,7 +388,12 @@ func _works(raw: Variant, half: float) -> Array:
 				return []
 			clean[key] = value
 		clean.length = WORKS_FIXED_LENGTH.get(kind, clean.length)
-		spent += ceili(float(works_price[kind]) * (1.0 if WORKS_FIXED_LENGTH.has(kind) else float(clean.length)))
+		if free.has(kind):
+			if out.filter(func(w: Dictionary) -> bool: return w.type == kind).size() >= free[kind]:
+				_no("at most %d of %s" % [free[kind], kind])
+				return []
+		else:
+			spent += ceili(float(works_price[kind]) * (1.0 if WORKS_FIXED_LENGTH.has(kind) else float(clean.length)))
 		out.append(clean)
 	out.append(spent)
 	return out
@@ -471,7 +480,7 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 		return _no("when has only %s" % ", ".join(MOMENTS))
 	for key in when:
 		var value = when[key]
-		if key in ["enemy_wavering", "arrived"]:
+		if key in ["enemy_wavering", "arrived", "way_open"]:
 			if not (typeof(value) == TYPE_BOOL and value):
 				return _no("%s is true or absent" % key)
 		elif not _num(value) or float(value) < 0 or float(value) > 3600:

@@ -98,7 +98,7 @@ MAPS = {
     "village": "Mirrored crossroads hamlet of cottages and solid yard walls. Use column through lanes, watch tight flanks, horses lose room.",
     "bridge": "Mirrored deep river (10-14.4 m wide) at z=0. ONLY one arched stone bridge west of centre (x=-0.24*half, 6-8 m wide, dry) and one far east gravel ford (x=+0.62*half, 9.2-15.6 m wide, ~0.58x wade). Hold the masonry chokepoint with shields/pikes/fire or flank hard through the east ford.",
     "hillfort": "Mirrored central turf ringwork: raised flat inner garth (+1.05 to +1.85 m), steep bank (+2.45 to +3.95 m), outer ditch (-0.65 to -1.05 m), 4 causeway gates (N/S wider than E/W). Bank gives max melee height bonus (+25% / -20%), and steep scarp breaks enemy hedge formations.",
-    "keep": "Siege, not mirrored: red holds wall, gate and towers, blue (rams, siege towers, rolling mantlets; same credits) must hold the courtyard behind the gate 10 s within 240 s of battle.",
+    "keep": "Siege, not mirrored: red holds wall, gate and towers, blue (rams, siege towers, rolling mantlets, all free; same credits for men) must hold the courtyard behind the gate 10 s within 240 s of battle.",
     "sunken_road": "Mirrored deep east-west hollowway along z=0 (-1.55 to -2.25 m) with raised banks and dense hawthorn hedges (wood 0.92: hides still men past 12 m, stops ~55% arrows, slows horse 46%). Only 3 open crossing gaps: centre and x=+/-17.5 (small), +/-31 (medium), +/-50 (large). Ambush on rim; don't get caught inside.",
 }
 
@@ -137,7 +137,7 @@ WORKS_GUIDE = {
 TIMING = {
     "order_limits": "General: 40 orders max, 8 s gap. Wing captain: 12 orders max, 10 s gap (a general's order takes that wing for 8 s; from a captain hired by the game for 20 s, and then he carries your order on as his goal).",
     "runner": "Ride time = clamp(0.7 + 0.06 * distance_from_army_centre, 0.7, 2.5) s. Drummer within 14 m cuts it to 0.55x.",
-    "when_rules": "time, enemy_within (m), enemy_wavering (>=3 men or 12%), losses (0..1), arrived (move finished). Stored silently with no runner gap when triggered; a new kept order for the same who replaces the old.",
+    "when_rules": "time, enemy_within (m), enemy_wavering (>=3 men or 12%), losses (0..1), arrived (move finished), way_open (the keep: gate down, tower at the wall, or no engine left). Stored silently with no runner gap when triggered; a new kept order for the same who replaces the old.",
     "special_orders": {
         "feign": "Fake flight for 5-6.5 s, then turn and charge pursuers (may scare nearby allies).",
         "rally": "Once per man. +0.18 morale (+0.3 within 14 m of standard, +20% turn chance). Also frees prisoners: a friend within 6 m, no captor within 5 m.",
@@ -160,9 +160,11 @@ NEW = [
     "2026-12-27. Your past_battles may be from before these changes.",
     "Mantlets are on wheels on every field, for both sides: bowmen told to advance push the one beside them to 20 m from the enemy, shooting as they go; told to hold, they stand behind it. Men and horses can now pass a mantlet, so it is cover, not a fence.",
     "Rally frees your prisoners while the battle is live (friend within 6 m, no captor within 5 m). observe.prisoners.can_be_freed_now tells you when. Guard those you hold, or they fight again.",
+    "The keep: the attacker's siege gear is free (2 rams, 3 belfries, 6 mantlets, 4 ladders at most; 12 works in all). Foot told to advance wait out of reach until the first way in opens, then storm together and keep their heart for 30 s. Use when {\"way_open\": true} for reserves. Once the gate is down the ram is dragged aside. A beaten attacker no longer waits for the clock.",
+    "past_battles now carry lessons, what you ordered, and your_record. Act on them.",
     "The keep: attackers standing in the courtyard when time runs out get one unbroken try. Do not stop at the bell on either side.",
     "Wing captains may serve under you (your_captains in briefing): give each a goal in submit_plan, answer a cry for help, and order his wing only to change his goal.",
-    "First Crossing and rivalries keep plans secret until both are locked; a rivalry is three rounds: plan blind, the same plans with sides swapped, then both plan again.",
+    "First Crossing and rivalries keep plans secret until both are locked; a rivalry is three rounds: plan blind, swap sides and plan again, then back to your first side with a last new plan.",
     "Men giving up is rarer and judged man by man: a company in trouble is named first, so open a way back or relieve it.",
     "In a war: a short one is 5 seasons with 3 or 4 big battles; spared men come home and remember; wounded men start the next battle hurt unless their place rests a season.",
 ]

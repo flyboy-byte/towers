@@ -17,7 +17,7 @@ Reference battles at seed 7, to run after touching `fight/` (they can run side b
 | Extra flag | Must print |
 | --- | --- |
 | none | `Lady Ysolde wins how=field left=14 dead=[26, 31] t=127` |
-| `--map=keep` | `Baron Roderic wins how=keep left=23 dead=[31, 14] t=68` |
+| `--map=keep` | `Baron Roderic wins how=keep left=29 dead=[23, 13] t=59` |
 | `--first-crossing`, no army files | `Warden Edric wins how=field left=104 dead=[33, 82] t=127` |
 
 If you change the rules of battle on purpose, update this table in the same commit. Set `XDG_DATA_HOME` to a temporary folder so tests stay out of the owner's battle logs.

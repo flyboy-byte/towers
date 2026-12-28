@@ -348,7 +348,7 @@ func _again() -> void:
 	Front.going = war != null
 	get_tree().reload_current_scene()
 
-# the battle just fought becomes round one; then the same plans from the other side; then new plans
+# the battle just fought becomes round one; then one from the other side; then back again. Both plan afresh each time
 func _next_round() -> void:
 	if not war or Rivalry.round_no >= 3:
 		return
@@ -364,7 +364,6 @@ func _next_round() -> void:
 		hud.rivalry("The war room does not answer.", "Try again")
 		return
 	Rivalry.round_no += 1
-	Rivalry.waited = 0.0
 	Lobby.leads.reverse()
 	files.reverse()
 	_again()
@@ -453,18 +452,12 @@ func _flow() -> void:
 		else:
 			_open_camps()
 		return
-	if Rivalry.round_no == 2:       # their plans are already set: give a called general time to arrive
-		if Rivalry.waited == 0.0:
-			Rivalry.waited = Time.get_ticks_msec()
-		for team in 2:
-			if (Lobby.CALLED.has(Lobby.leads[team]) or Lobby.leads[team] == 3) and not war.joined[team] and Time.get_ticks_msec() - Rivalry.waited < 60000:
-				return
 	if lobby._missing().is_empty():
 		_go()
 
 func _open_camps() -> void:
 	for team in 2:
-		if Lobby.leads[team] == 1 and not (Rivalry.round_no == 2 and war.plan_locked[team]):
+		if Lobby.leads[team] == 1:
 			lobby.camp.emit(team)
 
 const LEADS := ["computer", "me", "friend", "agent", "sol", "sonnet", "opus"]
@@ -515,8 +508,10 @@ static func price(kind: String) -> int:
 	return int(shop.prices.get(kind, 0))
 static var shop := {}
 
-static func works_price(w: Dictionary) -> int:
+static func works_price(w: Dictionary, team: int) -> int:
 	price("")
+	if Siege.on and w.get("type") in Room.SIEGE_FREE and team == Siege.ATK:
+		return 0
 	return ceili(float(shop.works.get(w.get("type"), 0)) * (1.0 if w.get("type") in ["mantlet", "ladder", "ram", "belfry"] else float(w.get("length", 4.0))))
 
 func _side_secret(team: int) -> bool:
@@ -1034,7 +1029,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 	if typeof(army.get("works")) == TYPE_ARRAY:
 		for w in army.works:
 			if typeof(w) == TYPE_DICTIONARY and Works.add(w, team):
-				cost += works_price(w)
+				cost += works_price(w, team)
 	Land.works()
 	for e in army.units:
 		if typeof(e) != TYPE_DICTIONARY or not Unit.KINDS.has(e.get("type")):
@@ -1273,7 +1268,9 @@ func _hearts() -> void:
 						other_near += 1
 		c.aid = aid
 		c.aid_at = aid_at
-		if c.engaged >= 2 and c.near_foes >= 4 and c.near_foes > c.near_allies and other_near < 3:
+		if siege.bold(c.team):
+			pass
+		elif c.engaged >= 2 and c.near_foes >= 4 and c.near_foes > c.near_allies and other_near < 3:
 			shake(c, "cut off")
 		elif c.flank >= maxf(2.5, minf(5.0, up_now * 0.2)):
 			shake(c, "taken in the flank")
@@ -1650,7 +1647,7 @@ func _act(u: Unit, delta: float) -> void:
 			# to his place in the ranks, or wherever the company was sent
 			if u.slide != Vector3.ZERO:
 				var way := u.slide
-				var pace: float = u.k.speed * fresh * (0.8 if u.mounted else (1.25 if u.order == "skirmish" else 0.95))
+				var pace: float = u.k.speed * fresh * (0.8 if u.mounted else (1.25 if u.order == "skirmish" or siege.bold(u.team) else 0.95))
 				go = way.limit_length(1.0) * pace
 				u.face(u.position + go if (way.length() > 1.5 and not tricks.shift.has(u)) or not has else e.position, delta, 4.0)
 		"ride":

@@ -17,13 +17,19 @@ const PURSE := 1.0        # the attacker's credits against the defender's
 # metres a second, and how many men it takes to push at that
 const BOWSHOT := 20.0       # on an open field a mantlet stops this far from the nearest enemy
 const BESIDE := 8.0         # and is pushed by bowmen this near to it
-const ENGINES := {"mantlet": {"speed": 1.0, "full": 2, "crew": 3}, "ram": {"speed": 0.9, "full": 6, "crew": 8}, "belfry": {"speed": 0.8, "full": 6, "crew": 8}}
+const ENGINES := {"mantlet": {"speed": 1.0, "full": 2, "crew": 3}, "ram": {"speed": 1.2, "full": 6, "crew": 8}, "belfry": {"speed": 1.1, "full": 6, "crew": 8}}
+const WAIT := 17.0          # until there is a way in, the foot wait this far from the wall
+const PATIENCE := 75.0      # but no longer than this: then they take the ladders
+const FURY := 30.0          # seconds the assault keeps its heart once it goes in
+const SPENT := 20.0         # quiet seconds after which a beaten assault is over
 
 var game                    # fight.gd
 var engines: Array = []     # pieces of Works still to be pushed or swung
 var crew := {}              # man -> [piece, place]
 var held := 0.0
 var inside := 0             # attackers in the courtyard
+var open_at := -1.0         # when the first way in was opened
+var still := 0.0            # how long a beaten assault has done nothing
 var overtime := false       # true while attackers hold one unbroken try after LIMIT
 
 # how far back from its own line a side may stand: not mirror images
@@ -45,6 +51,8 @@ func begin() -> void:
 	held = 0.0
 	inside = 0
 	overtime = false
+	open_at = -1.0
+	still = 0.0
 	engines = Works.pieces.filter(func(p: Dictionary) -> bool: return p.get("moves", false))
 	if game and game.hud:
 		game.hud.siege_clear()
@@ -71,7 +79,12 @@ func _goal(p: Dictionary) -> Vector2:
 			return Vector2(p.x, World._keep_wall_z + 15.0) if p.z > World._keep_wall_z + 15.3 else Vector2.INF
 		"ram":
 			var g := _gate()
-			return Vector2.INF if g.is_empty() or g.broken else Vector2(g.x, g.z + g.deep + p.deep - 0.4)
+			if g.is_empty():
+				return Vector2.INF
+			if g.broken:       # its work is done: the crew drags it back and aside, out of the way in
+				var clear := Vector2(g.x + g.half + 4.0, g.z + g.deep + p.deep + 5.0)
+				return clear if Vector2(p.x, p.z).distance_to(clear) > 0.4 else Vector2.INF
+			return Vector2(g.x, g.z + g.deep + p.deep - 0.4)
 		"belfry":
 			var best := Vector2.INF
 			for w in Works.pieces:
@@ -117,7 +130,7 @@ func tick(delta: float) -> void:
 			here = here.move_toward(goal, spec.speed * strength * delta)
 			p.x = here.x
 			p.z = here.y
-		elif p.type == "ram":
+		elif p.type == "ram" and not gate_open():
 			var g := _gate()
 			p.swing = game.clock
 			if Works.strike(g, 30.0 * strength * delta):
@@ -141,6 +154,38 @@ func _say(words: String, team := ATK) -> void:
 	game.hud.say(team, "", words, "event")
 	for side in 2:
 		game.command.news(side, words)
+
+# once a way in is open, or there is nothing left to wait for, the whole assault goes together
+func _open() -> void:
+	if open_at >= 0.0:
+		return
+	var ways: bool = gate_open() or Works.pieces.any(func(p: Dictionary) -> bool: return p.type == "ladder" and p.get("belfry", false))
+	var coming := engines.any(func(p: Dictionary) -> bool: return p.type in ["ram", "belfry"] and not p.broken)
+	if not ways and coming and game.battle_time() < PATIENCE:
+		return
+	open_at = game.battle_time()
+	_say("A way in is open! The assault goes in together!" if ways else "No engine is left to wait for: to the ladders!")
+	for u: Unit in game.men:
+		if u.team == ATK and u.alive() and not u.safe and u.state != "flee":
+			u.morale = minf(1.0, u.morale + 0.2)
+
+# men who storm a wall expect enemies on every side
+func bold(team: int) -> bool:
+	return on and team == ATK and open_at >= 0.0 and game.battle_time() < open_at + FURY
+
+# too few left to try again, nobody near the wall, nobody fighting: no need to wait for the bell
+func _spent(delta: float) -> bool:
+	var fit := [0, 0]
+	var near := false
+	for u: Unit in game.men:
+		if not _fit(u):
+			continue
+		fit[u.team] += 1
+		if u.team == ATK and not u.shoots() and u.position.z < World._keep_wall_z + WAIT - 5.0:
+			near = true
+	var beaten: bool = open_at >= 0.0 and not near and inside == 0 and fit[ATK] < fit[DEF] * 0.6
+	still = still + delta if beaten else 0.0
+	return still >= SPENT
 
 func _fit(u: Unit) -> bool:
 	return u.alive() and not u.safe and u.state not in ["flee", "waver"] and u.order != "fall_back" and not game.care.rest.has(u)
@@ -260,6 +305,10 @@ func _court(delta: float) -> void:
 	if held >= HOLD:
 		_end_siege(ATK, "keep")
 		return
+	_open()
+	if _spent(delta):
+		_end_siege(DEF, "time")
+		return
 	if game.battle_time() >= LIMIT:
 		if overtime_rule:
 			if qualifying:
@@ -305,6 +354,14 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 	to.y = 0.0
 	if to.length() < 4.0 or d < 6.0 and not Works.between(u.position, e.position) or d <= u.reach() + 0.3:
 		return false
+	# no way in yet: they wait under their shields, out of the reach of the halberds
+	if storm and open_at < 0.0 and not u.mounted:
+		var ahead := u.position.z - (World._keep_wall_z + WAIT)
+		if d < 6.0:
+			return false
+		u.slide = Vector3(0, 0, -ahead) if ahead > 1.0 else Vector3.ZERO
+		u.state = "form" if ahead > 1.0 else "hold"
+		return true
 	u.slide = to
 	u.state = "form"
 	return true

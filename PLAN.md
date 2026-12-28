@@ -33,11 +33,11 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Command by hand (stage 1) | Built | No | Owner plays it |
 | Reading the battle (stage 2) | Built | No | Play |
 | Surrender, exchange, late rescue (stage 3) | Built | No | Play: how often men give up; can a rescue land |
-| Siege ending (stage 4) | Built | No | Play |
+| Siege | 2026-12-27: the owner played it, attackers could never win. Now: siege gear free, foot wait for a way in and storm together, ram drags clear, a beaten assault ends early. Replays of the owner's battles: attackers kill far more, still lose with old plans | Yes (old rules) | Play it again |
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |
 | First Crossing duel (secret plans, reveal, prediction checked) | Built | No | Play on a real screen |
-| Three-round rivalry | Built: "Make it a three-battle rivalry" after a standard desktop open-field battle with a war room (First Crossing excluded); all three are always fought. Round 2 swaps sides with the same plans, round 3 both plan again. RAN all three rounds headless, player against computer, and two linked generals through the war room alone; not yet with real AI generals | No | Play one; then Sol against Sonnet |
+| Three-round rivalry | Built: "Make it a three-battle rivalry" after a standard desktop open-field battle with a war room (First Crossing excluded); all three are always fought. Round 2 swaps sides, round 3 swaps back; both plan afresh every round (changed 2026-12-27, not run since) | No | Play one; then Sol against Sonnet |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
 | Phone and friend seat (reconnect, revoke, swap, watch link) | Built; revoke, swap and watch have no button in the game | No real phone | Try on a phone |
@@ -134,7 +134,7 @@ None of these is decided. Proposed by Claude, Codex or an outside audit unless [
 Not a bigger world yet: make a three-battle rivalry irresistible. In this order, each only if the one before earns it. Steps 1 to 3 and "Hold until relieved" were built early, on 2026-12-27, and are unplayed (see the table).
 
 1. **First Crossing**, a fixed duel every release must still do well: same public rules, 3,000 credits each, both plans secret until both are locked, a short reveal (names, costs, one prediction each), then result, the prediction checked, and rematch / swap / change one thing. Works offline; no model calls after lock.
-2. **Rematch series:** blind draft, mirror (same plans, swapped sides), adapt (both redraft from the same recap). Each rival keeps its own memory, whatever colour it plays. Never forced.
+2. **Rematch series:** blind draft, swap sides, swap back; both plan afresh each time from the same recap. Each rival keeps its own memory, whatever colour it plays. Never forced.
 3. **Share a challenge and replay it:** a small data file (map, purse, rules, no secrets or code) and a same-build replay another computer can run without a model.
 4. **One real captain on another machine** against a scripted rival, surviving a disconnect.
 5. **Local team against a flagship**, same total budget, with one concrete thing delegation saved or lost.

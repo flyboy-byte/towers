@@ -138,7 +138,7 @@ def rule(raw, who_names=WHO, targets=("archers", "horse"), do_names=DO, moments=
     if not isinstance(when, dict) or set(when) - set(moments):
         raise ValueError(f"when has only {', '.join(moments)}")
     for key, value in when.items():
-        if key in ("enemy_wavering", "arrived"):
+        if key in ("enemy_wavering", "arrived", "way_open"):
             if value is not True:
                 raise ValueError(f"{key} is true or absent")
         elif (

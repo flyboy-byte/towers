@@ -164,6 +164,8 @@ func _lay(u: Unit) -> void:
 	u._lift = u._lift_to
 	u._tilt = u._tilt_to
 	u._die_on(2.0)
+	if u.flesh:
+		u.flesh.follow(u)      # or the book saves him as he last stood
 	u.settled = true
 
 # nothing left shaking, flying or reaching

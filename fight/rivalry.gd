@@ -1,13 +1,12 @@
 class_name Rivalry extends RefCounted
-# Three rounds between the same two generals: the battle just fought, the same plans from the other side,
-# then new plans from both. It starts from the end screen of a battle already fought, and is never forced.
+# Three rounds between the same two generals: the battle just fought, one from the other side, and one back on
+# the first. Both plan afresh every time. It starts from the end screen of a battle already fought, and is never forced.
 # The war room (arena/series.py) keeps the plans and the recap; this keeps the score the watcher sees.
 
 static var round_no := 0            # 0: no rivalry; else the round being fought or just fought
 static var dice := -1               # the first round's seed, thrown again in the second
 static var names: Array[String] = ["", ""]      # as the two were called in round one
 static var wins: Array[int] = [0, 0]            # by general, not by colour
-static var waited := 0.0
 static var told := false           # the war room keeps this rivalry too
 static var won_by: Array[int] = []  # round by round: which general, or -1
 
@@ -15,7 +14,6 @@ static func clear() -> void:
 	round_no = 0
 	dice = -1
 	wins = [0, 0]
-	waited = 0.0
 	told = false
 	won_by = []
 
@@ -40,10 +38,9 @@ static func begin(team_names: Array, won: int, seed_used: int) -> void:
 
 static func score() -> String:
 	var line := "%s %d – %d %s" % [names[0], wins[0], wins[1], names[1]]
-	# the second round tests the plans, not the generals, so say which was which
 	var each := []
 	for i in won_by.size():
-		each.append("%s: %s" % [["First plans", "Same plans, sides swapped", "New plans"][i], names[won_by[i]] if won_by[i] >= 0 else "drawn"])
+		each.append("%s: %s" % [["First", "Sides swapped", "Last"][i], names[won_by[i]] if won_by[i] >= 0 else "drawn"])
 	line += "\n" + " · ".join(each)
 	if round_no < 3:
 		return "Rivalry, round %d of 3:  %s" % [round_no, line]
@@ -52,4 +49,4 @@ static func score() -> String:
 	return "%s wins the rivalry:  %s" % [names[0 if wins[0] > wins[1] else 1], line]
 
 static func button() -> String:
-	return ["Make it a three-battle rivalry", "Round 2: same plans, other side", "Round 3: both plan again", ""][round_no]
+	return ["Make it a three-battle rivalry", "Round 2: swap sides, plan again", "Round 3: swap back, plan again", ""][round_no]

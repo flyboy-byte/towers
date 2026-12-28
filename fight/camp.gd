@@ -1421,7 +1421,7 @@ func _fill_shop() -> void:
 		_shop.add_child(hdr)
 		for kind: String in offer.works_price_per_metre:
 			var each: bool = offer.works_limits.fixed_lengths.has(kind)
-			var b := button("%s   %d%s" % [kind.capitalize(), int(offer.works_price_per_metre[kind]), " ea" if each else "/m"], _build_work.bind(kind))
+			var b := button("%s   %s" % [kind.capitalize(), "free" if offer.works_price_per_metre[kind] == 0 else "%d%s" % [int(offer.works_price_per_metre[kind]), " ea" if each else "/m"]], _build_work.bind(kind))
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.custom_minimum_size = Vector2(0, 28)
 			b.add_theme_font_size_override("font_size", 13)

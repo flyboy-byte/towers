@@ -49,6 +49,7 @@ const WINGS := [
 const WHEN_OPTS := [
 	["Now", {}, "Send as soon as the runner can leave."],
 	["When arrived", {"arrived": true}, "Act after they finish their last move order."],
+	["A way in opens", {"way_open": true}, "The keep: when the gate is down or a siege tower is at the wall."],
 	["Enemy < 12 m", {"enemy_within": 12}, "Wait until an enemy is within 12 m."],
 	["Enemy < 20 m", {"enemy_within": 20}, "Wait until an enemy is within 20 m."],
 	["Enemy < 35 m", {"enemy_within": 35}, "Wait until an enemy is within 35 m."],
@@ -893,6 +894,8 @@ func _fmt_when(w: Dictionary) -> String:
 		parts.append("enemy wavering")
 	if w.has("losses"):
 		parts.append("%d%% lost" % roundi(float(w.losses) * 100.0))
+	if w.has("way_open"):
+		parts.append("a way in opens")
 	if w.has("arrived"):
 		parts.append("arrived")
 	return ", ".join(parts)

@@ -40,6 +40,14 @@ static var _ladders: Array = []
 static var _heights: Array = []
 static var _covers: Array = []
 static var _spikes: Array = []
+# The same again by square of ground, so a man only asks about what stands near him. Rolling
+# engines are left out: nobody is stopped, slowed or lifted by one.
+const SQUARE := 3.0
+const REACH := 1.5         # the most room anyone asks for round a piece, and a bit
+static var _lo := Vector2.ZERO
+static var _wide := 0
+static var _long := 0
+static var _here: Array = []       # by square: null, or [bars, ladders, heights, all], each in the order of `pieces`
 
 static func clear(team := -1) -> void:
 	if team < 0:
@@ -183,6 +191,51 @@ static func _measure() -> void:
 		var r: float = p.half + p.deep + extra + (200.0 if p.get("moves", false) else 0.0)
 		var b := Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0)
 		_box = b if _box.size == Vector2.ZERO else _box.merge(b)
+	_squares()
+
+# what a piece can touch, as a box along the axes
+static func _reach(p: Dictionary) -> Rect2:
+	var side: float = p.half + REACH
+	var deep: float = p.deep + maxf(float(p.get("ramp", 0.0)), BANK) + REACH
+	var r := Vector2(absf(p.along.x) * side + absf(p.across.x) * deep, absf(p.along.y) * side + absf(p.across.y) * deep)
+	return Rect2(Vector2(p.x, p.z) - r, r * 2.0)
+
+static func _squares() -> void:
+	_here = []
+	_wide = 0
+	_long = 0
+	var all := Rect2()
+	for p in pieces:
+		if not p.get("moves", false):
+			all = _reach(p) if all.size == Vector2.ZERO else all.merge(_reach(p))
+	if all.size == Vector2.ZERO:
+		return
+	_lo = all.position
+	_wide = int(all.size.x / SQUARE) + 1
+	_long = int(all.size.y / SQUARE) + 1
+	_here.resize(_wide * _long)
+	for p in pieces:
+		if p.get("moves", false):
+			continue
+		var lists := [_has(_bars, p), _has(_ladders, p), _has(_heights, p), true]
+		var r := _reach(p)
+		for ix in range(int((r.position.x - _lo.x) / SQUARE), mini(int((r.end.x - _lo.x) / SQUARE), _wide - 1) + 1):
+			for iz in range(int((r.position.y - _lo.y) / SQUARE), mini(int((r.end.y - _lo.y) / SQUARE), _long - 1) + 1):
+				var c := ix * _long + iz
+				if _here[c] == null:
+					_here[c] = [[], [], [], []]
+				for k in 4:
+					if lists[k]:
+						_here[c][k].append(p)
+
+static func _has(list: Array, p: Dictionary) -> bool:
+	return list.any(func(o: Dictionary) -> bool: return is_same(o, p))
+
+# what stands near this spot, or null
+static func _by(x: float, z: float) -> Variant:
+	var ix := floori((x - _lo.x) / SQUARE)
+	var iz := floori((z - _lo.y) / SQUARE)
+	return _here[ix * _long + iz] if ix >= 0 and iz >= 0 and ix < _wide and iz < _long else null
 
 static func none_at(x: float, z: float) -> bool:
 	return pieces.is_empty() or not _box.has_point(Vector2(x, z))
@@ -191,8 +244,8 @@ static func _in(p: Dictionary, x: float, z: float, room := 0.0) -> bool:
 	var d := Vector2(x - p.x, z - p.z)
 	return absf(d.dot(p.along)) <= p.half + room and absf(d.dot(p.across)) <= p.deep + room
 
-static func _on_ladder(x: float, z: float, room := 0.0) -> bool:
-	for l in _ladders:
+static func _on_ladder(ladders: Array, x: float, z: float, room := 0.0) -> bool:
+	for l in ladders:
 		var d := Vector2(x - l.x, z - l.z)
 		if absf(d.dot(l.along)) <= l.half and absf(d.dot(l.across)) <= l.deep + room:
 			return true
@@ -201,11 +254,12 @@ static func _on_ladder(x: float, z: float, room := 0.0) -> bool:
 # the piece a man cannot step through here, or null.
 # optional team lets a future fight.gd hook allow defenders out their own closed gate.
 static func bar(x: float, z: float, mounted: bool, room := 0.0, team := -1) -> Variant:
-	if none_at(x, z) or _bars.is_empty():
+	var by = _by(x, z)
+	if by == null or by[0].is_empty():
 		return null
-	if not mounted and not _ladders.is_empty() and _on_ladder(x, z, room):
+	if not mounted and not by[1].is_empty() and _on_ladder(by[1], x, z, room):
 		return null
-	for p in _bars:
+	for p in by[0]:
 		var t: String = p.type
 		var d := Vector2(x - p.x, z - p.z)
 		var al := d.dot(p.along)
@@ -235,16 +289,15 @@ static func bar(x: float, z: float, mounted: bool, room := 0.0, team := -1) -> V
 
 # his own side left itself room to step through; breaches are rubble
 static func pace(x: float, z: float, mounted: bool, team := -1) -> float:
-	if none_at(x, z):
+	var by = _by(x, z)
+	if by == null:
 		return 1.0
-	for l in _ladders:
+	for l in by[1]:
 		if not mounted and _in(l, x, z):
 			return 0.85 if l.get("belfry", false) else (0.8 if l.team == team else 0.62)
 	var rubble := 1.0
-	for p in pieces:
+	for p in by[3]:
 		var t: String = p.type
-		if p.get("moves", false):
-			continue
 		if p.broken:
 			if (t == "wall" or t == "tower") and _in(p, x, z, 0.5):
 				rubble = minf(rubble, 0.35 if mounted else 0.65)
@@ -259,10 +312,11 @@ static func pace(x: float, z: float, mounted: bool, team := -1) -> float:
 
 # down in the ditch, up on the bank behind it, climbing a ladder, on a wall-walk, or over rubble
 static func height(x: float, z: float) -> float:
-	if none_at(x, z):
+	var by = _by(x, z)
+	if by == null:
 		return 0.0
 	# Ladders override wall edge height for a smooth climb up from the ground
-	for l in _ladders:
+	for l in by[1]:
 		var d := Vector2(x - l.x, z - l.z)
 		if absf(d.dot(l.along)) <= l.half:
 			var ac := d.dot(l.across)
@@ -270,7 +324,7 @@ static func height(x: float, z: float) -> float:
 				return clampf((ac + l.deep) / (l.deep * 2.0), 0.0, 1.0) * l.height
 	var best := 0.0
 	var ditch := 0.0
-	for p in _heights:
+	for p in by[2]:
 		var d := Vector2(x - p.x, z - p.z)
 		if absf(d.dot(p.along)) > p.half + (0.4 if p.broken else 0.0):
 			continue

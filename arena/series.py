@@ -1,4 +1,4 @@
-"""Optional three-round rematch series: blind draft, mirror (diagnostic), adapt.
+"""Optional three-round rematch series: blind draft, swap (other side, new plans), adapt (first side, new plans).
 
 Nothing here forces a series; a quick local duel works completely without it.
 Competitors are tracked by stable ID rather than side colour (red/blue).
@@ -9,12 +9,7 @@ import re
 SIDES = ("red", "blue")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,47}$")
 
-# Maps whose geometry is symmetric under a 180-degree rotation around (0, 0),
-# so swapping sides preserves terrain as well as each commander's left/right.
-# Verified against fight/world.gd: ridge, village, hillfort, sunken_road.
-SYMMETRIC_MAPS = frozenset(("ridge", "village", "hillfort", "sunken_road"))
-
-ROUND_KINDS = ("blind_draft", "mirror", "adapt")
+ROUND_KINDS = ("blind_draft", "swap", "adapt")
 
 
 def clean_competitor_id(raw, fallback="unknown"):
@@ -23,26 +18,6 @@ def clean_competitor_id(raw, fallback="unknown"):
         return fallback
     slug = re.sub(r"[^a-z0-9_.-]+", "-", raw.strip().lower()).strip("-.")[:48]
     return slug if slug and ID_RE.fullmatch(slug) else fallback
-
-
-def is_symmetric_map(name):
-    return isinstance(name, str) and name.strip().lower() in SYMMETRIC_MAPS
-
-
-def swap_plan_side(plan):
-    """Return a deep copy of a plan for the opposite side.
-
-    In Towers (fight/fight.gd, fight/works.gd, fight/command.gd), plan coordinates
-    are already commander-local: x < 0 is the commander's left, z > 0 is behind
-    the centre line, move.side < 0 is left, and wing names are from the
-    commander's own view. Keeping them unchanged preserves left and right when
-    assigned to the opposite colour.
-    """
-    if not isinstance(plan, dict):
-        return None
-    out = copy.deepcopy(plan)
-    out["perspective"] = "commander-local"
-    return out
 
 
 def _plan_summary(plan):
@@ -65,37 +40,8 @@ def _plan_summary(plan):
     }
 
 
-def mirror_round(first):
-    """Build round 2 (diagnostic mirror) from round 1's locked plans and seed."""
-    plans = first.get("plans") or {}
-    comps = first.get("competitors") or {}
-    map_name = first.get("map") or "meadow"
-    symmetric = is_symmetric_map(map_name)
-    note = (
-        "Diagnostic mirror: same locked plans and seed, swapped sides (left and right kept from each commander's view)."
-        if symmetric else
-        f"Diagnostic mirror on {map_name}: same locked plans and seed, swapped sides (left and right kept from each commander's view; note that this map's terrain/roles are not strictly symmetric)."
-    )
-    return {
-        "round": 2,
-        "kind": "mirror",
-        "diagnostic": True,
-        "map": map_name,
-        "size": first.get("size") or "medium",
-        "purse": first.get("purse"),
-        "seed": first.get("seed"),
-        "competitors": {"red": comps.get("blue", "blue"), "blue": comps.get("red", "red")},
-        "plans": {
-            "red": swap_plan_side(plans.get("blue")),
-            "blue": swap_plan_side(plans.get("red")),
-        },
-        "note": note,
-        "symmetric_map": symmetric,
-    }
-
-
 def public_recap(rounds):
-    """Deterministic public recap identical for both competitors before adapt.
+    """Deterministic public recap identical for both competitors before each new round.
 
     Never includes private thoughts, tokens, local paths, or unpublished history.
     """
@@ -117,7 +63,6 @@ def public_recap(rounds):
         items.append({
             "round": r.get("round"),
             "kind": r.get("kind"),
-            "diagnostic": bool(r.get("diagnostic")),
             "map": r.get("map"),
             "seed": r.get("seed"),
             "winner_id": winner_id,
@@ -130,12 +75,12 @@ def public_recap(rounds):
     return {
         "schema": "towers-recap/v1",
         "rounds": items,
-        "note": "Same public recap for both sides. Redraft privately for the adapt round and state one change in expects.",
+        "note": "Same public recap for both sides. Plan privately and state one change in expects.",
     }
 
 
 class Series:
-    """Tracks an optional blind_draft -> mirror (diagnostic) -> adapt rivalry."""
+    """Tracks an optional blind_draft -> swap -> adapt rivalry."""
 
     def __init__(self, competitors, *, map_name="meadow", size="medium", purse=1000, seed=None, study=False):
         if not isinstance(competitors, dict) or not all(s in competitors for s in SIDES):
@@ -152,23 +97,20 @@ class Series:
         self.locked = {}          # side -> plan for current round
         self.rounds = []          # completed rounds
         self.recap = None
-        self.mirror_skipped = False
         self.note = "Round 1 (blind draft): both plans stay hidden until both are locked."
 
     def current_kind(self):
         return self.kind
 
     def hides_plans(self):
-        """True during blind_draft or adapt until both sides have locked."""
-        return self.kind in ("blind_draft", "adapt") and not all(self.locked.get(s) for s in SIDES)
+        """True until both sides have locked."""
+        return self.kind != "done" and not all(self.locked.get(s) for s in SIDES)
 
     def lock_plan(self, side, plan):
         if side not in SIDES:
             raise ValueError("side must be red or blue")
         if self.kind == "done":
             raise ValueError("series is already finished")
-        if self.kind == "mirror":
-            raise ValueError("mirror round uses the locked round-1 plans")
         self.locked[side] = copy.deepcopy(plan)
 
     def record_result(self, result, *, plans=None, seed=None, map_name=None, size=None):
@@ -181,7 +123,6 @@ class Series:
         entry = {
             "round": len(self.rounds) + 1,
             "kind": self.kind,
-            "diagnostic": self.kind == "mirror",
             "map": map_name or self.map_name,
             "size": size or self.size,
             "purse": self.purse,
@@ -197,63 +138,36 @@ class Series:
         return entry
 
     def next_round(self):
+        if self.kind in ("adapt", "done"):
+            self.kind = "done"
+            self.note = "Series complete."
+            return {"kind": "done", "summary": self.summary()}
+        if not self.rounds or self.rounds[-1]["kind"] != self.kind:
+            raise ValueError("finish this round before starting the next")
+        base = self.base_competitors
         if self.kind == "blind_draft":
-            if not self.rounds:
-                raise ValueError("finish round 1 before starting mirror")
-            spec = mirror_round(self.rounds[0])
-            self.round_index = 1
-            self.kind = "mirror"
-            self.competitors = dict(spec["competitors"])
-            self.locked = spec["plans"]
-            self.seed = spec["seed"]
-            self.note = spec["note"]
-            return spec
-        if self.kind == "mirror":
-            return self._start_adapt()
-        self.kind = "done"
-        self.note = "Series complete."
-        return {"kind": "done", "summary": self.summary()}
-
-    def skip_mirror(self):
-        if self.kind != "blind_draft":
-            raise ValueError("skip_mirror only applies after blind_draft")
-        if not self.rounds:
-            raise ValueError("finish round 1 before advancing to adapt")
-        self.mirror_skipped = True
-        return self._start_adapt()
-
-    def _start_adapt(self):
-        self.round_index = 2
-        self.kind = "adapt"
-        self.competitors = dict(self.base_competitors)
+            self.round_index, self.kind = 1, "swap"
+            self.competitors = {"red": base["blue"], "blue": base["red"]}
+            self.note = "Round 2 (swap): each takes the other's side and plans afresh from the same public recap."
+        else:
+            self.round_index, self.kind = 2, "adapt"
+            self.competitors = dict(base)
+            self.note = "Round 3 (adapt): back to the first sides; both plan afresh from the same public recap."
         self.locked = {}
         self.recap = public_recap(self.rounds)
-        self.note = "Round 3 (adapt): both receive the same public recap and redraft privately."
-        return {
-            "round": 3,
-            "kind": "adapt",
-            "diagnostic": False,
-            "map": self.map_name,
-            "size": self.size,
-            "purse": self.purse,
-            "competitors": dict(self.competitors),
-            "recap": self.recap,
-            "note": self.note,
-        }
+        return {"round": self.round_index + 1, "kind": self.kind, "map": self.map_name, "size": self.size, "purse": self.purse,
+                "competitors": dict(self.competitors), "recap": self.recap, "note": self.note}
 
     def summary(self):
-        """Aggregate wins by stable competitor ID; mirror rounds are kept separate."""
+        """Aggregate wins by stable competitor ID."""
         ids = sorted({cid for cid in self.base_competitors.values()})
         strategic = {cid: 0 for cid in ids}
-        diagnostic = {cid: 0 for cid in ids}
         draws = 0
         for r in self.rounds:
             w = (r.get("result") or {}).get("winner")
             wid = r.get("competitors", {}).get(w) if w in SIDES else None
             if wid is None:
                 draws += 1
-            elif r.get("diagnostic"):
-                diagnostic[wid] = diagnostic.get(wid, 0) + 1
             else:
                 strategic[wid] = strategic.get(wid, 0) + 1
         return {
@@ -262,9 +176,7 @@ class Series:
             "competitors": dict(self.competitors),
             "locked": {s: bool(self.locked.get(s)) for s in SIDES},
             "hides_plans": self.hides_plans(),
-            "mirror_skipped": self.mirror_skipped,
             "strategic_wins": strategic,
-            "diagnostic_mirror_wins": diagnostic,
             "draws": draws,
             "rounds_completed": len(self.rounds),
             "note": self.note,
@@ -282,7 +194,6 @@ class Series:
             "seed": self.seed,
             "study": self.study,
             "kind": self.kind,
-            "mirror_skipped": self.mirror_skipped,
             "rounds": copy.deepcopy(self.rounds),
             "recap": copy.deepcopy(self.recap),
             "summary": self.summary(),

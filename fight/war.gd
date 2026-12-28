@@ -56,6 +56,9 @@ func _send(r: HTTPRequest, path: String, data: Dictionary) -> void:
 	r.request(base + path, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(data))
 
 func poll() -> void:
+	# until the room has heard that this is a new battle, its answer is still about the last one
+	if _todo.any(func(t: Array) -> bool: return t[0] == "phase"):
+		return
 	if _ask.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
 		_ask.request(base + "/api/host/setup")
 
