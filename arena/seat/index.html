@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Towers · Command seat</title>
@@ -121,36 +121,76 @@
     <section id="command" hidden>
       <div class="heading"><div><h1>Command the field</h1><p id="battle-time">Awaiting the field report</p></div></div>
       <div class="columns battle-columns">
-        <section class="panel" aria-labelledby="own-title">
-          <h2 id="own-title">Your companies</h2>
-          <div id="own" class="report-list"></div>
-        </section>
-        <section class="panel order-panel" aria-labelledby="order-title">
-          <h2 id="order-title">Send a runner</h2>
+        <section class="panel field-panel" id="battle-map-panel" aria-labelledby="battle-map-title">
+          <div class="map-head">
+            <h2 id="battle-map-title">Battlefield</h2>
+            <button id="pick-all" type="button" class="chip" aria-pressed="false" hidden>All</button>
+          </div>
+          <p id="battle-tap-help">Tap a company, then tap ground to move or an enemy to attack.</p>
+          <div id="battle-field" aria-label="Battlefield map">
+            <div id="battle-ground" aria-hidden="true"></div>
+            <div id="battle-deploy"></div>
+          </div>
+          <div class="axis"><span>Your left</span><span>Your right</span></div>
+          <p id="selected-summary" class="selected-summary" role="status">None picked · tap a company</p>
           <p id="runner-status"></p>
-          <form id="order-form">
-            <label>Company <select id="order-who" required></select></label>
-            <div id="live-order"></div>
-            <label>When <select id="order-when">
-              <option value="">Now</option><option value="arrived">When they finish their last move</option>
-              <option value="enemy_within">When the enemy is within 12 m</option><option value="enemy_wavering">When the enemy wavers</option>
-            </select></label>
-            <label>Battle cry <input id="battle-cry" maxlength="240" placeholder="Optional"></label>
-            <p id="order-result" role="status" hidden></p>
-            <button id="send-order" class="primary" type="submit">Send order</button>
-          </form>
+          <div id="quick-bar" class="quick-bar" role="group" aria-label="Quick orders">
+            <button id="quick-hold" type="button" data-quick="hold">Hold</button>
+            <button id="quick-charge" type="button" data-quick="charge">Charge</button>
+            <button id="quick-fall-back" type="button" data-quick="fall_back">Fall back</button>
+            <button id="quick-more" type="button" aria-expanded="false" aria-controls="more-orders">More</button>
+          </div>
+          <p id="order-result" role="status" hidden></p>
+          <div id="more-orders" class="more-orders" hidden>
+            <form id="order-form">
+              <label>Company <select id="order-who"></select></label>
+              <div id="live-order"></div>
+              <label>When <select id="order-when">
+                <option value="">Now</option><option value="arrived">When they finish their last move</option>
+                <option value="enemy_within">When the enemy is within 12 m</option><option value="enemy_wavering">When the enemy wavers</option>
+              </select></label>
+              <label>Battle cry <input id="battle-cry" maxlength="240" placeholder="Optional"></label>
+              <button id="send-order" class="primary" type="submit">Send order</button>
+            </form>
+          </div>
         </section>
-        <section class="panel" aria-labelledby="enemy-title">
-          <h2 id="enemy-title">Enemy sighted</h2>
-          <div id="enemy" class="report-list"></div>
+        <div class="side-stack">
+          <section class="panel" aria-labelledby="own-title">
+            <h2 id="own-title">Your companies</h2>
+            <div id="own" class="report-list"></div>
+          </section>
+          <section class="panel" aria-labelledby="enemy-title">
+            <h2 id="enemy-title">Enemy sighted</h2>
+            <div id="enemy" class="report-list"></div>
+          </section>
+          <section class="panel" aria-labelledby="news-title">
+            <h2 id="news-title">Field news</h2>
+            <ul id="news" class="dispatches"></ul>
+          </section>
+          <section class="panel" id="battle-works-panel" aria-labelledby="battle-works-title" hidden>
+            <h2 id="battle-works-title">Field works</h2>
+            <div id="battle-works" class="report-list"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="spectator" hidden>
+      <div class="heading"><div><h1>Watching the battle</h1><p id="watch-time">Awaiting the field report</p></div></div>
+      <div class="columns">
+        <section class="panel" aria-labelledby="watch-red-title">
+          <h2 id="watch-red-title">Red side</h2>
+          <p id="watch-red-count" class="ledger"></p>
+          <div id="watch-red" class="report-list"></div>
         </section>
-        <section class="panel" aria-labelledby="news-title">
-          <h2 id="news-title">Field news</h2>
-          <ul id="news" class="dispatches"></ul>
+        <section class="panel" aria-labelledby="watch-blue-title">
+          <h2 id="watch-blue-title">Blue side</h2>
+          <p id="watch-blue-count" class="ledger"></p>
+          <div id="watch-blue" class="report-list"></div>
         </section>
-        <section class="panel" id="battle-works-panel" aria-labelledby="battle-works-title" hidden>
-          <h2 id="battle-works-title">Field works</h2>
-          <div id="battle-works" class="report-list"></div>
+        <section class="panel" aria-labelledby="watch-news-title">
+          <h2 id="watch-news-title">Public dispatches</h2>
+          <ul id="watch-news" class="dispatches"></ul>
         </section>
       </div>
     </section>
