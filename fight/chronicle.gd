@@ -10,6 +10,7 @@ var _rescues := [{}, {}]
 var _exchanges: Array[Dictionary] = []
 var _stands := [{}, {}]
 var _last: Dictionary
+var _blow := {}        # the company that lost most after it was taken at a disadvantage, and how
 var _names: Array[String] = []
 var _entries: Array[Dictionary] = []
 var _losses: Array[String] = []
@@ -53,14 +54,14 @@ func record_break(company: Dictionary, time: int) -> void:
 		if u.alive() and not u.safe and (u.state != "flee" or u.feigning()):
 			standing.append(u)
 	var team: int = company.team
-	_breaks[team] = {"kind": "break", "t": time, "team": team,
+	_breaks[team] = {"kind": "break", "t": time, "team": team, "company": company.name,
 		"at": _centre(company.men if standing.is_empty() else standing),
 		"words": "%s’s %s broke." % [_names[team], company.name]}
 
 func record_yield(u: Unit, time: int) -> void:
 	if _yields[u.team].is_empty():
 		_yields[u.team] = {"kind": "yield", "team": u.team, "t": time, "at": _point(u),
-			"words": "%s took a prisoner from %s’s %s." % [_names[1 - u.team], _names[u.team], u.group]}
+			"words": "A man of %s’s %s yielded." % [_names[u.team], u.group]}
 
 func record_stand(u: Unit, time: int) -> void:
 	_stands[u.team] = {"kind": "stand", "team": u.team, "t": time, "at": _point(u),
@@ -77,11 +78,19 @@ func notice(game: Node, team: int, words: String) -> void:
 		for side in 2:
 			var home: Array = game.accord.going.keys().filter(func(u: Unit) -> bool: return u.team == side)
 			if not home.is_empty():
-				_exchanges.append({"kind": "freed", "team": side, "t": int(game.battle_time()), "at": _centre(home),
+				_exchanges.append({"kind": "swap", "team": side, "t": int(game.battle_time()), "at": _centre(home),
 					"words": words + "."})
 
 func record_final_positions(game: Node, won: int, how: String) -> void:
 	# The verdict changes unit states (cheer, yield, flee). Read positions before that happens.
+	var most := 2
+	for c: Dictionary in game.companies.values():
+		if c.turn.is_empty() or c.turn.up - game._up(c) <= most:
+			continue
+		most = c.turn.up - game._up(c)
+		_blow = {"team": c.team, "t": c.turn.t, "company": c.name,
+			"words": "%s’s %s, %d strong, was %s. %s" % [_names[c.team], c.name, c.turn.up, c.turn.why,
+				"None were left standing." if game._up(c) == 0 else "%d more were lost." % most]}
 	if how in ["keep", "time"]:
 		var at := Siege.centre()
 		_last = {"kind": "end", "team": won, "at": Vector2(at.x, at.z)}
@@ -100,6 +109,9 @@ func record_ending(game: Node, result: Dictionary) -> void:
 	var stands := _present(_stands)
 	stands.sort_custom(_earlier)
 	# Keep the first break and give rescues priority in the remaining space.
+	if not _blow.is_empty():        # why it turned says more than that it broke
+		_entries.append(_blow)
+		breaks = breaks.filter(func(b: Dictionary) -> bool: return b.team != _blow.team or b.company != _blow.company)
 	if not breaks.is_empty():
 		_entries.append(breaks.pop_front())
 	var turns := _present(_rescues) + yields.slice(0, 1) + breaks + stands.slice(-1) + _exchanges.slice(0, 1)
@@ -244,13 +256,13 @@ func _illustrate() -> void:
 		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_illustration.add_child(_field)
 	var legend: Array[String] = []
-	for key: String in ["break", "yield", "freed", "stand", "end"]:
+	for key: String in ["break", "yield", "freed", "swap", "stand", "end"]:
 		if _field.events.any(func(event: Dictionary) -> bool: return event.kind == key):
 			legend.append("%s %s" % [FieldDrawing.SIGNS[key], {"break": "First break", "yield": "Yielded",
-				"freed": "Freed", "stand": "Last stand", "end": "Courtyard"}[key]])
+				"freed": "Rescued", "swap": "Exchanged", "stand": "Last stand", "end": "Courtyard"}[key]])
 	var key := "Pennants · opening companies"
 	if not legend.is_empty():
-		key += ("    " if _spread else "\n") + "    ".join(legend)
+		key += "\n" + "    ".join(legend)
 	_words(_illustration, key, "small", "soft", centre)
 
 func _write() -> void:
@@ -378,7 +390,7 @@ static func _ink(team: int) -> String:
 	return "red" if team == 0 else "blue"
 
 class FieldDrawing extends Control:
-	const SIGNS := {"break": "×", "yield": "◇", "freed": "+", "stand": "✦", "end": "◎"}
+	const SIGNS := {"break": "×", "yield": "◇", "freed": "+", "swap": "=", "stand": "✦", "end": "◎"}
 
 	var map_name := ""
 	var features: Array

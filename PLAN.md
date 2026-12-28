@@ -16,12 +16,13 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
 | Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |
 | First Crossing duel (secret plans, reveal, result card) | Built | No | Play on a real screen |
-| Three-round rivalry | Built: "Make it a three-battle rivalry" on the end screen; all three are always fought of any open-field battle. Round 2 swaps sides with the same plans, round 3 both plan again. RAN all three rounds headless, player against computer; not yet with two AI generals | No | Play one; then Sol against Sonnet |
+| Three-round rivalry | Built: "Make it a three-battle rivalry" on the end screen of any open-field battle; all three are always fought. Round 2 swaps sides with the same plans, round 3 both plan again. RAN all three rounds headless, player against computer; not yet with two AI generals | No | Play one; then Sol against Sonnet |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
 | Hold until relieved | Flag only (`--relief`) | No | Try it |
 | Phone and friend seat (reconnect, revoke, swap, watch link) | Built; revoke, swap and watch have no button in the game | No real phone | Try on a phone |
 | Wing captains (AI helpers under a general) | Built, off by default, 0 to 3 a side, Sonnet or Haiku ([design](docs/MULTI_AGENT.md)). No model has played one yet | No | One battle with 1 captain a side |
-| Manuscript menus and battle scrolls | Built: front page, match-ups and score scrolls; one line in `fight/look.gd` changes the look. By-hand setup, deployment and end screens still have the old style | No | Bring those screens over |
+| Manuscript menus and battle scrolls | Built: front page, match-ups and score scrolls; one line in `fight/look.gd` changes the look. By-hand setup and deployment still have the old style | No | Bring those screens over |
+| Chronicle (the end screen) | Built: an open book with an ink map of the field, dated turning points and why the line broke, predictions, losses, the AI winner's own words, the full tally behind a button; one page on a phone. RAN on open field, siege and a three-round rivalry; pictures looked at | No | A live rescue, an AI's own words, a war, a real phone |
 | Works assembled before battle | Built: bought stakes, ditches and engines go up in the four-second opening. Looks only, skippable; shorter on low quality, which is what a laptop without its own graphics card gets | No | Judge it on a real screen |
 | Moving barricades on every map | Built: bowmen told to advance push the mantlet beside them, both sides, any field; on hold it stands. RAN on meadow, ford and village | No | Buy two, order the bows forward |
 | Any AI, not only Sol and Claude | Built: "An AI I connect" stands beside them on every match-up; a page then gives the text to paste (Claude Code, or address and header for any MCP client or local model) and says when its plan is in. RAN with a scripted stand-in | No | A local model for real |
@@ -68,8 +69,7 @@ From the Codex review of 2026-12-27 (agreed): the risk is no longer direction bu
 | 3 | Measure frame rate at 50, 100 and 200 a side on his screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
 | 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
 | 5 | Bring the by-hand start screen and army placing into the manuscript look | One game from the first page to the last |
-| 5b | **The end screen as an illustrated chronicle** (proposed by the outside review of 2026-12-27, agreed by Claude): where the line broke, who rescued whom, which prediction failed, what each general would change | A battle worth remembering, and a reason to fight again |
-| 5c | **A lasting coat of arms for each general** (same source): the same shield, victories, favourite formation, oaths broken and past meetings shown at every match-up. The shield from the name and the memory by competitor exist already | Rivals you recognise |
+| 5b | **A lasting coat of arms for each general** (same source): the same shield, victories, favourite formation, oaths broken and past meetings shown at every match-up. The shield from the name and the memory by competitor exist already | Rivals you recognise |
 | 6 | Challenges and replays in the game itself, not only as commands | Send a battle to a friend; watch one again |
 | 7 | One real local model, and one captain on another machine, against a scripted rival | Small models against a big one |
 

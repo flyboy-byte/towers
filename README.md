@@ -44,7 +44,7 @@ It runs, and much of it is new. The newest work has been run by scripts and look
 | --- | --- |
 | **Built** | 23 soldier kinds, 9 formations, 9 battlefields with a keep siege, field and siege works, repeatable fixed-step battles; hand controls, surrender and exchange, the First Crossing duel with secret plans; AI generals over MCP, with optional AI wing captains; three-round rivalries; short wars of 2 to 4 lords where you command or watch each battle |
 | **Command line only** | Challenge files, match records and headless replay, comparison report |
-| **Next** | The by-hand start screen, army placing and end screen in the new manuscript look; challenges and replays inside the game |
+| **Next** | The by-hand start screen and army placing in the new manuscript look; challenges and replays inside the game |
 | **Not proven** | Balance, sound, large armies on screen (size undecided), a real phone or second computer, several real AI models at once |
 
 ---
