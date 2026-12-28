@@ -855,7 +855,7 @@ def build_mcp(room, hosts):
     if hasattr(room, "guide"):
         @mcp.tool()
         async def guide(topic: str = "index") -> dict:
-            """Compact game reference from the live code. topic: index, formations, soldiers, ground, works, timing, human, or one soldier/formation/map/work name (e.g. 'bridge', 'roof', 'halberd')."""
+            """Compact game reference from the live code. topic: index, new, formations, soldiers, ground, works, timing, accord, human, or one soldier/formation/map/work name (e.g. 'bridge', 'roof', 'halberd')."""
             return room.guide(principal.get(), topic)
 
     return mcp

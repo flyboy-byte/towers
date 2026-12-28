@@ -78,11 +78,11 @@ ENGINES = ("ram", "belfry")
 SIEGE_WORKS = 400      # credits for engines when both have the same men
 SIEGE_RULES = {
     "attack": "THE KEEP: you storm it. You win by holding the courtyard (see land.siege.courtyard: stand 3 or more there, more than the defenders, for hold_seconds); "
-              "if time_limit seconds of battle pass first, the defenders win. Buy engines as works: ram (breaks the gate), "
+              "if time_limit seconds of battle pass first, the defenders win, unless you hold the courtyard at that moment: then you get one unbroken try to finish the count. Buy engines as works: ram (breaks the gate), "
               "belfry (becomes a way up the wall), mantlet (on this side your men roll it forward and shoot from behind it). Your men crew them by themselves; "
               "arrows do engines no harm and bolts only a little; hacking wrecks them (four men at once, also from the wall above), so protect yours and clear the wall over the gate. Order your foot to advance and they make for the courtyard by any way in. Horses get in only through a broken gate.",
     "defend": "THE KEEP: you hold it. You win if the attackers have not held the courtyard (land.siege.courtyard) for hold_seconds when time_limit seconds of battle "
-              "have passed, or if none are left. The walls, gate and towers cost you nothing. Place your men on and behind the wall (land.siege.your_z). The enemy "
+              "have passed (if they stand in it at that moment they get one unbroken try: break it and you win), or if none are left. The walls, gate and towers cost you nothing. Place your men on and behind the wall (land.siege.your_z). The enemy "
               "may bring a ram against the gate, siege towers against the wall and rolling mantlets: kill the crews, hack the engines (four men at once, even from the wall above; arrows are useless against them), keep a reserve for the yard.",
 }
 WORKS_MOST = 12
@@ -166,7 +166,7 @@ FORMS = {
     "checker": "blocks with gaps like a chequerboard, so tired blocks fall back and fresh ones come through",
 }
 ORDERS = {
-    "advance": "go forward in formation and fight",
+    "advance": "go forward in formation and fight; bowmen push a mantlet standing beside them ahead of them",
     "hold": "stand; still answers anyone who comes within 5 m; under arrows men get down behind shields, and shooters step up to 10 m to shoot back",
     "charge": "run at them; target may name an enemy soldier type to go for",
     "fall_back": "give ground facing them, then hold",
@@ -174,7 +174,7 @@ ORDERS = {
     "guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
     "feign": "pretend to run for about 6 seconds, then turn and charge whoever followed; may frighten friends close by",
     "skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed",
-    "rally": "once per group: call runaways back; works best near your standard",
+    "rally": "once per group: call runaways back; works best near your standard. It also frees your own prisoners while the battle is live: get a company within 6 m of them with none of their captors within 5 m, then rally that company; freed men fight on as hurt and tired as they were",
     "relieve": "who is your tired group, target a fresh one of yours; they change places in good order",
     "withdraw": "who must be all; once a battle. Everyone goes back to where they began. If the enemy lets them, there is a lull of up to 50 s in which both sides heal, rest and mend field works; if he chases, you fight while retreating",
 }
@@ -248,7 +248,7 @@ HOW = f"""You command one side of a medieval battle that people are watching. `y
 
 HOW BATTLES ARE WON: A company taken in flank or rear, or cut off from friends, is shaken for a while: it guards worse, strikes slower and may break once half are gone (knights and other sworn men never). A charge into a flank hits far harder and ignores the shield wall; a charge into the front of steady foot costs the riders. A holding company helps a hard-pressed friend beside it. Attack from two sides together.
 
-PLAN (submit_plan, before the fight): {{"general", "says", "expects", "army", "works"?, "rules"}}.
+PLAN (submit_plan, before the fight): {{"general", "says", "expects", "army", "works"?, "rules", "predict"?, "tent"?}}.
 army: list of {{"type", "group", "x", "z", "count", "gap"}}. x runs along your line, negative is
 your left (-30 to 30 on a small field); z is how far back you start, 3 (close to the enemy) to 28 (`land` says what that is on this field). gap is metres between
 men, 0.9 to 6 (about 1.05 for a closed wall). group is a short lower-case name you invent and later order by;
@@ -263,6 +263,9 @@ when: time (seconds), enemy_within (metres), enemy_wavering (true), losses (0 to
 finished their last move). No when = at the start. During the battle an order may carry when too: the men keep it until its moment.
 A charge at a target may name a wing (left, centre, right): which part of their line, as you see it.
 Give every group a rule, or it advances by itself at once.
+predict (optional): one claim the result card checks as TRUE or FALSE for the audience: {{"kind", "text"?}} and what that kind needs:
+kills_by unit, at_least; cross_first side; first_break side, within; enemy_casualties pct; losses_under pct; works_hold work;
+win_by within; hold_line group, seconds; survive_kind unit, pct. side is own or enemy; within and seconds are 5 to 600.
 
 WHY: every order may carry why, 1-2 short sentences of your real reasoning (what changed and what you expect). Optional thought (one short sentence) may go on order, parley, or wait_for_news when watching or waiting. The audience reads them; the enemy never does.
 
@@ -280,12 +283,13 @@ GROUND: `land` lists hills, woods, fords, houses. Men cannot cross deep water or
 Downhill blows are stronger. Trees stop arrows and slow horses, and men holding still among them are unseen beyond 12 m. You see
 nothing further than 50 m from your nearest man.
 
-GUIDE: call guide(topic) for compact counters and numbers from the game code. Topics: index, formations, soldiers, ground, works, timing, human — or pass one soldier, formation, map (incl. bridge, hillfort, sunken_road), or work name.
+GUIDE: call guide(topic) for compact counters and numbers from the game code. Topics: index, new (what changed lately), formations, soldiers, ground, works, timing, accord, human — or pass one soldier, formation, map (incl. bridge, hillfort, sunken_road), or work name.
 
 PARLEY (generals only): parley(kind, message). talk changes nothing. ask_quarter: let my men walk away and the
 field is yours. demand_surrender: lay down your arms. offer_truce: both go home, nobody wins. accept / refuse
 answers the enemy's open offer (it lapses after {int(OFFER_LIFE)} s). yield: surrender now, no answer needed.
 The killing goes on while you talk. Men saved by a deal are counted and shown.
+`prisoners` in observe says how many you hold and they hold; can_be_freed_now is how many of yours a rally would free at once.
 
 """ + ACCORD_RULES
 
@@ -1099,6 +1103,8 @@ class FightRoom(Captains, Room):
         flow = (
             "Round 2 of a rivalry: the plans of round 1 with the sides swapped. Your army is already placed (your_plan); do not submit_plan. Loop: wait_for_news, and order or parley only when it matters."
             if wing is None and self.series and self.series.current_kind() == "mirror" and self.plans[side] else
+            "Last round of a rivalry: both sides plan again. Read public_recap, answer what beat you, and change something. submit_plan once, then loop: wait_for_news, and order or parley only when it matters."
+            if wing is None and self.series and self.series.current_kind() == "adapt" and not self.deployment_only else
             "Deployment-only mode: call submit_plan once (include a checkable predict if you wish), then stop. No orders, champions or summary after lock."
             if self.deployment_only and wing is None else
             "submit_plan once, then loop: wait_for_news(since_seq=seq from the last reply), and order or parley only when it matters."
@@ -1134,7 +1140,7 @@ class FightRoom(Captains, Room):
             **({"siege": SIEGE_RULES[self.role(side)]} if self.role(side) else {}),
             **({"relief": RELIEF_RULES[self.relief_role(side)]} if self.relief_role(side) else {}),
             **({"your_plan": self.plans[side]} if wing is None and self.series and self.series.current_kind() == "mirror" else {}),
-            "guide": "Call guide(topic) for formations, soldiers, ground, works, timing, human, or any soldier/formation/map/work name.",
+            "guide": "Call guide(topic) for new (what changed lately), formations, soldiers, ground, works, timing, accord, human, or any soldier/formation/map/work name.",
             **({"competitor_id": self.competitor_id(side)} if wing is None else {}),
             **({"opponent_mode": "studied" if self.study else "fresh"} if wing is None else {}),
             **({"series": self.series.summary()} if wing is None and self.series else {}),

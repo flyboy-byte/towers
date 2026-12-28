@@ -38,6 +38,7 @@ var _heard := 0
 var _exchange_id := 0
 var _exchange_offer := {}  # current lull exchange offer: {id, status, red_gets, blue_gets, names, summary, effect, votes}
 var _exchange_sending := false
+var _in_reach := [false, false]    # the general has been told some of his can be freed
 var pens := [null, null]    # where each side keeps the men it has taken
 var _signs := {}
 
@@ -345,6 +346,11 @@ func tick(passed: float) -> void:
 					slain_held[u] = true
 				book.erase(u)
 	_show_exchange()
+	for team in 2:
+		var some := not held.is_empty() and not reachable(team).is_empty()
+		if some and not _in_reach[team]:
+			game.command.news(team, "your men are beside friends held prisoner: rally there frees them")
+		_in_reach[team] = some
 	var surgeon := [false, false]
 	for u: Unit in game.men:
 		if u.kind == "surgeon" and u.alive() and not u.safe and u.state != "flee" and tents[u.team] and u.position.distance_to(tents[u.team].position) < 12.0:
@@ -639,7 +645,7 @@ func counts(team: int) -> Dictionary:
 	for u: Unit in held:
 		lost += 1 if u.team == team else 0
 		have += 1 if u.team != team else 0
-	var out := {"in_your_tent": lying, "you_hold": have, "they_hold_of_yours": lost}
+	var out := {"in_your_tent": lying, "you_hold": have, "they_hold_of_yours": lost, "can_be_freed_now": reachable(team).size() if lost else 0}
 	if not _exchange_offer.is_empty() and str(_exchange_offer.get("status", "")) == "open":
 		out["exchange_offer"] = _exchange_offer.duplicate(true)
 	return out

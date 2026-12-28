@@ -95,7 +95,7 @@ const ORDERS := {
 	"guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
 	"feign": "pretend to run for about 6 seconds, then turn and charge whoever followed; may frighten friends close by",
 	"skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed",
-	"rally": "once per group: call runaways back; works best near your standard",
+	"rally": "once per group: call runaways back; works best near your standard. It also frees your own prisoners while the battle is live: get a company within 6 m of them with none of their captors within 5 m, then rally that company; freed men fight on as hurt and tired as they were",
 	"relieve": "who is your tired group, target a fresh one of yours; they change places in good order",
 	"withdraw": "who must be all; once a battle. Everyone goes back to where they began. If the enemy lets them, there is a lull of up to 50 s in which both sides heal, rest and mend field works; if he chases, you fight while retreating",
 }

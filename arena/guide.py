@@ -10,7 +10,7 @@ from .accord import RULES
 
 PRICES = json.loads((Path(__file__).parents[1] / "fight/prices.json").read_text())
 
-TOPICS = ("index", "formations", "soldiers", "ground", "works", "timing", "accord", "human")
+TOPICS = ("index", "new", "formations", "soldiers", "ground", "works", "timing", "accord", "human")
 
 FORMATIONS = {
     "line": {
@@ -135,12 +135,12 @@ WORKS_GUIDE = {
 }
 
 TIMING = {
-    "order_limits": "General: 40 orders max, 8 s gap. Wing captain: 12 orders max, 10 s gap (general override locks wing 8 s).",
+    "order_limits": "General: 40 orders max, 8 s gap. Wing captain: 12 orders max, 10 s gap (a general's order takes that wing for 8 s; from a captain hired by the game for 20 s, and then he carries your order on as his goal).",
     "runner": "Ride time = clamp(0.7 + 0.06 * distance_from_army_centre, 0.7, 2.5) s. Drummer within 14 m cuts it to 0.55x.",
     "when_rules": "time, enemy_within (m), enemy_wavering (>=3 men or 12%), losses (0..1), arrived (move finished). Stored silently with no runner gap when triggered; a new kept order for the same who replaces the old.",
     "special_orders": {
         "feign": "Fake flight for 5-6.5 s, then turn and charge pursuers (may scare nearby allies).",
-        "rally": "Once per man. +0.18 morale (+0.3 within 14 m of standard, +20% turn chance).",
+        "rally": "Once per man. +0.18 morale (+0.3 within 14 m of standard, +20% turn chance). Also frees prisoners: a friend within 6 m, no captor within 5 m.",
         "relieve": "Swaps tired group with fresh group in good order.",
         "withdraw": "All, once per battle. 30 s to clear (>9 m); if clear, up to 50 s lull (heal to 70% hp, +stamina/morale, mend works with 3+ idle hands). Enemy chase breaks it (>2 or 12% close).",
     },
@@ -156,11 +156,23 @@ HUMAN = [
     "Keep a reserve for `relieve` or `guard`, protect your standard, and use `withdraw` to reset with surgeons/carpenters before a losing grind.",
 ]
 
+NEW = [
+    "2026-12-27. Your past_battles may be from before these changes.",
+    "Mantlets are on wheels on every field, for both sides: bowmen told to advance push the one beside them to 20 m from the enemy, shooting as they go; told to hold, they stand behind it. Men and horses can now pass a mantlet, so it is cover, not a fence.",
+    "Rally frees your prisoners while the battle is live (friend within 6 m, no captor within 5 m). observe.prisoners.can_be_freed_now tells you when. Guard those you hold, or they fight again.",
+    "The keep: attackers standing in the courtyard when time runs out get one unbroken try. Do not stop at the bell on either side.",
+    "Wing captains may serve under you (your_captains in briefing): give each a goal in submit_plan, answer a cry for help, and order his wing only to change his goal.",
+    "First Crossing and rivalries keep plans secret until both are locked; a rivalry is three rounds: plan blind, the same plans with sides swapped, then both plan again.",
+    "Men giving up is rarer and judged man by man: a company in trouble is named first, so open a way back or relieve it.",
+    "In a war: a short one is 5 seasons with 3 or 4 big battles; spared men come home and remember; wounded men start the next battle hurt unless their place rests a season.",
+]
+
 INDEX = {
     "topics": {
+        "new": "What changed lately in the rules. Read this if you have fought here before.",
         "formations": "All 9 formations, exact effects, and counters.",
         "soldiers": "All 23 soldier types, key traits, prices, and quick counters.",
-        "ground": "Height/woods/water rules and all 8 maps (incl. bridge, hillfort, sunken_road).",
+        "ground": "Height/woods/water rules and all 9 maps (incl. bridge, hillfort, sunken_road).",
         "works": "All field works, prices, durability, cover, and limits.",
         "timing": "Order limits, runner delay, drummer boost, when rules, feign/rally/relieve/withdraw, parley.",
         "accord": "Rules of war: medic tent, quarter, exchange of prisoners, and breaking them.",
@@ -176,6 +188,8 @@ def guide(topic="index"):
     key = topic.strip().lower() or "index"
     if key == "index":
         return INDEX
+    if key == "new":
+        return {"new": NEW}
     if key == "formations":
         return {"formations": FORMATIONS}
     if key == "soldiers":

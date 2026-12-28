@@ -536,6 +536,8 @@ class Realm:
             if self.owner[p] == lord:
                 row["men"] = self.men[p]
                 row["room_left"] = ARMY_ROOM - room(self.men[p])
+                if self.place_wounded.get(p):
+                    row["wounded"] = min(heads(self.men[p]), self.place_wounded[p])
             elif p in near and self.owner[p]:
                 row["men_about"] = int(round(heads(self.men[p]) / 10.0) * 10)
             places[p] = row

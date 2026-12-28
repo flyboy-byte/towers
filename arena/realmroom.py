@@ -49,7 +49,7 @@ neither has it. Beaten or returning men go to your nearest place with room; if y
 
 IN A BATTLE of yours (phase "deploy", then "battle"): submit_plan with an army made only of the men listed in your_men (you need not
 use all), then order and parley as below. A lord on their own land may add field works for {SAME_WORKS} credits. Beaten men who live go home; the dead are gone for good. So mercy, retreat and
-surrender matter: an army that gives up its arms is lost, one granted quarter goes home and is remembered by both sides.
+surrender matter: `wounded` at a place says how many there still carry wounds; they start their next battle badly hurt, and heal if the place goes a season without fighting. An army that gives up its arms is lost, one granted quarter goes home and is remembered by both sides.
 
 Loop on wait_for_news(since_seq=seq) all war long until phase is "over". When you have no battle, plan and write letters.
 
