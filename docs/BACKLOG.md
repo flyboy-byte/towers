@@ -1,6 +1,6 @@
 # What the audits found
 
-Every actionable finding from the four audits in [audit/](audit/), sorted by what the player feels. [PLAN.md](../PLAN.md) says what is being worked on; this is where the next item comes from. Status is from **reading the code on 2026-12-27**, not from playing. C = command, T = troops, W = weekend, P = polish.
+Every actionable finding from the five audits in [audit/](audit/), sorted by what the player feels. [PLAN.md](../PLAN.md) says what is being worked on; this is where the next item comes from. Status is from **reading the code on 2026-12-27**, not from playing. C = command, T = troops, W = weekend, P = polish, E = expansion. Sections 7 on are for after the polish stages.
 
 ## 1. Giving orders
 
@@ -18,6 +18,7 @@ Built 2026-12-27, not yet played: men give up only when really in trouble, kneel
 Open:
 - Play it: how often men give up now; does a generals' answer arrive inside a lull (P, W)
 - Compare the same collapse with and without terms before touching thresholds (P, W)
+- **Late rescue is missing:** prisoners walk off protected, so nobody can free them; check victory detection lets a last reserve try (E)
 
 ## 3. Siege ending
 
@@ -53,6 +54,35 @@ Done: saved wars keep their random state and format version, with legacy fallbac
 - Frame rate at 50, 100, 200 a side on the owner's screen; a second machine (W)
 - One recorded close fight: banners against the new ground, what hides what, sound, missed clicks (P)
 - An agent disconnecting mid-battle (W)
+
+## 7. The duel and the rivalry (E)
+
+- Plans are not secret: the lobby shows the other side's size, cost and words before the fight. Lock both, then reveal; a hosting human sees nothing until their own is final
+- A skippable ten-second reveal: names, costs, numbers, formations, one checkable prediction each
+- A deployment-only mode with no model calls after lock, winner recaps and champions included; show a session ceiling; unknown usage stays unknown
+- Result card: objective, losses, the prediction checked, rematch / swap / change one decision; no invented causes
+- Spectators see only what is needed: wide, short close-up of a consequence, back; show the seconds leading into an event; let the viewer pin a company; a manual camera always wins
+- Rematch series: save both deployments and seed; a side swap that keeps left and right from each commander's view; stable competitor names; fresh or studied toggle
+
+## 8. Sharing and replay (E)
+
+- Challenge file: map, content and rules versions, objective, purse, roles, seed policy; never tokens, paths or scripts; checked without running code; data-only packs a friend can make
+- Match record: locked plans, inputs with the tick they took effect, delivery times, stable ids, fallbacks, usage; private logs apart from exports
+- Replay: rerun the same build without models and compare checkpoints; a timeline if the build differs; test with a delayed charge, a cancelled order, surrender then rescue, a negotiated end
+- First export: a result card with three timestamped moments; seeking later; no video pipeline yet
+
+## 9. Friends, local models, scale (E)
+
+- A published small compatibility exercise; one real local-model match and one guest-machine match before claiming either works
+- Time from invitation to first order on real hardware; phone rotate, reconnect, swap sides; private authenticated remote access, seat revocation, filtered watching
+- Captains: what each owns, what a later general order cancels, same total budget when compared, waiting time and usage recorded, soldiers carry on at a timeout; champions rare and opt-in
+- "Hold until relieved": smaller defence, reserve with a published time and zone, one scoring rule, kept out of duel rankings
+- Measure 50, 100, 200 a side rendered and headless: frame spikes, ticks a second, memory, order delay at first contact; profile before any native code
+- Campaign: show one consequence across battles (promise, release, save, the spared men return) with scripts first; add one scarce thing only if play shows a missing choice
+
+## 10. Fair comparisons (E)
+
+Draft, command, learning, swarm and rule are separate questions with separate setups. Keep exhibitions apart from controlled reports; never pool builds, rules, model versions or siege roles; three seeds on two symmetric maps with sides swapped is only a screen; report interruptions and draws.
 
 ## Method (how to work)
 

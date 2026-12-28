@@ -12,6 +12,12 @@ A part is **finished** when:
 3. you **had a say**, with one obvious action,
 4. and it leads smoothly into what comes next.
 
+## Do not drift
+
+The risk is a big strategy game where agents happen to be selectable, or a scoreboard nobody wants to watch. **Grow the number of matchups a person can set up, share and come back to before growing the number of systems to learn.** A quick local duel stays complete on its own. ([Expansion audit](docs/audit/2026-12-27-expansion.md).)
+
+Every new feature answers four questions: what decision does someone gain; what would a watcher see; what does it cost to set up, in credits, frame time and upkeep; and can I still start a quick duel and rematch without it?
+
 ## Stages
 
 **Stages 1 to 5 were built on 2026-12-27 and load and run; none has been played.** A stage ends when the owner has played it and said yes. Next: play stage 1, fix what is wrong, then go down the list. What is still open: [docs/BACKLOG.md](docs/BACKLOG.md).
@@ -34,7 +40,8 @@ A part is **finished** when:
 - A company is seen to be in trouble first: cause named, an answer possible (open a retreat, rally).
 - Giving up is visible and much rarer; each man judged himself, nobody far off swept up.
 - Sworn quarter is automatic, breaking it deliberate. One exchange offer at a lull, with numbers and names, then the walk home.
-- **Done when:** a watcher can explain every surrender and the loser had a fair chance to stop it.
+- **Late rescue** (not built yet): a company has yielded; a reserve breaks through, opens a way and brings Rally while the fight is live. Fit men it reaches reform with the health and breath they had, the wounded are tended, men still under guard stay held, each man counted once. A whole army that lays down arms still ends the battle. Camps, escapes and revolts are separate later experiments.
+- **Done when:** a watcher can explain every surrender, the loser had a fair chance to stop it, and a last reserve can really save people.
 
 ### 4. The siege ends like a climax
 - The ring on screen: both counts, progress of 10. Knocked-down men decide nothing.
@@ -48,12 +55,20 @@ A part is **finished** when:
 - Soldiers stop doing the dumb things listed in the backlog.
 - **Done when:** three battles in a row with nothing confusing or broken.
 
-### 6. Then wider
-A friend or cousin joining, the phone version on a real phone, a whole war start to finish, champions worth following, rival generals that learn. Chosen after stage 5.
+### 6. Rivalries (after 1 to 5 are passed)
+Not a bigger world yet: make a three-battle rivalry irresistible. In this order, each only if the one before earns it:
+
+1. **First Crossing**, a fixed duel every release must still do well: same public rules, 3,000 credits each, both plans secret until both are locked, a short reveal (names, costs, one prediction each), then result, the prediction checked, and rematch / swap / change one thing. Works offline; no model calls after lock.
+2. **Rematch series:** blind draft, mirror (same plans, swapped sides), adapt (both redraft from the same recap). Each rival keeps its own memory, whatever colour it plays. Never forced.
+3. **Share a challenge and replay it:** a small data file (map, purse, rules, no secrets or code) and a same-build replay another computer can run without a model.
+4. **One real captain on another machine** against a scripted rival, surviving a disconnect.
+5. **Local team against a flagship**, same total budget, with one concrete thing delegation saved or lost.
+6. **One** of: "Hold until relieved", or one campaign story where spared men come back. Whichever play asks for.
+
+If time is short, stop after step 2.
 
 ## Running alongside (not in the way)
 
-- **Saved wars change after a reload.** A confirmed bug; one contributor can take it.
 - Battle logs record build, rules and money, so games can be compared.
 - The same orders tried against both copies of the seat rules (`arena/fightroom.py`, `fight/room.gd`).
 
