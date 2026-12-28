@@ -68,6 +68,7 @@ func _ready() -> void:
 	var n := 0
 	var chosen := int(Time.get_unix_time_from_system()) % 100000
 	var terms := "tent,quarter,exchange"     # what two computers swear with no war room to ask
+	var map_given := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot_dir = a.trim_prefix("--shot=")
@@ -83,6 +84,7 @@ func _ready() -> void:
 			measure_s = maxf(5.0, float(a.trim_prefix("--measure=")))
 		elif a.begins_with("--map="):
 			field[0] = a.trim_prefix("--map=")
+			map_given = true
 		elif a.begins_with("--size="):
 			field[1] = a.trim_prefix("--size=")
 		elif a == "--realm":
@@ -106,7 +108,7 @@ func _ready() -> void:
 	print("SEED ", chosen)      # same seed: same land, same men, same nerves
 	if fight:
 		field = [str(fight.map), str(fight.size)]
-	if Relief.on and not OS.get_cmdline_user_args().any(func(x: String) -> bool: return x.begins_with("--map=")) and not fight:
+	if Relief.on and not map_given and not fight:
 		field[0] = "ford"
 	World.choose(field[0], field[1])
 	Siege.on = field[0] == "keep" and not fight
