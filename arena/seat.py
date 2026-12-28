@@ -16,6 +16,7 @@ async def serve(path, send, reply):
 
 async def respond(room, seat, method, path, receive, send, read_json, reply, fight):
     is_champ = "-champ-" in seat
+    realm = hasattr(room, "realm")
     if method == "GET" and path == "/api/seat/observe":
         result = room.observe(seat)
     elif method == "GET" and path == "/api/seat/briefing":
@@ -29,7 +30,8 @@ async def respond(room, seat, method, path, receive, send, read_json, reply, fig
     elif method == "POST" and path == "/api/seat/order":
         if is_champ:
             raise ValueError("champions may only use champion actions")
-        result = room.order(seat, await read_json(receive))
+        raw = await read_json(receive)
+        result = room.order(seat, raw, hand=True) if realm else room.order(seat, raw)
     elif fight and method == "POST" and path == "/api/seat/champion":
         result = room.champion_act(seat, await read_json(receive))
     elif fight and method == "POST" and path == "/api/seat/summary":
@@ -38,11 +40,14 @@ async def respond(room, seat, method, path, receive, send, read_json, reply, fig
     elif method == "POST" and path == "/api/seat/wait":
         args = await read_json(receive)
         result = await room.wait_for_news(seat, **args)
-    elif fight and method == "POST" and path == "/api/seat/parley":
+    elif (fight or realm) and method == "POST" and path == "/api/seat/parley":
         if is_champ:
             raise ValueError("champions may not parley")
         args = await read_json(receive)
-        result = room.parley(seat, **args)
+        if realm:
+            result = room.parley(seat, args.get("kind"), args.get("message"), args.get("terms"), hand=True)
+        else:
+            result = room.parley(seat, **args)
     else:
         return await reply(send, 404, {"error": "not found"})
     await reply(send, 200, result)
