@@ -6,6 +6,9 @@ extends CanvasLayer
 
 signal finished_intro()
 signal length_picked(length: String)
+signal human_action(payload: Dictionary, cb: Callable)
+signal again_wanted(who: Array, size: String)
+signal leave_wanted()
 
 # Four distinct heraldic medieval colors, indexed by lord order in data.lords.
 const LORD_COLORS: Array[Color] = [
@@ -84,6 +87,9 @@ var _chronicle_scroll: ScrollContainer
 var _chronicle_list: VBoxContainer
 var _chronicle_keys: Array[String] = []
 var _chronicle_anim_nodes: Array[Dictionary] = []
+var _companies_box: VBoxContainer
+var _companies_list: VBoxContainer
+var _companies_sig := ""
 
 # Bottom lord cards
 var _lords_row: HBoxContainer
@@ -138,20 +144,50 @@ var _story_promise_lbl: Label
 var _story_promise_bar: ColorRect
 var _story_order_lbl: Label
 var _story_mercy_lbl: Label
+var _story_turn_lbl: Label
+var _story_again_btn: Button
+var _story_menu_btn: Button
 var _story_timeline_row: HBoxContainer
 var _story_sig := ""
+var can_rematch := false
 
 # Pre-battle Command / Watch choice card
 var _battle_panel: PanelContainer
 var _battle_eyebrow_lbl: Label
 var _battle_title_lbl: Label
 var _battle_match_lbl: Label
+var _battle_stakes_lbl: Label
 var _battle_rematch_box: PanelContainer
 var _battle_rematch_lbl: Label
 var _battle_letter_lbl: Label
 var _battle_btn_row: HBoxContainer
 var _battle_prompt_id := -1
 var _battle_prompt_cb: Callable = Callable()
+
+# Human lord council controls (only visible when waiting_human is non-empty)
+var _hc_panel: PanelContainer
+var _hc_title_lbl: Label
+var _hc_status_lbl: Label
+var _hc_muster_lbl: Label
+var _hc_muster_opt: OptionButton
+var _hc_move_row: HBoxContainer
+var _hc_move_lbl: Label
+var _hc_count_lbl: Label
+var _hc_undo_btn: Button
+var _hc_end_btn: Button
+var _hc_dialog: PanelContainer
+var _hc_dialog_box: VBoxContainer
+var _hc_dialog_kind := "" # "", "letter", "pact"
+var _hc_lord := ""
+var _hc_season := -1
+var _hc_length := ""
+var _hc_busy := false
+var _hc_sel_from := ""
+var _hc_sel_to := ""
+var _hc_send_n := 0
+var _hc_staged_moves: Array = [] # [{from, to, count, all, men}]
+var _hc_muster: Dictionary = {} # place -> kind
+var _hc_last_error := ""
 
 
 static func lord_color(index: int) -> Color:
@@ -195,6 +231,7 @@ func show_realm(data: Dictionary) -> void:
 	_index_events()
 	_diff_map_state(first)
 	_diff_chronicle(first)
+	_update_companies()
 	_diff_letters(first)
 	_update_story()
 
@@ -202,6 +239,7 @@ func show_realm(data: Dictionary) -> void:
 		_map_canvas.sync_data(_data, _lord_order, _lord_indices)
 	if _backdrop != null:
 		_backdrop.queue_redraw()
+	_update_human_council()
 	var stage := str(_data.get("stage", "")).to_lower()
 	var phase := str(_data.get("phase", "")).to_lower()
 	if _battle_panel != null and (phase == "over" or stage not in ["ready", "battle"]):
@@ -239,6 +277,13 @@ func ask_battle(f: Dictionary, on_pick: Callable) -> void:
 	_battle_eyebrow_lbl.text = "BATTLE %d  ·  %s" % [maxi(1, bid), ground.to_upper()]
 	_battle_title_lbl.text = "The Battle of %s" % place
 	_battle_match_lbl.text = "%s (%d)   vs   %s (%d)" % [red_name, red_men, blue_name, blue_men]
+	var stakes := _get_array(f, "stakes")
+	if _battle_stakes_lbl != null:
+		_battle_stakes_lbl.visible = not stakes.is_empty()
+		var s_lines: Array[String] = []
+		for st in stakes:
+			s_lines.append(str(st))
+		_battle_stakes_lbl.text = " · ".join(s_lines)
 
 	# C3: show spared men returning to face their benefactor and the letter that was sent.
 	var rematches := _get_array(f, "rematches")
@@ -350,9 +395,9 @@ func _process(delta: float) -> void:
 
 	# Map animation ticks (flags, marching arrows, battle swords, owner flashes).
 	if _march_reveal < 1.0:
-		_march_reveal = minf(1.0, _march_reveal + dt * 1.45)
+		_march_reveal = minf(1.0, _march_reveal + dt * 2.1)
 	if _battle_reveal < 1.0:
-		_battle_reveal = minf(1.0, _battle_reveal + dt * 2.2)
+		_battle_reveal = minf(1.0, _battle_reveal + dt * 2.6)
 
 	var expired: Array[String] = []
 	for p: String in _place_flash.keys():
@@ -553,6 +598,38 @@ func _format_link_note(links: Array) -> String:
 	if labels.is_empty():
 		return ""
 	return "↳ " + " · ".join(labels)
+
+
+func _update_companies() -> void:
+	if _companies_box == null:
+		return
+	var comps := _get_array(_data, "companies")
+	var spared := _get_array(_data, "spared")
+	var sig := JSON.stringify([comps, spared])
+	if sig == _companies_sig:
+		return
+	_companies_sig = sig
+	_clear_children(_companies_list)
+	var shown := 0
+	for raw in spared:
+		if typeof(raw) != TYPE_DICTIONARY or shown >= 3:
+			continue
+		var s: Dictionary = raw
+		var hist := _get_array(s, "history")
+		var note := str((hist[hist.size() - 1] as Dictionary).get("words", "")) if not hist.is_empty() and typeof(hist[hist.size() - 1]) == TYPE_DICTIONARY else "Spared S%d" % int(s.get("season", 1))
+		var row := _make_chronicle_row(int(s.get("season", 1)), "%s (%d) — %s" % [str(s.get("name", "Spared")), int(s.get("men_now", 0)), note], "mercy", "")
+		_companies_list.add_child(row)
+		shown += 1
+	for raw in comps:
+		if typeof(raw) != TYPE_DICTIONARY or shown >= 6:
+			continue
+		var c: Dictionary = raw
+		var hist := _get_array(c, "history")
+		var note := str(hist[hist.size() - 1]) if not hist.is_empty() else "%d win(s)" % int(c.get("wins", 1))
+		var row := _make_chronicle_row(int(_data.get("season", 1)), "%s (%d, %dw) — %s" % [str(c.get("name", "Company")), int(c.get("men_now", 0)), int(c.get("wins", 1)), note], "order", "")
+		_companies_list.add_child(row)
+		shown += 1
+	_companies_box.visible = shown > 0
 
 
 func _scroll_chronicle_to_end() -> void:
@@ -825,14 +902,16 @@ func _update_header() -> void:
 func _update_lord_cards(force: bool) -> void:
 	var lords_dict: Dictionary = _get_dict(_data, "lords")
 	var led_dict: Dictionary = _get_dict(_data, "led")
+	var win_goal := maxi(1, int(_data.get("win_places", 6)))
 	var sig_parts := PackedStringArray()
+	sig_parts.append("goal:%d" % win_goal)
 	for name in _lord_order:
 		var info: Dictionary = _get_dict(lords_dict, name)
 		var model := str(led_dict.get(name, "")).strip_edges()
 		sig_parts.append("%s|%d|%d|%d|%d|%s|%s|%s" % [
 			name,
 			int(info.get("places", 0)),
-			int(info.get("men", 0)),
+			-1 if info.get("men", null) == null else int(info.get("men", 0)),
 			int(info.get("oaths_broken", 0)),
 			int(info.get("oaths_kept", 0)),
 			str(bool(info.get("out", false))),
@@ -859,7 +938,8 @@ func _update_lord_cards(force: bool) -> void:
 		var card: Dictionary = _lord_cards[lname]
 		var info: Dictionary = _get_dict(lords_dict, lname)
 		var places_n := int(info.get("places", 0))
-		var men_n := int(info.get("men", 0))
+		var men_val: Variant = info.get("men", null)
+		var men_n := -1 if men_val == null else int(men_val)
 		var broken := int(info.get("oaths_broken", 0))
 		var kept := int(info.get("oaths_kept", 0))
 		var is_out := bool(info.get("out", false))
@@ -875,12 +955,14 @@ func _update_lord_cards(force: bool) -> void:
 		var oath_lbl: Label = card.oath_lbl
 		var kept_badge: Control = card.kept_badge
 		var kept_lbl: Label = card.kept_lbl
+		var goal_fill: ColorRect = card.goal_fill
 		var root_panel: PanelContainer = card.root
 
 		name_lbl.text = lname
 		led_lbl.text = led_text
-		var place_word := "place" if places_n == 1 else "places"
-		stat_lbl.text = "%d %s  ·  %d men" % [places_n, place_word, men_n]
+		stat_lbl.text = ("%d/%d · %d men" % [places_n, win_goal, men_n]) if men_n >= 0 else ("%d/%d places" % [places_n, win_goal])
+		goal_fill.anchor_right = clampf(float(places_n) / float(win_goal), 0.0, 1.0)
+		goal_fill.color = BRASS_BRIGHT if places_n >= win_goal - 1 and not is_out else lord_color(i)
 
 		if is_out:
 			status_lbl.text = "OUT"
@@ -1067,6 +1149,21 @@ func _build_ui() -> void:
 	_chronicle_list.add_theme_constant_override("separation", 5)
 	_chronicle_scroll.add_child(_chronicle_list)
 
+	_companies_box = VBoxContainer.new()
+	_companies_box.visible = false
+	_companies_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_companies_box.add_theme_constant_override("separation", 4)
+	c_col.add_child(_companies_box)
+	var co_rule := ColorRect.new()
+	co_rule.color = Color(0.38, 0.27, 0.16, 0.45)
+	co_rule.custom_minimum_size = Vector2(0, 1)
+	_companies_box.add_child(co_rule)
+	_companies_box.add_child(_mk_label("HONOURS", 11, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER))
+	_companies_list = VBoxContainer.new()
+	_companies_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_companies_list.add_theme_constant_override("separation", 3)
+	_companies_box.add_child(_companies_list)
+
 	# Bottom lord legend strip
 	_lords_row = HBoxContainer.new()
 	_lords_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1082,6 +1179,10 @@ func _build_ui() -> void:
 
 	# Pre-battle Command / Watch prompt overlay
 	_build_battle_prompt()
+
+	# Human lord council bar & modal drawer
+	_build_human_council()
+	_map_canvas.place_clicked.connect(_on_map_place_clicked)
 
 
 func _mk_length_btn(label: String, len_name: String) -> Button:
@@ -1118,6 +1219,11 @@ func _build_battle_prompt() -> void:
 
 	_battle_match_lbl = _mk_label("", 15, INK_MID, _title_font, HORIZONTAL_ALIGNMENT_CENTER)
 	col.add_child(_battle_match_lbl)
+
+	_battle_stakes_lbl = _mk_label("", 12, Color(0.55, 0.22, 0.14), _italic_font, HORIZONTAL_ALIGNMENT_CENTER)
+	_battle_stakes_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_battle_stakes_lbl.visible = false
+	col.add_child(_battle_stakes_lbl)
 
 	_battle_rematch_box = PanelContainer.new()
 	_battle_rematch_box.visible = false
@@ -1221,8 +1327,24 @@ func _build_lord_card(lname: String, color: Color) -> Dictionary:
 	led_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	bot.add_child(led_lbl)
 
-	var stat_lbl := _mk_label("0 places  ·  0 men", 12, INK_MID, _body_font, HORIZONTAL_ALIGNMENT_RIGHT)
+	var stat_lbl := _mk_label("0/6 · 0 men", 12, INK_MID, _body_font, HORIZONTAL_ALIGNMENT_RIGHT)
 	bot.add_child(stat_lbl)
+
+	var goal_track := ColorRect.new()
+	goal_track.color = Color(0.38, 0.27, 0.16, 0.18)
+	goal_track.custom_minimum_size = Vector2(0, 4)
+	goal_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goal_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(goal_track)
+
+	var goal_fill := ColorRect.new()
+	goal_fill.color = color
+	goal_fill.anchor_left = 0.0
+	goal_fill.anchor_right = 0.0
+	goal_fill.anchor_top = 0.0
+	goal_fill.anchor_bottom = 1.0
+	goal_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_track.add_child(goal_fill)
 
 	return {
 		"root": panel,
@@ -1234,6 +1356,7 @@ func _build_lord_card(lname: String, color: Color) -> Dictionary:
 		"oath_lbl": oath_lbl,
 		"kept_badge": kept_badge,
 		"kept_lbl": kept_lbl,
+		"goal_fill": goal_fill,
 	}
 
 
@@ -1402,7 +1525,7 @@ func _make_chronicle_row(season: int, words: String, kind: String = "note", link
 func _build_story_overlay() -> void:
 	_story_panel = PanelContainer.new()
 	_story_panel.visible = false
-	_story_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_story_panel.add_theme_stylebox_override("panel", _parch_panel_style(Color(0.96, 0.91, 0.80, 0.99), Color(0.32, 0.22, 0.12, 0.95), 2, 6, 22, 16))
 	_root.add_child(_story_panel)
 
@@ -1441,6 +1564,10 @@ func _build_story_overlay() -> void:
 	rows.add_theme_constant_override("separation", 8)
 	col.add_child(rows)
 
+	var tb_row := _make_story_entry("TURNING BATTLE", Color(0.56, 0.18, 0.14))
+	_story_turn_lbl = tb_row.lbl
+	rows.add_child(tb_row.root)
+
 	var p_row := _make_story_entry("PROMISE", Color(0.68, 0.48, 0.14))
 	_story_promise_bar = p_row.bar
 	_story_promise_lbl = p_row.lbl
@@ -1468,6 +1595,20 @@ func _build_story_overlay() -> void:
 	_story_timeline_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_story_timeline_row.add_theme_constant_override("separation", 6)
 	col.add_child(_story_timeline_row)
+
+	var act_row := HBoxContainer.new()
+	act_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	act_row.add_theme_constant_override("separation", 10)
+	col.add_child(act_row)
+	_story_again_btn = _mk_hc_btn("Again with the same lords", Color(0.60, 0.18, 0.14), func() -> void:
+		var wl := _get_array(_data, "who_list")
+		var sz := str(_data.get("size", "medium"))
+		again_wanted.emit(wl, sz))
+	_story_again_btn.custom_minimum_size = Vector2(210, 34)
+	act_row.add_child(_story_again_btn)
+	_story_menu_btn = _mk_hc_btn("Main menu", INK_MID, func() -> void: leave_wanted.emit())
+	_story_menu_btn.custom_minimum_size = Vector2(120, 34)
+	act_row.add_child(_story_menu_btn)
 
 
 func _make_story_entry(heading: String, bar_col: Color) -> Dictionary:
@@ -1504,6 +1645,458 @@ func _make_story_entry(heading: String, bar_col: Color) -> Dictionary:
 	return {"root": box, "bar": bar, "lbl": lbl}
 
 
+func _build_human_council() -> void:
+	_hc_panel = PanelContainer.new()
+	_hc_panel.visible = false
+	_hc_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hc_panel.add_theme_stylebox_override("panel", _parch_panel_style(Color(0.95, 0.90, 0.79, 0.96), BRASS, 2, 5, 12, 7))
+	_root.add_child(_hc_panel)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 5)
+	_hc_panel.add_child(col)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	col.add_child(top)
+
+	_hc_title_lbl = _mk_label("YOUR COUNCIL", 12, INK, _title_font, HORIZONTAL_ALIGNMENT_LEFT)
+	_hc_title_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_hc_title_lbl)
+
+	_hc_status_lbl = _mk_label("Click one of your places, then a neighbour.", 11, INK_MID, _italic_font, HORIZONTAL_ALIGNMENT_LEFT)
+	_hc_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hc_status_lbl.clip_text = true
+	_hc_status_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_hc_status_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_hc_status_lbl)
+
+	_hc_muster_lbl = _mk_label("Raise:", 11, INK_SOFT, _body_font, HORIZONTAL_ALIGNMENT_RIGHT)
+	_hc_muster_lbl.visible = false
+	top.add_child(_hc_muster_lbl)
+
+	_hc_muster_opt = OptionButton.new()
+	_hc_muster_opt.visible = false
+	_hc_muster_opt.focus_mode = Control.FOCUS_NONE
+	_hc_muster_opt.custom_minimum_size = Vector2(108, 26)
+	_hc_muster_opt.item_selected.connect(_on_hc_muster_picked)
+	top.add_child(_hc_muster_opt)
+
+	_hc_undo_btn = _mk_hc_btn("Undo", INK_SOFT, _on_hc_undo)
+	_hc_undo_btn.visible = false
+	top.add_child(_hc_undo_btn)
+
+	top.add_child(_mk_hc_btn("Letter", Color(0.32, 0.25, 0.17), func() -> void: _open_hc_dialog("letter")))
+	top.add_child(_mk_hc_btn("Pact", Color(0.24, 0.40, 0.30), func() -> void: _open_hc_dialog("pact")))
+	_hc_end_btn = _mk_hc_btn("End season", Color(0.62, 0.20, 0.14), _on_hc_end_season)
+	top.add_child(_hc_end_btn)
+
+	_hc_move_row = HBoxContainer.new()
+	_hc_move_row.visible = false
+	_hc_move_row.add_theme_constant_override("separation", 6)
+	col.add_child(_hc_move_row)
+
+	_hc_move_lbl = _mk_label("", 12, INK, _body_font, HORIZONTAL_ALIGNMENT_LEFT)
+	_hc_move_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hc_move_row.add_child(_hc_move_lbl)
+	_hc_move_row.add_child(_mk_hc_btn("-", INK_MID, func() -> void: _hc_step_send(-5)))
+	_hc_count_lbl = _mk_label("0", 12, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER)
+	_hc_count_lbl.custom_minimum_size = Vector2(36, 0)
+	_hc_move_row.add_child(_hc_count_lbl)
+	_hc_move_row.add_child(_mk_hc_btn("+", INK_MID, func() -> void: _hc_step_send(5)))
+	_hc_move_row.add_child(_mk_hc_btn("Half", Color(0.38, 0.30, 0.20), func() -> void: _hc_set_half()))
+	_hc_move_row.add_child(_mk_hc_btn("All", Color(0.38, 0.30, 0.20), func() -> void: _hc_set_all()))
+	_hc_move_row.add_child(_mk_hc_btn("Add move", Color(0.18, 0.44, 0.26), _on_hc_add_move))
+	_hc_move_row.add_child(_mk_hc_btn("Cancel", INK_SOFT, func() -> void:
+		_hc_sel_to = ""
+		_hc_move_row.visible = false
+		_sync_hc_highlights()))
+
+	_hc_dialog = PanelContainer.new()
+	_hc_dialog.visible = false
+	_hc_dialog.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hc_dialog.add_theme_stylebox_override("panel", _parch_panel_style(Color(0.96, 0.91, 0.80, 0.98), Color(0.32, 0.22, 0.12, 0.95), 2, 6, 18, 14))
+	_root.add_child(_hc_dialog)
+	_hc_dialog_box = VBoxContainer.new()
+	_hc_dialog_box.add_theme_constant_override("separation", 8)
+	_hc_dialog.add_child(_hc_dialog_box)
+
+
+func _mk_hc_btn(label: String, tint: Color, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.custom_minimum_size = Vector2(0, 26)
+	b.add_theme_font_override("font", _title_font)
+	b.add_theme_font_size_override("font_size", 11)
+	b.add_theme_color_override("font_color", PARCH_LIGHT)
+	b.add_theme_color_override("font_hover_color", PARCH_LIGHT)
+	b.add_theme_stylebox_override("normal", _pill_style(tint, BRASS_BRIGHT, 9, 4))
+	b.add_theme_stylebox_override("hover", _pill_style(tint.lightened(0.14), BRASS_BRIGHT, 9, 4))
+	b.add_theme_stylebox_override("pressed", _pill_style(tint.darkened(0.14), BRASS_BRIGHT, 9, 4))
+	b.pressed.connect(cb)
+	return b
+
+
+func _hc_human_view() -> Dictionary:
+	var hv := _get_dict(_data, "human_view")
+	return _get_dict(hv, _hc_lord)
+
+
+func _hc_left_men(place: String) -> Dictionary:
+	var hv := _hc_human_view()
+	var pl := _get_dict(_get_dict(hv, "places"), place)
+	var base := _get_dict(pl, "men").duplicate()
+	for mv in _hc_staged_moves:
+		if str(mv.get("from", "")) == place:
+			var mm: Dictionary = mv.get("men", {})
+			for k in mm.keys():
+				base[k] = maxi(0, int(base.get(k, 0)) - int(mm[k]))
+	var clean := {}
+	for k in base.keys():
+		if int(base[k]) > 0:
+			clean[str(k)] = int(base[k])
+	return clean
+
+
+func _hc_pick_men(avail: Dictionary, want: int) -> Dictionary:
+	var total := _sum_men(avail)
+	if want >= total:
+		return avail.duplicate()
+	var picked := {}
+	var left := maxi(1, want)
+	var keys := avail.keys()
+	keys.sort()
+	for k in keys:
+		if left <= 0:
+			break
+		var take := mini(int(avail[k]), left)
+		if take > 0:
+			picked[str(k)] = take
+			left -= take
+	return picked
+
+
+func _update_human_council() -> void:
+	if _hc_panel == null:
+		return
+	var stage := str(_data.get("stage", "")).to_lower()
+	var phase := str(_data.get("phase", "")).to_lower()
+	var waiting := _get_array(_data, "waiting_human")
+	var season := int(_data.get("season", 1))
+	if stage != "council" or phase != "council" or waiting.is_empty():
+		_hc_panel.visible = false
+		_hc_dialog.visible = false
+		_hc_dialog_kind = ""
+		_hc_move_row.visible = false
+		_map_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_map_canvas.set_selection("", "", [], [])
+		return
+
+	var next_lord := str(waiting[0])
+	var cur_length := str(_data.get("length", "short"))
+	if next_lord != _hc_lord or season != _hc_season or cur_length != _hc_length:
+		_hc_lord = next_lord
+		_hc_season = season
+		_hc_length = cur_length
+		_hc_sel_from = ""
+		_hc_sel_to = ""
+		_hc_staged_moves.clear()
+		_hc_muster.clear()
+		_hc_last_error = ""
+		_hc_busy = false
+		_hc_move_row.visible = false
+		_hc_dialog.visible = false
+		_hc_dialog_kind = ""
+		var hv := _hc_human_view()
+		var hplaces := _get_dict(hv, "places")
+		for pname in hplaces.keys():
+			var pd := _get_dict(hplaces, str(pname))
+			if str(pd.get("lord", "")) == _hc_lord:
+				var raises := _get_array(pd, "raises")
+				if not raises.is_empty():
+					_hc_muster[str(pname)] = str(raises[0])
+
+	_hc_panel.visible = true
+	_map_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hc_title_lbl.text = "%s · S%d" % [_hc_lord, season]
+	_hc_title_lbl.add_theme_color_override("font_color", _color_for_lord(_hc_lord).darkened(0.18))
+	_hc_undo_btn.visible = not _hc_staged_moves.is_empty()
+	_hc_end_btn.disabled = _hc_busy
+
+	var hv_now := _hc_human_view()
+	var offers := _get_array(hv_now, "pact_offers_to_you")
+	if _hc_last_error != "":
+		_hc_status_lbl.text = _hc_last_error
+	elif _hc_sel_from != "" and _hc_sel_to == "":
+		var left_n := _sum_men(_hc_left_men(_hc_sel_from))
+		_hc_status_lbl.text = "%s (%d ready) — click a neighbour road to march, or pick another place." % [_hc_sel_from, left_n]
+	elif not _hc_staged_moves.is_empty():
+		var parts: Array[String] = []
+		for mv in _hc_staged_moves:
+			parts.append("%s→%s (%d)" % [str(mv.from), str(mv.to), int(mv.count)])
+		_hc_status_lbl.text = "Moves: " + ", ".join(parts)
+	elif not offers.is_empty():
+		_hc_status_lbl.text = "Pact offer from %s — open Pact to answer, or click a place to march." % str(offers[0])
+	else:
+		_hc_status_lbl.text = "Click one of your places to march or raise troops. Defaults hold ground."
+
+	_refresh_hc_muster_ui()
+	_sync_hc_highlights()
+	_update_hc_geometry()
+
+
+func _refresh_hc_muster_ui() -> void:
+	var hv := _hc_human_view()
+	var pd := _get_dict(_get_dict(hv, "places"), _hc_sel_from)
+	if _hc_sel_from == "" or str(pd.get("lord", "")) != _hc_lord:
+		_hc_muster_lbl.visible = false
+		_hc_muster_opt.visible = false
+		return
+	var raises := _get_array(pd, "raises")
+	if raises.is_empty():
+		_hc_muster_lbl.visible = false
+		_hc_muster_opt.visible = false
+		return
+	_hc_muster_lbl.visible = true
+	_hc_muster_opt.visible = true
+	_hc_muster_opt.clear()
+	var cur := str(_hc_muster.get(_hc_sel_from, str(raises[0])))
+	var sel_idx := 0
+	for i in raises.size():
+		var kind := str(raises[i])
+		_hc_muster_opt.add_item(kind.replace("_", " ").capitalize())
+		_hc_muster_opt.set_item_metadata(i, kind)
+		if kind == cur:
+			sel_idx = i
+	_hc_muster_opt.select(sel_idx)
+
+
+func _on_hc_muster_picked(idx: int) -> void:
+	if _hc_sel_from == "":
+		return
+	var kind := str(_hc_muster_opt.get_item_metadata(idx))
+	_hc_muster[_hc_sel_from] = kind
+
+
+func _sync_hc_highlights() -> void:
+	var nbrs: Array = []
+	if _hc_sel_from != "":
+		var pd := _get_dict(_get_dict(_hc_human_view(), "places"), _hc_sel_from)
+		nbrs = _get_array(pd, "roads_to")
+	_map_canvas.set_selection(_hc_sel_from, _hc_sel_to, nbrs, _hc_staged_moves)
+
+
+func _on_map_place_clicked(pname: String) -> void:
+	if _hc_panel == null or not _hc_panel.visible or _hc_dialog.visible or _hc_busy:
+		return
+	_hc_last_error = ""
+	var hv := _hc_human_view()
+	var pd := _get_dict(_get_dict(hv, "places"), pname)
+	var is_mine := str(pd.get("lord", "")) == _hc_lord
+	if _hc_sel_from != "":
+		var nbrs := _get_array(_get_dict(_get_dict(hv, "places"), _hc_sel_from), "roads_to")
+		if pname != _hc_sel_from and nbrs.has(pname):
+			var avail_n := _sum_men(_hc_left_men(_hc_sel_from))
+			if avail_n <= 0:
+				_hc_last_error = "No men left in %s to send." % _hc_sel_from
+				_update_human_council()
+				return
+			_hc_sel_to = pname
+			_hc_send_n = avail_n
+			_hc_move_lbl.text = "%s → %s (%d available):" % [_hc_sel_from, _hc_sel_to, avail_n]
+			_hc_count_lbl.text = str(_hc_send_n)
+			_hc_move_row.visible = true
+			_sync_hc_highlights()
+			_update_hc_geometry()
+			return
+	if is_mine:
+		_hc_sel_from = pname
+		_hc_sel_to = ""
+		_hc_move_row.visible = false
+	else:
+		_hc_sel_from = ""
+		_hc_sel_to = ""
+		_hc_move_row.visible = false
+	_update_human_council()
+
+
+func _hc_step_send(delta: int) -> void:
+	var avail_n := _sum_men(_hc_left_men(_hc_sel_from))
+	_hc_send_n = clampi(_hc_send_n + delta, 1, maxi(1, avail_n))
+	_hc_count_lbl.text = str(_hc_send_n)
+
+
+func _hc_set_half() -> void:
+	var avail_n := _sum_men(_hc_left_men(_hc_sel_from))
+	_hc_send_n = clampi(int(ceil(float(avail_n) * 0.5)), 1, maxi(1, avail_n))
+	_hc_count_lbl.text = str(_hc_send_n)
+
+
+func _hc_set_all() -> void:
+	var avail_n := _sum_men(_hc_left_men(_hc_sel_from))
+	_hc_send_n = maxi(1, avail_n)
+	_hc_count_lbl.text = str(_hc_send_n)
+
+
+func _on_hc_add_move() -> void:
+	var avail := _hc_left_men(_hc_sel_from)
+	var total := _sum_men(avail)
+	if total <= 0:
+		return
+	var send_all := _hc_send_n >= total
+	var men_pick := _hc_pick_men(avail, _hc_send_n)
+	var cnt := _sum_men(men_pick)
+	if cnt <= 0:
+		return
+	_hc_staged_moves.append({"from": _hc_sel_from, "to": _hc_sel_to, "count": cnt, "all": send_all, "men": men_pick})
+	_hc_sel_to = ""
+	_hc_move_row.visible = false
+	_update_human_council()
+
+
+func _on_hc_undo() -> void:
+	if not _hc_staged_moves.is_empty():
+		_hc_staged_moves.pop_back()
+		_hc_last_error = ""
+		_update_human_council()
+
+
+func _on_hc_end_season() -> void:
+	if _hc_busy or _hc_lord == "":
+		return
+	_hc_busy = true
+	_hc_last_error = ""
+	_hc_end_btn.disabled = true
+	var moves_wire: Array = []
+	for mv in _hc_staged_moves:
+		var item := {"from": str(mv.from), "to": str(mv.to)}
+		if not bool(mv.all):
+			item["men"] = mv.men
+		moves_wire.append(item)
+	var payload := {"human_orders": {"lord": _hc_lord, "moves": moves_wire, "muster": _hc_muster}}
+	human_action.emit(payload, func(ok: bool, resp: Dictionary) -> void:
+		_hc_busy = false
+		if not ok:
+			_hc_last_error = str(resp.get("error", "Orders rejected."))
+		else:
+			_hc_staged_moves.clear()
+			_hc_sel_from = ""
+			_hc_sel_to = ""
+			_hc_move_row.visible = false
+		_update_human_council())
+
+
+func _open_hc_dialog(kind: String) -> void:
+	if _hc_lord == "" or _hc_busy:
+		return
+	_hc_dialog_kind = kind
+	_hc_dialog.visible = true
+	if _letter_layer != null:
+		_letter_layer.visible = false
+	_clear_children(_hc_dialog_box)
+
+	var lords_d := _get_dict(_data, "lords")
+	var alive_others: Array[String] = []
+	for n in _lord_order:
+		if n != _hc_lord and not bool(_get_dict(lords_d, n).get("out", false)):
+			alive_others.append(n)
+
+	if kind == "letter":
+		_hc_dialog_box.add_child(_mk_label("SEND A LETTER", 14, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER))
+		var to_opt := OptionButton.new()
+		to_opt.add_item("All lords (open letter)")
+		to_opt.set_item_metadata(0, "all")
+		for i in alive_others.size():
+			to_opt.add_item(alive_others[i])
+			to_opt.set_item_metadata(i + 1, alive_others[i])
+		_hc_dialog_box.add_child(to_opt)
+
+		var edit := LineEdit.new()
+		edit.placeholder_text = "Write up to 240 chars (or PLEDGE: take/hold/spare <Place> by season N)"
+		edit.max_length = 240
+		edit.custom_minimum_size = Vector2(400, 32)
+		_hc_dialog_box.add_child(edit)
+
+		var err_lbl := _mk_label("", 11, WAX_RED, _italic_font, HORIZONTAL_ALIGNMENT_LEFT)
+		err_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_hc_dialog_box.add_child(err_lbl)
+
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.add_theme_constant_override("separation", 8)
+		_hc_dialog_box.add_child(row)
+		row.add_child(_mk_hc_btn("Cancel", INK_SOFT, func() -> void:
+			_hc_dialog.visible = false
+			_hc_dialog_kind = ""))
+		row.add_child(_mk_hc_btn("Send", Color(0.18, 0.44, 0.26), func() -> void:
+			var words := edit.text.strip_edges()
+			if words == "":
+				err_lbl.text = "Write a few words first."
+				return
+			var to_who := str(to_opt.get_item_metadata(to_opt.selected))
+			human_action.emit({"human_letter": {"lord": _hc_lord, "to": to_who, "words": words}}, func(ok: bool, resp: Dictionary) -> void:
+				if not ok:
+					err_lbl.text = str(resp.get("error", "Could not send letter."))
+					return
+				_hc_dialog.visible = false
+				_hc_dialog_kind = ""
+				_hc_last_error = "Letter sent."
+				_update_human_council())))
+	elif kind == "pact":
+		_hc_dialog_box.add_child(_mk_label("OFFER OR ACCEPT A PACT", 14, INK, _title_font, HORIZONTAL_ALIGNMENT_CENTER))
+		var hv := _hc_human_view()
+		var offers := _get_array(hv, "pact_offers_to_you")
+		var note := _mk_label("A pact lasts 3 seasons. Marching on a partner breaks your oath.", 11, INK_SOFT, _italic_font, HORIZONTAL_ALIGNMENT_CENTER)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_hc_dialog_box.add_child(note)
+		var err_lbl := _mk_label("", 11, WAX_RED, _italic_font, HORIZONTAL_ALIGNMENT_LEFT)
+		err_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if alive_others.size() < 2:
+			_hc_dialog_box.add_child(_mk_label("Only two lords remain; there can be no peace.", 12, INK_MID, _body_font, HORIZONTAL_ALIGNMENT_CENTER))
+		else:
+			for other in alive_others:
+				var is_offer := offers.has(other)
+				var btxt := "Accept pact with %s" % other if is_offer else "Offer pact to %s" % other
+				var btint := Color(0.18, 0.48, 0.26) if is_offer else Color(0.24, 0.36, 0.52)
+				_hc_dialog_box.add_child(_mk_hc_btn(btxt, btint, func() -> void:
+					human_action.emit({"human_pact": {"lord": _hc_lord, "to": other}}, func(ok: bool, resp: Dictionary) -> void:
+						if not ok:
+							err_lbl.text = str(resp.get("error", "Could not offer pact."))
+							return
+						_hc_dialog.visible = false
+						_hc_dialog_kind = ""
+						_hc_last_error = str(resp.get("note", "Pact sent."))
+						_update_human_council())))
+		_hc_dialog_box.add_child(err_lbl)
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_END
+		_hc_dialog_box.add_child(row)
+		row.add_child(_mk_hc_btn("Close", INK_SOFT, func() -> void:
+			_hc_dialog.visible = false
+			_hc_dialog_kind = ""))
+	_update_hc_geometry()
+
+
+func _update_hc_geometry() -> void:
+	if _hc_panel == null:
+		return
+	var pw := maxf(360.0, _map_rect.size.x - 16.0)
+	_hc_panel.custom_minimum_size = Vector2(pw, 0.0)
+	_hc_panel.size = Vector2(pw, 0.0)
+	var ph := _hc_panel.get_combined_minimum_size().y
+	_hc_panel.position = Vector2(_map_rect.position.x + 8.0, _map_rect.end.y - ph - 8.0)
+	if _hc_dialog != null and _hc_dialog.visible:
+		var dw := clampf(_map_rect.size.x * 0.60, 420.0, 560.0)
+		_hc_dialog.custom_minimum_size = Vector2(dw, 0.0)
+		var dh := _hc_dialog.get_combined_minimum_size().y
+		_hc_dialog.position = Vector2(
+			_map_rect.position.x + (_map_rect.size.x - dw) * 0.5,
+			_map_rect.position.y + (_map_rect.size.y - dh) * 0.45,
+		)
+
+
 func _update_story() -> void:
 	if _story_panel == null:
 		return
@@ -1529,6 +2122,18 @@ func _update_story() -> void:
 	else:
 		_story_note_box.visible = false
 
+	if _story_again_btn != null:
+		_story_again_btn.visible = can_rematch
+	if _story_menu_btn != null:
+		_story_menu_btn.visible = can_rematch
+	var tb_val: Variant = story.get("turning_battle", null)
+	if _story_turn_lbl != null:
+		if typeof(tb_val) == TYPE_DICTIONARY:
+			var tbd: Dictionary = tb_val
+			var tag := "S%d%s: " % [int(tbd.get("season", 1)), " (skirmish)" if bool(tbd.get("auto", false)) else ""]
+			_story_turn_lbl.text = tag + str(tbd.get("words", ""))
+		else:
+			_story_turn_lbl.text = "No decisive battle was fought."
 	var promise_val: Variant = story.get("promise", null)
 	if typeof(promise_val) == TYPE_DICTIONARY:
 		var pr: Dictionary = promise_val
@@ -1639,6 +2244,7 @@ func _update_layout() -> void:
 	_update_letter_geometry()
 	_update_story_geometry()
 	_update_battle_geometry()
+	_update_hc_geometry()
 	_backdrop.queue_redraw()
 
 
@@ -1905,6 +2511,8 @@ class _BackdropCanvas extends Control:
 # compass rose, pacts, marching arrows, crossed battle swords, broken oaths)
 # ---------------------------------------------------------------------------
 class _MapCanvas extends Control:
+	signal place_clicked(pname: String)
+
 	var _title_font: Font
 	var _body_font: Font
 	var _italic_font: Font
@@ -1917,6 +2525,31 @@ class _MapCanvas extends Control:
 	var _place_flash: Dictionary = {}
 	var _pledge_flash: Dictionary = {}
 	var _s := 1.0
+	var _last_pos_map: Dictionary = {}
+	var _sel_from := ""
+	var _sel_to := ""
+	var _sel_nbrs: Array = []
+	var _staged_moves: Array = []
+
+	func set_selection(from_p: String, to_p: String, nbrs: Array, staged: Array) -> void:
+		_sel_from = from_p
+		_sel_to = to_p
+		_sel_nbrs = nbrs
+		_staged_moves = staged
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			var best := ""
+			var best_d := 34.0 * _s
+			for pname: String in _last_pos_map.keys():
+				var d: float = (event.position - (_last_pos_map[pname] as Vector2)).length()
+				if d < best_d:
+					best_d = d
+					best = pname
+			if best != "":
+				place_clicked.emit(best)
+				accept_event()
 
 	func _init(tf: Font, bf: Font, itf: Font) -> void:
 		_title_font = tf
@@ -1996,6 +2629,7 @@ class _MapCanvas extends Control:
 			var pname := str(k)
 			var p: Dictionary = RealmView._get_dict(places, pname)
 			pos_map[pname] = _to_px(float(p.get("x", 50)), float(p.get("y", 30)), bounds)
+		_last_pos_map = pos_map
 
 		# 1. Faint sea/coastline accents + compass rose + rhumb lines
 		_draw_atlas_underlay()
@@ -2012,8 +2646,9 @@ class _MapCanvas extends Control:
 		# 5. Pact woven ribbons between allied lords
 		_draw_pacts(places, pos_map)
 
-		# 6. Animated marching arrows along roads
+		# 6. Animated marching arrows along roads + staged human move previews
 		_draw_marches(pos_map)
+		_draw_selection(pos_map)
 
 		# 7. Drawn medieval places, banners, men shields, names & broken-oath marks
 		var sorted_names := pos_map.keys()
@@ -2403,9 +3038,14 @@ class _MapCanvas extends Control:
 			draw_line(Vector2(bx - 3.0 * sc, by - 3.0 * sc), Vector2(bx + 3.0 * sc, by + 3.0 * sc), PARCH_LIGHT, 1.4 * sc, true)
 			draw_line(Vector2(bx + 3.0 * sc, by - 3.0 * sc), Vector2(bx - 3.0 * sc, by + 3.0 * sc), PARCH_LIGHT, 1.4 * sc, true)
 
-		# Readable men-count heater shield badge
-		if owner != "" and men_total > 0:
-			_draw_shield_badge(pos + Vector2(-17.0 * sc, 2.0 * sc), sc, owner_col, str(men_total))
+		# Readable men-count heater shield badge (exact for own, ~approx for adjacent, ? for far enemy)
+		if owner != "":
+			if p.has("men") and typeof(p.get("men")) == TYPE_DICTIONARY and men_total > 0:
+				_draw_shield_badge(pos + Vector2(-17.0 * sc, 2.0 * sc), sc, owner_col, str(men_total))
+			elif p.has("men_about") and p.get("men_about") != null:
+				_draw_shield_badge(pos + Vector2(-17.0 * sc, 2.0 * sc), sc, owner_col, "~%d" % int(p.get("men_about", 0)))
+			elif not p.has("men"):
+				_draw_shield_badge(pos + Vector2(-17.0 * sc, 2.0 * sc), sc, owner_col, "?")
 
 		# Crisp place name label with subtle parchment halo underneath
 		if _title_font != null:
@@ -2649,6 +3289,32 @@ class _MapCanvas extends Control:
 			draw_rect(rect, Color(0.88, 0.78, 0.45, 0.85), false, 1.0 * _s)
 			draw_string(_body_font, Vector2(rect.position.x + 5.0 * _s, rect.end.y - 3.0 * _s), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PARCH_LIGHT)
 
+	func _draw_selection(pos_map: Dictionary) -> void:
+		for mv in _staged_moves:
+			var fp := str(mv.get("from", ""))
+			var tp := str(mv.get("to", ""))
+			if pos_map.has(fp) and pos_map.has(tp):
+				var a: Vector2 = pos_map[fp]
+				var b: Vector2 = pos_map[tp]
+				var pts := _road_curve(a, b, RealmView._str_hash(fp + "|" + tp), 4.0 * _s)
+				draw_polyline(pts, Color(BRASS_BRIGHT.r, BRASS_BRIGHT.g, BRASS_BRIGHT.b, 0.90), 3.4 * _s, true)
+				if pts.size() >= 2:
+					var tip := pts[pts.size() - 1]
+					var dir := (tip - pts[pts.size() - 2]).normalized()
+					var perp := Vector2(-dir.y, dir.x)
+					draw_colored_polygon(PackedVector2Array([tip, tip - dir * 10.0 * _s + perp * 5.0 * _s, tip - dir * 10.0 * _s - perp * 5.0 * _s]), BRASS_BRIGHT)
+		if _sel_from != "" and pos_map.has(_sel_from):
+			var c: Vector2 = pos_map[_sel_from]
+			var pulse := 1.0 + 0.08 * sin(_time * 4.5)
+			draw_arc(c, 26.0 * _s * pulse, 0.0, TAU, 36, BRASS_BRIGHT, 3.0 * _s, true)
+			for nb in _sel_nbrs:
+				var nb_name := str(nb)
+				if pos_map.has(nb_name):
+					var nc: Vector2 = pos_map[nb_name]
+					draw_arc(nc, 21.0 * _s, 0.0, TAU, 28, Color(BRASS.r, BRASS.g, BRASS.b, 0.85), 2.0 * _s, true)
+					if nb_name == _sel_to:
+						draw_line(c, nc, BRASS_BRIGHT, 2.8 * _s, true)
+
 	func _draw_battle(pos_map: Dictionary) -> void:
 		var battle_val: Variant = _data.get("battle", null)
 		if typeof(battle_val) != TYPE_DICTIONARY:
@@ -2698,6 +3364,19 @@ class _MapCanvas extends Control:
 			draw_rect(pr, Color(0.18, 0.11, 0.07, 0.92 * _battle_reveal))
 			draw_rect(pr, BRASS_BRIGHT, false, 1.2)
 			draw_string(_title_font, Vector2(pr.position.x + 8.0 * sc, pr.end.y - 4.5 * sc), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PARCH_LIGHT)
+			var stakes := RealmView._get_array(b, "stakes")
+			if not stakes.is_empty() and _italic_font != null:
+				var stake_txt := str(stakes[0])
+				if stakes.size() > 1:
+					stake_txt += " · " + str(stakes[1])
+				var sfs := int(round(9.5 * sc))
+				var stw := _italic_font.get_string_size(stake_txt, HORIZONTAL_ALIGNMENT_CENTER, -1, sfs).x
+				var spr := Rect2(bpos.x - stw * 0.5 - 7.0 * sc, bpos.y + 38.0 * sc, stw + 14.0 * sc, 15.0 * sc)
+				spr.position.x = clampf(spr.position.x, 6.0, maxf(6.0, size.x - spr.size.x - 6.0))
+				spr.position.y = clampf(spr.position.y, 6.0, maxf(6.0, size.y - spr.size.y - 6.0))
+				draw_rect(spr, Color(0.96, 0.91, 0.79, 0.94 * _battle_reveal))
+				draw_rect(spr, WAX_RED, false, 1.1)
+				draw_string(_italic_font, Vector2(spr.position.x + 7.0 * sc, spr.end.y - 3.6 * sc), stake_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, INK)
 
 	func _draw_sword(center: Vector2, angle: float, len_px: float) -> void:
 		var dir := Vector2(sin(angle), -cos(angle))

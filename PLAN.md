@@ -13,7 +13,7 @@ State is from reading the code and headless runs. "Played" means by the owner or
 | Surrender, exchange, late rescue (stage 3) | Built | No | Play: how often men give up; can a rescue land |
 | Siege ending (stage 4) | Built | No | Play |
 | Evening flow, sound, blood, soldier behaviour (stage 5) | Built | No | Three battles in a row; listen |
-| Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Let a person be a lord (branch `war2`, in progress) |
+| Short wars, command or watch per battle, spared men return | Built. In 120 scripted wars with 2, 3 or 4 lords, 119 had 3 or 4 battles and one had 2 | No | Play one: be a lord (Me), or watch four computers |
 | First Crossing duel (secret plans, reveal, result card) | Built | No | Play on a real screen |
 | Three-round rematch series | Host code only; **no screen in the game** | No | A lobby screen, if play asks for rematches |
 | Challenge file, match record, replay | Command line only; replay has no window | No | Try replay on the hard endings |
@@ -56,10 +56,10 @@ Already there and what makes it good. Later work must not break it. Sources: [IN
 | | Step | What the player gets |
 | --- | --- | --- |
 | 1 | The owner plays; fix what is wrong, stage 1 first | Controls that do what was meant |
-| 2 | Merge `war2`: be a lord yourself, see what is at stake, an ending and Continue war | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
+| 2 | Play one short war as a lord, and fix what is wrong | A war in about 20 minutes, 3 or 4 big battles, command or watch each one, spared men back |
 | 3 | Measure frame rate at 50, 100 and 200 a side on his screen (`python3 -m arena.measure --mode rendered`; opens game windows) | A real answer to how big battles can be |
 | 4 | Go down stages 2 to 5 as play shows problems | A battle you can read, surrender and siege that land, a clean evening |
-| 5 | Play one whole war, save it and resume it | A campaign that is known to hold up |
+| 5 | Save a war half way and resume it | A campaign that is known to hold up |
 | 6 | Give the series (and perhaps replay) a screen, if play asks for rematches | Three battles that build on each other |
 | 7 | One real local model, and one captain on another machine, against a scripted rival | Small models against a big one |
 

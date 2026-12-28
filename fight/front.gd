@@ -11,7 +11,7 @@ signal war_wanted(what: Dictionary)      # a whole war: {"who", "size"} or {"res
 const AI := [["GPT Sol", 4], ["Claude Sonnet", 5], ["Claude Opus", 6]]
 const ANYONE := [["The computer", 0], ["GPT Sol", 4], ["Claude Sonnet", 5], ["Claude Opus", 6]]
 const LORDS := ["Lady Aldith", "Baron Roderic", "Duke Osric", "Marshal Ines"]
-const LEAD_A_WAR := [["The computer", "computer"], ["GPT Sol", "sol"], ["Claude Sonnet", "sonnet"], ["Claude Opus", "opus"], ["An AI I connect", "agent"]]
+const LEAD_A_WAR := [["Me", "me"], ["The computer", "computer"], ["GPT Sol", "sol"], ["Claude Sonnet", "sonnet"], ["Claude Opus", "opus"], ["An AI I connect", "agent"]]
 
 static var seen := false        # already chosen; back with "Main menu"
 static var going := false       # start by itself when everyone is ready
@@ -103,7 +103,9 @@ func home() -> void:
 	else:
 		_big("Fight an AI general", "Against GPT Sol or Claude; uses your own plan with them", _pick_rival)
 		_big("Watch a battle", "The computer or AI generals on both sides", _pick_two)
-		_big("A whole war", ("Go on with your war in season %d, or start a new one" % int(saved.season)) if saved else "2 to 4 lords, letters, pacts, and every battle fought out", _war)
+		if saved:
+			_big("Continue war", _saved_summary(), func() -> void: _start_war({"resume": true}))
+		_big("A whole war", "Start a new short war (or long) with 2 to 4 lords" if saved else "2 to 4 lords, letters, pacts, and every battle fought out", _war)
 		_big("Set it up myself", "Friends, your own AI, armies, field, size", func() -> void: by_hand.emit())
 	var where := Camp.choice(["A different field each time"] + labels, func(i: int) -> void: land = i)
 	where.select(mini(land, labels.size()))
@@ -196,10 +198,26 @@ func _pick_two() -> void:
 	_box.add_child(_note)
 	_row([_back()])
 
+func _saved_summary() -> String:
+	var s := int(saved.get("season", 1))
+	var max_s := int(saved.get("seasons", 10))
+	var parts: Array[String] = []
+	var places_d: Dictionary = saved.get("places", {}) if typeof(saved.get("places")) == TYPE_DICTIONARY else {}
+	var who_d: Dictionary = saved.get("who", {}) if typeof(saved.get("who")) == TYPE_DICTIONARY else {}
+	var names_a: Array = saved.get("names", []) if typeof(saved.get("names")) == TYPE_ARRAY else []
+	for raw_n in names_a:
+		var n := str(raw_n)
+		var short_n := n.get_slice(" ", 1) if " " in n else n
+		var pl := int(places_d.get(n, 0))
+		var ld := str(who_d.get(n, "computer"))
+		parts.append("%s %d (%s)" % [short_n, pl, "Me" if ld == "me" else ld])
+	var head := "Season %d of %d" % [s, max_s]
+	return head + (" · " + ", ".join(parts) if not parts.is_empty() else " · %d lords" % int(saved.get("lords", 2)))
+
 func _war() -> void:
 	_clear("A WHOLE WAR")
 	if saved:
-		_big("Go on with your war", "%d lords, season %d" % [int(saved.lords), int(saved.season)], func() -> void: _start_war({"resume": true}))
+		_big("Continue war", _saved_summary(), func() -> void: _start_war({"resume": true}))
 	for i in _lords.size():
 		var o := Camp.choice(_names(LEAD_A_WAR), func(n: int) -> void: _lords[i] = LEAD_A_WAR[n][1])
 		o.select(LEAD_A_WAR.map(func(a: Array) -> String: return a[1]).find(_lords[i]))
@@ -215,7 +233,7 @@ func _war() -> void:
 		_war())
 	fewer.disabled = _lords.size() <= 2
 	_row([more, fewer])
-	_big("Start a new war", "You watch. An AI lord can use a good part of your plan" + ("; replaces the saved one" if saved else ""), func() -> void: _start_war({"who": _lords.duplicate(), "size": "medium"}))
+	_big("Start a new war", "Pick Me to rule a lord on the map, or watch" + ("; replaces the saved one" if saved else ""), func() -> void: _start_war({"who": _lords.duplicate(), "size": "medium"}))
 	_box.add_child(_note)
 	_row([_back()])
 

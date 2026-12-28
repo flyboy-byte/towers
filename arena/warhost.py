@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-LEADERS = ("computer", "agent", "sol", "sonnet", "opus")
+LEADERS = ("me", "computer", "agent", "sol", "sonnet", "opus")
 SIZES = ("small", "medium", "large")
 
 
@@ -15,7 +15,22 @@ def saved():
     from .realmroom import SAVE
     try:
         old = json.loads(SAVE.read_text())
-        return {"season": old["realm"]["season"], "lords": len(old["names"]), "who": old.get("who", {})}
+        realm = old["realm"]
+        names = old["names"]
+        owner = realm.get("owner", {})
+        who = old.get("who", {})
+        length = realm.get("length", "long")
+        seasons = realm.get("max_seasons", 5 if length == "short" else 10)
+        places = {n: sum(1 for v in owner.values() if v == n) for n in names}
+        return {
+            "season": realm["season"],
+            "seasons": seasons,
+            "length": length,
+            "lords": len(names),
+            "names": names,
+            "places": places,
+            "who": who,
+        }
     except (OSError, ValueError, KeyError):
         return None
 

@@ -213,7 +213,10 @@ class Realm:
         self.big = []                   # this season's fights worth playing, biggest first
         self.played_battles = 0
         self.auto_battles = 0
-        self.lords = {name: {"home": starts[i][0], "oaths_broken": 0, "oaths_kept": 0, "out": False} for i, name in enumerate(lords)}
+        self.lords = {name: {"home": starts[i][0], "oaths_broken": 0, "oaths_kept": 0, "out": False,
+                             "battles": 0, "wins": 0} for i, name in enumerate(lords)}
+        self.place_wounded = {}         # place -> wounded men resting there (heal after 1 season without fighting)
+        self._fought_places = set()     # places that fought this season
         self.owner = dict.fromkeys(PLACES)
         self.men = {p: {} for p in PLACES}
         self.season = 1
@@ -228,6 +231,7 @@ class Realm:
         self.events = []                # linked history of letters, pledges, marches, battles, mercy, outcomes
         self.pledges = []               # public promises naming a place and a season
         self.spared = []                # spared cohorts followed home and remembered by both sides
+        self.companies = []             # named veteran companies carrying battle history on the map
         self.last_orders = []           # notable battle orders recorded for the end story
         self.seq_id = 0
         self.pledge_seq = 0
@@ -244,6 +248,8 @@ class Realm:
         """Who holds what, and with how many men, when the war opens."""
         self.owner = dict.fromkeys(PLACES)
         self.men = {p: {} for p in PLACES}
+        self.place_wounded = {}
+        self._fought_places = set()
         starts = STARTS[len(self.lords)]
         for name, places in zip(self.lords, starts):
             self.owner[places[0]], self.men[places[0]] = name, dict(START)
@@ -553,6 +559,40 @@ class Realm:
             out["story"] = self.story()
         return out
 
+    def stakes_for_battle(self, battle=None):
+        """Plain lines saying why this battle matters: what falls, win threat, and pledges at stake."""
+        b = self.battle if battle is None else battle
+        if not b:
+            return []
+        place = b["place"]
+        red, blue = b["red"]["lord"], b["blue"]["lord"]
+        lines = []
+        if place not in PLACES:
+            lines.append("Road clash: the winner keeps the field; the loser falls back.")
+        else:
+            holder = self.owner.get(place)
+            if holder in (red, blue):
+                foe = blue if holder == red else red
+                if len(self.holds(holder)) <= 1:
+                    lines.append(f"{holder}'s last place: they are out of the war if {place} falls.")
+                else:
+                    lines.append(f"{place} falls to {foe} if {holder} loses.")
+                if len(self.holds(foe)) + 1 >= self.win_places:
+                    lines.append(f"{foe} wins the realm ({self.win_places} places) by taking {place}.")
+            else:
+                lines.append(f"Empty {place}: the winner claims it.")
+                for l in (red, blue):
+                    if len(self.holds(l)) + 1 >= self.win_places:
+                        lines.append(f"{l} wins the realm ({self.win_places} places) by claiming {place}.")
+        for p in self.active_pledges(place=place):
+            if p["kind"] == "hold":
+                lines.append(f"{p['lord']}'s pledge to hold {place} (to S{p['by_season']}) breaks if lost.")
+            elif p["kind"] == "take":
+                lines.append(f"{p['lord']}'s pledge to take {place} (by S{p['by_season']}) is on the line.")
+        for rm in self.rematches_for_battle(b):
+            lines.append(f"{rm['men']} spared men ({rm['name']}) face {rm['spared_by']} again.")
+        return lines
+
     def public(self):
         """Everything, for the people watching. Never sent to a lord."""
         b = self.battle
@@ -564,14 +604,22 @@ class Realm:
             "roads": ROADS,
             "lords": {n: {"places": len(self.holds(n)), "men": sum(heads(self.men[p]) for p in self.holds(n)),
                           "oaths_broken": d["oaths_broken"], "oaths_kept": d.get("oaths_kept", 0),
+                          "battles": d.get("battles", 0), "wins": d.get("wins", 0),
                           "out": d["out"], "ready": n in self.orders} for n, d in self.lords.items()},
             "pacts": [[*pair, until] for pair, until in self.pacts.items() if until >= self.season],
             "pledges": [dict(p) for p in self.pledges],
             "spared": [self._spared_summary(s) for s in self.spared],
+            "companies": [
+                {"id": c["id"], "name": c["name"], "owner": c["owner"], "kind": c["kind"],
+                 "location": c["location"], "wins": c["wins"], "men_now": c["men_now"],
+                 "history": list(c.get("history", []))[-4:]}
+                for c in self.companies
+            ],
             "chronicle": self.chronicle[-30:],
             "events": self.events[-40:],
             "letters": self.sent[-20:], "marched": self.marched,
             "battle": b and {"place": b["place"], "ground": b["ground"],
+                             "stakes": self.stakes_for_battle(b),
                              **{s: {"lord": b[s]["lord"], "men": heads(b[s]["men"])} for s in ("red", "blue")}},
         }
         if self.phase == "over":
@@ -792,6 +840,7 @@ class Realm:
     def march(self):
         """End the council: everyone moves at once."""
         self.phase = "war"
+        self._fought_places = set()
         self.muster_next = {p: k for o in self.orders.values() for p, k in o["muster"].items()}
         moves = sorted((m for o in self.orders.values() for m in o["moves"]), key=lambda m: (ORDER[m["from"]], ORDER[m["to"]]))
         self.orders = {}
@@ -799,12 +848,24 @@ class Realm:
         broken_pacts = {}
         march_ids = []
         moved_spared = []
+        moved_wounded = []
         for m in moves:
             here = self.men[m["from"]]
+            before_h = heads(here)
+            move_h = heads(m["men"])
+            w_here = self.place_wounded.get(m["from"], 0)
+            w_take = min(move_h, round(w_here * move_h / before_h)) if before_h > 0 and w_here > 0 else 0
+            if w_take > 0:
+                left_w = max(0, w_here - w_take)
+                if left_w:
+                    self.place_wounded[m["from"]] = left_w
+                else:
+                    self.place_wounded.pop(m["from"], None)
             spared_part = self._take_spared_from(m["from"], m["men"])
             for kind, n in m["men"].items():
                 here[kind] -= n
             self.men[m["from"]] = {k: n for k, n in here.items() if n}
+            moved_wounded.append(w_take)
             # link march to any open pledge targeting/holding this place or spared cohort
             links = [p["event_id"] for p in self.active_pledges(lord=m["lord"]) if p["place"] in (m["from"], m["to"])]
             for cid in sorted(spared_part):
@@ -837,13 +898,14 @@ class Realm:
                         actor=lord, target=other, place=place, links=[mid])
         self.contests = {}
         arrivals = {}
-        for m, mid, sp in zip(moves, march_ids, moved_spared):
-            party = arrivals.setdefault((m["to"], m["lord"]), {"lord": m["lord"], "men": {}, "from": m["from"], "spared": {}, "march_ids": []})
+        for m, mid, sp, mw in zip(moves, march_ids, moved_spared, moved_wounded):
+            party = arrivals.setdefault((m["to"], m["lord"]), {"lord": m["lord"], "men": {}, "from": m["from"], "spared": {}, "march_ids": [], "wounded": 0})
             party["men"], spare = merged(party["men"], m["men"])
+            party["wounded"] = min(heads(party["men"]), party.get("wounded", 0) + mw)
             party["spared"], drop_sp = _cap_spared(_merge_spared(party["spared"], sp), party["men"])
             party["march_ids"].append(mid)
             if spare:
-                self.retreats.append({"lord": m["lord"], "men": spare, "from": m["from"], "spared": drop_sp, "links": [mid]})
+                self.retreats.append({"lord": m["lord"], "men": spare, "from": m["from"], "spared": drop_sp, "links": [mid], "wounded": 0})
         # two armies on the same road meet on it
         for (to, lord), party in list(arrivals.items()):
             for m in moves:
@@ -856,6 +918,7 @@ class Realm:
             field = self.contests.setdefault(to, self._garrison(to))
             if self.owner[to] == lord and field and field[0]["lord"] == lord:
                 field[0]["men"], spare = merged(field[0]["men"], party["men"])
+                field[0]["wounded"] = min(heads(field[0]["men"]), field[0].get("wounded", 0) + party.get("wounded", 0))
                 field[0]["spared"], drop_sp = _cap_spared(_merge_spared(field[0].get("spared", {}), party["spared"]), field[0]["men"])
                 field[0]["march_ids"] = [*field[0].get("march_ids", []), *party.get("march_ids", [])]
                 if spare:
@@ -879,7 +942,8 @@ class Realm:
         if not self.men[place]:
             return []
         sp = self._take_spared_from(place, self.men[place])
-        return [{"lord": self.owner[place], "men": self.men[place], "from": place, "spared": sp, "march_ids": []}]
+        w = min(heads(self.men[place]), self.place_wounded.pop(place, 0))
+        return [{"lord": self.owner[place], "men": self.men[place], "from": place, "spared": sp, "march_ids": [], "wounded": w}]
 
     def next_battle(self):
         """The next battle to fight as {place, ground, red, blue}, or None when the season is settled."""
@@ -898,7 +962,30 @@ class Realm:
         self._settle()
         return None
 
-    def fought(self, winner, how, left, order=None, auto=False, auto_counts=None):
+    def _note_company(self, lord, place, men, foe_lord, auto=False):
+        """Name a surviving veteran company after a victory and record its history."""
+        if not men:
+            return
+        top_kind = max(sorted(men), key=lambda k: men[k])
+        cid = f"c:{lord}:{place}"
+        existing = next((c for c in self.companies if c["id"] == cid), None)
+        line = f"S{self.season}: {'won skirmish' if auto else 'held the field'} vs {foe_lord} at {place} ({heads(men)} left)."
+        if existing:
+            existing["wins"] += 1
+            existing["location"] = place
+            existing["men_now"] = heads(men)
+            existing["kind"] = top_kind
+            existing["history"] = [*existing.get("history", []), line][-4:]
+            return
+        if len(self.companies) >= 12:
+            return
+        cname = f"{place} {top_kind.replace('_', ' ').title()}"
+        self.companies.append({
+            "id": cid, "name": cname, "owner": lord, "kind": top_kind,
+            "location": place, "wins": 1, "men_now": heads(men), "history": [line],
+        })
+
+    def fought(self, winner, how, left, order=None, auto=False, auto_counts=None, wounded=None):
         """winner is "red", "blue" or None; left is {"red": {type: count}, "blue": {...}} still alive.
 
         order is an optional dict describing one notable battle order from the fight.
@@ -916,6 +1003,15 @@ class Realm:
             before = b[side]["men"]
             b[side]["men"] = {k: min(n, int(left[side].get(k, 0))) for k, n in before.items() if left[side].get(k, 0) > 0}
         red, blue = b["red"], b["blue"]
+        if b["place"] in PLACES:
+            self._fought_places.add(b["place"])
+        for side_key, party in (("red", red), ("blue", blue)):
+            ld = self.lords[party["lord"]]
+            ld["battles"] = ld.get("battles", 0) + 1
+            if wounded and side_key in wounded:
+                party["wounded"] = min(heads(party["men"]), max(0, int(wounded[side_key])))
+            else:
+                party["wounded"] = min(heads(party["men"]), party.get("wounded", 0))
         # Collect causal links: marches, pledges about this place, spared cohorts present
         links = [*red.get("march_ids", []), *blue.get("march_ids", [])]
         for p in self.active_pledges(place=b["place"]):
@@ -941,6 +1037,9 @@ class Realm:
         else:
             loser = blue if winner == "red" else red
             victor = b[winner]
+            self.lords[victor["lord"]]["wins"] = self.lords[victor["lord"]].get("wins", 0) + 1
+            if not auto:
+                self._note_company(victor["lord"], b["place"], victor["men"], loser["lord"], auto=False)
             if auto and auto_counts:
                 vc = auto_counts[0] if winner == "red" else auto_counts[1]
                 lc = auto_counts[1] if winner == "red" else auto_counts[0]
@@ -1122,10 +1221,15 @@ class Realm:
                             o["outcome"] = f"{lord} took {place}" + (f" from {prev_owner}." if prev_owner else ".")
                             break
                 self.owner[place], self.men[place] = lord, party["men"]
+                if party.get("wounded", 0) > 0:
+                    self.place_wounded[place] = min(heads(party["men"]), party["wounded"])
+                else:
+                    self.place_wounded.pop(place, None)
                 if party.get("spared"):
                     self._put_spared_at(place, party["spared"], link=decided.get(place, [None])[0])
             else:
                 self.men[place] = {}
+                self.place_wounded.pop(place, None)
         self.contests = {}
         for r in self.retreats:
             if not r["men"]:
@@ -1161,6 +1265,7 @@ class Realm:
     def _bring_home(self, party):
         """To the nearest of their lord's places with room, and on to the next; every man is accounted for."""
         lord, left = party["lord"], party["men"]
+        w_left = min(heads(left), party.get("wounded", 0))
         spared_left = dict(party.get("spared", {}))
         p_links = party.get("links", [])
         road, seen = [party["from"]], {party["from"]}
@@ -1169,6 +1274,10 @@ class Realm:
                 self.men[place], spare = merged(self.men[place], left)
                 landed = {k: left[k] - spare.get(k, 0) for k in left if left[k] - spare.get(k, 0) > 0}
                 came = heads(landed)
+                if came and w_left > 0:
+                    w_here = min(came, w_left)
+                    self.place_wounded[place] = min(heads(self.men[place]), self.place_wounded.get(place, 0) + w_here)
+                    w_left -= w_here
                 spared_here, spared_left = _split_spared(spared_left, landed)
                 if came and place != party["from"]:
                     self._event("retreat", f"{came} of {lord}'s men fall back to {place}.",
@@ -1201,6 +1310,11 @@ class Realm:
                 s["history"].append({"season": self.season, "event": ev_id, "words": "Left the war (no land left)."})
 
     def _raise_men(self, choice):
+        for place in list(self.place_wounded):
+            if place not in self._fought_places:
+                healed = self.place_wounded.pop(place, 0)
+                if healed > 0 and self.season > 1 and self.owner.get(place):
+                    self._event("note", f"{healed} wounded resting at {place} recover for season {self.season}.", actor=self.owner[place], place=place)
         for place, lord in self.owner.items():
             if not lord:
                 continue
@@ -1331,8 +1445,34 @@ class Realm:
                 note = "Nothing truly dramatic turned this war: no oath was tested to a turning point, and no battle order broke the deadlock."
         what_came = " ".join(parts) if parts else note
 
+        # 0. Pick ONE turning battle (honest deterministic rank from recorded battle events)
+        battle_events = [e for e in self.events if e["kind"] == "battle"]
+        turning_battle = None
+        if battle_events:
+            pledged_set = {p["place"] for p in self.pledges}
+            spared_set = {s.get("origin_battle") for s in self.spared}
+            def tb_rank(e):
+                d = e.get("data", {})
+                not_auto = 0 if d.get("auto") else 2
+                won_by_champ = 1 if (self.winner and d.get("winner") == self.winner) else 0
+                on_pledge = 1 if e.get("place") in pledged_set else 0
+                on_mercy = 1 if e["id"] in spared_set else 0
+                left_d = d.get("left", {})
+                size = int(left_d.get("red", 0)) + int(left_d.get("blue", 0))
+                return (not_auto, won_by_champ, on_pledge, on_mercy, size, e["season"])
+            tb = max(battle_events, key=tb_rank)
+            td = tb.get("data", {})
+            turning_battle = {
+                "event_id": tb["id"], "season": tb["season"], "place": tb.get("place"),
+                "winner": td.get("winner"), "loser": td.get("loser"),
+                "how": td.get("how"), "auto": bool(td.get("auto")),
+                "words": tb["words"],
+            }
+
         # 5. Compact linked timeline (chronological, up to 6 key events — always keeping the promise's outcome)
         must_ids = []
+        if turning_battle and turning_battle.get("event_id"):
+            must_ids.append(turning_battle["event_id"])
         if promise:
             if promise.get("event_id"):
                 must_ids.append(promise["event_id"])
@@ -1362,6 +1502,7 @@ class Realm:
         ]
         return {
             "headline": headline, "dramatic": dramatic, "note": note,
+            "turning_battle": turning_battle,
             "promise": promise, "order": order, "mercy": mercy,
             "what_came_of_it": what_came, "timeline": timeline,
         }

@@ -1,6 +1,6 @@
 # Campaign and big battles: scope (2026-12-27)
 
-From reading the code and one headless timing run. Status is in [the plan](../PLAN.md): C1, C2 and C3 are built, not played; a short war opens with all the land taken, so 3 or 4 battles come every time (RAN, scripted lords).
+From reading the code and one headless timing run. Status is in [the plan](../PLAN.md): C1, C2 and C3 are built, not played; a short war opens with all the land taken, so 3 or 4 battles come every time (RAN, scripted lords). A person can be a lord (Me) and give orders on the map, seeing only what an AI lord sees. One whole war of 3 lords RAN headless to its end: 4 battles.
 
 **Owner, 2026-12-27:** wars are **short** (about 20 minutes, 3 or 4 big battles). In a war he picks, **per battle**, to command or to watch. How big battles should get **depends**: not decided; see the numbers on his own screen first.
 
