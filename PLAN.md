@@ -20,7 +20,7 @@
 | Spears should be good only when used right | Built from bodies, not bonuses: packed men turn slowly and strike only what is before them. Measured: attacked from the front and the side together, the wall keeps 28 of 38 men instead of 35, and still wins. Unplayed |
 | No sense of what matters or why it ended | Built: one warning at a time of who is coming and where, the turning point said once, and an end screen that opens with why you won or lost. Unplayed |
 | Walls and stakes cannot be seen while placing | Built: they show at once, also while dragged and after undo. Unplayed |
-| A longer building scene: crews dig and build, a panning camera, stone sped up | Being done |
+| A longer building scene: crews dig and build, a panning camera, stone sped up | Built: a panning scene of up to 14 seconds, any key skips, the battle clock waits. Unplayed |
 | Weapons that break and are picked up | A trial on its own branch; kept only if it adds something |
 
 - **Next:** one battle that is great to watch and that you can still save. [Live decisions](docs/DIRECTIONS.md), [command brief](docs/COMMAND_FLOW.md), [component audit](docs/COMPONENT_AUDIT.md), [engine review](docs/ENGINE_REVIEW.md) (no migration), [why we play](docs/VISION.md).
