@@ -22,7 +22,7 @@ const SHAKEN := ["cut off", "taken in the flank", "charged in the flank"]
 const DOING := {"advance": "advancing", "hold": "holding", "charge": "attacking", "fall_back": "falling back", "move": "moving", "guard": "guarding", "feign": "fake retreat", "skirmish": "skirmishing", "rally": "rallying", "relieve": "relieving", "withdraw": "withdrawing", "own judgement": "own judgement"}
 const FORM_LABELS := {
 	"line": "Line", "wall": "Shield wall", "loose": "Spread out", "wedge": "Wedge",
-	"ring": "Ring", "column": "Column", "roof": "Shield roof", "hedge": "Pike hedge", "checker": "Checkerboard",
+	"ring": "Ring", "column": "Column", "roof": "Shield roof", "hedge": "Spear hedge", "checker": "Checkerboard",
 }
 const BRASS := Color(0.79, 0.62, 0.30, 0.88)
 const PARCHMENT := Color(0.95, 0.90, 0.78)

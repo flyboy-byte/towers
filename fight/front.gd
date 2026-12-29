@@ -291,7 +291,7 @@ func _general(of: Array, chosen: Array, i: int, credits: int) -> VBoxContainer:
 	var pick: Array = of[mini(chosen[i], of.size() - 1)]
 	var arms := Look.banner(pick[0], 110 if _left else 58)
 	arms.field = i      # red against blue, whoever they are
-	column.add_child(Look.label("The red host" if i == 0 else "The blue company", "small", "red" if i == 0 else "blue"))
+	column.add_child(Look.label("The red host" if i == 0 else "The blue host", "small", "red" if i == 0 else "blue"))
 	column.add_child(arms)
 	var name := Look.label(pick[0], "title" if _left else "head", "title")
 	name.clip_text = true
