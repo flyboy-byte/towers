@@ -37,6 +37,7 @@ var _summary_by: Label
 var _score_label: Label
 var _rival_button: Button
 var _choices: Container
+var _rare: Array[Button] = []
 var _war_note: Label
 var _tally_button: Button
 var _restore_touch := false
@@ -281,8 +282,8 @@ func _write() -> void:
 	if _result.replayed != "":
 		_words(_notes, _result.replayed, "body", "mark")
 		_notes.add_child(Look.divider())
-	if not _result.compare.is_empty():
-		_write_compare()
+	if not _result.ledger.is_empty():
+		_write_ledger()
 	_words(_notes, "The course of battle", "head", "title")
 	_notes.add_child(Look.divider())
 	for entry in _entries:
@@ -327,17 +328,14 @@ func _write() -> void:
 	_summary_by = _words(_notes, "", "small", "mark")
 	_summary_text = _words(_notes, "", "small", "ink")
 
-# "What if?": the first battle and this try, side by side
-func _write_compare() -> void:
-	_words(_notes, "What if?", "head", "title")
-	var table := GridContainer.new()
-	table.columns = 3
-	table.add_theme_constant_override("h_separation", Look.GAP.gap)
-	table.add_theme_constant_override("v_separation", Look.GAP.tight)
-	_notes.add_child(table)
-	for row: Array in [["", "First time", "This time"]] + _result.compare:
-		for i in 3:
-			_words(table, row[i], "small", "mark" if row[0] == "" else ("soft" if i < 2 else "ink"))
+# "What if?": the first battle and the latest tries, one under another so a narrow page holds them
+func _write_ledger() -> void:
+	_words(_notes, _result.heading, "head", "title")
+	for row: Dictionary in _result.ledger:
+		var entry := _column(_notes)
+		entry.add_theme_constant_override("separation", 0)
+		_words(entry, row.changed, "small", "ink" if row.now else "soft")
+		_words(entry, row.result, "small", "mark" if row.now else "soft")
 	_words(_notes, _result.note, "small", "soft")
 	_notes.add_child(Look.divider())
 
@@ -357,6 +355,7 @@ func _write_tally() -> void:
 		_words(_tally, line, "small", "soft")
 
 func _make_footer(page: VBoxContainer) -> void:
+	_rare = []
 	page.add_child(Look.divider())
 	_score_label = _words(page, "", "small", "mark", HORIZONTAL_ALIGNMENT_CENTER)
 	var links := HFlowContainer.new()
@@ -385,15 +384,31 @@ func _make_footer(page: VBoxContainer) -> void:
 	page.add_child(_choices)
 	if _result.usage != "":
 		_words(page, _result.usage, "small", "soft", HORIZONTAL_ALIGNMENT_CENTER)
-	for action: Array in [["Rematch (R)", "again"], ["Swap sides", "swap"],
-			["Watch again", "watch"], ["Change one decision", "tweak"], ["Main menu (Esc)", "menu"]]:
-		if (action[1] == "tweak" and not _result.what_if) or (action[1] == "watch" and not _result.can_watch):
-			continue
-		var button := Look.button(action[0], after.emit.bind(action[1]), "lead" if action[1] == "again" else "plate")
+	# another try first: change this army, or take another. Rarer choices are small, up with the tally.
+	var actions := []
+	if _result.what_if and not _result.choosing:
+		actions.append(["Change one decision", "tweak"])
+	if _result.what_if:
+		for take: Array in _result.takes:
+			actions.append([take[0], "take:%d" % take[1]])
+	actions.append(["Rematch (R)", "again"])
+	actions.append(["Main menu (Esc)", "menu"])
+	for action: Array in actions:
+		var button := Look.button(action[0], after.emit.bind(action[1]), "lead" if action == actions[0] else "plate")
 		if not _spread:
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.add_theme_font_size_override("font_size", Look.SIZES.small)
 		_choices.add_child(button)
+	for action: Array in [["Swap sides", "swap"], ["Watch again", "watch"]]:
+		if action[1] == "watch" and not _result.can_watch:
+			continue
+		var button := Look.button(action[0], after.emit.bind(action[1]))
+		button.add_theme_font_size_override("font_size", Look.SIZES.small)
+		button.visible = not _war_end
+		links.add_child(button)
+		_rare.append(button)
+	if _result.usage != "":
+		_words(page, _result.usage, "small", "soft", HORIZONTAL_ALIGNMENT_CENTER)
 	_war_note = _words(page, "Returning to the war map…", "small", "soft", HORIZONTAL_ALIGNMENT_CENTER)
 
 func _refresh_tally() -> void:
@@ -420,6 +435,8 @@ func _refresh_actions() -> void:
 	_rival_button.tooltip_text = _rival
 	_rival_button.visible = _rival != ""
 	_choices.visible = not _war_end
+	for button in _rare:
+		button.visible = not _war_end
 	_war_note.visible = _war_end
 
 func set_summary(who: String, summary: String, waiting: bool) -> void:

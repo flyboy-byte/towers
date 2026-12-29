@@ -233,8 +233,7 @@ func _ready() -> void:
 		war.plans.connect(_plans)
 		war.answered.connect(_answer)
 		war.told.connect(_realm_says)
-		if not WhatIf.on:
-			war.sworn.connect(accord.hear)
+		war.sworn.connect(accord.hear)
 		if not realm:
 			war.phase("lobby")
 		war.tell("land", {"red": Land.told(0), "blue": Land.told(1)})
@@ -395,7 +394,8 @@ func _ask_series(what: Dictionary) -> bool:
 	return false
 
 func _after(what: String) -> void:
-	if what != "tweak" and what != "watch":
+	var again_if := what == "tweak" or what == "watch" or what.begins_with("take:")
+	if not again_if:
 		WhatIf.stop()
 	if what == "rivalry":
 		_next_round()
@@ -410,11 +410,11 @@ func _after(what: String) -> void:
 	if what == "swap":
 		Lobby.leads.reverse()
 		files.reverse()
-	if what == "tweak" or what == "watch":
+	if again_if:
 		if what == "watch":
-			WhatIf.watch()
+			WhatIf.watch(self)
 		else:
-			WhatIf.start(self)
+			WhatIf.start(self, int(what.get_slice(":", 1)) if what.begins_with("take:") else -1)
 		Front.seen = true
 		Front.going = false
 		get_tree().reload_current_scene()
@@ -476,8 +476,10 @@ const LEADS := ["computer", "me", "friend", "agent", "sol", "sonnet", "opus"]
 func _tell_leads() -> void:
 	if war:
 		var ready_map := {"red": led[0] or Lobby.leads[0] == 0, "blue": led[1] or Lobby.leads[1] == 0}
+		# a second try tells its room who led the first time, so computers offer the same terms (and pitch the same tents)
+		var who: Array = WhatIf.kept.leads if WhatIf.on else Lobby.leads
 		war.tell("about", {
-			"leads": {"red": LEADS[Lobby.leads[0]], "blue": LEADS[Lobby.leads[1]]},
+			"leads": {"red": LEADS[who[0]], "blue": LEADS[who[1]]},
 			"ready": ready_map,
 			"deployment_only": Duel.deploy_only,
 			"study": Front.study,
@@ -497,7 +499,7 @@ func _open_camp(team: int, found: Array) -> void:
 	add_child(camp)
 	camp.done.connect(func(ready: bool) -> void:
 		if WhatIf.on:
-			WhatIf.edited = JSON.stringify(camp.army()) != WhatIf.loaded
+			WhatIf.chose(camp.army())
 		camp.queue_free()
 		camp = null
 		cam.manual = was
@@ -884,7 +886,7 @@ func _usage_line() -> String:
 	if asked.is_empty() or WhatIf.kept.is_empty():
 		return ""
 	var plans := {3: "your connected AI", 4: "Sol (your Codex plan)", 5: "Sonnet (your Claude plan)", 6: "Opus (your Claude plan)"}
-	return "Watch again and Change one decision ask no AI. Rematch and Swap sides ask %s for a new plan." % " and ".join(asked.map(func(l: int) -> String: return plans[l]))
+	return "Trying this battle again or watching it asks no AI. Rematch and Swap sides ask %s for a new plan." % " and ".join(asked.map(func(l: int) -> String: return plans[l]))
 
 # why the losing side lost, in a line or two
 func _causes(lost: int) -> Array:
@@ -989,7 +991,8 @@ func _finish(won: int, how: String) -> void:
 		hud.verdict(self, {"title": title, "why": why, "dead": dead, "worth": worth,
 			"story": told, "duel": duel.result_lines(self, won, how, dead),
 			"ceiling": Duel.ceiling_text(self), "what_if": not WhatIf.kept.is_empty(),
-			"compare": WhatIf.rows() if WhatIf.on else [],
+			"ledger": WhatIf.ledger(self), "heading": WhatIf.heading(self) if WhatIf.on else "",
+			"takes": WhatIf.takes(self), "choosing": WhatIf.choosing(),
 			"note": WhatIf.note(self) if WhatIf.on and not WhatIf.watching else "",
 			"replayed": WhatIf.verdict_on_replay(self, won, dead) if WhatIf.watching else "",
 			"can_watch": not WhatIf.kept.is_empty() and (not WhatIf.on or WhatIf.watching), "usage": _usage_line(),

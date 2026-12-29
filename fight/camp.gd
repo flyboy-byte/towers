@@ -153,8 +153,8 @@ func _ready() -> void:
 		_fill_shop()
 		var kept = JSON.parse_string(FileAccess.get_file_as_string(KEPT)) if FileAccess.file_exists(KEPT) else null
 		if WhatIf.on:       # as it stood in the battle just fought
-			_take(WhatIf.kept.armies[team])
-			WhatIf.loaded = JSON.stringify(army())
+			_take(WhatIf.opening(team))
+			WhatIf.showing(team, army())
 		elif typeof(data.get("your_plan")) == TYPE_DICTIONARY:
 			_take(data.your_plan)
 		elif typeof(kept) == TYPE_DICTIONARY and _fits(kept):
@@ -164,7 +164,11 @@ func _ready() -> void:
 		else:
 			_take({})
 		if WhatIf.on:
-			_note.text = "Your army as it stood. Change one thing, then READY: the field and the enemy are the same."
+			var whose_army := "Your army" if WhatIf.kept.player == team else "Their army"
+			if WhatIf.last.has(team):
+				_note.text = "Your last try. Build on it, or press Original to start over. Same field, same enemy."
+			else:
+				_note.text = "%s as it stood. Change one thing, then READY: the field and the enemy are the same." % whose_army
 			return
 		_note.text = ("Tap a troop to buy it, or drag it sideways onto the field." if Look.touch() else "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above.") if units.is_empty() else ("Your last army is back. Drag to move or box-select, hold then drag to draw a line." if Look.touch() else "Your last army is back. Drag companies to move, drag empty ground to box-select, right-drag to draw a line."))
 
@@ -464,8 +468,11 @@ func _remove_no_snap() -> void:
 		sorted.sort()
 		sorted.reverse()
 		for idx in sorted:
-			_drop_rules(units[idx].group)
+			var group: String = units[idx].group
 			units.remove_at(idx)
+			# an officer sent in with a company shares its group, and its orders stay
+			if not units.any(func(u: Dictionary) -> bool: return u.group == group):
+				_drop_rules(group)
 	elif _sel_work >= 0:
 		works.remove_at(_sel_work)
 	_sel_units.clear()
@@ -1261,6 +1268,16 @@ func _build() -> void:
 	clear_btn.custom_minimum_size = Vector2(62, 34)
 	clear_btn.tooltip_text = "Remove everything from the field (undoable)"
 	bar.add_child(clear_btn)
+
+	if WhatIf.on and WhatIf.last.has(team):
+		var first_btn := button("Original", func() -> void:
+			if not offer.is_empty():
+				_snap()
+				_take(WhatIf.kept.armies[team])
+				_say("Back to the army as it was first deployed. Undo brings your last try back."), 82)
+		first_btn.custom_minimum_size = Vector2(82, 34)
+		first_btn.tooltip_text = "Start over from the original opening"
+		bar.add_child(first_btn)
 
 	var back_btn := button("Back", func() -> void: done.emit(false), 62)
 	back_btn.custom_minimum_size = Vector2(62, 34)
