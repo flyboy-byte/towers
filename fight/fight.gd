@@ -233,8 +233,7 @@ func _ready() -> void:
 		war.plans.connect(_plans)
 		war.answered.connect(_answer)
 		war.told.connect(_realm_says)
-		if not WhatIf.on:
-			war.sworn.connect(accord.hear)
+		war.sworn.connect(accord.hear)
 		if not realm:
 			war.phase("lobby")
 		war.tell("land", {"red": Land.told(0), "blue": Land.told(1)})
@@ -476,8 +475,10 @@ const LEADS := ["computer", "me", "friend", "agent", "sol", "sonnet", "opus"]
 func _tell_leads() -> void:
 	if war:
 		var ready_map := {"red": led[0] or Lobby.leads[0] == 0, "blue": led[1] or Lobby.leads[1] == 0}
+		# a second try tells its room who led the first time, so computers offer the same terms (and pitch the same tents)
+		var who: Array = WhatIf.kept.leads if WhatIf.on else Lobby.leads
 		war.tell("about", {
-			"leads": {"red": LEADS[Lobby.leads[0]], "blue": LEADS[Lobby.leads[1]]},
+			"leads": {"red": LEADS[who[0]], "blue": LEADS[who[1]]},
 			"ready": ready_map,
 			"deployment_only": Duel.deploy_only,
 			"study": Front.study,
