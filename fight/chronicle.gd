@@ -382,8 +382,6 @@ func _make_footer(page: VBoxContainer) -> void:
 		grid.add_theme_constant_override("v_separation", Look.GAP.tight)
 		_choices = grid
 	page.add_child(_choices)
-	if _result.usage != "":
-		_words(page, _result.usage, "small", "soft", HORIZONTAL_ALIGNMENT_CENTER)
 	# another try first: change this army, or take another. Rarer choices are small, up with the tally.
 	var actions := []
 	if _result.what_if and not _result.choosing:

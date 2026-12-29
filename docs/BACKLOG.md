@@ -90,6 +90,8 @@ Built 2026-12-27 (not yet played or exercised across all ending types). Command 
 
 Open:
 - Fixed 2026-12-28: a replay could part from the battle because champions' orders and waiting (`when`) orders were not recorded. Checkpoints every 10 s remain the test
+- Fixed 2026-12-28: a second try never heard the rules of war the computers offered, so an unchanged retry could end with the other side winning. Now it repeats, also after a battle in the real war room (RAN)
+- Take their army and the list of tries: not driven on the keep, in First Crossing, after a rivalry round or after orders given in battle; the narrow phone page not seen
 - Watch again does not carry an exchange or quarter sworn during the battle (not tried; the checkpoint warning is what catches it). Bodies can come to rest in slightly different places; no living man was seen to differ for it
 - Test replay with a delayed charge, a cancelled order, surrender then rescue, and a negotiated end
 - First export: a result card with three timestamped moments; seeking later; no video pipeline yet
