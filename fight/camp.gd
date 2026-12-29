@@ -31,12 +31,12 @@ const OFFICER_HELP := {
 
 # what a company does by itself; the player can still order it about later
 const OPENINGS := [
-	["Hold, charge when enemy is close", [{"do": "hold"}, {"do": "charge", "when": {"enemy_within": 12}}]],
+	["Hold, attack when enemy is close", [{"do": "hold"}, {"do": "charge", "when": {"enemy_within": 12}}]],
 	["Hold ground here", [{"do": "hold"}]],
 	["March forward", [{"do": "advance"}]],
-	["Charge at once", [{"do": "charge"}]],
+	["Attack at once", [{"do": "charge"}]],
 	["Shoot and keep away", [{"do": "skirmish"}]],
-	["Hold, charge when enemy wavers", [{"do": "hold"}, {"do": "charge", "when": {"enemy_wavering": true}}]],
+	["Hold, attack when enemy wavers", [{"do": "hold"}, {"do": "charge", "when": {"enemy_wavering": true}}]],
 	["Flank left, then hit archers", [{"do": "move", "side": -1, "ahead": 4}, {"do": "charge", "target": "archer", "when": {"arrived": true}}]],
 	["Flank right, then hit archers", [{"do": "move", "side": 1, "ahead": 4}, {"do": "charge", "target": "archer", "when": {"arrived": true}}]],
 ]
@@ -60,7 +60,7 @@ const PRESETS := [
 	["shield_wall", "Shield wall + bows"],
 	["hammer", "Hammer & anvil"],
 	["arrows", "Arrow storm"],
-	["charge", "Charge & crush"],
+	["charge", "Attack & crush"],
 ]
 
 var game                       # fight.gd

@@ -32,7 +32,7 @@ const FORM_INFO := {
 	"ring": ["Ring", "Faces every way, shooters inside; for being surrounded."],
 	"column": ["Column", "Three wide; moves quickly through a gap."],
 	"roof": ["Shield roof", "Overhead shields stop arrows; slow, weak to heavy blows and fire."],
-	"hedge": ["Pike hedge", "Deep pikes/spears; strong front, cannot turn quickly."],
+	"hedge": ["Spear hedge", "Deep pikes/spears; strong front, cannot turn quickly."],
 	"checker": ["Checkerboard", "Blocks with gaps so fresh men can step forward."],
 }
 const TARGET_KINDS := [
@@ -42,10 +42,10 @@ const TARGET_KINDS := [
 	"standard", "drummer", "sergeant", "surgeon", "carpenter",
 ]
 const WINGS := [
-	["Any wing", "", "Charge the target wherever they are."],
-	["Left", "left", "Charge only the enemy left wing (as you see it)."],
-	["Centre", "centre", "Charge only the enemy centre."],
-	["Right", "right", "Charge only the enemy right wing (as you see it)."],
+	["Any wing", "", "Attack the target wherever they are."],
+	["Left", "left", "Attack only the enemy left wing (as you see it)."],
+	["Centre", "centre", "Attack only the enemy centre."],
+	["Right", "right", "Attack only the enemy right wing (as you see it)."],
 ]
 const WHEN_OPTS := [
 	["Now", {}, "Send as soon as the runner can leave."],
@@ -304,7 +304,7 @@ func _ready() -> void:
 		_main_btns.append(b)
 
 	for way: Array in [["Go round left", -1.0], ["Go round right", 1.0]]:
-		var b := _act_button(acts, way[0], _go_round.bind(way[1]), "Two orders: walk round that end of their line, then charge into its side.")
+		var b := _act_button(acts, way[0], _go_round.bind(way[1]), "Two orders: walk round that end of their line, then attack its side.")
 		_round_btns.append(b)
 
 	# the shape they stand in: one press, where they are
@@ -312,7 +312,7 @@ func _ready() -> void:
 	_shape_row.add_theme_constant_override("separation", 4)
 	_shape_row.add_child(_mini_label("Shape"))
 	for f: String in SHAPES:
-		var b := Camp.button("Spear hedge" if f == "hedge" else FORM_INFO[f][0], _form_up.bind(f), 0)
+		var b := Camp.button(FORM_INFO[f][0], _form_up.bind(f), 0)
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(0, 28)
 		b.add_theme_font_size_override("font_size", 12)
@@ -374,7 +374,7 @@ func _ready() -> void:
 	strat.add_child(_mini_label("Form"))
 	_form_pick = _mini_choice()
 	_form_pick.tooltip_text = "Formation to take on the next order."
-	_form_pick.add_item("Keep")
+	_form_pick.add_item("As placed")
 	_form_pick.set_item_metadata(0, "")
 	_form_pick.set_item_tooltip(0, "Keep their current formation.")
 	for f: String in Form.NAMES:
@@ -387,7 +387,7 @@ func _ready() -> void:
 
 	strat.add_child(_mini_label("Target"))
 	_target_pick = _mini_choice()
-	_target_pick.tooltip_text = "Enemy soldier kind to go for when you press Charge."
+	_target_pick.tooltip_text = "Enemy soldier kind to go for when you press Attack."
 	_target_pick.item_selected.connect(func(_i: int) -> void: _sync_wing())
 	strat.add_child(_target_pick)
 	_refresh_targets()
@@ -397,7 +397,7 @@ func _ready() -> void:
 	strat.add_child(_wing_wrap)
 	_wing_wrap.add_child(_mini_label("Wing"))
 	_wing_pick = _mini_choice()
-	_wing_pick.tooltip_text = "Which part of the enemy line to charge."
+	_wing_pick.tooltip_text = "Which part of the enemy line to attack."
 	for w: Array in WINGS:
 		var idx := _wing_pick.item_count
 		_wing_pick.add_item(w[0])
@@ -858,7 +858,7 @@ func _refresh_targets() -> void:
 	_target_pick.clear()
 	_target_pick.add_item("Nearest")
 	_target_pick.set_item_metadata(0, "")
-	_target_pick.set_item_tooltip(0, "Charge the nearest enemy.")
+	_target_pick.set_item_tooltip(0, "Attack the nearest enemy.")
 	var pick_idx := 0
 	for k: String in ordered:
 		var idx := _target_pick.item_count
@@ -1720,14 +1720,14 @@ func _draw_over() -> void:
 		if alpha < 0.05 or cam.is_position_behind(r.mid + Vector3(0, 2.8, 0)):
 			continue
 		var p := cam.unproject_position(r.mid + Vector3(0, 2.8, 0)) - Vector2(0, 22)
-		p = _clear_of(p, tag)
+		var receipt := _receipt(name)
+		p = _clear_of(p, tag, receipt)
 		var rect := _draw_banner(p, tag, r.morale, is_sel, is_hov, alpha)
 		if trouble:
 			_over.draw_rect(rect.grow(2.0), Color(1.0, 0.4, 0.2, alpha), false, 2.0)
 		_banner_rects.append([name, rect])
-		var receipt := _receipt(name)
 		if receipt != "":
-			_draw_banner(p + Vector2(0, -22), receipt, 1.0, true, false, 1.0)
+			_banner_rects.append([name, _draw_banner(p + Vector2(0, -22), receipt, 1.0, true, false, 1.0)])
 
 	if man and man.alive() and not cam.is_position_behind(man.position):
 		_over.draw_circle(cam.unproject_position(man.position), 9.0, Lobby.GOLD_BRIGHT, false, 2.2)
@@ -1836,11 +1836,12 @@ func _draw_move(o: Dictionary, sent: bool) -> void:
 	else:
 		_over.draw_polyline(flag, col, 1.5)
 
-# the nearest free place above the others for a banner
-func _clear_of(p: Vector2, words: String) -> Vector2:
-	var wide := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0
-	for tries in 6:
-		var mine := Rect2(p - Vector2(wide / 2.0, 10), Vector2(wide, 21))
+# the nearest free place above the others for a banner and the receipt over it
+func _clear_of(p: Vector2, words: String, over := "") -> Vector2:
+	var wide := 12.0 + maxf(_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x, _font.get_string_size(over, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x)
+	var high := 0.0 if over == "" else 22.0
+	for tries in 12:
+		var mine := Rect2(p - Vector2(wide / 2.0, 10 + high), Vector2(wide, 21 + high))
 		var hit := false
 		for other: Array in _banner_rects:
 			if other[1].intersects(mine):

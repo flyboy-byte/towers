@@ -386,7 +386,7 @@ func _plain_why() -> Dictionary:
 
 	if shield_gap:
 		var line_lead := "Your front line" if viewer_won else ("Their front line" if viewer_lost else "%s’s front line" % _names[won])
-		var s := "%s blocked far more damage (%d vs %d)" % [line_lead, blocked[won], blocked[loser]]
+		var s := "%s turned aside far more blows than the other side" % line_lead
 		if not l_break.is_empty():
 			var broke_name := ("their %s" % str(l_break.company)) if viewer_won else (("your %s" % str(l_break.company)) if viewer_lost else ("%s’s %s" % [_names[loser], str(l_break.company)]))
 			s += ", and %s broke first at %d s." % [broke_name, int(l_break.t)]

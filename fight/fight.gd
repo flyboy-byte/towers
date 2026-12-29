@@ -902,7 +902,7 @@ func _causes(lost: int) -> Array:
 			worst = c
 	if not worst.is_empty():
 		var end := "none were left standing by %d seconds" % maxi(worst.gone if worst.gone >= 0 else int(battle_time()), worst.turn.t) if _up(worst) == 0 else "%d of its %d were dead or fled after that" % [most, worst.turn.men]
-		out.append("%s's %s company was %s at %d seconds; %s." % [armies[lost].name, worst.name, worst.turn.why, worst.turn.t, end])
+		out.append("%s's %s was %s at %d seconds; %s." % [armies[lost].name, worst.name, worst.turn.why, worst.turn.t, end])
 	if first_break.has(lost):
 		out.append("%s's %s gave way first, at %d seconds." % [armies[lost].name, first_break[lost][0], first_break[lost][1]])
 	var kills := {}

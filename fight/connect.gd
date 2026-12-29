@@ -49,7 +49,7 @@ func _ready() -> void:
 		if Lobby.leads[team] != 3:
 			continue
 		box.add_child(Look.divider())
-		box.add_child(Look.label("The red host" if team == 0 else "The blue company", "head", "red" if team == 0 else "blue"))
+		box.add_child(Look.label("The red host" if team == 0 else "The blue host", "head", "red" if team == 0 else "blue"))
 		var command: String = game.war.links[team]
 		_copy(box, "Copy for Claude Code", command)
 		_copy(box, "Copy for any other AI", anywhere(command, team))
