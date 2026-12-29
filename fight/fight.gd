@@ -534,6 +534,8 @@ static func works_price(w: Dictionary) -> int:
 func _side_secret(team: int) -> bool:
 	if started or war == null or realm or shot_dir or quick or WhatIf.on:
 		return false
+	if camp != null and camp.team == team:
+		return false
 	return not war.plans_revealed
 
 func _sync_secret_visibility() -> void:
@@ -1112,10 +1114,18 @@ func _deploy(team: int, army: Dictionary) -> void:
 		var many := clampi(int(e.get("count", 1)), 1, 40)
 		var gap := clampf(float(e.get("gap", 1.3)), 0.9, 6.0)
 		asked += many
+		var z0 := clampf(float(e.get("z", 8.0)), zone.lo, zone.hi)
+		var max_z := maxf(28.0, World.edge - Land.gap() - 1.0)
+		var turn_deg := clampf(float(e.get("turn", 0.0)), -180.0, 180.0)
+		var turned := absf(turn_deg) > 0.01
+		var turn_rad := deg_to_rad(turn_deg)
+		var face_dir := Command.facing(team, turn_rad) if turned else Vector3(0, 0, 1.0 if team == 0 else -1.0)
+		var along_dir := Command.facing(team, turn_rad + PI / 2.0) if turned else Vector3.ZERO
 		# more than the field is wide stands in ranks, and nobody is put off the end of it
 		var cols := clampi(int(zone.half * 2.0 / gap) + 1, 1, many)
 		var spare := maxf(zone.half - (cols - 1) * gap / 2.0, 0.0)
-		var middle := clampf(float(e.get("x", 0.0)), -spare, spare)
+		var middle := clampf(float(e.get("x", 0.0)), -zone.half if turned else -spare, zone.half if turned else spare)
+		var pivot := Vector3(middle * side, 0, side * (z0 + Land.gap()))
 		for i in many:
 			if count >= MAX_MEN:
 				break
@@ -1127,22 +1137,35 @@ func _deploy(team: int, army: Dictionary) -> void:
 			u.build(team, e.type, had[e.type])
 			u.group = str(e.get("group", "main")).left(16)
 			var rank := i / cols
-			var x := clampf(middle + (i % cols - (mini(cols, many - rank * cols) - 1) / 2.0) * gap, -zone.half, zone.half)
-			var z := minf(clampf(float(e.get("z", 8.0)), zone.lo, zone.hi) + rank * gap, maxf(28.0, World.edge - Land.gap() - 1.0))
+			var x: float
+			var z: float
+			if turned:
+				var dx := (i % cols - (mini(cols, many - rank * cols) - 1) / 2.0) * gap
+				var dz := rank * gap
+				var at := pivot + along_dir * dx - face_dir * dz
+				x = clampf(at.x * side, -zone.half, zone.half)
+				z = clampf(at.z * side - Land.gap(), zone.lo, max_z)
+			else:
+				x = clampf(middle + (i % cols - (mini(cols, many - rank * cols) - 1) / 2.0) * gap, -zone.half, zone.half)
+				z = minf(z0 + rank * gap, max_z)
 			u.position = Land.open_near(Vector3(x * side + Luck.between(-0.08, 0.08), 0, side * (z + Land.gap()) + Luck.between(-0.08, 0.08)), u.mounted)
 			u.position.y = _floor(u.position)
 			u.at = u.position
 			u.old_at = u.position
 			u.was_at = u.position
 			u.lane = u.position.x
-			u.rotation.y = 0.0 if team == 0 else PI
+			if turned:
+				u.rotation.y = atan2(face_dir.x, face_dir.z)
+				u.watch = face_dir
+			else:
+				u.rotation.y = 0.0 if team == 0 else PI
 			u.facing = u.rotation.y
 			u.old_facing = u.rotation.y
 			men.append(u)
 			var key := "%d:%s" % [team, u.group]
 			if not companies.has(key):
 				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false,
-					"face": Vector3(0, 0, 1.0 if team == 0 else -1.0), "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "aid_at": Vector3.INF, "fire": -99.0, "alarm": false, "turn": {}, "gone": -1}
+					"face": face_dir, "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "aid_at": Vector3.INF, "fire": -99.0, "alarm": false, "turn": {}, "gone": -1}
 			companies[key].men.append(u)
 			of[u] = companies[key]
 			u.wing = Command.wing_of(x)

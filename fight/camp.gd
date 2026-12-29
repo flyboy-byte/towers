@@ -50,9 +50,11 @@ const FORM_LABELS := {
 	"ring": "Ring",
 	"column": "Column",
 	"roof": "Shield roof",
-	"hedge": "Pike hedge",
+	"hedge": "Spear hedge",
 	"checker": "Checkerboard",
 }
+const SHAPES := ["line", "wall", "hedge", "ring", "wedge", "loose"]
+const SHAPE_GAPS := {"line": 1.2, "wall": 1.0, "hedge": 0.95, "loose": 2.5, "ring": 1.2, "wedge": 1.2}
 
 const PRESETS := [
 	["shield_wall", "Shield wall + bows"],
@@ -80,7 +82,7 @@ var _tag_rects: Array = []     # [index, Rect2] for unit tags
 var _work_rects: Array = []    # [index, Rect2] for work tags
 var _undo: Array = []          # snapshots of {units, works, rules}
 
-var _drag_mode := ""           # "", "move", "move_work", "box", "line"
+var _drag_mode := ""           # "", "move", "move_work", "pan", "box", "line"
 var _grab := Vector3.INF       # where on the ground drag started
 var _held := {}                # unit index -> starting Vector2(x, z)
 var _held_work := Vector2.ZERO
@@ -108,7 +110,11 @@ var _multi_row: Control
 var _work_row: Control
 var _idle_row: Control
 var _size_btns: Array[Button] = []
+var _turn_btns: Array[Button] = []
+var _shape_row: Control
+var _shape_btns := {}
 var _copy_btn: Button
+var _work_copy_btn: Button
 var _gap_lbl: Label
 var _gap_pick: OptionButton
 var _form_lbl: Label
@@ -132,6 +138,7 @@ func _primary() -> int:
 
 func _ready() -> void:
 	layer = 5
+	WorksView.hide_teams[team] = false
 	_build()
 	_note.text = "Opening the shop…"
 	var cam: StoryCamera = game.cam
@@ -170,7 +177,7 @@ func _ready() -> void:
 			else:
 				_note.text = "%s as it stood. Change one thing, then READY: the field and the enemy are the same." % whose_army
 			return
-		_note.text = ("Tap a troop to buy it, or drag it sideways onto the field." if Look.touch() else "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above.") if units.is_empty() else ("Your last army is back. Drag to move or box-select, hold then drag to draw a line." if Look.touch() else "Your last army is back. Drag companies to move, drag empty ground to box-select, right-drag to draw a line."))
+		_note.text = ("Tap a troop to buy it, or drag it sideways onto the field." if Look.touch() else "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above.") if units.is_empty() else ("Your last army is back. Drag to move, hold then drag to draw a line." if Look.touch() else "Your last army is back. Drag empty ground to pan · Shift+drag to box · Right-drag a company to line & angle it."))
 
 func _exit_tree() -> void:
 	if game and game.cam:
@@ -178,6 +185,8 @@ func _exit_tree() -> void:
 		game.cam.lock_right_drag = false
 		game.cam.pan_keys = false
 		game.cam.lock_turn_keys = false
+	if game and game.has_method("_sync_secret_visibility"):
+		game._sync_secret_visibility()
 
 func _reset_view() -> void:
 	var cam: StoryCamera = game.cam
@@ -293,6 +302,20 @@ func _take(army_data: Dictionary) -> void:
 		u.group = str(u.get("group", u.type)).to_lower().left(16).strip_edges()
 		for key: String in ["x", "z", "gap"]:
 			u[key] = float(u.get(key, {"x": 0.0, "z": 9.0, "gap": 1.3}[key]))
+		if u.has("turn") and u.turn != null:
+			var t := clampf(float(u.turn), -180.0, 180.0)
+			if absf(t) > 0.01:
+				u.turn = t
+			else:
+				u.erase("turn")
+	for w in works:
+		var def_len := 4.0
+		if offer.has("works_limits"):
+			def_len = float(offer.works_limits.fixed_lengths.get(w.type, offer.works_limits.bounds.length[2]))
+		w.x = float(w.get("x", 0.0))
+		w.z = float(w.get("z", 6.0))
+		w.length = float(w.get("length", def_len))
+		w.turn = clampf(float(w.get("turn", 0.0)), -90.0, 90.0)
 	for r: Dictionary in copy.get("rules", []) if copy.get("rules") else []:
 		r.who = r.who if typeof(r.who) == TYPE_ARRAY else [r.who]
 		rules.append(r)
@@ -392,6 +415,9 @@ func _hire(kind: String, many: int, record := true, where := Vector2.INF) -> voi
 	_say("Added %d %s. Drag it to move, or right-drag to draw a line." % [many, plural(kind) if many > 1 else kind.replace("_", " ")])
 
 func _copy_selected() -> void:
+	if _sel_work >= 0 and _sel_units.is_empty():
+		_copy_work()
+		return
 	if _sel_units.is_empty():
 		return
 	_snap()
@@ -408,6 +434,8 @@ func _copy_selected() -> void:
 		var g := _new_group_name(src.type)
 		var spot := _free_spot(count, float(src.gap), float(src.z), float(src.x) + 4.0)
 		var u := {"type": src.type, "group": g, "count": count, "gap": float(src.gap), "x": spot.x, "z": spot.y}
+		if src.has("turn") and absf(float(src.turn)) > 0.01:
+			u.turn = float(src.turn)
 		units.append(u)
 		var op := _opening_of(src.group)
 		_set_opening(g, op if op >= 0 else _usual(src.type))
@@ -423,6 +451,25 @@ func _copy_selected() -> void:
 	_sel_work = -1
 	_show()
 	_say("Copied %d %s." % [added.size(), "company" if added.size() == 1 else "companies"])
+
+func _copy_work() -> void:
+	if _sel_work < 0 or not offer.has("works_limits"):
+		return
+	var src: Dictionary = works[_sel_work]
+	var lim: Dictionary = offer.works_limits
+	var w := src.duplicate(true)
+	w.x = snappedf(clampf(float(src.x) + 4.0, -World.half + 1.0, World.half - 1.0), 0.25)
+	while works.any(func(o: Dictionary) -> bool: return absf(o.x - w.x) < 2.5 and absf(o.z - w.z) < 1.2) and w.x < World.half - 4.0:
+		w.x += 4.0
+	if works.size() >= int(lim.pieces) or _cost(w) > _build_left():
+		_say("Not enough credits left." if works.size() < int(lim.pieces) else "That is the maximum of %d field works." % int(lim.pieces))
+		return
+	_snap()
+	works.append(w)
+	_sel_work = works.size() - 1
+	_sel_units.clear()
+	_show()
+	_say("Copied %s. Drag to move, Q/E to turn." % w.type.capitalize())
 
 func _build_work(kind: String) -> void:
 	var lim: Dictionary = offer.works_limits
@@ -743,21 +790,108 @@ func _send() -> void:
 
 # ---------------------------------------------------------------- on the field
 func _show() -> void:
+	WorksView.hide_teams[team] = false
 	var zone := Siege.zone(team)
 	for u in units:
 		u.z = clampf(float(u.z), zone.lo, zone.hi)
 		u.x = clampf(float(u.x), -zone.half, zone.half)
 	game._deploy(team, army())
+	if game.works_view:
+		game.works_view.sync()
 	_crew.clear()
 	var mine: Array = game.men.filter(func(u: Unit) -> bool: return u.team == team)
 	var at := 0
 	for u in units:
 		_crew.append(mine.slice(at, at + int(u.count)))
 		at += int(u.count)
+	_preview_forms()
 	_sel_units = _sel_units.filter(func(i: int) -> bool: return i >= 0 and i < units.size())
 	if _sel_work >= works.size():
 		_sel_work = -1
 	_refresh()
+
+func _sync_works_live() -> void:
+	WorksView.hide_teams[team] = false
+	Works.clear(team)
+	for w in works:
+		Works.add(w, team)
+	if game.works_view:
+		game.works_view.sync()
+
+# Lay out each company's preview men in its opening shape so Ring, Wedge, Spear hedge, etc. read immediately.
+func _shape_slots(u: Dictionary, form_name: String) -> Array:
+	var n := int(u.count)
+	var mounted: bool = u.type in RIDERS
+	var slots := Form.slots(n, form_name, mounted)
+	var mean_y := 0.0
+	for s: Vector2 in slots:
+		mean_y += s.y / maxf(1.0, float(slots.size()))
+	var turn_rad := deg_to_rad(float(u.get("turn", 0.0)))
+	var front := Command.facing(team, turn_rad)
+	var along := Command.facing(team, turn_rad + PI / 2.0)
+	var pivot := _world(float(u.x), float(u.z))
+	var out: Array = []
+	for s: Vector2 in slots:
+		var wp := pivot + along * s.x - front * (s.y - mean_y)
+		wp.y = World.ground(wp.x, wp.z)
+		out.append(wp)
+	return out
+
+func _preview_forms() -> void:
+	for i in units.size():
+		var u: Dictionary = units[i]
+		if u.type in ONES or i >= _crew.size():
+			continue
+		var fm := _form_of(u.group)
+		if fm == "" or fm not in Form.NAMES:
+			continue
+		var spots := _shape_slots(u, fm)
+		var turn_rad := deg_to_rad(float(u.get("turn", 0.0)))
+		var front := Command.facing(team, turn_rad)
+		var pivot := _world(float(u.x), float(u.z))
+		for m in mini(spots.size(), _crew[i].size()):
+			var wp: Vector3 = spots[m]
+			var unit: Unit = _crew[i][m]
+			unit.position = wp
+			if fm == "ring":
+				var out_dir := Vector3(wp.x - pivot.x, 0.0, wp.z - pivot.z)
+				if out_dir.length_squared() > 0.01:
+					unit.rotation.y = atan2(out_dir.x, out_dir.z)
+			else:
+				unit.rotation.y = atan2(front.x, front.z)
+			unit.facing = unit.rotation.y
+
+func _apply_shape(shape_name: String) -> void:
+	var p := _primary()
+	if p < 0:
+		return
+	var u: Dictionary = units[p]
+	if u.type in ONES:
+		return
+	_snap()
+	_set_form(u.group, shape_name)
+	var base_gap := float(SHAPE_GAPS.get(shape_name, 1.2))
+	if u.type in RIDERS:
+		base_gap = maxf(base_gap * 1.6, 1.9)
+	u.gap = snappedf(clampf(base_gap, 0.9, 6.0), 0.05)
+	_show()
+	_say("%s set (%s).%s" % [str(FORM_LABELS.get(shape_name, shape_name)), "battle starts in this shape" if shape_name in ["ring", "wedge", "hedge"] else "ready", ""])
+
+func _turn_units(by: float) -> void:
+	if _sel_units.is_empty():
+		return
+	_snap()
+	for idx in _sel_units:
+		var t := wrapf(float(units[idx].get("turn", 0.0)) + by, -180.0, 180.0)
+		if absf(t) < 0.5:
+			units[idx].erase("turn")
+		else:
+			units[idx].turn = snappedf(t, 1.0)
+	_show()
+	var p := _primary()
+	if p >= 0:
+		var ang := roundi(float(units[p].get("turn", 0.0)))
+		_say("Facing %d°." % ang if ang != 0 else "Facing the enemy straight on.")
 
 func _ground(mouse: Vector2) -> Vector3:
 	var cam: Camera3D = game.cam
@@ -836,46 +970,85 @@ func _clamp_block_delta(raw_delta: Vector2) -> Vector2:
 		d.y = want_z - start.y
 	return Vector2(snappedf(d.x, 0.5), snappedf(d.y, 0.5))
 
-func _line_preview() -> Array:
-	# Returns array of {idx, x, z, gap, count, type} for the right-drag line
+func _line_preview() -> Dictionary:
+	# Total War style right-drag line: length sets width, angle sets facing (always toward enemy side).
 	if _sel_units.is_empty() or _line_start == Vector3.INF or _line_cur == Vector3.INF:
-		return []
-	var a := Vector2(_line_start.x * side(), (_line_start.z * side()) - Land.gap())
-	var b := Vector2(_line_cur.x * side(), (_line_cur.z * side()) - Land.gap())
-	var line_len := a.distance_to(b)
+		return {}
+	var mid := (_line_start + _line_cur) / 2.0
+	var run := Vector3(_line_cur.x - _line_start.x, 0.0, _line_cur.z - _line_start.z)
+	var out := {"mid": mid, "length": run.length(), "entries": [], "spots": {}, "turn": 0.0, "front": Command.facing(team, 0.0)}
+	if run.length() < 1.5:
+		return out
+	var front := run.normalized().rotated(Vector3.UP, PI / 2.0)
+	var to_foe := Command.facing(team, 0.0)
+	if front.dot(to_foe) < 0.0:
+		front = -front
+	var turn_deg := rad_to_deg(atan2(front.dot(Command.facing(team, PI / 2.0)), front.dot(Command.facing(team, 0.0))))
+	var turn_rad := deg_to_rad(turn_deg)
+	var along := Command.facing(team, turn_rad + PI / 2.0)
+	var zone := Siege.zone(team)
+	var max_z := maxf(28.0, World.edge - Land.gap() - 1.0)
 	var sorted := _sel_units.duplicate()
 	sorted.sort_custom(func(i: int, j: int) -> bool: return units[i].x < units[j].x)
 	var total_men := 0
 	for idx in sorted:
 		total_men += int(units[idx].count)
 	var gaps_total := maxi(1, total_men - sorted.size())
-	var line_dir := (b - a).normalized() if line_len > 0.5 else Vector2(1, 0)
-	var avg_gap := clampf(line_len / float(maxi(1, gaps_total)), 1.0, 3.0) if line_len > 2.0 else 1.3
-	var cursor := 0.0
-	var out: Array = []
+	var line_len := run.length()
+	var avg_gap := clampf(line_len / float(maxi(1, gaps_total)), 0.9, 6.0)
 	var total_span := 0.0
 	for idx in sorted:
 		var u: Dictionary = units[idx]
-		var g := 5.0 if u.type == "ballista" else (clampf(avg_gap * 1.35, 1.8, 3.5) if u.type in RIDERS else avg_gap)
+		var g := 5.0 if u.type == "ballista" else (clampf(avg_gap, 1.9, 4.5) if u.type in RIDERS else clampf(avg_gap, 0.9, 3.5))
 		total_span += maxf(1.0, (int(u.count) - 1) * g)
 	total_span += 1.6 * maxi(0, sorted.size() - 1)
-	var mid := (a + b) / 2.0
-	var origin := mid - line_dir * (total_span / 2.0)
+	var origin := mid - along * (total_span / 2.0)
+	var cursor := 0.0
+	var entries: Array = []
+	var spots := {}
 	for idx in sorted:
 		var u: Dictionary = units[idx]
-		var g := 5.0 if u.type == "ballista" else (clampf(avg_gap * 1.35, 1.8, 3.5) if u.type in RIDERS else avg_gap)
-		var span := maxf(1.0, (int(u.count) - 1) * g)
-		var center := origin + line_dir * (cursor + span / 2.0)
-		out.append({
-			"idx": idx,
-			"x": snappedf(clampf(center.x, -World.half + 0.5, World.half - 0.5), 0.1),
-			"z": snappedf(clampf(center.y, 3.0, 28.0), 0.1),
-			"gap": snappedf(clampf(g, 0.9, 6.0), 0.05),
-			"count": int(u.count),
-			"type": str(u.type),
-		})
+		var many := int(u.count)
+		var g := 5.0 if u.type == "ballista" else (clampf(avg_gap, 1.9, 4.5) if u.type in RIDERS else clampf(avg_gap, 0.9, 3.5))
+		var span := maxf(1.0, (many - 1) * g)
+		var center_w := origin + along * (cursor + span / 2.0)
+		var cx := snappedf(clampf(center_w.x * side(), -zone.half, zone.half), 0.1)
+		var cz := snappedf(clampf(center_w.z * side() - Land.gap(), zone.lo, max_z), 0.1)
+		var g_snap := snappedf(clampf(g, 0.9, 6.0), 0.05)
+		var t_snap := snappedf(turn_deg, 1.0)
+		entries.append({"idx": idx, "x": cx, "z": cz, "gap": g_snap, "turn": t_snap, "count": many, "type": str(u.type), "form": _form_of(u.group)})
+		var pivot := _world(cx, cz)
+		var men_spots: Array = []
+		var cols := clampi(int(zone.half * 2.0 / g_snap) + 1, 1, many)
+		for m in many:
+			var rank := m / cols
+			var dx := (m % cols - (mini(cols, many - rank * cols) - 1) / 2.0) * g_snap
+			var dz := rank * g_snap
+			var at := pivot + along * dx - front * dz
+			at.y = World.ground(at.x, at.z)
+			men_spots.append(at)
+		spots[idx] = men_spots
 		cursor += span + 1.6
+	out.turn = snappedf(turn_deg, 1.0)
+	out.front = front
+	out.entries = entries
+	out.spots = spots
 	return out
+
+func _apply_line_preview(prev: Dictionary) -> void:
+	if not prev.has("spots"):
+		return
+	var front: Vector3 = prev.front
+	var face_y := atan2(front.x, front.z)
+	for idx in prev.spots:
+		if idx >= _crew.size():
+			continue
+		var men_spots: Array = prev.spots[idx]
+		for m in mini(men_spots.size(), _crew[idx].size()):
+			var u: Unit = _crew[idx][m]
+			u.position = men_spots[m]
+			u.rotation.y = face_y
+			u.facing = face_y
 
 func _unhandled_input(event: InputEvent) -> void:
 	if offer.is_empty():
@@ -891,8 +1064,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			if at != Vector3.INF:
 				var w: Dictionary = works[_sel_work]
 				var least := -28.0 if w.type == "ladder" else float(offer.works_limits.bounds.z[0])
-				w.x = snappedf(clampf(_held_work.x + (at.x - _grab.x) * side(), -World.half, World.half), 0.25)
-				w.z = snappedf(clampf(_held_work.y + (at.z - _grab.z) * side(), least, 28.0), 0.25)
+				var nx := snappedf(clampf(_held_work.x + (at.x - _grab.x) * side(), -World.half, World.half), 0.25)
+				var nz := snappedf(clampf(_held_work.y + (at.z - _grab.z) * side(), least, 28.0), 0.25)
+				if nx != float(w.x) or nz != float(w.z):
+					w.x = nx
+					w.z = nz
+					_sync_works_live()
+			get_viewport().set_input_as_handled()
+		elif _drag_mode == "pan":
+			_box_cur = event.position
+			if _box_start.distance_to(_box_cur) >= 8.0:
+				game.cam.slide(event.relative)
 			get_viewport().set_input_as_handled()
 		elif _drag_mode == "box":
 			_box_cur = event.position
@@ -901,6 +1083,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var at := _ground(event.position)
 			if at != Vector3.INF:
 				_line_cur = at
+				_apply_line_preview(_line_preview())
 			get_viewport().set_input_as_handled()
 		else:
 			_hov_unit = _hit_unit(event.position)
@@ -942,7 +1125,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_refresh()
 					get_viewport().set_input_as_handled()
 					return
-				_drag_mode = "box"
+				_drag_mode = "box" if event.shift_pressed else "pan"
 				_box_start = event.position
 				_box_cur = event.position
 				get_viewport().set_input_as_handled()
@@ -971,6 +1154,11 @@ func _unhandled_input(event: InputEvent) -> void:
 						works[_sel_work].x = new_x
 						works[_sel_work].z = new_z
 					_show()
+				elif mode == "pan":
+					if _box_start.distance_to(_box_cur) < 8.0:
+						_sel_units.clear()
+						_sel_work = -1
+						_refresh()
 				elif mode == "box":
 					if _box_start.distance_to(_box_cur) < 8.0:
 						if not event.shift_pressed:
@@ -1008,18 +1196,25 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 			elif not event.pressed and _drag_mode == "line":
 				var prev := _line_preview()
-				var dragged := _line_start.distance_to(_line_cur) >= 2.0
+				var dragged := _line_start.distance_to(_line_cur) >= 1.5
 				_drag_mode = ""
 				_line_start = Vector3.INF
 				_line_cur = Vector3.INF
-				if dragged and not prev.is_empty():
+				if dragged and prev.has("entries") and not prev.entries.is_empty():
 					_snap()
-					for p: Dictionary in prev:
+					for p: Dictionary in prev.entries:
 						units[p.idx].x = p.x
 						units[p.idx].z = p.z
 						units[p.idx].gap = p.gap
+						if absf(float(p.turn)) < 0.5:
+							units[p.idx].erase("turn")
+						else:
+							units[p.idx].turn = float(p.turn)
 					_show()
-					_say("Lined up %d %s along your stroke." % [prev.size(), "company" if prev.size() == 1 else "companies"])
+					var ang := roundi(float(prev.turn))
+					_say("Lined up %d %s · %d m%s." % [prev.entries.size(), "company" if prev.entries.size() == 1 else "companies", roundi(float(prev.length)), (" · %+d°" % ang) if ang != 0 else ""])
+				else:
+					_show()
 				get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var focus := get_viewport().gui_get_focus_owner()
@@ -1052,10 +1247,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_turn(-15.0 if event.keycode == KEY_Q else 15.0)
 			KEY_ESCAPE:
 				if _drag_mode != "":
+					var was_line := _drag_mode == "line"
 					_drag_mode = ""
 					_drag_delta = Vector2.ZERO
 					_line_start = Vector3.INF
 					_line_cur = Vector3.INF
+					if was_line:
+						_show()
 				elif not _sel_units.is_empty() or _sel_work >= 0:
 					_sel_units.clear()
 					_sel_work = -1
@@ -1202,7 +1400,7 @@ func _build() -> void:
 	scroll.add_child(_shop)
 
 	# Tiny camera hint pinned under the shop
-	var cam_hint := text("Two fingers: move, zoom, turn" if Look.touch() else "WASD: pan · Q/E: turn · Wheel: zoom · Alt/Mid-drag: orbit", 11, Lobby.INK_MUTED)
+	var cam_hint := text("Two fingers: move, zoom, turn" if Look.touch() else "Drag ground: pan · Shift+drag: box · Right-drag: line & angle · Alt/Mid: orbit · Wheel: zoom · WASD/Q/E", 11, Lobby.INK_MUTED)
 	cam_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	cam_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	cam_hint.offset_left = 14
@@ -1326,23 +1524,39 @@ func _build() -> void:
 	reset_btn.add_theme_font_size_override("font_size", 12)
 	_idle_row.add_child(reset_btn)
 
-	# Single company controls
-	_company_row = HFlowContainer.new()
-	_company_row.alignment = FlowContainer.ALIGNMENT_CENTER
-	_company_row.add_theme_constant_override("h_separation", 6)
-	_company_row.add_theme_constant_override("v_separation", 4)
-	rows.add_child(_company_row)
+	# Single company controls (three clean rows: adjust/turn, gap/rules, one-click shapes)
+	var company_box := VBoxContainer.new()
+	company_box.add_theme_constant_override("separation", 5)
+	_company_row = company_box
+	rows.add_child(company_box)
+	var c_row1 := HBoxContainer.new()
+	c_row1.alignment = BoxContainer.ALIGNMENT_CENTER
+	c_row1.add_theme_constant_override("separation", 5)
+	company_box.add_child(c_row1)
 	for by: int in [-5, -1, 1, 5]:
 		var b := button("%+d" % by, _count.bind(by), 44)
 		b.tooltip_text = "Remove or add men in this company"
-		_company_row.add_child(b)
+		c_row1.add_child(b)
 		_size_btns.append(b)
 	_copy_btn = button("Copy", _copy_selected, 58)
 	_copy_btn.tooltip_text = "Duplicate this company beside it (Ctrl+D)"
-	_company_row.add_child(_copy_btn)
+	c_row1.add_child(_copy_btn)
+	for turn_spec: Array in [["⟲ 15°", -15.0, "Turn left 15°"], ["⟳ 15°", 15.0, "Turn right 15°"]]:
+		var tb := button(turn_spec[0], _turn_units.bind(turn_spec[1]), 54)
+		tb.tooltip_text = turn_spec[2]
+		c_row1.add_child(tb)
+		_turn_btns.append(tb)
+	var rm_btn := button("Remove", _remove, 72)
+	rm_btn.tooltip_text = "Delete this company and refund credits (Del)"
+	c_row1.add_child(rm_btn)
+
+	var c_row2 := HBoxContainer.new()
+	c_row2.alignment = BoxContainer.ALIGNMENT_CENTER
+	c_row2.add_theme_constant_override("separation", 6)
+	company_box.add_child(c_row2)
 	_gap_lbl = text("Gap:", 12, Lobby.INK_MUTED)
 	_gap_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_company_row.add_child(_gap_lbl)
+	c_row2.add_child(_gap_lbl)
 	_gap_pick = choice(SPACING.map(func(s: Array) -> String: return s[0]), func(i: int) -> void:
 		var p := _primary()
 		if p >= 0:
@@ -1351,20 +1565,20 @@ func _build() -> void:
 			_show())
 	_gap_pick.tooltip_text = "How tightly the men stand side by side"
 	dress(_gap_pick)
-	_company_row.add_child(_gap_pick)
-	_form_lbl = text("Form:", 12, Lobby.INK_MUTED)
+	c_row2.add_child(_gap_pick)
+	_form_lbl = text("More:", 12, Lobby.INK_MUTED)
 	_form_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_company_row.add_child(_form_lbl)
+	c_row2.add_child(_form_lbl)
 	_form_pick = choice(["As placed"], func(i: int) -> void:
 		var p := _primary()
 		if p >= 0:
 			_snap()
 			_set_form(units[p].group, "" if i == 0 else str(_form_pick.get_item_metadata(i)))
-			_refresh())
+			_show())
 	_form_pick.set_item_metadata(0, "")
 	_form_pick.tooltip_text = "Shape they take when the battle starts"
 	dress(_form_pick)
-	_company_row.add_child(_form_pick)
+	c_row2.add_child(_form_pick)
 	_open_pick = choice(OPENINGS.map(func(o: Array) -> String: return o[0]) + ["Custom plan"], func(i: int) -> void:
 		var p := _primary()
 		if p >= 0 and i < OPENINGS.size():
@@ -1373,10 +1587,24 @@ func _build() -> void:
 			_refresh())
 	_open_pick.tooltip_text = "What this company does by itself at the start"
 	dress(_open_pick)
-	_company_row.add_child(_open_pick)
-	var rm_btn := button("Remove", _remove, 72)
-	rm_btn.tooltip_text = "Delete this company and refund credits (Del)"
-	_company_row.add_child(rm_btn)
+	c_row2.add_child(_open_pick)
+
+	# One-click shapes row (matches battle Reins panel)
+	_shape_row = HBoxContainer.new()
+	_shape_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_shape_row.add_theme_constant_override("separation", 5)
+	rows.add_child(_shape_row)
+	var shape_lbl := text("Shape:", 12, Lobby.INK_MUTED)
+	shape_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_shape_row.add_child(shape_lbl)
+	for f: String in SHAPES:
+		var sb := button(str(FORM_LABELS.get(f, f.capitalize())), _apply_shape.bind(f))
+		sb.toggle_mode = true
+		sb.custom_minimum_size = Vector2(0, 26)
+		sb.add_theme_font_size_override("font_size", 12)
+		sb.tooltip_text = "Lay men out in %s and start battle in this shape" % str(FORM_LABELS.get(f, f))
+		_shape_row.add_child(sb)
+		_shape_btns[f] = sb
 
 	# Multi-company controls
 	_multi_row = HFlowContainer.new()
@@ -1420,11 +1648,15 @@ func _build() -> void:
 	_work_row.add_child(longer)
 	_work_row.add_child(button("Turn left" if Look.touch() else "Turn left (Q)", func() -> void: _turn(-15.0)))
 	_work_row.add_child(button("Turn right" if Look.touch() else "Turn right (E)", func() -> void: _turn(15.0)))
+	_work_copy_btn = button("Duplicate", _copy_work, 82)
+	_work_copy_btn.tooltip_text = "Duplicate this field work beside it (Ctrl+D)"
+	_work_row.add_child(_work_copy_btn)
 	_work_row.add_child(button("Remove", _remove, 72))
 
 	_title.visible = false
 	_sub_note.visible = false
 	_company_row.visible = false
+	_shape_row.visible = false
 	_multi_row.visible = false
 	_work_row.visible = false
 
@@ -1537,6 +1769,7 @@ func _refresh() -> void:
 	_title.visible = p >= 0 or multi or has_work
 	_sub_note.visible = false
 	_company_row.visible = p >= 0
+	_shape_row.visible = p >= 0 and not (units[p].type in ONES)
 	_multi_row.visible = multi
 	_work_row.visible = has_work
 	_idle_row.visible = p < 0 and not multi and not has_work
@@ -1545,7 +1778,9 @@ func _refresh() -> void:
 	if p >= 0:
 		var u: Dictionary = units[p]
 		var is_one: bool = u.type in ONES
-		_title.text = "%d %s%s" % [int(u.count), plural(u.type) if int(u.count) > 1 else u.type.replace("_", " "), "" if _fixed() else "  ·  %d credits" % (int(u.count) * _price(u.type))]
+		var ang := roundi(float(u.get("turn", 0.0)))
+		var ang_s := ("  ·  %+d°" % ang) if ang != 0 else ""
+		_title.text = "%d %s%s%s" % [int(u.count), plural(u.type) if int(u.count) > 1 else u.type.replace("_", " "), "" if _fixed() else "  ·  %d credits" % (int(u.count) * _price(u.type)), ang_s]
 		if OFFICER_HELP.has(u.type):
 			var msg := str(OFFICER_HELP[u.type])
 			if u.type in OFFICERS:
@@ -1562,6 +1797,8 @@ func _refresh() -> void:
 		_open_pick.select(opening if opening >= 0 else OPENINGS.size())
 		_gap_pick.select(0 if float(u.gap) < 1.2 else (1 if float(u.gap) < 2.0 else 2))
 		var fm := _form_of(u.group)
+		for f: String in _shape_btns:
+			_shape_btns[f].set_pressed_no_signal(f == fm)
 		_form_pick.select(0)
 		for i in _form_pick.item_count:
 			if fm and str(_form_pick.get_item_metadata(i)) == fm:
@@ -1573,12 +1810,14 @@ func _refresh() -> void:
 			men_sum += int(units[idx].count)
 			cred_sum += int(units[idx].count) * _price(units[idx].type)
 		_title.text = "%d companies  ·  %d men%s" % [_sel_units.size(), men_sum, "" if _fixed() else "  ·  %d credits" % cred_sum]
-		_sub_note.text = "Drag one to move them all, or %s to draw a line." % ("hold then drag" if Look.touch() else "right-drag")
+		_sub_note.text = "Drag one to move them all, or %s to draw a line & angle." % ("hold then drag" if Look.touch() else "right-drag")
 		_sub_note.visible = true
 	elif has_work:
 		var w: Dictionary = works[_sel_work]
 		var fixed_len: bool = offer.works_limits.fixed_lengths.has(w.type)
-		_title.text = "%s  ·  %d m  ·  %d credits" % [w.type.capitalize(), int(w.length), _cost(w)]
+		var wang := roundi(float(w.get("turn", 0.0)))
+		var wang_s := ("  ·  %+d°" % wang) if wang != 0 else ""
+		_title.text = "%s  ·  %d m%s  ·  %d credits" % [w.type.capitalize(), int(w.length), wang_s, _cost(w)]
 		for b: Button in _work_len_btns:
 			b.visible = not fixed_len
 	_card.reset_size()
@@ -1614,8 +1853,36 @@ func _draw_over() -> void:
 		var is_sel := i in _sel_units
 		var is_hov := i == _hov_unit
 		var col: Color = Lobby.GOLD_BRIGHT if is_sel else (Color(Lobby.GOLD, 0.85) if is_hov else Unit.TEAM[team].lightened(0.25))
+		var fm := _form_of(u.group)
+		var turn_rad := deg_to_rad(float(u.get("turn", 0.0)))
+		var front := Command.facing(team, turn_rad)
+		var along := Command.facing(team, turn_rad + PI / 2.0)
 		var r := _company_bounds(u)
-		_draw_ground_rect(cam, r, Color(col, 0.16 if is_sel else (0.10 if is_hov else 0.04)), Color(col, 0.9 if is_sel else (0.6 if is_hov else 0.25)), 2.2 if is_sel else 1.2)
+		var pivot := _world(float(u.x), float(u.z))
+		var box_mid := pivot - front * (r.size.y * 0.5 - 0.6)
+		var fill_c := Color(col, 0.16 if is_sel else (0.10 if is_hov else 0.04))
+		var edge_c := Color(col, 0.9 if is_sel else (0.6 if is_hov else 0.25))
+		var line_w := 2.2 if is_sel else 1.2
+		if _drag_mode == "line" and is_sel:
+			pass
+		elif fm in ["ring", "wedge", "hedge", "wall", "loose"] and not (u.type in ONES):
+			var spots := _shape_slots(u, fm)
+			var feet := PackedVector2Array()
+			for wp: Vector3 in spots:
+				if not cam.is_position_behind(wp):
+					var foot := cam.unproject_position(wp)
+					feet.append(foot)
+					if is_sel:
+						_over.draw_circle(foot, 5.5, Color(Lobby.GOLD_BRIGHT, 0.85), false, 1.8)
+			if feet.size() > 2:
+				var hull := Geometry2D.convex_hull(feet)
+				if hull.size() > 3 and not Geometry2D.triangulate_polygon(hull.slice(0, -1)).is_empty():
+					_over.draw_colored_polygon(hull.slice(0, -1), fill_c)
+					_over.draw_polyline(hull, edge_c, line_w, true)
+		else:
+			_draw_rotated_rect(cam, box_mid, along, front, r.size.x * 0.5, r.size.y * 0.5, fill_c, edge_c, line_w)
+		if is_sel and _drag_mode != "line" and absf(float(u.get("turn", 0.0))) > 0.5:
+			_draw_face_arrow(cam, pivot, front, 3.8, Lobby.GOLD_BRIGHT, 2.8)
 		if u.type in OFFICERS:
 			var near := _nearest_combat_for_officer(i)
 			if near >= 0:
@@ -1627,10 +1894,12 @@ func _draw_over() -> void:
 			var mid := Vector3.ZERO
 			for m: Unit in _crew[i]:
 				mid += m.position / _crew[i].size()
-				if is_sel and not cam.is_position_behind(m.position):
+				if is_sel and not cam.is_position_behind(m.position) and not (_drag_mode == "line"):
 					_over.draw_circle(cam.unproject_position(m.position), 5.0, Color(Lobby.GOLD_BRIGHT, 0.88), false, 1.8)
 			if not cam.is_position_behind(mid):
 				var label := "%d %s" % [int(u.count), plural(u.type) if int(u.count) > 1 else u.type.replace("_", " ")]
+				if fm != "" and fm != "line" and is_sel:
+					label += " · %s" % str(FORM_LABELS.get(fm, fm))
 				if u.type in OFFICERS and _nearest_combat_for_officer(i) < 0:
 					label += " (!)"
 				var rect := _tag(cam.unproject_position(mid + Vector3(0, 2.9, 0)), label, is_sel or is_hov)
@@ -1638,9 +1907,23 @@ func _draw_over() -> void:
 
 	for i in works.size():
 		var w: Dictionary = works[i]
+		var is_sel := i == _sel_work
+		var is_hov := i == _hov_work
 		var mid := _world(w.x, w.z)
+		if is_sel or is_hov:
+			var rad := deg_to_rad(float(w.get("turn", 0.0)))
+			var w_along := Vector3(cos(rad), 0.0, sin(rad))
+			var w_across := Vector3(-sin(rad), 0.0, cos(rad)) * side()
+			var half_l := float(w.length) * 0.5 + 0.35
+			var half_d := float(Works.KINDS.get(w.type, {}).get("deep", 1.4)) * 0.5 + 0.35
+			var wcol := Lobby.GOLD_BRIGHT if is_sel else Lobby.GOLD
+			_draw_rotated_rect(cam, mid, w_along, w_across, half_l, half_d, Color(wcol, 0.24 if is_sel else 0.12), wcol, 3.0 if is_sel else 1.8)
 		if not cam.is_position_behind(mid):
-			var rect := _tag(cam.unproject_position(mid + Vector3(0, 1.8, 0)), w.type.capitalize(), i == _sel_work or i == _hov_work)
+			var wlabel := str(w.type).capitalize()
+			if is_sel:
+				var wang := roundi(float(w.get("turn", 0.0)))
+				wlabel += " · %dm%s" % [int(w.length), (" %+d°" % wang) if wang != 0 else ""]
+			var rect := _tag(cam.unproject_position(mid + Vector3(0, 2.2 if is_sel else 1.8, 0)), wlabel, is_sel or is_hov)
 			_work_rects.append([i, rect])
 
 	# Ghost preview while moving selected block
@@ -1661,23 +1944,30 @@ func _draw_over() -> void:
 			if not cam.is_position_behind(arrow_from) and not cam.is_position_behind(arrow_to):
 				_over.draw_line(cam.unproject_position(arrow_from), cam.unproject_position(arrow_to), gc, 2.5)
 
-	# Ghost preview while right-dragging a line
+	# Ghost preview while right-dragging a line (matches battle Reins look & feel)
 	if _drag_mode == "line" and _line_start != Vector3.INF and _line_cur != Vector3.INF:
 		var prev := _line_preview()
-		for p: Dictionary in prev:
-			var cols := clampi(int(World.half * 2.0 / maxf(0.9, float(p.gap))) + 1, 1, int(p.count))
-			for m in int(p.count):
-				var row := m / cols
-				var here := mini(cols, int(p.count) - row * cols)
-				var sx := clampf(float(p.x) + (m % cols - (here - 1) / 2.0) * float(p.gap), -World.half, World.half)
-				var sz := clampf(float(p.z) + row * float(p.gap), 3.0, 28.0)
-				var wp := _world(sx, sz)
-				if not cam.is_position_behind(wp):
-					_over.draw_circle(cam.unproject_position(wp), 5.0, Color(Lobby.GOLD_BRIGHT, 0.9))
-		var mid := (_line_start + _line_cur) / 2.0
-		var face_to := mid + Vector3(0, 0, -side() * 4.0)
-		if not cam.is_position_behind(mid) and not cam.is_position_behind(face_to):
-			_over.draw_line(cam.unproject_position(mid), cam.unproject_position(face_to), Lobby.GOLD_BRIGHT, 3.0)
+		if prev.has("entries") and not prev.entries.is_empty():
+			var feet := PackedVector2Array()
+			for idx in prev.spots:
+				for at: Vector3 in prev.spots[idx]:
+					if not cam.is_position_behind(at):
+						var foot := cam.unproject_position(at)
+						var head := cam.unproject_position(at + Vector3(0, 1.5, 0))
+						_over.draw_line(foot, head, Color(Lobby.GOLD_BRIGHT, 0.38), clampf((foot.y - head.y) * 0.3, 2.0, 14.0))
+						_over.draw_circle(head, clampf((foot.y - head.y) * 0.16, 1.5, 7.0), Color(Lobby.GOLD_BRIGHT, 0.55))
+						feet.append(foot)
+			if feet.size() > 2:
+				var hull := Geometry2D.convex_hull(feet)
+				if hull.size() > 3 and not Geometry2D.triangulate_polygon(hull.slice(0, -1)).is_empty():
+					_over.draw_colored_polygon(hull.slice(0, -1), Color(Lobby.GOLD, 0.14))
+			var front: Vector3 = prev.front
+			var mid_w: Vector3 = prev.mid
+			_draw_face_arrow(cam, mid_w + front * 1.2, front, 4.3, Lobby.GOLD_BRIGHT, 4.0)
+			var ang := roundi(float(prev.turn))
+			var badge := "%d m%s" % [roundi(float(prev.length)), (" · %+d°" % ang) if ang != 0 else ""]
+			if not cam.is_position_behind(mid_w):
+				_tag(cam.unproject_position(mid_w) + Vector2(0, -48), badge, true)
 
 	# the company being dragged out of the shop
 	if _buying != "":
@@ -1693,6 +1983,36 @@ func _draw_over() -> void:
 		var rect := Rect2(_box_start, _box_cur - _box_start).abs()
 		_over.draw_rect(rect, Color(Lobby.GOLD, 0.16), true)
 		_over.draw_rect(rect, Lobby.GOLD_BRIGHT, false, 2.0)
+
+func _draw_face_arrow(cam: Camera3D, origin: Vector3, front: Vector3, length: float, col: Color, width: float) -> void:
+	var tip := origin + front * length
+	var wing := front.cross(Vector3.UP) * (length * 0.25)
+	var marks := PackedVector2Array()
+	for at: Vector3 in [origin, tip, tip - front * (length * 0.36) + wing, tip - front * (length * 0.36) - wing]:
+		at.y = World.ground(at.x, at.z) + 0.12
+		if cam.is_position_behind(at):
+			return
+		marks.append(cam.unproject_position(at))
+	_over.draw_line(marks[0], marks[1], col, width)
+	_over.draw_line(marks[2], marks[1], col, width)
+	_over.draw_line(marks[3], marks[1], col, width)
+
+func _draw_rotated_rect(cam: Camera3D, center: Vector3, along: Vector3, across: Vector3, half_w: float, half_d: float, fill: Color, stroke: Color, width: float) -> void:
+	var corners := [
+		center - along * half_w - across * half_d,
+		center + along * half_w - across * half_d,
+		center + along * half_w + across * half_d,
+		center - along * half_w + across * half_d,
+	]
+	var pts := PackedVector2Array()
+	for c: Vector3 in corners:
+		c.y = World.ground(c.x, c.z) + 0.08
+		if cam.is_position_behind(c):
+			return
+		pts.append(cam.unproject_position(c))
+	_over.draw_colored_polygon(pts, fill)
+	pts.append(pts[0])
+	_over.draw_polyline(pts, stroke, width, true)
 
 func _draw_ground_rect(cam: Camera3D, r: Rect2, fill: Color, stroke: Color, width: float) -> void:
 	var corners := [

@@ -400,8 +400,8 @@ func _army(raw: Variant, half: float, money: int, money_all: int, siege: bool) -
 	var out := []
 	var by_kind := {}
 	for entry in raw:
-		if typeof(entry) != TYPE_DICTIONARY or not _only(entry, ["type", "group", "x", "z", "count", "gap"]):
-			_no("an army entry has only type, group, x, z, count, gap")
+		if typeof(entry) != TYPE_DICTIONARY or not _only(entry, ["type", "group", "x", "z", "count", "gap", "turn"]):
+			_no("an army entry has only type, group, x, z, count, gap, turn")
 			return []
 		var kind = entry.get("type")
 		if typeof(kind) != TYPE_STRING or not KINDS.has(kind):
@@ -421,6 +421,12 @@ func _army(raw: Variant, half: float, money: int, money_all: int, siege: bool) -
 				_no("%s must be a number from %s to %s" % [spec[0], spec[1], spec[2]])
 				return []
 			clean[spec[0]] = value
+		if entry.has("turn") and entry["turn"] != null:
+			var turn = entry["turn"]
+			if not _num(turn) or float(turn) < -180.0 or float(turn) > 180.0:
+				_no("turn must be a number from -180 to 180")
+				return []
+			clean["turn"] = turn
 		var count = entry.get("count", 1)
 		if typeof(count) == TYPE_FLOAT and is_finite(count) and count == floorf(count):
 			count = int(count)       # JSON has no whole numbers of its own
