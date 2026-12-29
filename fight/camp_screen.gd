@@ -32,7 +32,10 @@ var _card: PanelContainer
 var _title: Label
 var _sub_note: Label
 var _company_row: Control
-var _stand_row: HBoxContainer
+var _stand_row: HFlowContainer
+var _above: HFlowContainer
+var _keys: Control
+var _side: Control
 var _who: Label
 var _multi_row: Control
 var _work_row: Control
@@ -72,6 +75,7 @@ func _build() -> void:
 
 	# Left Shop Panel
 	var left := _panel(Control.PRESET_LEFT_WIDE)
+	_side = left
 	left.offset_left = 12
 	left.offset_top = 12
 	left.offset_bottom = -12
@@ -124,6 +128,7 @@ func _build() -> void:
 		list.offset_left = SHOP_WIDE + 8
 		list.offset_bottom = -14
 		camp.add_child(list)
+		_keys = list
 	else:
 		var hint := Page.words("Two fingers: move, zoom, turn", 11, "soft")
 		hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -224,9 +229,6 @@ func _build() -> void:
 	_card.offset_bottom = -12
 	_card.offset_left = SHOP_WIDE / 2.0
 	_card.offset_right = SHOP_WIDE / 2.0
-	if not Look.touch():      # and clear of the list of keys
-		_card.offset_left += 72
-		_card.offset_right += 72
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 5)
 	_card.add_child(rows)
@@ -252,9 +254,10 @@ func _build() -> void:
 	company_box.add_theme_constant_override("separation", 5)
 	_company_row = company_box
 	rows.add_child(company_box)
-	var above := HBoxContainer.new()
-	above.alignment = BoxContainer.ALIGNMENT_CENTER
-	above.add_theme_constant_override("separation", 4)
+	var above := HFlowContainer.new()
+	_above = above
+	above.alignment = FlowContainer.ALIGNMENT_CENTER
+	above.add_theme_constant_override("h_separation", 4)
 	company_box.add_child(above)
 	_who = Page.words("", 20, "title", "title")
 	above.add_child(_who)
@@ -275,9 +278,9 @@ func _build() -> void:
 	above.add_child(Page.button("Join…", camp._join_selected, 0, "Make this and another one company: press, then click the other"))
 	above.add_child(Page.button("Remove", camp._remove, 0, "Delete this company and refund credits (Del)"))
 
-	_stand_row = HBoxContainer.new()
-	_stand_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_stand_row.add_theme_constant_override("separation", 4)
+	_stand_row = HFlowContainer.new()
+	_stand_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_stand_row.add_theme_constant_override("h_separation", 4)
 	company_box.add_child(_stand_row)
 	for f: String in SHAPES:
 		var name: String = Camp.FORM_LABELS.get(f, f.capitalize())
@@ -316,11 +319,10 @@ func _build() -> void:
 		_stand_row.add_child(o)
 	_form_pick.custom_minimum_size.x = 100
 	_gap_pick.custom_minimum_size.x = 84
-	_open_pick.custom_minimum_size.x = 176
+	_open_pick.custom_minimum_size.x = 160
 
 	# Multi-company controls
 	_multi_row = HFlowContainer.new()
-	_multi_row.custom_minimum_size.x = 640
 	_multi_row.alignment = FlowContainer.ALIGNMENT_CENTER
 	_multi_row.add_theme_constant_override("h_separation", 6)
 	_multi_row.add_theme_constant_override("v_separation", 4)
@@ -373,6 +375,24 @@ func _build() -> void:
 	_company_row.visible = false
 	_multi_row.visible = false
 	_work_row.visible = false
+	camp.get_viewport().size_changed.connect(_fit)
+	_fit()
+
+# the card stays on what the shop leaves of the window: its rows wrap when that is narrow
+func _fit() -> void:
+	var free := camp.get_viewport().get_visible_rect().size.x - SHOP_WIDE - 32.0
+	var room := minf(790.0, free)
+	_above.custom_minimum_size.x = room
+	_stand_row.custom_minimum_size.x = room
+	_multi_row.custom_minimum_size.x = minf(640.0, free)
+	var beside := _keys != null and free > room + 150.0      # the list of keys only where it covers nothing
+	if _keys:
+		_keys.visible = beside
+	var mid := SHOP_WIDE / 2.0 + (72.0 if beside else 0.0)
+	_side.offset_top = 12.0 if free > 690.0 else 74.0      # under the top row when that reaches so far
+	_card.offset_left = mid
+	_card.offset_right = mid
+	_card.reset_size()
 
 func _space(wide: int) -> Control:
 	var c := Control.new()
