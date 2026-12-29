@@ -184,6 +184,8 @@ static func _present(events: Array) -> Array:
 static func _earlier(a: Dictionary, b: Dictionary) -> bool:
 	return a.t < b.t
 
+var _room := Rect2()        # where the page lies on the screen
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = Look.theme()
@@ -215,8 +217,14 @@ func _fit() -> void:
 	var origin := (size - Vector2(wide, high)) / 2.0
 	_book.position = origin
 	_book.size = Vector2(wide, high)
+	_room = Rect2(origin, Vector2(wide, high))
 	_field.custom_minimum_size.y = maxf(246.0, high - 295.0) if spread else clampf(high - 470.0, 210.0, 350.0)
 	_field.queue_redraw()
+
+func _settle() -> void:
+	if _book and _room.has_area():
+		_book.position = _room.position
+		_book.size = _room.size
 
 func _build() -> void:
 	if _book:
@@ -226,6 +234,8 @@ func _build() -> void:
 	var pages := Look.spread(_spread)
 	_book = pages.root
 	add_child(_book)
+	# text knows its height only once it has wrapped: until then the page asks for far too much and its buttons lie off the screen
+	_book.minimum_size_changed.connect(_settle, CONNECT_DEFERRED)
 	var right: VBoxContainer = pages.right
 	var left: VBoxContainer = pages.left if _spread else right
 	var left_scroll := _scroll(left)

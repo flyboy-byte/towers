@@ -147,7 +147,8 @@ var _font := ThemeDB.fallback_font
 # Interaction state
 var _drag_mode := ""              # "", "pan", "box", "line", "lead"
 var _own := {}                    # companies he sent off on a job of their own: moving everyone else leaves them to it
-var _join_ask: Array = []         # [companies, the one they would join] while he is asked if he means it
+var _marked := {}                 # while joining: the companies ticked to become one
+var _join_do: Button
 var _join_btn: Button
 var _join_row: HBoxContainer
 var _join_lbl: Label
@@ -238,8 +239,9 @@ func _ready() -> void:
 	_join_lbl = Camp.text("", 14, Lobby.GOLD_BRIGHT)
 	_join_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_join_row.add_child(_join_lbl)
-	_join_row.add_child(Camp.button("Yes, join them", _join_yes, 110))
-	_join_row.add_child(Camp.button("No", func() -> void: _join_ask = [], 60))
+	_join_do = Camp.button("Make them one", _join_marked, 150)
+	_join_row.add_child(_join_do)
+	_join_row.add_child(Camp.button("Cancel", func() -> void: _armed = "", 70))
 	# Queued / Riding / Later bar (with Cancel for queued order)
 	_waiting_row = HBoxContainer.new()
 	_waiting_row.add_theme_constant_override("separation", 8)
@@ -314,7 +316,7 @@ func _ready() -> void:
 	_back_btn = _act_button(acts, "Fall back", _order.bind({"do": "fall_back"}), DO[2][2])
 	_act_button(acts, "Advance", _order.bind({"do": "advance"}), DO[1][2])
 	_rally_btn = _act_button(acts, "Rally", _order.bind({"do": "rally"}), "Call back men who are running or losing heart, once for each man. Beside prisoners it frees them.")
-	_join_btn = _act_button(acts, "Join…", _join_start, "Make two companies one: drag one card onto the other. Or press this, click the other company, and say yes.")
+	_join_btn = _act_button(acts, "Join…", _join_start, "Make companies one: press this, tick their cards, then Make them one. Or just drag one card onto another.")
 	_more_btn = _act_button(acts, "All orders", func() -> void: _options.visible = not _options.visible, "Every order there is. An AI general has these and no others.")
 	_main_btns.erase(_more_btn)
 
@@ -614,8 +616,7 @@ func _enlist() -> void:
 			_toggle(name, Look.touch() or Input.is_key_pressed(KEY_SHIFT)))
 		b.raw = name
 		b.join = func(who: String, into: String) -> void:
-			_join_ask = [[who], into]
-			_join_yes()
+			_join([who], into)
 		b.tooltip_text = "Pick this company. Shift+click adds it to those you have. Drag it onto another card to make the two one company. The bars are their heart, green to red, and their breath, blue."
 		_chip_row.add_child(b)
 		_groups[name] = b
@@ -1044,12 +1045,11 @@ func _open_wheel(mouse: Vector2) -> void:
 			items.append(["left", "left", "Round left", "Walk round the left end of their line, then charge into its side."])
 	elif _wheel_for.own != "":
 		words = _nice(own)
-		items = [["join", "join", "Join them", "They go over to this company, and the two are one from now on."],
-			["guard", "guard", "Guard them", "Stay beside this company and take on whoever comes near it."],
+		items = [["guard", "guard", "Guard them", "Stay beside this company and take on whoever comes near it."],
 			["relieve", "relieve", "Swap places", "This fresh company takes the place of your tired men."],
 			["pick", "pick", "Pick them", "Take hold of this company instead."]]
 		if everyone:
-			items = [items[3]]
+			items = [items.back()]
 	elif own != "":
 		words = "Your men"
 		items = [["hold", "hold", "Hold", DO[0][2]], ["shapes", "shapes", "Shape…", "How they stand, right where they are."],
@@ -1107,9 +1107,6 @@ func _from_wheel(what: String) -> void:
 				_order({"do": "charge"})
 		"left": _go_round(-1.0)
 		"right": _go_round(1.0)
-		"join":
-			_join_ask = [picked.keys(), _wheel_for.own]
-			_join_yes()
 		"guard", "relieve": _order({"do": what, "target": _wheel_for.own})
 		"pick":
 			_clear_pick()
@@ -1118,20 +1115,23 @@ func _from_wheel(what: String) -> void:
 
 # clicking the one company he already holds lets go of it
 func _toggle_field(name: String, more: bool) -> void:
+	if _armed == "join":      # joining is done on the cards, so a click among the men cannot do it
+		return
 	if not more and _armed == "" and not everyone and picked.size() == 1 and picked.has(name):
 		_clear_pick()
 	else:
 		_toggle(name, more)
 
 func _toggle(name: String, more: bool) -> void:
-	if _armed in ["join", "guard", "relieve"]:
+	if _armed == "join":
+		if not _marked.erase(name) and _state(name) == "up":
+			_marked[name] = true
+		return
+	if _armed in ["guard", "relieve"]:
 		if not picked.has(name) and _state(name) == "up":
-			if _armed == "join":
-				_ask_join(picked.keys(), name)
-			else:
-				var what := _armed
-				_armed = ""
-				_order({"do": what, "target": name})
+			var what := _armed
+			_armed = ""
+			_order({"do": what, "target": name})
 		return
 	if everyone:
 		everyone = false
@@ -1305,36 +1305,38 @@ func _note_job(o: Dictionary) -> void:
 		else:
 			_own.erase(name)
 
-# ---- two companies into one, and never by accident
+# ---- companies into one: all of it on the bottom row, and never by accident.
+# Join… turns the cards into boxes to tick, and only the button beside them does it. A card let go on another card does it at once.
 func _join_start() -> void:
-	_join_ask = []
-	if picked.size() > 1:
-		var big := ""
-		for name: String in picked:
-			if big == "" or _roll[name].up > _roll[big].up:
-				big = name
-		_ask_join(picked.keys().filter(func(n: String) -> bool: return n != big), big)
-	elif picked.size() == 1:
-		_armed = "" if _armed == "join" else "join"
-
-func _ask_join(who: Array, into: String) -> void:
-	_armed = ""
-	_join_ask = [who, into]
-	var men := 0
-	for name: String in who:
-		men += _roll[name].up
-	_join_lbl.text = "Make %s (%d) and %s (%d) one company?" % [_list(who), men, _nice(into), _roll[into].up]
-
-func _join_yes() -> void:
-	if _join_ask.is_empty():
+	if _armed == "join":
+		_armed = ""
 		return
-	var into: String = _join_ask[1]
+	_marked.clear()
+	if not everyone:
+		for name: String in picked:
+			if _state(name) == "up":
+				_marked[name] = true
+	_armed = "join"
+
+func _biggest(names: Array) -> String:
+	var big := ""
+	for name: String in names:
+		if big == "" or _roll[name].up > _roll[big].up:
+			big = name
+	return big
+
+func _join_marked() -> void:
+	if _marked.size() > 1:
+		var into := _biggest(_marked.keys())
+		_join(_marked.keys().filter(func(n: String) -> bool: return n != into), into)
+
+func _join(who: Array, into: String) -> void:
+	_armed = ""
 	everyone = false
 	picked.clear()
-	for name: String in _join_ask[0]:
+	for name: String in who:
 		picked[name] = true
 		_own.erase(name)
-	_join_ask = []
 	_order({"do": "join", "target": into})
 	picked = {into: true}
 
@@ -1622,15 +1624,24 @@ func _process(delta: float) -> void:
 	for name: String in _own.keys():
 		if _state(name) == "gone" or _state(name) == "held":
 			_own.erase(name)
-	if _join_ask and (everyone or _state(_join_ask[1]) != "up" or not _join_ask[0].all(func(n: String) -> bool: return picked.has(n) and _state(n) == "up")):
-		_join_ask = []
-	_join_row.visible = not _join_ask.is_empty()
-	_join_btn.disabled = everyone or not some or not _group_order.filter(func(n: String) -> bool: return _state(n) == "up").size() > 1
+	if _armed != "join":
+		_marked.clear()
+	for name: String in _marked.keys():
+		if _state(name) != "up":
+			_marked.erase(name)
+	_join_row.visible = _armed == "join"
+	_join_do.disabled = _marked.size() < 2
+	var sum := 0
+	for name: String in _marked:
+		sum += _roll[name].up
+	_join_do.text = "Make them one (%d men)" % sum if _marked.size() > 1 else "Make them one"
+	_join_lbl.text = "Click the cards you want as one company" if _marked.size() < 2 else "%s become one" % _list(_marked.keys())
+	_join_btn.disabled = not _group_order.filter(func(n: String) -> bool: return _state(n) == "up").size() > 1
 	_join_btn.set_pressed_no_signal(_armed == "join")
 	if _armed == "attack":
 		_note.text = "Click the enemy to attack, or press Attack again for the nearest"
 	elif _armed == "join":
-		_note.text = "Click the company they should join (Escape: never mind)"
+		_note.text = ""
 	elif _armed == "guard":
 		_note.text = "Click the company of yours they should guard (Escape: never mind)"
 	elif _armed == "relieve":
@@ -1665,7 +1676,9 @@ func _process(delta: float) -> void:
 				_said = "%s: nobody left to command." % _title(name)
 			continue
 		var r: Dictionary = _roll[name]
-		btn.set_pressed_no_signal(picked.has(name) or (everyone and _told(name)))
+		btn.set_pressed_no_signal(_armed != "join" and (picked.has(name) or (everyone and _told(name))))
+		btn.ticking = _armed == "join" and how == "up"
+		btn.ticked = _marked.has(name)
 		btn.name_is = _nice(name)
 		btn.at = _slot(name)
 		btn.men = r.up if how == "up" else (r.running if how == "running" else r.held)
@@ -1972,9 +1985,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_corner_menu.visible = false
 				elif _options.visible:
 					_options.visible = false
-				elif _armed != "" or _join_ask:
+				elif _armed != "":
 					_armed = ""
-					_join_ask = []
 				elif everyone or not picked.is_empty() or man != null:
 					_clear_pick()
 				else:

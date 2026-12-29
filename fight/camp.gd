@@ -80,6 +80,8 @@ var _hov_work := -1
 var _crew: Array = []          # the men of each entry
 var _tag_rects: Array = []     # [index, Rect2] for unit tags
 var _work_rects: Array = []    # [index, Rect2] for work tags
+var plan_board: PlanBoard
+var _r_press := Vector2.INF
 var _undo: Array = []          # snapshots of {units, works, rules}
 
 var _drag_mode := ""           # "", "move", "move_work", "pan", "box", "line"
@@ -140,6 +142,9 @@ func _ready() -> void:
 	layer = 5
 	WorksView.hide_teams[team] = false
 	_build()
+	plan_board = PlanBoard.new(self)
+	add_child(plan_board)
+	add_child(plan_board.wheel)
 	_note.text = "Opening the shop…"
 	var cam: StoryCamera = game.cam
 	cam.manual = true
@@ -759,15 +764,18 @@ func _opening_of(group: String) -> int:
 
 func _form_of(group: String) -> String:
 	for r in _rules_of(group):
-		if r.get("form"):
+		if r.get("form") and PlanBoard.at_start(r):      # later steps of the plan have shapes of their own
 			return r.form
 	return ""
 
 func _set_form(group: String, form: String) -> void:
-	var mine := _rules_of(group)
+	var mine := _rules_of(group).filter(PlanBoard.at_start)
 	for r in mine:
 		r.erase("form")
-	if form and mine:
+	if form and mine.is_empty():
+		mine = [{"who": [group], "do": "hold", "when": {}}]
+		rules.append(mine[0])
+	if form:
 		mine[0].form = form
 
 func _nearest_combat_for_officer(idx: int) -> int:
@@ -820,7 +828,7 @@ func _send() -> void:
 			break
 		var o := r.duplicate(true)
 		o.who = o.who.filter(func(w: String) -> bool: return w in groups or w in Command.WINGS or w == "all" or offer.types.has(w))
-		if o.who and (o.do not in ["guard", "relieve"] or o.get("target") in groups):
+		if o.who and (o.do not in ["guard", "relieve", "join"] or o.get("target") in groups):
 			good.append(o)
 	_ready_btn.disabled = true
 	_say("Sending your plan…")
@@ -1273,6 +1281,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.pressed and not _sel_units.is_empty():
 				var at := _ground(event.position)
 				if at != Vector3.INF:
+					_r_press = event.position
 					_drag_mode = "line"
 					_line_start = at
 					_line_cur = at
@@ -1298,6 +1307,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					_say("Lined up %d %s · %d m%s." % [prev.entries.size(), "company" if prev.entries.size() == 1 else "companies", roundi(float(prev.length)), (" · %+d°" % ang) if ang != 0 else ""])
 				else:
 					_show()
+					if _r_press.distance_to(event.position) < 18.0:
+						plan_board.open(event.position)
+				get_viewport().set_input_as_handled()
+			elif event.pressed:
+				plan_board.open(event.position)
 				get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var focus := get_viewport().gui_get_focus_owner()
@@ -1329,7 +1343,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					return # let camera turn
 				_turn(-15.0 if event.keycode == KEY_Q else 15.0)
 			KEY_ESCAPE:
-				if _drag_mode != "":
+				if plan_board.wheel.visible:
+					plan_board.wheel.close()
+				elif _drag_mode != "":
 					var was_line := _drag_mode == "line"
 					_drag_mode = ""
 					_drag_delta = Vector2.ZERO
@@ -1483,7 +1499,7 @@ func _build() -> void:
 	scroll.add_child(_shop)
 
 	# Tiny camera hint pinned under the shop
-	var cam_hint := text("Two fingers: move, zoom, turn" if Look.touch() else "Hold Shift: move the view · Drag over men: pick several · Right-drag: line and angle", 11, Lobby.INK_MUTED)
+	var cam_hint := text("Two fingers: move, zoom, turn" if Look.touch() else "Hold Shift: move the view · Drag over men: pick several · Right-drag: line and angle · Right-click: plan what they do", 11, Lobby.INK_MUTED)
 	cam_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	cam_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	cam_hint.offset_left = 14
@@ -1813,6 +1829,8 @@ func _add_shop_btn(kind: String) -> void:
 	_rows[kind] = b
 
 func _refresh() -> void:
+	if plan_board:
+		plan_board.show_plan()
 	var budget := _budget()
 	var left := _left()
 	if _fixed():
@@ -1925,6 +1943,7 @@ func _draw_over() -> void:
 	var cam: Camera3D = game.cam
 	if cam == null or offer.is_empty():
 		return
+	plan_board.draw_on(_over)
 	# Forward deployment line
 	var was := Vector2.INF
 	for i in 25:

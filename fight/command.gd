@@ -36,7 +36,7 @@ func learn(team: int, raw: Variant) -> void:
 	rules[team] = []
 	if typeof(raw) != TYPE_ARRAY:
 		return
-	for r in raw.slice(0, 24):
+	for r in raw.slice(0, Room.MOST_ENTRIES):
 		if typeof(r) == TYPE_DICTIONARY and r.get("do") in DO:
 			var when = r.get("when", {})
 			var o := clean(r)
@@ -158,6 +158,11 @@ func _relieve(team: int, o: Dictionary) -> void:
 # two companies become one: those told go over to the other, and answer to its name from now on
 func _join(team: int, o: Dictionary) -> void:
 	var into: Dictionary = game.companies.get("%d:%s" % [team, o.target], {})
+	for i in 8:      # those they were to join may have joined others while the rider was on his way
+		if not into.has("joined"):
+			break
+		into = game.companies.get("%d:%s" % [team, into.joined], {})
+		o.target = into.get("name", o.target)
 	var live := func(u: Unit) -> bool: return u.alive() and not u.safe and u.state != "flee"
 	var home: Array = into.men.filter(live) if into else []
 	var come: Array[Unit] = []
@@ -462,7 +467,7 @@ func _now(team: int, rule: Dictionary) -> bool:
 	if when.has("arrived"):
 		# nobody the order is for is still on the way to where he was last sent
 		for u: Unit in game.men:
-			if u.team == team and u.alive() and u.state != "flee" and u.order == "move" and listens(u, rule.who):
+			if u.team == team and u.alive() and u.state != "flee" and u.order == "move" and not game.care.rest.has(u) and not game.care.helps.has(u) and listens(u, rule.who):      # one hurt man at rest does not keep the others waiting
 				return false
 		for r in runners:
 			if r[1] == team and r[2].do == "move":

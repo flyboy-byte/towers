@@ -18,6 +18,8 @@ var own_job := false
 var raw := ""           # its name in the battle; "" for everyone
 var join := Callable()  # (who, into): one card was let go on another
 var can_join := false   # its men can answer
+var ticking := false     # joining: a click ticks the card
+var ticked := false
 var _aimed := false     # another card is held over this one
 var _was := []
 var _font := ThemeDB.fallback_font
@@ -58,7 +60,7 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 func show_it() -> void:
 	if _aimed and (not get_viewport().gui_is_dragging() or not is_hovered() and not get_global_rect().has_point(get_global_mouse_position())):
 		_aimed = false
-	var now := [_aimed, name_is, at, kind, men, roundi(heart * 20.0), roundi(breath * 20.0), doing, alarm, own_job, button_pressed]
+	var now := [_aimed, ticking, ticked, name_is, at, kind, men, roundi(heart * 20.0), roundi(breath * 20.0), doing, alarm, own_job, button_pressed]
 	if now != _was:
 		_was = now
 		queue_redraw()
@@ -70,15 +72,22 @@ func _draw() -> void:
 	face.bg_color = Color(0.40, 0.29, 0.13, 0.98) if button_pressed else (Color(0.27, 0.21, 0.14, 0.98) if is_hovered() else Color(0.17, 0.135, 0.10, 0.96))
 	face.border_color = Color(1.0, 0.38, 0.22) if alarm else (Lobby.GOLD_BRIGHT if button_pressed else Color(Lobby.GOLD, 0.28))
 	face.set_border_width_all(2 if button_pressed or alarm else 1)
-	if _aimed:
+	if _aimed or ticking:
 		face.border_color = Lobby.STATUS_AI
-		face.set_border_width_all(3)
+		face.set_border_width_all(3 if _aimed or ticked else 1)
+	if ticked:
+		face.bg_color = Color(0.12, 0.24, 0.33, 0.98)
 	draw_style_box(face, box)
 	var ink := Lobby.GOLD_BRIGHT if button_pressed else Lobby.INK
 	_badge(Vector2(18, 20), ink)
 	var many := str(men)
 	draw_string(_font, Vector2(36, 27), many, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, ink)
-	if at > 0 and at <= 9 and not Look.touch():
+	if ticking:
+		var tick := Rect2(size.x - 20, 6, 13, 13)
+		draw_rect(tick, Lobby.STATUS_AI, ticked, -1.0 if ticked else 1.5)
+		if ticked:
+			draw_polyline(PackedVector2Array([tick.position + Vector2(3, 7), tick.position + Vector2(5.5, 10), tick.position + Vector2(10.5, 3.5)]), Color(0.05, 0.08, 0.1), 2.0, true)
+	elif at > 0 and at <= 9 and not Look.touch():
 		draw_string(_font, Vector2(size.x - 14, 14), str(at), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(Lobby.INK_MUTED, 0.8))
 	var big := 12
 	while big > 9 and _font.get_string_size(name_is, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > size.x - 14.0:
