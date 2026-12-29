@@ -246,10 +246,8 @@ func steer(u: Unit, go: Vector3) -> Vector3:
 		u.cooldown = maxf(u.cooldown, 0.3)
 		u.run_up = 0.0
 		return Vector3.ZERO
-	if u.form == "roof" and u.state != "flee":
-		go = go.limit_length(u.k.speed * 0.55)
-	elif u.form == "hedge" and u.state != "flee":
-		go = go.limit_length(u.k.speed * 0.75)
+	if u.form in Form.PLODS and u.state != "flee":
+		go = go.limit_length(u.k.speed * Form.does(u.form, "pace", 1.0))
 		# the points all face one way: he cannot turn to a man at his side
 		if u.kind in POINTS and u.state in ["duel", "strike", "wait", "hold"] and hedge(u):
 			var ahead := 0.0 if u.team == 0 else PI
@@ -355,8 +353,7 @@ func _scorch() -> void:
 		for f: Array in fires:
 			if Vector2(v.position.x - f[0].x, v.position.z - f[0].z).length() < FIRE_R:
 				var hurt := 4.0
-				if v.form == "roof":
-					hurt *= 1.7       # no getting out from under each other
+				hurt *= Form.does(v.form, "fire", 1.0)
 				v.morale -= (0.09 if v.mounted else 0.045) * (1.2 - v.nerve)
 				if v.form != "":
 					reform[v] = [v.form, game.clock + 6.0, v.heard]
@@ -424,12 +421,12 @@ func _reliefs() -> void:
 		var base_most := 4 if officer else 2
 		for u: Unit in c.men:
 			var drilled: bool = officer or u.form == "checker"
-			var most := 6 if u.form == "checker" else base_most
+			var most := Form.does(u.form, "swaps", base_most)
 			if done >= most:
 				continue
 			if shift.has(u) or netted.has(u) or (u.stamina > (0.7 if drilled else 0.3) and u.hp > u.k.hp * (0.45 if drilled else 0.4)) or u.state not in ["duel", "strike"] or u.shoots() or u.mounted:
 				continue
-			var reach := 8.0 if u.form == "checker" else 4.0
+			var reach := Form.does(u.form, "swap_reach", 4.0)
 			for o: Unit in c.men:
 				if o != u and o.alive() and not shift.has(o) and o.stamina > u.stamina + 0.15 and o.hp > o.k.hp * 0.6 and o.state in ["wait", "hold", "march", "form"] and not o.shoots() and not o.mounted and o.kind not in ["drummer", "sergeant", "standard"] \
 						and Command.ahead(u.team, o.position.z) < Command.ahead(u.team, u.position.z) - 0.6 and o.position.distance_to(u.position) < reach:

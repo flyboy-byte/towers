@@ -50,7 +50,7 @@ func _scale(u: Unit, v: Unit, base: float, front: bool) -> float:
 	if u.kind == "spearman" and v.mounted:
 		damage *= 1.4
 	if v.form == "roof" and u.like in ["halberd", "knight"]:
-		damage *= 1.3
+		damage *= Form.does("roof", "heavy_blow", 1.0)
 	if u.kind == "halberd" and v.kind == "knight":
 		damage *= 1.5      # what it was made for
 	if v.state == "down":
@@ -82,8 +82,7 @@ func attack(u: Unit) -> void:
 	u.cooldown *= 1.0 - 0.45 * tricks.rage(u)
 	if tricks.game.nerve.shaken(u):
 		u.cooldown *= 1.35      # men who have lost heart hang back
-	if u.form == "roof":
-		u.cooldown *= 1.3
+	u.cooldown *= Form.does(u.form, "between_blows", 1.0)
 	u.cooldown *= _crush(u, e)
 	if u.shoots():
 		if not tricks.clear_shot(u, e):
@@ -117,7 +116,7 @@ func attack(u: Unit) -> void:
 		if tricks.hedge(e):
 			chance = minf(0.9, chance + 0.35)      # the points keep him off
 		if e.form == "roof" and u.like in ["halberd", "knight"]:
-			chance *= 0.4      # a heavy blow goes through a roof held up by tired arms
+			chance *= Form.does("roof", "heavy_guard", 1.0)
 		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, e.attackers - 1))      # nobody guards three ways
 		if tricks.game.nerve.shaken(e):
 			chance *= 0.6
@@ -150,6 +149,10 @@ func _in_wall(v: Unit) -> bool:
 		if o != v and (o.kind in Tricks.BIG or v.form in Form.TIGHT and o.form == v.form and o.kind == "pike") and o.alive() and o.state not in ["flee", "down", "waver"] and o.position.distance_squared_to(v.position) < 2.9:
 			beside += 1
 	return beside >= 2 or (v.kind == "pike" and beside >= 1)
+
+# under a roof of shields that still holds together
+func _roofed(v: Unit) -> bool:
+	return v.form == "roof" and v.kind in Tricks.BIG and v.state not in ["flee", "down"] and _in_wall(v)
 
 func _can_guard(v: Unit, from: Unit) -> bool:
 	if Works.caught(v):
@@ -230,7 +233,7 @@ func ride_down(u: Unit, v: Unit) -> bool:
 		if not u.alive():
 			return false
 	# a closed wall, another horse or plate stops him; loose men do not
-	return not (walled or v.mounted or v.like == "knight") and u.ridden.size() < (5 if u.form == "wedge" else 3)
+	return not (walled or v.mounted or v.like == "knight") and u.ridden.size() < Form.does(u.form, "rides_through", 3)
 
 func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> void:
 	away = _flat(away)
@@ -430,7 +433,7 @@ func _bolt(node: MeshInstance3D, from: Vector3, to: Vector3, damage: float, by: 
 		care.shot_at[v] = care.game.clock
 		var front := v.basis.z.dot(from - v.position) > 0
 		var cover: float = v.k.block * 0.6 * tricks.shield(v)
-		var roof := v.form == "roof" and v.kind in Tricks.BIG and v.state not in ["flee", "down"] and _in_wall(v)
+		var roof := _roofed(v)
 		if roof:
 			cover = 0.65
 		if v.shield_node and (front or roof) and v.due("shield", cover):
@@ -514,7 +517,7 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 	if v.ducks():
 		# he is behind it, not beside it: up to half of what got past does not, while his arm lasts
 		cover += (1.0 - cover) * (0.25 if by.k.has("pierce") else 0.5) * v.stamina * tricks.shield(v)
-	var roof := v.form == "roof" and v.kind in Tricks.BIG and v.state not in ["flee", "down"] and _in_wall(v)
+	var roof := _roofed(v)
 	if roof:
 		cover = 0.65 if by.k.has("pierce") else 0.95      # from any side
 	if v.shield_node and (front or roof) and v.due("shield", cover):

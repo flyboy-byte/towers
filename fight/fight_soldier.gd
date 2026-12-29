@@ -301,7 +301,7 @@ func _decide(u: Unit) -> void:
 	# a wall or a ring lets them come; step out and there is no wall
 	var behind := Works.between(u.position, e.position)
 	# men standing by while friends are hard pressed go toward the friend in trouble, not an unrelated target
-	if holding and not behind and game.of.has(u) and game.of[u].aid and game.of[u].aid_at != Vector3.INF and u.order != "guard" and u.form not in ["ring", "hedge", "roof"]:
+	if holding and not behind and game.of.has(u) and game.of[u].aid and game.of[u].aid_at != Vector3.INF and u.order != "guard" and u.form not in Form.STAYS:
 		var aid_at: Vector3 = game.of[u].aid_at
 		if e.position.distance_to(aid_at) < 9.0 and d < 16.0:
 			holding = false
@@ -394,7 +394,7 @@ func _act(u: Unit, delta: float) -> void:
 			if has:
 				var d := u.position.distance_to(e.position)
 				var near := 15.0 if u.mounted else 7.0
-				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.like not in ["shield", "pike"] and u.form not in ["wall", "roof", "hedge"]
+				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.like not in ["shield", "pike"] and u.form not in Form.CLOSED
 				var aim := e.position - u.position
 				var v: float = u.k.speed * fresh
 				if d > near + 2.0 and u.order != "charge" and absf(aim.z) > absf(aim.x):

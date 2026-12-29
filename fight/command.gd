@@ -297,7 +297,7 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 				u.goal = game.on_field(middle + Vector3(p.x * right, 0, ahead(team, -u.depth)))
 				far = maxf(far, u.position.distance_to(u.goal) / u.k.speed)
 			for u in men:
-				if o.form in ["wall", "hedge", "roof"]:      # a closed line has a front
+				if o.form in Form.CLOSED:      # a closed line has a front
 					u.watch = facing(team, 0.0)
 				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
 				u.lane = u.goal.x

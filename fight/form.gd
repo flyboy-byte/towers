@@ -1,8 +1,29 @@
 class_name Form
-# Where each man of a company stands. x is along the line, y is how far back.
+# Formations: where each man stands in one, and what standing so does to him. To tune a shape, start here.
+# Nothing in this file draws, or needs a scene. In slots(), x is along the line and y is how far back.
 
 const NAMES := ["line", "wall", "loose", "wedge", "ring", "column", "roof", "hedge", "checker"]
 const TIGHT := ["wall", "ring", "roof", "hedge"]     # men who let the enemy come to them
+const CLOSED := ["wall", "roof", "hedge"]            # shoulder to shoulder: it has a front, and nobody rushes out of it
+const STAYS := ["ring", "roof", "hedge"]             # does not leave its ground to help a neighbour
+const PLODS := ["roof", "hedge"]                     # cannot go at the double
+const NO_RANKS := ["ring", "loose", "wedge"]         # no man straight behind to step into a gap
+
+# What a shape changes, where it differs from the usual given at the place that asks.
+const DOES := {
+	"wall": {"double": 1.35},                        # its pace when it hurries
+	"roof": {
+		"pace": 0.55, "between_blows": 1.3,
+		"heavy_blow": 1.3, "heavy_guard": 0.4,       # a heavy weapon goes through a roof held up by tired arms
+		"fire": 1.7},                                # no getting out from under each other
+	"hedge": {"pace": 0.75},
+	"wedge": {"rides_through": 5},                   # men one horse can go through before it is spent
+	"checker": {"swaps": 6, "swap_reach": 8.0},      # tired men fall back through the gaps
+}
+
+static func does(form: String, what: String, usual: float) -> float:
+	return DOES[form].get(what, usual) if DOES.has(form) else usual
+
 # who belongs in front
 const FRONT := {"shield": 0, "knight": 1, "lancer": 1, "axe": 2, "halberd": 2, "sword": 2, "horse": 2, "levy": 3, "pike": 4, "standard": 5, "javelin": 6, "crossbow": 7, "archer": 8,
 	"heavy_spear": 0, "sergeant": 1, "spearman": 1, "berserker": 1, "netman": 3, "drummer": 5, "firepot": 7, "surgeon": 8, "carpenter": 8, "ballista": 9}

@@ -27,6 +27,20 @@ Called codex / claude ───┘        │
 
 `Fight`, `Reins` and `Camp` keep the shared state. Each part is a small object holding a reference back to its owner (`game`, `reins`, `camp`), so a function is reached through the part it lives in: `game.nerve.shake(c, why)`, `reins.field`, `camp.sight`. `game` has no type in most files, so a wrong name there shows only when that line runs.
 
+## Where to work, by topic
+
+| Working on | Start in | Also touches |
+| --- | --- | --- |
+| Formations: shapes and what each does | `form.gd` | `tricks.gd` (the hedge's points), `unit_poses.gd` (how it looks), `room.gd` and `arena/fightroom.py` (names a general may use) |
+| Moving: ways, pace, keeping together | `march.gd` | `fight_soldier.gd` (when a man leaves a fight), `command.gd` (`places`) |
+| Orders: runners, what an order does | `command.gd` | seat rules in `room.gd` and `arena/fightroom.py` |
+| Blows, guards, arrows | `combat.gd` | kinds of men in `unit.gd` |
+| Courage, re-forming | `fight_nerve.gd` | |
+| Placing | `camp.gd`, `camp_*.gd` | |
+| The command screen | `reins.gd`, `order_*.gd` | |
+
+**Ready to move, without preparing a move** (owner, 2026-12-29): keep rules apart from what draws them, so another engine would mean rewriting the drawing and translating the rules. No engine layer, no second project ([why](ENGINE_REVIEW.md#cheap-options-to-preserve-today)). When you are in a rules file anyway, prefer that it says what happened and lets the screen, sound and effects react. `form.gd`, `march.gd`, `grid.gd` and `land.gd` make no calls to screen, sound or effects; `combat.gd`, `fight.gd` and `accord.gd` are the most mixed, and a soldier (`Unit`) is still a Godot scene object.
+
 ## Things that break easily
 
 - **Determinism.** `luck.gd` holds the only dice a battle may use; `_tick` in `fight.gd` is the battle and `_process` only draws. New looks need dice of their own: `figure.gd`, `gear.gd`, `fx.gd` and `looks_engine.gd` still throw global dice in a fixed order, and a battle with other throws ends differently. `--quick` prints `CHECK` lines to compare.

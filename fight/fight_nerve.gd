@@ -128,7 +128,7 @@ func _step_up(c: Dictionary, gap: Vector3) -> void:
 		var next: Unit = null
 		var best := 2.6
 		for o: Unit in c.men:
-			if not o.alive() or o.safe or o.order not in ["hold", ""] or o.state not in ["hold", "wait"] or o.step != Vector3.INF or o.form in ["ring", "loose", "wedge"] or o.shoots():
+			if not o.alive() or o.safe or o.order not in ["hold", ""] or o.state not in ["hold", "wait"] or o.step != Vector3.INF or o.form in Form.NO_RANKS or o.shoots():
 				continue
 			var way := gap - o.position
 			way.y = 0.0
