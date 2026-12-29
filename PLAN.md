@@ -6,6 +6,8 @@
 - **Played:** the owner, 2026-12-27: slow, attackers could never win the siege, poor sound. Balance and speed fixes since are not yet played.
 - **Next:** make one battle feel great to watch. Presentation, not mechanics.
 
+[Why we play](docs/VISION.md) gives the long-term direction. Use the next play session to choose which friction to fix first.
+
 ## Next, in order
 
 From the outside review (2026-12-28), merged with what was left. The bar: **50 men fighting should impress more than 500 do now**, before bigger armies. No new campaign rules; more troops wait.
