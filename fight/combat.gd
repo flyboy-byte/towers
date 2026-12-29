@@ -1,16 +1,24 @@
 class_name Combat
 extends Node3D
-# Blows, blocks, wounds, arrows and deaths.
+# Blows, blocks, wounds, arrows and deaths: the rules. It says what happened; combat_show.gd makes it seen and heard.
 
-const BLOOD := Color(0.55, 0.02, 0.02)
-const SPARK := Color(1.0, 0.85, 0.45)
 # where a guard has to be to meet each blow (the attacker's right is your left)
 const GUARD := {"slash_r": "left", "slash_l": "right", "sweep": "left", "overhead": "high", "chop": "high", "mslash": "high", "thrust": "front", "pike": "front", "bash": "front", "trample": "high"}
 
 signal banner_down(bearer: Unit)
+# what a watcher should notice, said the moment it happens; nothing here waits for an answer
+signal turned(at: Vector3, back: Vector3, hard: bool)      # a blow or a missile met iron
+signal thud(at: Vector3)                                   # it met wood, earth or a man
+signal rode_into(v: Unit)
+signal wounded(at: Vector3, away: Vector3, damage: float)
+signal scraped(at: Vector3, away: Vector3)                 # hurt by a thing and not by a man
+signal bled(at: Vector3, size: float)                      # onto the ground
+signal died(v: Unit, at: Vector3, away: Vector3, heavy: bool)
+signal dropped(weapon: Node3D, speed: Vector3)
+signal loosed(at: Vector3)                                 # an arrow leaves the string
 
 var men: Array[Unit]
-var fx: Fx
+var fx: Fx                  # only handed on to the men, for what their bodies do
 var grid: Grid
 var care: Care
 var tricks: Tricks
@@ -184,8 +192,7 @@ func _land(u: Unit) -> void:
 		var heavy := u.like in ["halberd", "knight"] or u.move == "bash"
 		v.knock += away * (1.8 if heavy else 0.6)
 		u.knock -= away * 0.5
-		fx.burst(at, -away, 6, SPARK, 3.0, 0.018)
-		fx.sound("clang", at)
+		turned.emit(at, -away, true)
 		# and straight back at him, if he has it in him
 		if v.due("riposte", 0.35 + v.nerve * 0.5):
 			v.cooldown = minf(v.cooldown, 0.4)
@@ -193,7 +200,7 @@ func _land(u: Unit) -> void:
 	var damage := _scale(u, v, u.vary(u.k.dmg[0], u.k.dmg[1]), front)
 	if not front:
 		v.morale -= 0.08 * (1.3 - v.nerve)      # nothing frightens like a blow from behind
-	fx.sound("hit", v.position + Vector3(0, height, 0))
+	thud.emit(v.position + Vector3(0, height, 0))
 	_wound(v, damage, away, u, u.move)
 
 # A horse at the gallop meets a man. True if it can keep going.
@@ -202,14 +209,14 @@ func ride_down(u: Unit, v: Unit) -> bool:
 	v.fx = fx
 	var away := _flat(v.position - u.position)
 	var front := v.basis.z.normalized().dot(-away) > 0.2
-	fx.sound("charge", v.position)
+	rode_into.emit(v)
 	# into the side or back of a company nobody has a point lowered or a shield up
 	var side: bool = tricks.game.soldier.flanked(v, u)
 	var steady: bool = not side and front and not v.mounted and v.state not in ["down", "flee", "waver"] and not tricks.netted.has(v) and not tricks.game.nerve.shaken(v)
 	var spears := v.kind == "spearman" and v.vel.length() < 0.8      # he has his feet set
 	if steady and (v.like == "pike" or spears):
 		v.begin("thrust" if spears else "pike", 0.12)
-		fx.sound("hit", u.position + Vector3(0, 1.2, 0))
+		thud.emit(u.position + Vector3(0, 1.2, 0))
 		_wound(u, 200.0 if spears else 270.0, -away, v, "pike")
 		return false
 	u.begin("mslash", 0.14)
@@ -254,9 +261,9 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 	var height := 1.55 if how in ["overhead", "chop", "mslash"] else 1.1
 	var at := v.position + Vector3(0, height * v.scale.y, 0)
 	if how != "fire":
-		fx.burst(at, away, 8 + int(damage * 0.15), BLOOD, 3.5, 0.03)
+		wounded.emit(at, away, damage)
 	if how != "fire" and randf() < 0.3:
-		fx.stain(v.position + away * randf_range(0.3, 0.9), randf_range(0.2, 0.45))
+		bled.emit(v.position + away * randf_range(0.3, 0.9), randf_range(0.2, 0.45))
 	if v.hp <= 0.0:
 		by.kills += 1 if by.team != v.team else 0
 		_kill(v, away, at, how, -v.hp, heavy)
@@ -282,7 +289,7 @@ func hurt(v: Unit, damage: float, away: Vector3, by: String) -> void:
 	v.hp -= damage
 	v.morale -= damage / maxf(600.0, v.k.hp * 3.0)      # a wound frightens by how much of him it takes
 	var at := v.position + Vector3(0, 0.6, 0)
-	fx.burst(at, -_flat(away), 6, BLOOD, 2.5, 0.03)
+	scraped.emit(at, -_flat(away))
 	if v.hp <= 0.0:
 		_kill(v, _flat(away), at, "charge" if v.mounted else "stab", -v.hp, false)
 
@@ -312,8 +319,7 @@ func _kill(v: Unit, away: Vector3, at: Vector3, how: String, over: float, heavy:
 		throw = 0.15
 	v.jolt(away, throw, 1.0)
 	v.die(death, away)
-	fx.sound("death", v.position + Vector3(0, 1.2, 0))
-	fx.burst(at, away + Vector3(0, 0.3, 0), 14 if heavy else 8, BLOOD, 5.0 if heavy else 3.5, 0.035)
+	died.emit(v, at, away, heavy)
 	if randf() < 0.75:
 		disarm(v, away)
 	if v.kind == "standard":
@@ -327,7 +333,7 @@ func disarm(v: Unit, away := Vector3.ZERO) -> void:
 	var w := v.drop_weapon()
 	if w:
 		var vel := away * randf_range(0.3, 2.2) + Vector3(randf_range(-1.5, 1.5), randf_range(1.2, 3.0), randf_range(-1.5, 1.5))
-		fx.toss(w, vel, 0.04, Vector3.ZERO)
+		dropped.emit(w, vel)
 
 # ---------------------------------------------------------------- arrows
 func _loose(u: Unit, e: Unit) -> void:
@@ -371,7 +377,7 @@ func fly(delta: float) -> void:
 			a[2] = mark.position + going.limit_length(6.0) * a[4] + Vector3(shooter.vary(-stray, stray), 1.6 if mark.mounted else 1.0, shooter.vary(-stray, stray))
 			node.position = a[1]
 			node.visible = true
-			fx.sound("arrow", a[1])
+			loosed.emit(a[1])
 		if a[3] >= a[4]:
 			_place(a, 1.0)
 			_arrive(node, _under(a[6], a[2], a[7]), a[1], a[2], a[5], a[7])
@@ -440,15 +446,14 @@ func _bolt(node: MeshInstance3D, from: Vector3, to: Vector3, damage: float, by: 
 			note(v.team, v.kind, "blocked", left)
 			v.jolt(dir, 0.25, 0.6)
 			v.morale -= 0.08 * (1.2 - v.nerve)
-			fx.sound("hit", v.position + Vector3(0, 1.2, 0))
+			thud.emit(v.position + Vector3(0, 1.2, 0))
 			left *= 0.45
 			if left < 35.0:
 				break
 			continue
 		if v.kind == "knight" and v.due("plate", 0.15):
 			note(v.team, v.kind, "blocked", left)
-			fx.burst(v.position + Vector3(0, 1.2, 0), -dir, 4, SPARK, 2.5, 0.015)
-			fx.sound("clang", v.position + Vector3(0, 1.2, 0))
+			turned.emit(v.position + Vector3(0, 1.2, 0), -dir, false)
 			left *= 0.5
 			if left < 35.0:
 				break
@@ -458,7 +463,7 @@ func _bolt(node: MeshInstance3D, from: Vector3, to: Vector3, damage: float, by: 
 			v.morale -= 0.1 * (1.2 - v.nerve)
 		left *= 0.8
 	node.queue_free()
-	fx.sound("hit", to)
+	thud.emit(to)
 
 func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: float, by: Unit) -> void:
 	match by.kind:
@@ -525,15 +530,14 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 		v.jolt(_flat(to - from), 0.04, 0.3)
 		if v.ducks():
 			v.stamina = maxf(0.0, v.stamina - 0.05)
-		fx.sound("hit", node.position)
+		thud.emit(node.position)
 		Missiles.lodge(node, v.shield_node)
 		if by.kind == "heavy_spear":
 			tricks.stick(v, node)
 		return
 	if v.kind == "knight" and v.due("plate", 0.15 if by.k.has("pierce") else 0.6):
 		note(v.team, v.kind, "blocked", damage)
-		fx.burst(node.position, _flat(from - to), 4, SPARK, 2.5, 0.015)
-		fx.sound("clang", node.position)
+		turned.emit(node.position, _flat(from - to), false)
 		node.queue_free()
 		return
 	# and it stays in him
@@ -542,5 +546,5 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 		node.reparent(v.torso)
 	else:
 		node.queue_free()
-	fx.sound("hit", v.position + Vector3(0, 1.2, 0))
+	thud.emit(v.position + Vector3(0, 1.2, 0))
 	_wound(v, damage, to - from, by, "arrow")

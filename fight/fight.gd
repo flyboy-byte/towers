@@ -9,6 +9,7 @@ var armies: Array = []
 var cam: StoryCamera
 var fx: Fx
 var combat: Combat
+var blows: CombatShow       # what is seen and heard of the fighting
 var tricks: Tricks
 var clock := 0.0
 var fighting := false
@@ -169,6 +170,7 @@ func _ready() -> void:
 	combat = Combat.new()
 	combat.men = men
 	combat.fx = fx
+	blows = CombatShow.new(combat, fx)
 	grid = Grid.new(men)
 	combat.grid = grid
 	add_child(combat)

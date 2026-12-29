@@ -34,12 +34,12 @@ Called codex / claude ───┘        │
 | Formations: shapes and what each does | `form.gd` | `tricks.gd` (the hedge's points), `unit_poses.gd` (how it looks), `room.gd` and `arena/fightroom.py` (names a general may use) |
 | Moving: ways, pace, keeping together | `march.gd` | `fight_soldier.gd` (when a man leaves a fight), `command.gd` (`places`) |
 | Orders: runners, what an order does | `command.gd` | seat rules in `room.gd` and `arena/fightroom.py` |
-| Blows, guards, arrows | `combat.gd` | kinds of men in `unit.gd` |
+| Blows, guards, arrows | `combat.gd` (rules), `combat_show.gd` (their blood, sparks and sounds) | kinds of men in `unit.gd` |
 | Courage, re-forming | `fight_nerve.gd` | |
 | Placing | `camp.gd`, `camp_*.gd` | |
 | The command screen | `reins.gd`, `order_*.gd` | |
 
-**Ready to move, without preparing a move** (owner, 2026-12-29): keep rules apart from what draws them, so another engine would mean rewriting the drawing and translating the rules. No engine layer, no second project ([why](ENGINE_REVIEW.md#cheap-options-to-preserve-today)). When you are in a rules file anyway, prefer that it says what happened and lets the screen, sound and effects react. `form.gd`, `march.gd`, `grid.gd` and `land.gd` make no calls to screen, sound or effects; `combat.gd`, `fight.gd` and `accord.gd` are the most mixed, and a soldier (`Unit`) is still a Godot scene object.
+**Ready to move, without preparing a move** (owner, 2026-12-29): keep rules apart from what draws them, so another engine would mean rewriting the drawing and translating the rules. No engine layer, no second project ([why](ENGINE_REVIEW.md#cheap-options-to-preserve-today)). When you are in a rules file anyway, prefer that it says what happened and lets the screen, sound and effects react. `form.gd`, `march.gd`, `grid.gd` and `land.gd` make no calls to screen, sound or effects; `combat.gd` announces blows by signals and only still carries the arrows as scene objects; `fight.gd` and `accord.gd` are the most mixed, and a soldier (`Unit`) is still a Godot scene object.
 
 ## Things that break easily
 
