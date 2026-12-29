@@ -6,23 +6,36 @@ static var rough := false           # is there anything on this field to walk ro
 static var woods := false
 static var _nav: AStarGrid2D
 static var _ride: AStarGrid2D       # horses are stopped by more than men are
+# The same field turned over, for whoever walks toward -z. Between two ways just as long the search takes the first it meets,
+# which on one grid is not the same way for both sides: at the bridge one army came to the crossing better than the other.
+static var _nav_over: AStarGrid2D
+static var _ride_over: AStarGrid2D
+
+static func _grid() -> AStarGrid2D:
+	var w := int(World.half) + 3
+	var d := int(World.edge) + 3
+	var nav := AStarGrid2D.new()
+	nav.region = Rect2i(-w, -d, w * 2 + 1, d * 2 + 1)
+	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	nav.update()
+	return nav
 
 static func survey() -> void:
 	rough = false
 	woods = false
-	_nav = AStarGrid2D.new()
+	_nav = _grid()
+	_nav_over = _grid()
 	var w := int(World.half) + 3
 	var d := int(World.edge) + 3
-	_nav.region = Rect2i(-w, -d, w * 2 + 1, d * 2 + 1)
-	_nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	_nav.update()
 	for x in range(-w, w + 1):
 		for z in range(-d, d + 1):
 			if shut(x, z):
 				rough = true
 				_nav.set_point_solid(Vector2i(x, z))
+				_nav_over.set_point_solid(Vector2i(x, -z))
 			elif World.water(x, z) > 0.1:
 				_nav.set_point_weight_scale(Vector2i(x, z), 1.6)
+				_nav_over.set_point_weight_scale(Vector2i(x, -z), 1.6)
 			if World.wood(x, z) > 0.4:
 				woods = true
 	_ride = null
@@ -48,19 +61,25 @@ static func _fence() -> void:
 	var w := int(World.half) + 3
 	var d := int(World.edge) + 3
 	if _ride == null:
-		_ride = AStarGrid2D.new()
-		_ride.region = Rect2i(-w, -d, w * 2 + 1, d * 2 + 1)
-		_ride.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-		_ride.update()
+		_ride = _grid()
+		_ride_over = _grid()
 	for x in range(-w, w + 1):
 		for z in range(-d, d + 1):
 			var cell := Vector2i(x, z)
 			var closed := World.solid(x, z) or World.water(x, z) > 0.9
-			_nav.set_point_solid(cell, closed or Works.bar(x, z, false, 0.6) != null)
-			_ride.set_point_solid(cell, closed or Works.bar(x, z, true, 0.6) != null)
+			var over := Vector2i(x, -z)
+			var no_foot: bool = closed or Works.bar(x, z, false, 0.6) != null
+			var no_horse: bool = closed or Works.bar(x, z, true, 0.6) != null
 			var slow := 1.6 if World.water(x, z) > 0.1 else 1.0
+			var trudge := slow / Works.pace(x, z, false)
+			_nav.set_point_solid(cell, no_foot)
+			_nav_over.set_point_solid(over, no_foot)
+			_ride.set_point_solid(cell, no_horse)
+			_ride_over.set_point_solid(over, no_horse)
 			_ride.set_point_weight_scale(cell, slow)
-			_nav.set_point_weight_scale(cell, slow / Works.pace(x, z, false))
+			_ride_over.set_point_weight_scale(over, slow)
+			_nav.set_point_weight_scale(cell, trudge)
+			_nav_over.set_point_weight_scale(over, trudge)
 
 static func shut(x: float, z: float, mounted := false, team := -1) -> bool:
 	return World.shut(x, z) or Works.pieces and Works.bar(x, z, mounted, 0.0, team) != null
@@ -91,14 +110,14 @@ static func open_near(at: Vector3, mounted := false) -> Vector3:
 	return at
 
 # nearest cell open in both the world and the padded A* grid, staying on this side of walls
-static func _nav_open(at: Vector3, mounted: bool, nav: AStarGrid2D) -> Vector3:
+static func _nav_open(at: Vector3, mounted: bool, nav: AStarGrid2D, up := 1.0) -> Vector3:
 	var c := _cell(at)
 	if not rough or (not nav.is_point_solid(c) and not shut(c.x, c.y, mounted)):
 		return Vector3(c.x, 0, c.y)
 	var fallback := Vector3.INF
 	for r in range(1, 14):
 		for i in 12:
-			var p := Vector3(c.x, 0, c.y) + Vector3(r, 0, 0).rotated(Vector3.UP, TAU * i / 12.0)
+			var p := Vector3(c.x, 0, c.y) + Vector3(r, 0, 0).rotated(Vector3.UP, TAU * i / 12.0 * up)
 			if absf(p.x) >= World.half or absf(p.z) >= World.edge:
 				continue
 			var pc := _cell(p)
@@ -116,9 +135,10 @@ static func way(a: Vector3, b: Vector3, mounted := false) -> Vector3:
 	if not rough or straight(a, b, mounted):
 		return Vector3.ZERO
 	var nav := _ride if mounted and _ride else _nav
-	var from := _nav_open(a, mounted, nav)
-	var to := _nav_open(b, mounted, nav)
-	var path := nav.get_id_path(_cell(from), _cell(to), true)
+	var up := -1.0 if a.z > b.z else 1.0
+	var from := _nav_open(a, mounted, nav, up)
+	var to := _nav_open(b, mounted, nav, up)
+	var path := walk(_cell(from), _cell(to), mounted)
 	if path.size() < 2:
 		return Vector3.ZERO
 	var last := mini(path.size() - 1, 16)
@@ -130,6 +150,16 @@ static func way(a: Vector3, b: Vector3, mounted := false) -> Vector3:
 	if not straight(a, first, mounted) and _cell(from) != _cell(a):
 		return Vector3(from.x - a.x, 0, from.z - a.z)
 	return Vector3(first.x - a.x, 0, first.z - a.z)
+
+# the cheapest cells from one to another, the same for a man going up the field as for one coming down it
+static func walk(from: Vector2i, to: Vector2i, mounted := false) -> Array[Vector2i]:
+	var horse := mounted and _ride != null
+	if from.y <= to.y:
+		return (_ride if horse else _nav).get_id_path(from, to, true)
+	var path := (_ride_over if horse else _nav_over).get_id_path(Vector2i(from.x, -from.y), Vector2i(to.x, -to.y), true)
+	for i in path.size():
+		path[i].y = -path[i].y
+	return path
 
 static func _cell(at: Vector3) -> Vector2i:
 	var r := _nav.region

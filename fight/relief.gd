@@ -213,6 +213,7 @@ func spawn_reserve() -> void:
 			game.add_child(u)
 			u.build(DEF, e.type, had[e.type])
 			u.number = game.men.size()
+			u.fate_at = u.number
 			u.group = str(e.get("group", "relief")).left(16)
 			var rank := i / cols
 			var rx := clampf(middle + (i % cols - (mini(cols, many - rank * cols) - 1) / 2.0) * gap, -ZONE_HALF, ZONE_HALF)

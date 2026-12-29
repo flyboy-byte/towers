@@ -282,17 +282,20 @@ func feigning() -> bool:
 # Nothing here is left to luck. A man who stops four blows in five stops exactly
 # that many: each chance adds up until it comes due, and then it happens.
 const GOLD := 0.6180339887
+# Where his chances begin: his place in his own army, moved on by the seed. Both sides have the same, and every battle others.
+# It must never be his place in the whole roll: then one side has the luckier men in every battle ever fought.
+var fate_at := 0
 var _owing := {}
 var _turns := 0
 func due(what: String, chance: float) -> bool:
-	var sum: float = _owing.get(what, fposmod(number * GOLD, 1.0)) + chance
+	var sum: float = _owing.get(what, fposmod(fate_at * GOLD, 1.0)) + chance
 	_owing[what] = sum - 1.0 if sum >= 1.0 else sum
 	return sum >= 1.0
 
 # somewhere from a to b, a different place each time, evenly spread
 func vary(a: float, b: float) -> float:
 	_turns += 1
-	return lerpf(a, b, fposmod(number * 0.7548776662 + _turns * GOLD, 1.0))
+	return lerpf(a, b, fposmod(fate_at * 0.7548776662 + _turns * GOLD, 1.0))
 
 func build(t: int, what: String, nth := 0) -> void:
 	team = t

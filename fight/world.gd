@@ -620,7 +620,12 @@ static func _raw_ground(x: float, z: float) -> float:
 	var dist := Vector2(x * 0.82, nz).length()
 	var arena_r := maxf(half, edge)
 	var far := clampf((dist - (arena_r - 5.0)) / 52.0, 0.0, 1.0)
-	var h := hills.get_noise_2d(x, nz) * ((1.8 if map == "meadow" else 1.1) + far * 9.5)
+	var roll := hills.get_noise_2d(x, nz)
+	if map == "meadow":
+		# the same rise and fall for both armies where they fight, the land as it lies beyond: the field once sloped up to one side
+		var fought := 1.0 - _smoothstep(edge, edge + 14.0, absf(z))
+		roll = lerpf(roll, (roll + hills.get_noise_2d(x, -z)) * 0.5, fought)
+	var h := roll * ((1.8 if map == "meadow" else 1.1) + far * 9.5)
 
 	match map:
 		"meadow":

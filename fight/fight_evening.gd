@@ -343,6 +343,11 @@ func _begin_battle() -> void:
 		game.duel.begin(game)
 	game.herald = preload("res://herald.gd").new()
 	Luck.start(game.luck_seed)
+	var from := int(Luck.between(0.0, 1000.0))
+	var nth := [0, 0]
+	for u in game.men:
+		u.fate_at = from + nth[u.team]
+		nth[u.team] += 1
 	if Men.on and not game.quick and game.replay == null and not WhatIf.on and DisplayServer.get_name() != "headless":
 		game.works_view.sync()
 		var shown_keeps := game.works_view.keeps if Siege.on else []
