@@ -57,6 +57,13 @@ Every audit, review, feature request and idea ends up here, as the owner asked o
 4. **Another area waits its turn.** The bottom row stays until it is done, unless the owner changes the area. Then the new area's rows move to the bottom and the old row waits just above, with what is left written in it.
 5. **If it pulls against intent,** ask the owner one question. Keep the timeline under 20 rows: far ideas are merged, not piled up.
 
+**A whole-project audit reopens the whole timeline** (owner, 2026-12-28). One request gets one place; an audit of everything means:
+
+1. Reassess the goal, then every row already here: still right, wrong place, already done, or no longer worth it.
+2. Give every item of the audit its place by the same factors, merged with what is there.
+3. Reorder all of it, the bottom row too if the audit gives a good reason. Work half done is finished or its rest written down first.
+4. Tell the owner what moved, what is new, what was dropped and why. Ask only where it pulls against intent.
+
 ## Behind us
 
 Newest at the bottom. "Played" means by a person. [The state of every part](docs/archive/PLAN-2026-12-28.md#where-it-stands-2026-12-27), [battles](docs/BATTLES.md).
