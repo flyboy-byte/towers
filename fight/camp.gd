@@ -464,8 +464,11 @@ func _remove_no_snap() -> void:
 		sorted.sort()
 		sorted.reverse()
 		for idx in sorted:
-			_drop_rules(units[idx].group)
+			var group: String = units[idx].group
 			units.remove_at(idx)
+			# an officer sent in with a company shares its group, and its orders stay
+			if not units.any(func(u: Dictionary) -> bool: return u.group == group):
+				_drop_rules(group)
 	elif _sel_work >= 0:
 		works.remove_at(_sel_work)
 	_sel_units.clear()
