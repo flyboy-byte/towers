@@ -6,7 +6,7 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 
 ## A. Placing your army, and the by-hand start screen
 
-**The player gets** one book from the first page to the last; today the two screens in the middle still have the old brown panels.
+**The player gets** one book from the first page to the last. Placing is done (2026-12-29): small pieces for panels over the field are in `fight/page.gd`. The by-hand start screen (`lobby.gd`), the battle panel and the rules-of-war button still have the old brown look; the battle panel waits for the owner's eye.
 
 - **Start here:** the old look comes from one place. `Lobby.INK`, `GOLD`, `GOLD_BRIGHT`, `INK_MUTED` and `Camp.text`, `button`, `choice`, `dress` (`fight/camp.gd:1094` on) are used by `reins.gd`, `duel.gd`, `accord_panel.gd`, `warbar.gd`, `touch.gd` and `hud.gd` too. Make those helpers take their colours and boxes from `look.gd` first: most of the change is then done, everywhere at once.
 - **Then the layout:** `camp.gd` `_build` (line 1133), `_fill_shop`, `_draw_over`; `lobby.gd` `_build_side_panel`, `_build_field_bar` and the `_style_*` functions, which should mostly disappear.
