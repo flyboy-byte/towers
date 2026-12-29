@@ -10,6 +10,7 @@ const MAX_DUST_PER_PASS := 14
 const DUST_CULL_SQ := 7225.0         # 85 m from camera for walking foot dust
 const MAX_CLOUDS := 900              # puffs in the air at once: when all are up, no more rise
 const MAX_SPARKS := 260
+const MAX_SPLINTERS := 120
 const DUST := 0                      # the kinds of puff: cloud.gdshader knows how each one flies
 const SMOKE := 1
 const MIST := 2
@@ -36,6 +37,15 @@ var _cloud_cursor := 0
 var _sparks: MultiMesh
 var _spark_until := PackedFloat32Array()
 var _spark_cursor := 0
+var _splinter_mm: MultiMesh
+var _splinter_life := PackedFloat32Array()
+var _splinter_pos := PackedVector3Array()
+var _splinter_vel := PackedVector3Array()
+var _splinter_rot := PackedVector3Array()
+var _splinter_spin := PackedVector3Array()
+var _splinter_scale := PackedFloat32Array()
+var _splinter_active := 0
+var _splinter_cursor := 0
 var _now := 0.0                      # the battle's own time, by which puffs and sparks fly
 
 var _dust_accum := 0.0
@@ -56,6 +66,7 @@ func _ready() -> void:
 	snd = Sound.new()
 	add_child(snd)
 	_build_blood_particles()
+	_build_splinters()
 	_cloud_until.resize(MAX_CLOUDS)
 	_spark_until.resize(MAX_SPARKS)
 	if not Men.on:
@@ -90,6 +101,7 @@ func _process(delta: float) -> void:
 	_update_loose(step)
 	_update_stains(step)
 	_update_blood(step)
+	_update_splinters(step)
 	_dust_accum += step
 	if _dust_accum >= 0.1:
 		_dust_accum = 0.0
@@ -419,6 +431,75 @@ func _spawn_sparks(at: Vector3, dir: Vector3, n: int, _color: Color, v: float, s
 		var life := randf_range(0.18, 0.42)
 		var heat := randf_range(0.5, 1.0)
 		_spark(at + jitter * 0.04, vel * 1.5, wide * 0.19, life, 11.0, Color(5.2, 3.0 * heat, 1.15 * heat * heat))
+
+# ---------------------------------------------------------------- wood splinters (looks-only RNG)
+func _build_splinters() -> void:
+	_splinter_life.resize(MAX_SPLINTERS)
+	_splinter_pos.resize(MAX_SPLINTERS)
+	_splinter_vel.resize(MAX_SPLINTERS)
+	_splinter_rot.resize(MAX_SPLINTERS)
+	_splinter_spin.resize(MAX_SPLINTERS)
+	_splinter_scale.resize(MAX_SPLINTERS)
+	_splinter_active = 0
+	if not Men.on:
+		return
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.008, 0.005, 0.058)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.92
+	var node := Air.many(mesh, mat, MAX_SPLINTERS)
+	_splinter_mm = node.multimesh
+	add_child(node)
+
+# chips knocked off a wooden shield face; strictly uses _air so it never touches battle dice
+func splinters(at: Vector3, dir: Vector3, n: int) -> void:
+	if _splinter_mm == null:
+		return
+	var base := dir.normalized() if dir.length_squared() > 0.0001 else Vector3.UP
+	var count := clampi(n, 1, 14)
+	for _i in count:
+		var idx := _splinter_cursor
+		_splinter_cursor = (_splinter_cursor + 1) % MAX_SPLINTERS
+		if _splinter_life[idx] <= 0.0:
+			_splinter_active += 1
+		var jitter := Vector3(_air.randf_range(-0.9, 0.9), _air.randf_range(0.1, 0.95), _air.randf_range(-0.9, 0.9))
+		_splinter_pos[idx] = at + jitter * 0.04
+		_splinter_vel[idx] = (base * 0.75 + jitter).normalized() * _air.randf_range(1.8, 4.4)
+		_splinter_rot[idx] = Vector3(_air.randf_range(0.0, TAU), _air.randf_range(0.0, TAU), _air.randf_range(0.0, TAU))
+		_splinter_spin[idx] = Vector3(_air.randf_range(-14.0, 14.0), _air.randf_range(-14.0, 14.0), _air.randf_range(-14.0, 14.0))
+		_splinter_scale[idx] = _air.randf_range(0.60, 1.15)
+		_splinter_life[idx] = _air.randf_range(0.24, 0.48)
+		var shade := _air.randf_range(0.75, 1.25)
+		_splinter_mm.set_instance_color(idx, Color(0.26, 0.16, 0.075) * shade)
+
+func _update_splinters(delta: float) -> void:
+	if _splinter_active <= 0 or _splinter_mm == null:
+		return
+	for i in MAX_SPLINTERS:
+		var life := _splinter_life[i]
+		if life <= 0.0:
+			continue
+		life -= delta
+		if life <= 0.0:
+			_splinter_life[i] = 0.0
+			_splinter_active -= 1
+			_splinter_mm.set_instance_transform(i, _hidden_xform)
+			continue
+		_splinter_life[i] = life
+		var vel := _splinter_vel[i]
+		vel.y -= 13.5 * delta
+		var pos := _splinter_pos[i] + vel * delta
+		var gy := _ground_y(pos.x, pos.z) + 0.02
+		if pos.y <= gy:
+			pos.y = gy
+			vel = Vector3(vel.x * 0.4, -vel.y * 0.22, vel.z * 0.4)
+		_splinter_pos[i] = pos
+		_splinter_vel[i] = vel
+		var rot := _splinter_rot[i] + _splinter_spin[i] * delta
+		_splinter_rot[i] = rot
+		var s := _splinter_scale[i] * clampf(life * 4.0, 0.0, 1.0)
+		_splinter_mm.set_instance_transform(i, Transform3D(Basis.from_euler(rot).scaled_local(Vector3.ONE * s), pos))
 
 # ---------------------------------------------------------------- foot/hoof dust
 func _emit_foot_dust() -> void:

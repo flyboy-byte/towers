@@ -9,7 +9,7 @@ const POOL_SIZE := 18
 const EVENT_POOL_SIZE := 4
 const BUS_NAME := "Battle"
 const KINDS := [
-	"swing", "clang", "hit", "death", "arrow", "charge",
+	"swing", "clang", "knock", "hit", "death", "arrow", "charge",
 	"horn", "call", "roar", "break", "shaken", "surrender", "rally", "ram", "breach", "keep",
 ]
 
@@ -17,6 +17,7 @@ const KINDS := [
 const CFG := {
 	"swing":     {"cd": 0.13, "cap": 3, "prio": 1, "db": -19.0, "dist": 48.0, "global": false},
 	"clang":     {"cd": 0.09, "cap": 4, "prio": 3, "db": -12.5, "dist": 66.0, "global": false},
+	"knock":     {"cd": 0.08, "cap": 4, "prio": 3, "db": -10.5, "dist": 68.0, "global": false},
 	"hit":       {"cd": 0.10, "cap": 4, "prio": 2, "db": -13.5, "dist": 60.0, "global": false},
 	"death":     {"cd": 0.28, "cap": 2, "prio": 4, "db": -11.0, "dist": 74.0, "global": false},
 	"arrow":     {"cd": 0.13, "cap": 3, "prio": 2, "db": -16.5, "dist": 60.0, "global": false},
@@ -465,6 +466,7 @@ func _find_battle_root() -> Node:
 # Real recordings where we have them (fight/sounds/PROVENANCE.md); the rest stays made up
 const RECORDED := {
 	"clang": ["metal_1", "metal_2", "metal_3", "blade_1", "blade_2", "blade_3"],
+	"knock": ["wood_1", "wood_2", "wood_3"],
 	"hit": ["wood_1", "wood_2", "wood_3"],
 	"swing": ["swish_1", "swish_2", "swish_3"],
 	"arrow": ["bow_1"],
@@ -487,6 +489,7 @@ func _record_all() -> void:
 func _bake_all() -> void:
 	_banks["swing"] = [_bake_swing(0.0), _bake_swing(1.0), _bake_swing(2.0)]
 	_banks["clang"] = [_bake_clang(760.0, 0.25), _bake_clang(980.0, 0.0), _bake_clang(620.0, 0.65)]
+	_banks["knock"] = [_bake_knock(195.0), _bake_knock(162.0), _bake_knock(230.0)]
 	_banks["hit"] = [_bake_hit(0.0), _bake_hit(1.0), _bake_hit(2.0)]
 	_banks["death"] = [_bake_death(132.0), _bake_death(108.0)]
 	_banks["arrow"] = [_bake_arrow(195.0), _bake_arrow(240.0)]
@@ -588,6 +591,26 @@ func _bake_clang(base_hz: float, wood_mix: float) -> AudioStreamWAV:
 		var wood := sin(wood_ph) * exp(-t * 28.0) * wood_mix * 0.55
 		buf[i] = _soft((ring * (1.0 - wood_mix * 0.38) + spark + wood) * 1.45) * 0.88
 	_fade_edges(buf, 16, 420)
+	return _make_wav(buf)
+
+func _bake_knock(base_hz: float) -> AudioStreamWAV:
+	# Hard wooden shield knock: crisp dry crack over hollow oak thump
+	var dur := 0.20
+	var n := int(dur * MIX_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var ph := 0.0
+	var ph2 := 0.0
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		ph += TAU * lerpf(base_hz, 78.0, minf(1.0, t * 22.0)) / MIX_RATE
+		ph2 += TAU * lerpf(base_hz * 2.15, 160.0, minf(1.0, t * 28.0)) / MIX_RATE
+		var body := sin(ph) * exp(-t * 26.0) * 0.85 + sin(ph2) * exp(-t * 42.0) * 0.45
+		lp += 0.48 * (_noise() - lp)
+		var crack := lp * exp(-t * 68.0) * 0.9
+		buf[i] = _soft((body + crack) * 1.45) * 0.9
+	_fade_edges(buf, 10, 260)
 	return _make_wav(buf)
 
 func _bake_hit(variant: float) -> AudioStreamWAV:
