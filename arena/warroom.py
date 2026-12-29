@@ -1078,7 +1078,8 @@ def main():
     if args.lan:
         print("LAN joining is on. Traffic is not encrypted: trusted networks only.")
     uvicorn.run(build_app(room, hosts, join_host, args.port), host="0.0.0.0" if args.lan else "127.0.0.1",
-                port=args.port, access_log=False, log_level="warning")
+                port=args.port, access_log=False, log_level="warning",
+                timeout_graceful_shutdown=2)      # an AI waiting for news must not hold the door
 
 
 if __name__ == "__main__":

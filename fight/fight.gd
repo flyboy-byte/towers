@@ -1286,6 +1286,8 @@ func _hearts() -> void:
 		var engaged := 0
 		var seen_allies := {}
 		var seen_foes := {}
+		var counted := PackedByteArray()      # men stand close: each neighbour is met many times, and counts once
+		counted.resize(men.size())
 		for u: Unit in c.men:
 			if not u.alive() or u.safe or u.state == "flee":
 				continue
@@ -1294,9 +1296,12 @@ func _hearts() -> void:
 			look += u.basis.z
 			seen_allies[u.number] = true
 			for i: int in grid.just(u.position, 4.0):
+				if counted[i]:
+					continue
 				var o := men[i]
 				if not o.alive() or o.state == "flee" or u.position.distance_squared_to(o.position) >= 16.0:
 					continue
+				counted[i] = 1
 				if o.team == c.team:
 					seen_allies[o.number] = true
 				else:
@@ -2120,11 +2125,12 @@ func _tick() -> void:
 			accord.tick(0.5)
 			lull.tick(0.5)
 			command.tick()
-			herald.tick(self)
 			if (Siege.on or siege.engines) and not over:
 				siege.slow(0.5)
 			if Relief.on and not over:
 				relief.tick(0.5)
+		elif ticks % 15 == 3:
+			herald.tick(self)      # only looks on, so it can have a tick with less to do
 		elif war and ticks % 15 == 7:
 			# on a tick of its own: the half-second's work is felt when it all lands on one frame
 			war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire(), speed)
