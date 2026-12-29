@@ -1720,6 +1720,7 @@ func _draw_over() -> void:
 		if alpha < 0.05 or cam.is_position_behind(r.mid + Vector3(0, 2.8, 0)):
 			continue
 		var p := cam.unproject_position(r.mid + Vector3(0, 2.8, 0)) - Vector2(0, 22)
+		p = _clear_of(p, tag)
 		var rect := _draw_banner(p, tag, r.morale, is_sel, is_hov, alpha)
 		if trouble:
 			_over.draw_rect(rect.grow(2.0), Color(1.0, 0.4, 0.2, alpha), false, 2.0)
@@ -1834,6 +1835,21 @@ func _draw_move(o: Dictionary, sent: bool) -> void:
 		_over.draw_colored_polygon(flag, col)
 	else:
 		_over.draw_polyline(flag, col, 1.5)
+
+# the nearest free place above the others for a banner
+func _clear_of(p: Vector2, words: String) -> Vector2:
+	var wide := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0
+	for tries in 6:
+		var mine := Rect2(p - Vector2(wide / 2.0, 10), Vector2(wide, 21))
+		var hit := false
+		for other: Array in _banner_rects:
+			if other[1].intersects(mine):
+				p.y = other[1].position.y - 13.0
+				hit = true
+				break
+		if not hit:
+			break
+	return p
 
 func _draw_banner(p: Vector2, words: String, morale: float, sel: bool, hov: bool, alpha: float) -> Rect2:
 	var size := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)

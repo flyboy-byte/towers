@@ -5,6 +5,23 @@
 - **Done:** the whole game runs from the first page to the end screen, against the computer, Sol, Claude or any AI you connect, and it is all on `main`.
 - **Played:** the owner, 2026-12-27: slow, attackers could never win the siege, poor sound. Balance and speed fixes since are not yet played.
 - **Built 2026-12-28 evening, not yet played:** commanding under pressure, experiments on either side, a local model as a general. What and why: [the assessment](docs/ASSESSMENT.md).
+- **Played:** the owner, 2026-12-28 evening, four battles against 52 swordsmen. Read from the logs: lost the first, then won three with spears on Hold.
+
+## Now: make that one fight fun
+
+**38 spears, shields and halberds against 52 swordsmen on the meadow.** Nothing below this section starts until the owner says this fight is fun. Fun means: you see the threat, you put your line where and how you want it, the clash looks real, and you know why it ended as it did.
+
+| From the owner's games | State, 2026-12-28 20:10 |
+| --- | --- |
+| Only Rally and Hold were clear | Built: Move, Attack, Go round left or right, and shapes in one press. Unplayed |
+| Formations could not be angled and were hard to make | Built in battle: draw a line, its length is the width and its angle the facing. The placement screen is being done |
+| Moving around the field got lost | Built: drag moves the view, Shift and drag boxes men. Unplayed |
+| Spears looked like clubs | Built: gripped up the shaft, point level; heavy spearmen carry a spear. Hits and blocks are being done |
+| Spears should be good only when used right | Being measured: a wall should protect its front and not its side |
+| Walls and stakes cannot be seen while placing | Being done |
+| A longer building scene: crews dig and build, a panning camera, stone sped up | Being done |
+| Weapons that break and are picked up | A trial on its own branch; kept only if it adds something |
+
 - **Next:** one battle that is great to watch and that you can still save. [Live decisions](docs/DIRECTIONS.md), [command brief](docs/COMMAND_FLOW.md), [component audit](docs/COMPONENT_AUDIT.md), [engine review](docs/ENGINE_REVIEW.md) (no migration), [why we play](docs/VISION.md).
 
 ## The strategy

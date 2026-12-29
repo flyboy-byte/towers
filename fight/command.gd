@@ -239,6 +239,8 @@ func _arrive(team: int, o: Dictionary) -> void:
 				u.goal = game.on_field(to + Vector3(p.x * right, 0, ahead(team, -u.depth)))
 				far = maxf(far, u.position.distance_to(u.goal) / u.k.speed)
 			for u in men:
+				if o.form in ["wall", "hedge", "roof"]:      # a closed line has a front
+					u.watch = facing(team, 0.0)
 				u.form_until = 0.0 if o.do == "move" else game.clock + minf(9.0, far * 1.25 + 0.4)
 				u.lane = u.goal.x
 		elif o.do == "move":
@@ -251,12 +253,42 @@ static func facing(team: int, turn: float) -> Vector3:
 
 # Where each man goes when a line is drawn at an angle: man -> [place, how deep he stands, shape]. The commander's
 # preview asks this too, so what he is shown is what they do. One company takes the width as drawn;
-# several keep their places beside each other and wheel together.
+# several share it: those side by side divide it by their numbers, those behind stand behind at full width.
+# With no width they keep their places beside each other and wheel together.
 static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> Dictionary:
 	var out := {}
 	var front := facing(team, o.turn)
 	var along := facing(team, o.turn + PI / 2)
 	var to := Vector3(across(team, o.spot.x), 0, ahead(team, o.spot.y))
+	if told.size() > 1 and o.width > 0.0:
+		var rows := _rows(team, told)
+		var back := 0.0
+		for row: Array in rows:
+			var strong := 0
+			for c: Dictionary in row:
+				strong += c.men.size()
+			var left: float = -o.width / 2.0
+			var deepest := 0.0
+			for c: Dictionary in row:
+				var men: Array[Unit] = c.men
+				var share: float = o.width * men.size() / strong
+				var form: String = o.form if o.form else (men[0].form if men[0].form else "line")
+				var spots := Form.assign(men, form, across(team, 1.0), maxf(2.0, share - (0.8 if row.size() > 1 else 0.0)), along)
+				var near := INF
+				for u in men:
+					near = minf(near, spots[u].y)
+				for u in men:
+					var p: Vector2 = spots[u]
+					deepest = maxf(deepest, p.y - near)
+					out[u] = [to + along * (left + share / 2.0 + p.x) - front * (back + p.y - near), back + p.y - near, form]
+				left += share
+			back += deepest + 1.3
+		# the middle of them all stands on the line that was drawn
+		var half := (back - 1.3) / 2.0
+		for u: Unit in out:
+			out[u][0] += front * half
+			out[u][1] -= half
+		return out
 	for g in told:
 		var men: Array[Unit] = told[g]
 		var middle := Vector3.ZERO
@@ -267,7 +299,7 @@ static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> 
 			var stood: Vector3 = men[0].watch if men[0].watch != Vector3.ZERO else facing(team, 0.0)
 			at += Vector3(middle.x - all.x, 0, middle.z - all.z).rotated(Vector3.UP, stood.signed_angle_to(front, Vector3.UP))
 		var form: String = o.form if o.form else (men[0].form if men[0].form else "line")
-		var spots := Form.assign(men, form, across(team, 1.0), o.width if told.size() == 1 else 0.0, along)
+		var spots := Form.assign(men, form, across(team, 1.0), o.width, along)
 		var mean := 0.0
 		for u in men:
 			mean += spots[u].y / men.size()
@@ -275,6 +307,33 @@ static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> 
 			var p: Vector2 = spots[u]
 			out[u] = [at + along * p.x - front * (p.y - mean), p.y - mean, form]
 	return out
+
+# companies told together, front row first and left to right, by how they stand now: two that cover the
+# same ground are one behind the other
+static func _rows(team: int, told: Dictionary) -> Array:
+	var first: Unit = told[told.keys()[0]][0]
+	var look: Vector3 = first.watch if first.watch != Vector3.ZERO else facing(team, 0.0)
+	var side := look.rotated(Vector3.UP, -PI / 2)
+	var all := []
+	for g in told:
+		var c := {"men": told[g], "name": str(g), "deep": 0.0, "from": INF, "till": -INF}
+		for u: Unit in c.men:
+			c.deep -= u.position.dot(look) / c.men.size()
+			c.from = minf(c.from, u.position.dot(side))
+			c.till = maxf(c.till, u.position.dot(side))
+		all.append(c)
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.deep < b.deep or a.deep == b.deep and a.name < b.name)
+	var rows := []
+	for c: Dictionary in all:
+		var joins: bool = not rows.is_empty() and rows[-1].all(func(o: Dictionary) -> bool:
+			return minf(c.till, o.till) - maxf(c.from, o.from) < 0.4 * minf(c.till - c.from, o.till - o.from))
+		if joins:
+			rows[-1].append(c)
+		else:
+			rows.append([c])
+	for row: Array in rows:
+		row.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.from < b.from or a.from == b.from and a.name < b.name)
+	return rows
 
 # once a battle for each man: the captain stands in front of the runaways
 var rallied := {}

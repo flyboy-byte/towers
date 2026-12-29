@@ -93,9 +93,6 @@ func attack(u: Unit) -> void:
 		return
 	# a frightened or winded man starts a blow and thinks better of it
 	var doubt := maxf(0.0, 0.55 - u.morale) * 1.4 + maxf(0.0, 0.3 - u.stamina) - u.nerve * 0.1
-	if u.form == "hedge" and tricks.hedge(u) and u.basis.z.normalized().dot(_flat(e.position - u.position)) < 0.4:
-		u.cooldown = 0.4        # his point is the wrong way
-		return
 	if not last and not u.mounted and u.kind != "berserker" and u.due("doubt", doubt):
 		u.begin("feint", 0.45)
 		u.state = "strike"

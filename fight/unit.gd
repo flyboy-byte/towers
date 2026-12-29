@@ -362,6 +362,8 @@ func build(t: int, what: String, nth := 0) -> void:
 
 func face(point: Vector3, delta: float, rate := 8.0) -> void:
 	var d := point - position
+	if watch != Vector3.ZERO and state in ["duel", "strike", "wait", "hold"] and form in ["wall", "hedge", "roof"]:
+		rate = minf(rate, 1.0)      # shoulder to shoulder there is no room to spin round
 	if d.length_squared() > 0.0001 and delta > 0.0:
 		var off := wrapf(rotation.y - atan2(d.x, d.z), -PI, PI)
 		var pull := rate * 1.6
@@ -369,6 +371,12 @@ func face(point: Vector3, delta: float, rate := 8.0) -> void:
 		var fade := exp(-pull * delta)
 		_turn = clampf((_turn - pull * c) * fade, -9.0, 9.0)
 		rotation.y += (off + c) * fade - off
+
+# is this place before him, where his arms are?
+func fronts(point: Vector3) -> bool:
+	var d := point - position
+	d.y = 0.0
+	return d.length_squared() < 0.0001 or basis.z.normalized().dot(d.normalized()) > 0.4
 
 # ---------------------------------------------------------------- what combat asks for
 func begin(what: String, seconds: float) -> void:

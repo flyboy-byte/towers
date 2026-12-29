@@ -1787,7 +1787,7 @@ func _act(u: Unit, delta: float) -> void:
 					go = to * clampf((d - part) * 3.0, -1.1, 1.4)
 					if u.like != "shield" and u.form != "wall":
 						go += to.rotated(Vector3.UP, PI / 2) * sin(clock * 0.9 + u.nerve * 17.0) * 0.55
-				if u.cooldown <= 0.0 and d <= u.reach() + 0.3:
+				if u.cooldown <= 0.0 and d <= u.reach() + 0.3 and u.fronts(e.position):
 					combat.attack(u)
 		"strike":
 			if has:

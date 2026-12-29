@@ -45,6 +45,10 @@ A contributor may replace a technique within the authorized scope while preservi
 
 **Current engineering default, not a permanent owner preference.** At [99e7a869](https://github.com/flyboy-byte/towers/tree/99e7a869) no reviewed evidence establishes that an engine replacement solves the reported workflow or contact problems. Keep shipping in the current stack. [Engine review](ENGINE_REVIEW.md) names the signals and alternatives. A relevant signal deserves a written assessment in that work even when a switch is unlikely. Record why the evidence favors staying or reopening. This audit authorizes no port, parallel engine, rewrite or dependency change. The owner chooses whether to fund a separate feasibility effort and any eventual migration.
 
+### D5 · Bodies, not bonuses
+
+**Owner direction, 28 December 2026:** "we add too many checks and balances instead of medieval how it was, we're adding an if-this-then-this simulator." What happens in a fight should come from what men, shafts, shields and ground can physically do: reach, room, turning, weight, fear. Before adding a multiplier or a special case, ask what the body would do and build that, and prefer a change that lets an old special case go. First example: a shield wall is weak from the side because packed men cannot spin round and can only strike what is before them, not because a rule says "side: ×1.25". Existing modifiers are not all wrong; remove them when a physical cause can take their place. Revisit if the owner finds fights unreadable or one-sided.
+
 ## How to open the next substantial PR
 
 Give it a player-facing title. Cite the owner request in your own words, the relevant decision and source revision. Separate what the PR changes now from what it recommends. Explain a serious alternative, what would change your mind and any idea left behind. Name the affected experience, not just the files. State what was read, observed, inferred and left unverified. Use the optional section of the PR template. No transcript, credentials or private match data.

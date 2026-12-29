@@ -30,7 +30,7 @@ The war room tries port 8020 and picks a free port if it is busy. Set `TOWERS_PO
 
 **While watching:** drag to turn, right-drag or WASD to move the view, wheel to zoom, **Q/E** turn, **C** story camera, **1/2/3** speed, **Space** pause, **R** again, **Tab** hides the plans, **G** picture quality.
 
-**While commanding:** left-drag boxes companies, **1 to 9** pick a company (Shift adds) and **0** everyone, so speed is **-/=/]** or Alt+1/2/3. Right-drag draws the line to stand on; Shift+right-drag moves the view, Alt+drag or the middle button turns it. **Esc** backs out of a menu or selection before it goes to the main menu.
+**While commanding:** click your men or press **1 to 9** (Shift adds, **0** is everyone), then press **Move**, **Attack**, **Hold**, **Go round** or a shape. Move: click a place, or drag the line they should stand on; its length is their width and its angle the way they face. The right button does the same without pressing Move. Drag with the left button to move the view, Shift and drag to box men. Speed is **-/=/]** or Alt+1/2/3.
 
 `--map=ridge --size=medium` picks the ground: `meadow`, `ridge`, `ford`, `wood`, `village`, `bridge`, `hillfort`, `sunken_road` or `keep` (siege); `small`, `medium` or `large`. Deep water and walls must be walked round, woods hide men who stand still and stop arrows, and high ground helps.
 
