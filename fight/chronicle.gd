@@ -95,6 +95,9 @@ func record_final_positions(game: Node, won: int, how: String) -> void:
 		_blow = {"team": c.team, "t": c.turn.t, "company": c.name,
 			"words": "%s’s %s, %d strong, was %s. %s" % [_names[c.team], c.name, c.turn.up, c.turn.why,
 				"None were left standing." if game._up(c) == 0 else "%d more were lost." % most]}
+		var spare: Dictionary = c.turn.get("spare", {})
+		if not spare.is_empty() and spare.far < 60.0:
+			_blow.words += " At that moment %s, %d strong, stood %d m away and out of the fight." % [spare.name, spare.men, roundi(spare.far)]
 	if how in ["keep", "time"]:
 		var at := Siege.centre()
 		_last = {"kind": "end", "team": won, "at": Vector2(at.x, at.z)}

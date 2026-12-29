@@ -1275,6 +1275,20 @@ func _muster() -> void:
 				u.morale -= 0.12 * (1.2 - u.nerve)
 	_hearts()
 
+# who could have come: the nearest company of his own side still out of the fight, for the chronicle to name
+func _spare(c: Dictionary) -> Dictionary:
+	var best := {}
+	for o: Dictionary in companies.values():
+		if o.team != c.team or o.name == c.name or o.engaged > 0 or o.shaken > clock:
+			continue
+		var free: Array = o.men.filter(func(u: Unit) -> bool: return u.alive() and not u.safe and u.state != "flee" and not u.shoots() and u.k.get("dmg", [0, 0])[1] > 0)
+		if free.size() < 4:
+			continue
+		var far: float = Vector2(o.mid.x - c.mid.x, o.mid.z - c.mid.z).length()
+		if best.is_empty() or far < best.far:
+			best = {"name": o.name, "men": free.size(), "far": far}
+	return best
+
 # A company loses heart together when it is taken in flank or rear, or is cut off
 # among more enemies than friends; with friends fighting beside it, it finds it again.
 func _hearts() -> void:
@@ -1380,7 +1394,7 @@ func shake(c: Dictionary, why: String) -> void:
 	c.shaken = clock + 8.0
 	c.why = why
 	if c.turn.is_empty():
-		c.turn = {"t": int(battle_time()), "why": why, "up": up_now, "men": c.men.size()}
+		c.turn = {"t": int(battle_time()), "why": why, "up": up_now, "men": c.men.size(), "spare": _spare(c)}
 	if fresh and clock > c.get("told", -99.0) + 20.0:
 		c.told = clock
 		var base := "%s's %s %s!" % [armies[c.team].name, c.name, why]
