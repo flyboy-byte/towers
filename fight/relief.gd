@@ -172,7 +172,7 @@ func tick(_delta: float) -> void:
 		game.hud.say(ATK, "", msg, "event")
 		for team in 2:
 			game.command.news(team, msg)
-		game._finish(ATK, "overrun")
+		game.verdict._finish(ATK, "overrun")
 		return
 	if not _warned and t >= arrive_s - 20.0:
 		_warned = true

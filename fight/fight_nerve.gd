@@ -1,0 +1,234 @@
+class_name FightNerve extends RefCounted
+# Companies: who is in them, who steps into a gap, and how their courage holds.
+
+var game: Fight
+
+func _init(of: Fight) -> void:
+	game = of
+
+# where each company's line is, and whether it still is one
+func _muster() -> void:
+	if (game.quick or game.war) and game.ticks % 300 == 0:
+		var sum := []
+		for u in game.men:
+			sum.append([u.position if u.alive() else Vector3.ZERO, u.hp, u.morale, u.stamina, u.state, u.order, u.heard])
+		var ck := hash([sum, game.command.runners.size(), game.combat.arrows.size()])
+		if game.replay_checks.size() < 120:
+			game.replay_checks.append({"tick": game.ticks, "hash": ck})
+		if WhatIf.watching and not game._parted and WhatIf.parted(game) >= 0:
+			game._parted = true
+			game.hud.say(0, "", "This is no longer the battle that was fought: the replay has gone another way.", "event")
+		if game.quick:
+			print("CHECK ", game.ticks, " ", ck)
+	if game.quick and int(game.clock * 2.0) % 40 == 0:
+		var now := {}
+		for u in game.men:
+			var w := "%d %s %s" % [u.team, u.kind, u.state]
+			if u.alive():
+				now[w] = now.get(w, 0) + 1
+		print("AT ", int(game.clock), " ", now)
+	for c in game.companies.values():
+		var up := 0
+		var sum := 0.0
+		for u: Unit in c.men:
+			if u.alive() and not u.safe and (u.state != "flee" or u.feigning()):
+				up += 1
+				sum += u.position.z
+		c.front = sum / maxi(up, 1)
+		if not c.broken and not game.over and up <= c.men.size() * 0.35:
+			c.broken = true
+			c.broke_tick = game.ticks      # companies checked together broke together, whatever their order
+			var fate: String = "%s's %s %s" % [game.armies[c.team].name, c.name, "cut down!" if up == 0 else "breaking!"]
+			game.hud.say(c.team, "", fate, "event")
+			if not game.first_break.has(c.team):
+				game.first_break[c.team] = [c.name, int(game.battle_time())]
+				if game.hud.chronicle:
+					game.hud.chronicle.record_break(c, int(game.battle_time()))
+			for team in 2:
+				game.command.news(team, fate)
+			for u: Unit in c.men:
+				u.morale -= 0.12 * (1.2 - u.nerve)
+	_hearts()
+
+# who could have come: the nearest company of his own side still out of the fight, for the chronicle to name
+func _spare(c: Dictionary) -> Dictionary:
+	var best := {}
+	for o: Dictionary in game.companies.values():
+		if o.team != c.team or o.name == c.name or o.engaged > 0 or o.shaken > game.clock:
+			continue
+		var free: Array = o.men.filter(func(u: Unit) -> bool: return u.alive() and not u.safe and u.state != "flee" and not u.shoots() and u.k.get("dmg", [0, 0])[1] > 0)
+		if free.size() < 4:
+			continue
+		var far: float = Vector2(o.mid.x - c.mid.x, o.mid.z - c.mid.z).length()
+		if best.is_empty() or far < best.far:
+			best = {"name": o.name, "men": free.size(), "far": far}
+	return best
+
+# The man behind steps into the gap, and the man behind him into his.
+func _step_up(c: Dictionary, gap: Vector3) -> void:
+	for ranks in 8:
+		var next: Unit = null
+		var best := 2.6
+		for o: Unit in c.men:
+			if not o.alive() or o.safe or o.order not in ["hold", ""] or o.state not in ["hold", "wait"] or o.step != Vector3.INF or o.form in ["ring", "loose", "wedge"] or o.shoots():
+				continue
+			var way := gap - o.position
+			way.y = 0.0
+			var deep: float = way.dot(c.face)
+			if deep > 0.6 and way.length() < best and (way - c.face * deep).length() < 0.9:
+				best = way.length()
+				next = o
+		if next == null:
+			return
+		next.step = gap
+		gap = next.position
+
+func _track() -> void:
+	if game.quick or game.ticks % 60 != 0 or game.tracks.size() > 4000:
+		return
+	for c: Dictionary in game.companies.values():
+		var n := 0
+		var mid := Vector3.ZERO
+		var left := 0.0
+		var foe := 999.0
+		var doing := {}
+		for u: Unit in c.men:
+			if not u.alive() or u.safe:
+				continue
+			n += 1
+			mid += u.position
+			left += u.position.distance_to(u.goal) if u.order == "move" else 0.0
+			if u.target and u.target.alive():
+				foe = minf(foe, u.position.distance_to(u.target.position))
+			var what: String = ("walk" if u.order == "move" else "form") if u.state == "form" else ("fight" if u.state in ["duel", "strike", "laststand", "ride"] else u.state)
+			doing[what] = doing.get(what, 0) + 1
+		if n:
+			game.tracks.append([int(game.battle_time()), War.SIDE[c.team], c.name, n, snappedf(Command.across(c.team, mid.x / n), 0.1), snappedf(Command.ahead(c.team, mid.z / n), 0.1),
+				snappedf(left / n, 0.1), snappedf(foe, 0.1), doing, game.clock - c.fire < 3.0])
+
+# A company loses heart together when it is taken in flank or rear, or is cut off
+# among more enemies than friends; with friends fighting beside it, it finds it again.
+func _hearts() -> void:
+	_track()
+	for c: Dictionary in game.companies.values():
+		var sum := Vector3.ZERO
+		var look := Vector3.ZERO
+		var at_them := Vector3.ZERO
+		var n := 0
+		var engaged := 0
+		var seen_allies := {}
+		var seen_foes := {}
+		var counted := PackedByteArray()      # men stand close: each neighbour is met many times, and counts once
+		counted.resize(game.men.size())
+		for u: Unit in c.men:
+			if not u.alive() or u.safe or u.state == "flee":
+				if not u.missed:
+					u.missed = true
+					_step_up(c, u.position)
+				continue
+			n += 1
+			sum += u.position
+			look += u.basis.z
+			seen_allies[u.number] = true
+			for i: int in game.grid.just(u.position, 4.0):
+				if counted[i]:
+					continue
+				var o := game.men[i]
+				if not o.alive() or o.state == "flee" or u.position.distance_squared_to(o.position) >= 16.0:
+					continue
+				counted[i] = 1
+				if o.team == c.team:
+					seen_allies[o.number] = true
+				else:
+					seen_foes[o.number] = true
+			if u.state in ["duel", "strike", "laststand"] and u.target:
+				engaged += 1
+				at_them += (u.target.position - u.position).normalized()
+		c.engaged = engaged
+		c.flank *= 0.85
+		c.near_allies = seen_allies.size()
+		c.near_foes = seen_foes.size()
+		if n == 0:
+			c.aid = false
+			c.aid_at = Vector3.INF
+			c.pressed = false
+			if c.gone < 0 and not c.turn.is_empty():
+				c.gone = int(game.battle_time())
+			continue
+		c.mid = sum / n
+		# its front turns towards whom it is fighting, but not all at once
+		var way: Vector3 = at_them if engaged >= 2 else look
+		way.y = 0.0
+		if way.length() > 0.1:
+			c.face = c.face.slerp(way.normalized(), 0.08 if engaged >= 2 else 0.4).normalized()
+		c.pressed = engaged >= 2 and c.near_foes > c.near_allies * 0.6
+	for c: Dictionary in game.companies.values():
+		var up_now := _up(c)
+		if up_now == 0:
+			continue
+		var other_near := 0 # friends of other companies within 12 m
+		var aid := false
+		var aid_at := Vector3.INF
+		var aid_d := 15.0
+		for o: Dictionary in game.companies.values():
+			if o.team != c.team:
+				continue
+			if o != c and (o.pressed or o.shaken > game.clock):
+				var od: float = c.mid.distance_to(o.mid)
+				if od < aid_d and (o.pressed or _up(o) > 0):
+					aid = true
+					aid_d = od
+					aid_at = o.mid
+			if o != c:
+				for u: Unit in o.men:
+					if u.alive() and u.state != "flee" and u.position.distance_squared_to(c.mid) < 144.0:
+						other_near += 1
+		c.aid = aid
+		c.aid_at = aid_at
+		if game.siege.bold(c.team):
+			pass
+		elif c.engaged >= 2 and c.near_foes >= 4 and c.near_foes > c.near_allies and other_near < 3:
+			shake(c, "cut off")
+		elif c.flank >= maxf(2.5, minf(5.0, up_now * 0.2)):
+			shake(c, "taken in the flank")
+		elif other_near >= 6 and c.shaken > game.clock + 3.0:
+			c.shaken = game.clock + 3.0
+
+func _up(c: Dictionary) -> int:
+	var n := 0
+	for u: Unit in c.men:
+		n += 1 if u.alive() and not u.safe and (u.state != "flee" or u.feigning()) else 0
+	return n
+
+func shake(c: Dictionary, why: String) -> void:
+	var up_now := _up(c)
+	if up_now == 0 or game.over:
+		return
+	var any_shakeable := false
+	for u: Unit in c.men:
+		if u.alive() and (u.state != "flee" or u.feigning()) and u.kind not in Fight.SWORN:
+			any_shakeable = true
+			break
+	if not any_shakeable:
+		return
+	var fresh: bool = c.shaken <= game.clock
+	c.shaken = game.clock + 8.0
+	c.why = why
+	if c.turn.is_empty():
+		c.turn = {"t": int(game.battle_time()), "why": why, "up": up_now, "men": c.men.size(), "spare": _spare(c)}
+	if fresh and game.clock > c.get("told", -99.0) + 20.0:
+		c.told = game.clock
+		var base := "%s's %s %s!" % [game.armies[c.team].name, c.name, why]
+		var answers := []
+		if why == "cut off":
+			answers.append("open a retreat")
+		if c.men.any(func(u: Unit) -> bool: return u.alive() and not game.command.rallied.has(u)):
+			answers.append("rally available")
+		var fate := base if answers.is_empty() else "%s (%s)" % [base, ", ".join(answers)]
+		game.hud.say(c.team, "", base if game.reins else fate, "event")      # a commander's own marks say what he can do
+		game.command.news(c.team, fate)
+		game.command.news(1 - c.team, base)
+
+# sworn men keep their heart whatever happens to the others
+func shaken(u: Unit) -> bool:
+	return game.of.has(u) and game.of[u].shaken > game.clock and u.kind not in Fight.SWORN

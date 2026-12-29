@@ -147,8 +147,8 @@ func _exit_tree() -> void:
 		game.cam.lock_right_drag = false
 		game.cam.pan_keys = false
 		game.cam.lock_turn_keys = false
-	if game and game.has_method("_sync_secret_visibility"):
-		game._sync_secret_visibility()
+	if game and game is Fight:
+		game.evening._sync_secret_visibility()
 
 func _reset_view() -> void:
 	var cam: StoryCamera = game.cam

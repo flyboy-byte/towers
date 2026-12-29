@@ -60,7 +60,7 @@ func _ready() -> void:
 	_pause_btn = _watch[0]
 	_button("Plans", func() -> void: game.intent.visible = game.started and not game.intent.visible)
 	_button("Follow", func() -> void: game.cam.manual = false)
-	_button("Menu", func() -> void: game.call("_after", "menu"))
+	_button("Menu", func() -> void: game.evening._after("menu"))
 	get_viewport().size_changed.connect(_layout_bar)
 	_layout_bar()
 

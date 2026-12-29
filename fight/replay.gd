@@ -58,5 +58,5 @@ func step(game) -> void:
 		elif e.kind == "parley":
 			var end = e.data.get("end")
 			if typeof(end) == TYPE_DICTIONARY:
-				game._finish(War.SIDE.find(str(end.winner)) if end.get("winner") else -1, str(end.get("how", "surrender")))
+				game.verdict._finish(War.SIDE.find(str(end.winner)) if end.get("winner") else -1, str(end.get("how", "surrender")))
 				return

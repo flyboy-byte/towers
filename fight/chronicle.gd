@@ -104,16 +104,16 @@ func record_final_positions(game: Node, won: int, how: String) -> void:
 	for c: Dictionary in game.companies.values():
 		if c.turn.is_empty():
 			continue
-		var lost_here: int = c.turn.up - game._up(c)
+		var lost_here: int = c.turn.up - game.nerve._up(c)
 		var cname := _plain(c.name)
 		var spare: Dictionary = c.turn.get("spare", {})
 		var spare_txt := ""
 		if not spare.is_empty() and spare.far < 60.0:
 			spare_txt = " At that moment %s, %d strong, stood %d m away and out of the fight." % [_plain(spare.name), spare.men, roundi(spare.far)]
 		var entry := {"team": c.team, "t": c.turn.t, "company": cname, "why": str(c.turn.why),
-			"up": int(c.turn.up), "lost": lost_here, "left": game._up(c), "spare": spare,
+			"up": int(c.turn.up), "lost": lost_here, "left": game.nerve._up(c), "spare": spare,
 			"words": "%s’s %s, %d strong, was %s. %s%s" % [_names[c.team], cname, c.turn.up, c.turn.why,
-				"None were left standing." if game._up(c) == 0 else "%d more were lost." % lost_here, spare_txt]}
+				"None were left standing." if game.nerve._up(c) == 0 else "%d more were lost." % lost_here, spare_txt]}
 		if lost_here > most_team[c.team]:
 			most_team[c.team] = lost_here
 			_blow_by_team[c.team] = entry

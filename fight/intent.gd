@@ -424,7 +424,7 @@ func _tick_champions(delta: float) -> void:
 			}
 			continue
 		var hp_pct := clampi(roundi(100.0 * u.hp / maxf(u.k.hp, 1.0)), 0, 100)
-		var flank := bool(game.shaken(u))
+		var flank := bool(game.nerve.shaken(u))
 		var news: Array = c.news
 		if hp_pct <= 40 and c.last_hp > 40:
 			news.append("badly wounded (%d%% hp)" % hp_pct)

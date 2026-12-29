@@ -1,0 +1,656 @@
+class_name FightSoldier extends RefCounted
+# How one man thinks and acts: whom he sees, whom he picks, what he does about it, and how he keeps out of his friends' way.
+
+var game: Fight
+var last_stands := {}       # man -> true: fought on alone. Only the chronicle reads it.
+
+func _init(of: Fight) -> void:
+	game = of
+
+# Men take turns to look about them and make up their minds. The closer the man
+# he is after, the oftener: every 8 ticks in the thick of it, 24 far from any enemy.
+# It goes by the tick number and the battle alone, never by the frame rate.
+func _think() -> void:
+	if game.ticks % 8 == 0:
+		for u in game.men:
+			u.attackers = 0
+		for u in game.men:
+			if u.alive() and u.target and u.target.alive():
+				u.target.attackers += 1
+	for i in game.men.size():
+		var u := game.men[i]
+		if (game.ticks + i) % u.every != 0 or not u.alive() or u.safe:
+			continue
+		_look(u)
+		_decide(u)
+		_find_way(u)
+		game.grid.fled[game.grid.slot[i]] = 1 if u.state == "flee" else 0
+		u.hidden = Land.woods and u.state in ["hold", "form", "wait"] and World.wood(u.position.x, u.position.z) > 0.4
+		var e := u.target
+		var d := u.position.distance_to(e.position) if e and e.alive() else 1e9
+		u.every = 8 if d < 6.0 else (12 if d < 20.0 else 24)
+
+# two armies that will not come to blows are not a battle
+func _stare(passed: float) -> void:
+	game.combat.quiet += passed
+	# the last few of a beaten army look about them, and nobody is coming
+	for team in 2:
+		if game.led[team] or Siege.on or game.up[team] == 0 or game.up[team] > game.began[team] * 0.1 or game.up[1 - team] < game.up[team] * 5:
+			continue
+		if game.combat.quiet >= 15.0:
+			game.verdict._finish(1 - team, "surrender")
+			return
+		for u in game.men:
+			if u.team == team and u.alive() and u.foes == 0 and u.state in ["shoot", "hold", "march", "back"]:
+				u.morale -= 0.05 * passed
+	if game.combat.quiet == 20.0:
+		# with no general to ask, the captains of the stronger side see there is no point in waiting
+		var team := Siege.ATK if Siege.on else (0 if game.up[0] >= game.up[1] else 1)
+		var why := "Nobody is fighting and we are the stronger."
+		if game.led[team] and not game.led[1 - team] and not Siege.on:      # the stronger side has a general who waits: the others must come
+			team = 1 - team
+			why = "They will stand there all day."
+		if not game.led[team]:
+			game.command.send(team, Command.clean({"who": "all", "do": "advance", "say": "They will not come. Then we go to them.", "why": why}))
+	if game.combat.quiet == 40.0:
+		game.hud.say(0, "", "Neither side will come on", "event")
+		for team in 2:
+			game.command.news(team, "nobody has struck a blow for 40 seconds; if nobody does for another 40, both armies go home")
+	elif game.combat.quiet >= 80.0 and not Siege.on:      # a siege has its own end
+		game.verdict._finish(-1, "standoff")
+
+# river, house or wall in the way: go round by the nearest crossing
+func _find_way(u: Unit) -> void:
+	if not Land.rough or u.state not in ["march", "form"]:
+		return
+	var to := u.position + u.slide if u.state == "form" and u.slide != Vector3.ZERO else (u.target.position if u.target else u.position)
+	var way := Land.way(u.position, to, u.mounted)
+	if way != Vector3.ZERO:
+		u.slide = way
+		u.state = "form"
+
+# does `by` come at him round the side or the back of his company? A ring has neither.
+func flanked(v: Unit, by: Unit) -> bool:
+	if not game.of.has(v) or v.form == "ring":
+		return false
+	var way := by.position - v.position
+	way.y = 0.0
+	return way.length_squared() > 0.0001 and way.normalized().dot(game.of[v].face) < 0.1
+
+func _look(u: Unit) -> void:
+	var near := game.grid.about(u)
+	u.allies = near.x
+	u.foes = near.y
+	# a man with an enemy in reach does not look for another
+	var now := u.target
+	if now == null or not now.alive() or u.position.distance_to(now.position) > u.reach() + 0.6:
+		var best := _choose(u)
+		if best and now != best:
+			best.attackers += 1
+			u.target = best
+	var goal: float = 0.45 + u.nerve * 0.45 + clampf((u.allies - u.foes) * 0.05, -0.3, 0.2) - (1.0 - u.hp / u.k.hp) * 0.3 - (1.0 - u.stamina) * 0.12
+	if game.banner_near(u, 9.0):
+		goal += 0.12
+	goal -= minf(0.18, near.z * 0.045) * (1.3 - u.nerve)      # fear is catching
+	if game.nerve.shaken(u):
+		goal -= 0.25
+	goal += game.accord.heart(u.team)
+	u.morale = lerpf(u.morale, goal, 1.0 - pow(0.88, u.every / 7.5))
+
+# The enemy worth going for: close, not already crowded, not running. The man he is
+# already after sets the mark; blocks and squares too far off to beat the best so far
+# are passed over whole. Between two just as good, the first in the roll.
+func _choose(u: Unit) -> Unit:
+	var at := u.position
+	var x := at.x
+	var z := at.z
+	var now := u.target
+	var best := -1
+	var score := 1e9
+	if now and now.alive() and now.team != u.team:
+		var d := at.distance_to(now.position)
+		if not now.hidden or d <= 12.0:
+			score = _worth(u, now, d)
+			best = now.number
+	# the most a man's worth can come out under his distance, and a hair for rounding
+	var favour := (12.0 if u.hunt != "" else 0.0) + game.tricks.favour(u) + 0.001
+	var found := game.grid.blocks[1 - u.team]
+	var lo := game.grid.block_lo
+	var hi := game.grid.block_hi
+	var first := -1
+	if best < 0:
+		# nobody to measure by: begin with whoever is closest
+		var least := 1e9
+		for b in found:
+			var g := Vector2(maxf(maxf(lo[b].x - x, x - hi[b].x), 0.0), maxf(maxf(lo[b].y - z, z - hi[b].y), 0.0)).length()
+			if g < least:
+				least = g
+				first = b
+	var starts := game.grid._start
+	var ids := game.grid._ids
+	var spots := game.grid.spots
+	var far := score + favour
+	for turn in range(0 if first >= 0 else 1, 2):
+		for b: int in [first] if turn == 0 else found:
+			if turn == 1 and b == first:
+				continue
+			var a := lo[b]
+			var c := hi[b]
+			if a.x - x > far or x - c.x > far or a.y - z > far or z - c.y > far:
+				continue
+			for square in game.grid.within[b]:
+				if game.grid.gap(square, x, z) > far - Grid.SLACK:
+					continue
+				for s in range(starts[square], starts[square + 1]):
+					var d := at.distance_to(spots[s])
+					if d > far:
+						continue
+					var i := ids[s]
+					var o := game.men[i]
+					if o.safe or o.hidden and d > 12.0:
+						continue
+					var v := _worth(u, o, d)
+					if v < score or v == score and i < best:
+						score = v
+						best = i
+						far = score + favour
+	return game.men[best] if best >= 0 else null
+
+# how far off he seems: less is better
+func _worth(u: Unit, o: Unit, d: float) -> float:
+	# stick with the man already chosen unless another is clearly better
+	return d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == u.target else 0.0) - (12.0 if o.kind == u.hunt and (u.hunt_wing == "" or Command.wing_of(Command.across(u.team, o.position.x)) == u.hunt_wing) else 0.0) + game.tricks.taste(u, o)
+
+# running for his life takes a reason: badly hurt, caught alone, or the day is lost
+func _has_cause(u: Unit) -> bool:
+	return u.hp < u.k.hp * 0.3 or game.nerve.shaken(u) and game.nerve._up(game.of[u]) <= game.of[u].men.size() * 0.5 or u.allies == 0 and u.foes >= 3 or game.up[u.team] < game.began[u.team] * 0.25
+
+func _decide(u: Unit) -> void:
+	u.marching = false
+	if u.state == "laststand" and (u.foes == 0 or u.order == "fall_back" or game.tricks.shift.has(u)):
+		u.state = "march"       # he lived through it, or was called back: he fears nothing, but he obeys
+	game.tricks.temper(u)
+	if game.accord.decide(u):
+		if game.hud.chronicle and u.state == "yield":
+			game.hud.chronicle.record_yield(u, int(game.battle_time()))
+		return
+	if u.state in ["strike", "down", "laststand", "ride"] or game.tricks.held(u):
+		return
+	var e := u.target
+	if e == null or not e.alive():
+		if game.standing(1 - u.team) == 0:
+			u.state = "cheer"
+		elif u.order in ["hold", "guard", "skirmish", "fall_back"]:
+			u.state = "hold"
+		else:
+			# nobody in sight: go and look for them
+			u.slide = Vector3(0, 0, 6.0 if u.team == 0 else -6.0)
+			u.state = "form"
+		return
+	var d := u.position.distance_to(e.position)
+	if u.order != "fall_back" and not game.tricks.shift.has(u) and u.foes >= 3 and u.allies == 0 and u.kind not in ["drummer", "ballista", "surgeon", "carpenter"] and u.nerve > 0.6 and u.hp < u.k.hp * 0.6:
+		u.state = "laststand"
+		last_stands[u] = true
+		if game.hud.chronicle:
+			game.hud.chronicle.record_stand(u, int(game.battle_time()))
+		u.morale = 1.0
+		return
+	if u.feigning():
+		if game.clock < u.feign_until and absf(u.position.z) < World.edge - 5.0:
+			u.state = "flee"
+			return
+		# round, and into whoever came after them
+		u.feign_until = 0.0
+		u.state = "march"
+		u.order = "charge"
+		u.morale = maxf(u.morale, 0.7)
+	if u.state == "flee":
+		# clear of them and with his breath back, a man is ashamed and turns round; not the third time
+		if u.foes == 0 and u.runs < 3 and u.morale > 0.5 and (u.allies >= 3 or d > 9.0 and u.hp > u.k.hp * 0.35):
+			u.state = "waver"
+			u.timer = 2.0
+		return
+	if u.morale < 0.36 - u.nerve * 0.12 and u.foes > 0:
+		if u.state != "waver":
+			u.state = "waver"
+			u.timer = u.vary(1.0, 2.5)
+		elif u.timer <= 0.0 and u.kind in Fight.SWORN:
+			u.state = "laststand"
+			u.morale = 1.0
+		elif u.timer <= 0.0 and not _has_cause(u):
+			u.state = "march"       # shaken, but it is not that bad: back to it
+			u.morale = 0.5
+		elif u.timer <= 0.0:
+			u.state = "flee"
+			u.runs += 1
+		return
+	if u.state == "waver" and u.timer > 0.0:
+		return
+	if (Siege.on or game.siege.engines) and game.siege.decide(u, e, d):
+		return
+	if game.tricks.decide(u, e, d) or game.care.decide(u, e, d):
+		return
+	if u.order == "fall_back":
+		if absf(u.position.z) < World.edge - 4.0:
+			u.state = "back"
+			return
+		u.order = "hold"
+		u.lane = u.position.x
+	# still taking his place in the formation
+	if game.clock < u.form_until and d > 7.0:
+		var place := u.goal - u.position
+		place.y = 0.0
+		if place.length() > 0.5:
+			u.slide = place
+			u.state = "form"
+		else:
+			u.state = "hold"
+		return
+	if u.order == "guard" and d > maxf(6.0, minf(u.reach(), 14.0) + 0.5):
+		var post := game.on_field(game.centre(u.team, u.charge_of) + u.goal) - u.position
+		post.y = 0.0
+		if post.length() > 1.2 and e.position.distance_to(game.centre(u.team, u.charge_of)) > 9.0:
+			u.slide = post
+			u.state = "form"
+			return
+		if e.position.distance_to(game.centre(u.team, u.charge_of)) > 9.0:
+			u.state = "hold"
+			return
+	if u.order == "move" and d > maxf(5.0, u.reach() + 0.5 if not u.shoots() else 6.0):
+		var way := u.goal - u.position
+		way.y = 0.0
+		if way.length() >= 0.6:
+			way = game.march.next(u) - u.position      # by way of the next turn, if the captains chose a way round
+			way.y = 0.0
+			u.marching = true
+		if not u.marching:
+			u.order = "hold"
+			u.lane = u.position.x
+			u.slide = Vector3.ZERO
+			u.state = "hold"
+		else:
+			u.slide = way
+			u.state = "form"
+		return
+	if u.shoots():
+		u.slide = Vector3.ZERO      # or he follows an old way round for ever
+		# shoot from the line, give ground to anyone who gets close
+		var near := minf(14.0, u.reach()) if u.order in ["advance", "charge"] else u.reach()
+		var shy := 11.0 if u.order == "skirmish" else (4.0 if u.k.has("shots") else 6.0)
+		var room := absf(u.position.z) < World.edge - 3.0
+		u.state = "back" if d < shy and room else ("shoot" if d < near else ("hold" if u.order == "hold" else "march"))
+		return
+	u.slide = Vector3.ZERO
+	if u.mounted and u.run_up > 1.0 and d <= 3.4:
+		u.state = "ride"
+		u.timer = 1.7
+		u.ridden = []
+		return
+	if d <= u.reach() + (0.7 if u.state == "duel" else 0.15):
+		u.state = "duel"
+		return
+	var since: float = game.clock - game.armies[u.team].advance
+	# holding is not being stupid: an enemy close by gets an answer
+	var holding := u.order in ["hold", "guard"] or (u.order == "" and since < 0.0)
+	# and horsemen never take a charge standing still
+	# a wall or a ring lets them come; step out and there is no wall
+	var behind := Works.between(u.position, e.position)
+	# men standing by while friends are hard pressed go toward the friend in trouble, not an unrelated target
+	if holding and not behind and game.of.has(u) and game.of[u].aid and game.of[u].aid_at != Vector3.INF and u.order != "guard" and u.form not in ["ring", "hedge", "roof"]:
+		var aid_at: Vector3 = game.of[u].aid_at
+		if e.position.distance_to(aid_at) < 9.0 and d < 16.0:
+			holding = false
+		elif u.position.distance_to(aid_at) > 4.0:
+			var way := aid_at - u.position
+			way.y = 0.0
+			u.slide = way
+			u.state = "form"
+			return
+	var answer := (u.reach() + 0.2 if holding and behind else 18.0) if u.mounted else (u.reach() + 0.9 if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)
+	if behind:
+		answer = minf(answer, u.reach() + 0.2)      # he built it to stand behind
+	if holding and d > answer:
+		if u.step != Vector3.INF:
+			var way := u.step - u.position
+			way.y = 0.0
+			if way.length() > 0.35:
+				u.slide = way
+				u.state = "form"
+				return
+			u.step = Vector3.INF
+		u.state = "hold"
+	elif d < 8.0 and _blocked(u, e):
+		var way := _way_round(u, e)
+		if way == Vector3.ZERO:
+			u.state = "wait"
+		else:
+			u.slide = way
+			u.state = "march"
+	else:
+		u.state = "march"
+
+# a friend already fills the space ahead: stand ready behind him
+func _blocked(u: Unit, e: Unit) -> bool:
+	if u.mounted:
+		return false
+	if (u.like == "pike" or u.kind == "spearman") and u.position.distance_to(e.position) <= u.reach() + 0.4:
+		return false
+	var dir := (e.position - u.position).normalized()
+	for i in game.grid.just(u.position, 1.3, u.team):
+		var o := game.men[i]
+		if o != u and o.alive() and o.state != "flee":
+			var to := o.position - u.position
+			if to.length() < 1.3 and to.normalized().dot(dir) > 0.8:
+				return true
+	return false
+
+# look for room at either shoulder of the man in the way
+func _way_round(u: Unit, e: Unit) -> Vector3:
+	var ahead := (e.position - u.position).normalized()
+	var first := 1.0 if u.number % 2 else -1.0
+	for side in [first, -first]:
+		var way: Vector3 = ahead.rotated(Vector3.UP, side * 1.05)
+		var spot := u.position + way * 1.1
+		var free := true
+		for i in game.grid.just(spot, 0.8):
+			var o := game.men[i]
+			if o != u and o.alive() and o.position.distance_squared_to(spot) < 0.6:
+				free = false
+				break
+		if free:
+			return way
+	return Vector3.ZERO
+
+func _act(u: Unit, delta: float) -> void:
+	if not u.alive():
+		return
+	u.timer -= delta
+	u.cooldown -= delta
+	if u.safe:
+		game.accord.act(u, delta)
+		return
+	if u.strike >= 0.0:
+		u.strike -= delta
+		if u.strike < 0.0:
+			game.combat._land(u)
+	var e := u.target
+	var has := e != null and e.alive()
+	var fresh := 0.65 + 0.35 * u.stamina
+	var go := Vector3.ZERO        # the velocity he is after
+	match u.state:
+		"march":
+			if has:
+				var d := u.position.distance_to(e.position)
+				var near := 15.0 if u.mounted else 7.0
+				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.like not in ["shield", "pike"] and u.form not in ["wall", "roof", "hedge"]
+				var aim := e.position - u.position
+				var v: float = u.k.speed * fresh
+				if d > near + 2.0 and u.order != "charge" and absf(aim.z) > absf(aim.x):
+					# march in formation: keep your file and the slowest man's pace
+					aim = Vector3(u.lane - u.position.x, 0, signf(e.position.z - u.position.z) * 4.0)
+					v = (2.6 if u.mounted else 1.25) * fresh * (1.5 if d > 24.0 else 1.0)
+				elif rush:
+					v *= 1.7
+				elif not u.mounted and d > 3.0 and absf(aim.z) > absf(aim.x):
+					# shields and pikes close as a wall: hold your place in it
+					aim.x = lerpf(aim.x, u.lane - u.position.x, 0.6)
+				if not u.mounted and not rush:
+					var ahead: float = (u.position.z - game.of[u].front) * (1.0 if u.team == 0 else -1.0) + u.depth
+					v *= clampf(1.0 - (ahead - 0.8) * 0.35, 0.55, 1.3)
+				if u.slide != Vector3.ZERO:
+					aim = u.slide
+					v = minf(v, 1.3)
+				aim.y = 0
+				go = aim.normalized() * v
+				u.face(e.position if d < 3.0 else u.position + go, delta, 5.0)
+				if u.mounted and rush:
+					u.run_up += delta
+				if rush:
+					u.stamina = maxf(0.0, u.stamina - 0.03 * delta)
+		"form":
+			# to his place in the ranks, or wherever the company was sent
+			if u.marching and u.slide != Vector3.ZERO:
+				go = game.march.walk(u, fresh, delta)
+			elif u.slide != Vector3.ZERO:
+				var way := u.slide
+				var pace: float = u.k.speed * fresh * (0.8 if u.mounted else (1.25 if u.order == "skirmish" or game.siege.bold(u.team) else 0.95))
+				go = way.limit_length(1.0) * pace
+				u.face(u.position + go if (way.length() > 1.5 and not game.tricks.shift.has(u)) or not has else e.position, delta, 4.0)
+		"ride":
+			# straight through them and out the other side
+			var fwd := u.basis.z.normalized()
+			go = fwd * u.k.speed * 1.8
+			var hit := game.grid.near(u.position + fwd * 0.6, 1.31, 1 - u.team)
+			hit.sort()
+			for i in hit:
+				var o := game.men[i]
+				if o.alive() and o not in u.ridden and o.position.distance_squared_to(u.position + fwd * 0.6) < 1.7:
+					u.ridden.append(o)
+					if not game.combat.ride_down(u, o):
+						u.timer = 0.0
+						break
+			if not u.alive():
+				return
+			if u.timer <= 0.0:
+				u.run_up = 0.0
+				u.cooldown = 0.4
+				u.state = "march"
+		"duel", "laststand":
+			if has:
+				u.face(e.position, delta)
+				var d := u.position.distance_to(e.position)
+				var to := (e.position - u.position).normalized()
+				if d > u.reach() + 0.1:
+					go = to * u.k.speed * 0.8
+				elif u.like == "pike" or u.mounted:
+					if d < (1.3 if u.like == "pike" else 0.9):
+						go = -to * 0.6
+				else:
+					# out of reach to breathe, back in to strike, and round him all the while
+					var part: float = u.reach() * lerpf(0.72, 0.98, clampf(u.cooldown * 1.6, 0.0, 1.0))
+					go = to * clampf((d - part) * 3.0, -1.1, 1.4)
+					if u.like != "shield" and u.form != "wall":
+						go += to.rotated(Vector3.UP, PI / 2) * sin(game.clock * 0.9 + u.nerve * 17.0) * 0.55
+				if u.cooldown <= 0.0 and d <= u.reach() + 0.3 and u.fronts(e.position):
+					game.combat.attack(u)
+		"strike":
+			if has:
+				u.face(e.position, delta, 4.0)
+				if u.position.distance_to(e.position) > u.reach() * 0.8:
+					go = (e.position - u.position).normalized() * 0.7
+			if u.timer <= 0.0:
+				u.state = "duel"
+		"shoot":
+			if has:
+				u.face(e.position, delta)
+				if u.cooldown <= 0.0 and u.shoots():
+					game.combat.attack(u)
+		"back":
+			var fwd := u.basis.z.normalized()
+			var back_dir := -fwd
+			var pace := 1.0
+			if has:
+				u.face(e.position, delta)
+			if u.order == "fall_back" or u.shoots():
+				pace = 1.1
+				var home := Vector3(0, 0, -1.0 if u.team == 0 else 1.0)
+				back_dir = home
+				if has and u.position.distance_to(e.position) < 18.0:
+					var away := u.position - e.position
+					away.y = 0.0
+					if away.length_squared() > 0.0001:
+						back_dir = away.normalized()
+						if absf(u.position.x) > World.half - 2.0 and signf(back_dir.x) == signf(u.position.x):
+							back_dir.x = 0.0
+							back_dir = back_dir.normalized() if back_dir.length_squared() > 0.0001 else home
+				if u.order == "fall_back" and u.shoots() and u.kind != "ballista" and has:
+					if u.cooldown <= 0.0 and u.position.distance_to(e.position) <= u.reach():
+						game.combat.attack(u)
+					if u.move in ["shoot", "throw"]:
+						pace *= 0.5
+			go = back_dir * u.k.speed * fresh * pace
+		"waver":
+			var fwd := u.basis.z.normalized()
+			if has:
+				u.face(e.position, delta, 4.0)
+			go = -fwd * 0.55
+		"flee":
+			var away := Vector3(sin(u.nerve * 40.0) * 0.35 + u.position.x * 0.012, 0, -1.0 if u.team == 0 else 1.0).normalized()
+			u.face(u.position + away, delta, 6.0)
+			go = away * (6.0 if u.mounted else 2.8) * fresh
+			u.stamina = maxf(0.0, u.stamina - 0.03 * delta)
+			if absf(u.position.z) > World.edge - 1.0:
+				u.visible = false
+				u.state = "gone"
+		"wait":
+			# press up gently behind the man ahead
+			if has:
+				go = (e.position - u.position).normalized() * 0.12
+		"down":
+			if u.timer <= 0.0:
+				u.state = "duel"
+		"cheer":
+			if has and not game.over:
+				u.state = "march"
+	if u.state in ["hold", "wait", "cheer"]:
+		u.stamina = minf(1.0, u.stamina + (0.005 if u.ducks() else 0.02) * delta)
+		if has:
+			# a line set to face one way keeps facing it: a wall until they are on it, others until they are close
+			var near := u.reach() + 1.0 if u.form in Form.TIGHT else 10.0
+			if u.watch != Vector3.ZERO and u.state != "cheer" and u.position.distance_to(e.position) > near:
+				u.face(u.position + u.watch * 5.0, delta, 3.0)
+			else:
+				u.face(e.position, delta, 3.0)
+	if u.state == "down":
+		u.vel = Vector3.ZERO
+		return
+	if u.mounted and u.state != "ride" and u.vel.length() < 2.0:
+		u.run_up = maxf(0.0, u.run_up - delta * 1.5)      # no gallop, no charge
+	go = game.tricks.steer(u, go) * (game.care.pace(u) if u.state == "form" else 1.0)
+	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
+	if (Land.rough or Land.woods) and go != Vector3.ZERO:
+		go *= Land.pace(u.position, u.mounted, u.team)
+	var v := u.vel.move_toward(go, pull * delta)
+	# a man standing still runs into nothing, unless it was built where he stands
+	if Land.rough and (v != Vector3.ZERO or Works.pieces):
+		var to := u.position + v * delta
+		var wall = Works.bar(to.x, to.z, u.mounted, 0.0, u.team) if Works.pieces else null
+		if wall != null or World.shut(to.x, to.z):
+			_against(u, wall, delta)
+			if not u.alive():
+				return
+			# along the bank or the wall, not into it
+			if not Land.shut(to.x, u.position.z, u.mounted, u.team):
+				v.z = 0.0
+			elif not Land.shut(u.position.x, to.z, u.mounted, u.team):
+				v.x = 0.0
+			else:
+				v = Vector3.ZERO
+	u.vel = v
+	var was := u.position
+	var next := was + v * delta
+	next.x = clampf(next.x, -World.half - 2, World.half + 2)
+	if u.state != "flee":
+		next.z = clampf(next.z, -World.edge, World.edge)
+	if next != was:
+		u.position = next
+
+# up against something somebody built
+func _against(u: Unit, p: Variant, delta: float) -> void:
+	if p == null:
+		return
+	if u.mounted and u.vel.length() > 3.5 and p.type in ["stakes", "ditch"]:
+		# he did not see it in time, or could not stop
+		u.run_up = 0.0
+		u.timer = 0.0
+		Works.strike(p, 60.0)
+		game.combat.hurt(u, 150.0 if p.type == "stakes" else 60.0, u.vel, "%d %s" % [p.team, p.type])
+		return
+	if p.team == u.team or u.state not in ["march", "form"] or u.shoots() and u.order != "charge":
+		return
+	# hack a way through
+	if u.move == "":
+		u.begin("chop" if u.like in ["halberd", "pike"] else ("mslash" if u.mounted else "overhead"), 0.7)
+	u.stamina = maxf(0.0, u.stamina - 0.02 * delta)
+	if Works.strike(p, (30.0 if u.like in ["halberd", "knight"] else 14.0) * (0.5 + 0.5 * u.stamina) * delta):
+		game._down(p)
+
+# what lies in wait underfoot
+func _tread() -> void:
+	for u in game.men:
+		if not u.alive():
+			continue
+		var p = Works.spikes(u.position.x, u.position.z)
+		if p != null:
+			p.found = true
+			if u.vel.length() > 0.6:
+				u.run_up = 0.0
+				game.combat.hurt(u, 10.0 if u.mounted else 2.0, u.vel, "%d caltrops" % p.team)
+	for p in Works.pieces:
+		if not p.found and p.type != "caltrops" and game.grid.any_within(1 - p.team, Vector3(p.x, 0, p.z), 50.0):
+			p.found = true
+
+func _separate(delta: float) -> void:
+	var give := minf(1.0, delta * 9.0) * 0.5   # shoulder past, don't bounce
+	# in order from left to right, a man only needs checking against those just beside him
+	var order := PackedVector2Array()
+	for i in game.men.size():
+		var u := game.men[i]
+		if u.state != "dead" and u.state != "gone" and u.state != "down" and not u.safe:
+			order.append(Vector2(u.position.x, i))
+	order.sort()
+	var n := order.size()
+	var who: Array[Unit] = []
+	var at := PackedVector3Array()
+	var deep := PackedFloat32Array()    # at[i].z, for the check that sends most pairs away
+	var wide := PackedByteArray()
+	var riding := PackedByteArray()
+	who.resize(n)
+	at.resize(n)
+	deep.resize(n)
+	wide.resize(n)
+	riding.resize(n)
+	var most := 0.85       # the most room any two of them can want
+	for i in n:
+		var u := game.men[int(order[i].y)]
+		var pos := u.position
+		who[i] = u
+		at[i] = pos
+		deep[i] = pos.z
+		if u.mounted:
+			wide[i] = 1
+			most = 1.7
+		if u.state == "ride":
+			riding[i] = 1
+	for i in n:
+		var pa := at[i]
+		var ax := pa.x
+		var az := pa.z
+		for j in range(i + 1, n):
+			var pb := at[j]
+			var dx := ax - pb.x
+			if dx < -1.7:
+				break
+			if absf(pa.y - pb.y) > 1.8:
+				continue
+			var dz := az - deep[j]
+			if dz >= most or dz <= -most:
+				continue
+			var d2 := dx * dx + dz * dz
+			if d2 >= 2.89 or d2 <= 0.0001:
+				continue
+			var room := 1.7 if wide[i] or wide[j] else 0.85
+			if riding[i] or riding[j]:
+				room = 0.7
+			if d2 < room * room:
+				var d := sqrt(d2)
+				var push := Vector3(dx, 0, dz) / d * (room - d) * give
+				pa += push
+				ax = pa.x
+				az = pa.z
+				pb -= push
+				at[j] = pb
+				deep[j] = pb.z
+		var u := who[i]
+		if pa != u.position and (not Land.rough or not Land.shut(pa.x, pa.z, u.mounted, u.team)):
+			u.position = pa

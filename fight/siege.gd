@@ -307,7 +307,7 @@ func _end_siege(won: int, how: String) -> void:
 	game.hud.siege_outcome(note)
 	for team in 2:
 		game.command.news(team, note)
-	game._finish(won, how)
+	game.verdict._finish(won, how)
 
 func _court(delta: float) -> void:
 	var here := centre()

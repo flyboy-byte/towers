@@ -28,7 +28,7 @@ static func pick(game: Node) -> Array[Dictionary]:
 		if u.kills >= KILLS:
 			deeds.append("killed %d" % u.kills)
 			score += u.kills * 2
-		if game.last_stands.has(u):
+		if game.soldier.last_stands.has(u):
 			deeds.append("made a last stand alone")
 			score += 5
 		if stayed and game.accord.rescued.has(u):

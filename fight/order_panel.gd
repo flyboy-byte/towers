@@ -359,13 +359,13 @@ func _build_corner() -> void:
 	rows.add_child(reins._corner_menu)
 	if not reins.game.realm:
 		if not WhatIf.kept.is_empty():
-			var again := Camp.button("Start this battle over", func() -> void: reins.game._after("tweak"))
+			var again := Camp.button("Start this battle over", func() -> void: reins.game.evening._after("tweak"))
 			again.tooltip_text = "Same field, same enemy, your army back in your hands to place. The enemy keeps the plan it began with, so no AI is asked."
 			reins._corner_menu.add_child(again)
-		var fresh := Camp.button("New battle", func() -> void: reins.game._after("again"))
+		var fresh := Camp.button("New battle", func() -> void: reins.game.evening._after("again"))
 		fresh.tooltip_text = "Leave this one and set up another. If an AI leads the enemy, it is asked for a new plan."
 		reins._corner_menu.add_child(fresh)
-		reins._corner_menu.add_child(Camp.button("Leave to the menu", func() -> void: reins.game._after("menu")))
+		reins._corner_menu.add_child(Camp.button("Leave to the menu", func() -> void: reins.game.evening._after("menu")))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 4)
 	rows.add_child(line)
