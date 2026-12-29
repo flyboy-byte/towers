@@ -5,7 +5,7 @@ from pathlib import Path
 
 from arena.fightroom import FORMS, MOMENTS, ORDERS, PARLEY
 
-PANEL = (Path(__file__).parent.parent / "fight" / "reins.gd").read_text()
+PANEL = "\n".join((Path(__file__).parent.parent / "fight" / f"{name}.gd").read_text() for name in ("reins", "order_panel"))
 
 
 class SameOrders(unittest.TestCase):

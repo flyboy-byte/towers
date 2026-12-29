@@ -1,0 +1,156 @@
+class_name OrderSight extends RefCounted
+# What lies under the pointer, and what a line drawn on the ground means as an order.
+
+var reins: Reins
+
+func _init(of: Reins) -> void:
+	reins = of
+
+func _ground(mouse: Vector2) -> Vector3:
+	var cam: Camera3D = reins.game.cam
+	var from := cam.project_ray_origin(mouse)
+	var way := cam.project_ray_normal(mouse)
+	if way.y > -0.02:
+		return Vector3.INF
+	var y := 0.0
+	var at := Vector3.ZERO
+	for i in 4:
+		at = from + way * ((y - from.y) / way.y)
+		y = World.ground(at.x, at.z)
+	return at
+
+func _unit_at(mouse: Vector2, of: int) -> Unit:
+	var cam: Camera3D = reins.game.cam
+	var best := 30.0
+	var hit: Unit = null
+	for u: Unit in reins.game.men:
+		if u.team == of and u.alive() and not cam.is_position_behind(u.position):
+			var far := cam.unproject_position(u.position + Vector3(0, 0.9, 0)).distance_to(mouse)
+			if far < best:
+				best = far
+				hit = u
+	return hit
+
+# whoever he can see within a few steps of a place on the ground
+func _foe_near(at: Vector3) -> Unit:
+	var best := 8.0
+	var hit: Unit = null
+	if at != Vector3.INF:
+		for u: Unit in reins.game.men:
+			if u.team != reins.team and u.alive() and not u.hidden and u.position.distance_to(at) < best:
+				best = u.position.distance_to(at)
+				hit = u
+	return hit
+
+func _banner_at(mouse: Vector2) -> String:
+	for i in range(reins._banner_rects.size() - 1, -1, -1):
+		var entry: Array = reins._banner_rects[i]
+		if (entry[1] as Rect2).has_point(mouse):
+			return str(entry[0])
+	return ""
+
+# what lies under the pointer: men move while the hand is still, so this is asked every frame
+func _aim(mouse: Vector2) -> void:
+	reins._hov_foe = null
+	if (reins.everyone or not reins.picked.is_empty()) and reins._armed != "move" and not Input.is_key_pressed(KEY_CTRL) and reins.get_viewport().gui_get_hovered_control() == null and not Look.touch():
+		var foe := _unit_at(mouse, 1 - reins.team)
+		reins._hov_foe = foe if foe and not foe.hidden else null
+
+# The order a drawn line means, and where every man would stand. The line's length is their width, its
+# angle the way they face; of its two sides they face the one the enemy is on.
+func _line_order_preview() -> Dictionary:
+	if reins._line_start == Vector3.INF or reins._line_cur == Vector3.INF:
+		return {}
+	var mid := (reins._line_start + reins._line_cur) / 2.0
+	var run := Vector3(reins._line_cur.x - reins._line_start.x, 0, reins._line_cur.z - reins._line_start.z)
+	var out := {"mid": mid, "length": run.length(), "spots": {}, "shapes": {}}
+	if run.length() < 1.5:
+		return out
+	var told := {}
+	var all := Vector3.ZERO
+	var n := 0
+	for name: String in reins._group_order:
+		if not reins._told(name):
+			continue
+		var men: Array[Unit] = []
+		for u: Unit in reins.game.companies["%d:%s" % [reins.team, name]].men:
+			if u.alive() and not u.safe and u.state != "flee":
+				men.append(u)
+				all += u.position
+				n += 1
+		if men:
+			told[name] = men
+			out.shapes[reins._shape_of(name)] = true
+	if n == 0:
+		return out
+	all /= n
+	# A stroke that begins among his men and leaves them pulls them along it. One too short for so many to stand
+	# on is only a place. Either way the captains choose how they stand there.
+	var pulled := reins._drag_mode == "lead" or reins._line_start.distance_to(all) < minf(mid.distance_to(all), 6.0)
+	if pulled or run.length() < n / 4.0:
+		var to := reins._line_cur if pulled else mid
+		var rough := {"do": "move", "side": snappedf(clampf(Command.across(reins.team, to.x), -World.half, World.half), 0.1),
+			"ahead": snappedf(clampf(Command.ahead(reins.team, to.z), 2.0 - World.edge, World.edge - 2.0), 0.1)}
+		if pulled:
+			var turns := _turns_of(reins._path)
+			if turns:
+				rough.via = turns.map(func(p: Vector3) -> Array: return [snappedf(clampf(Command.across(reins.team, p.x), -World.half, World.half), 0.1), snappedf(clampf(Command.ahead(reins.team, p.z), 2.0 - World.edge, World.edge - 2.0), 0.1)])
+		var plain := March.sense(reins.game, reins.team, Command.clean(rough), told, all)
+		out.order = rough
+		out.pulled = pulled
+		out.mid = to
+		out.front = Command.facing(reins.team, plain.turn)
+		out.spots = Command.places(reins.team, plain, told, all)
+		return out
+	var foe := Vector3.ZERO
+	var seen := 0
+	for u: Unit in reins.game.men:
+		if u.team != reins.team and u.alive() and not u.safe and u.state != "flee" and reins.game.command._seen(reins.team, u):
+			foe += u.position
+			seen += 1
+	var to_foe := foe / seen - mid if seen else Command.facing(reins.team, 0.0)
+	var front := run.normalized().rotated(Vector3.UP, PI / 2)
+	if (front.dot(to_foe) < 0.0) != Input.is_key_pressed(KEY_CTRL):      # Ctrl turns their backs to him: a flank refused
+		front = -front
+	var turn := rad_to_deg(atan2(front.dot(Command.facing(reins.team, PI / 2)), front.dot(Command.facing(reins.team, 0.0))))
+	var o := {"do": "move", "turn": roundi(turn), "width": snappedf(clampf(run.length(), 2.0, 60.0), 0.1),
+		"side": snappedf(clampf(Command.across(reins.team, mid.x), -World.half, World.half), 0.1),
+		"ahead": snappedf(clampf(Command.ahead(reins.team, mid.z), 2.0 - World.edge, World.edge - 2.0), 0.1)}
+	if out.shapes.size() == 1:
+		o.form = out.shapes.keys()[0]
+	out.order = o
+	out.front = front
+	out.spots = Command.places(reins.team, Command.clean(o), told, all / 1.0)
+	return out
+
+# the corners of a stroke, at most four: what is left when the shaking of the hand is taken out
+func _turns_of(path: Array[Vector3]) -> Array:
+	for slack in [2.0, 3.0, 4.5, 7.0]:
+		var kept := _bends(path, slack)
+		if kept.size() <= 4:
+			return kept
+	return []
+
+func _bends(path: Array, slack: float) -> Array:
+	if path.size() < 3:
+		return []
+	var a := Vector2(path[0].x, path[0].z)
+	var z := Vector2(path[-1].x, path[-1].z)
+	var worst := slack
+	var at := -1
+	for i in range(1, path.size() - 1):
+		var p := Vector2(path[i].x, path[i].z)
+		var off := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, z))
+		if off > worst:
+			worst = off
+			at = i
+	if at < 0:
+		return []
+	return _bends(path.slice(0, at + 1), slack) + [path[at]] + _bends(path.slice(at), slack)
+
+func _own_at(mouse: Vector2) -> String:
+	var name := _banner_at(mouse)
+	if name == "":
+		var held := _unit_at(mouse, reins.team)
+		name = held.group if held and held.state != "flee" else ""
+	return name
