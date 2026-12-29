@@ -2,6 +2,14 @@
 
 @AGENTS.md
 
+@docs/DEVELOPMENT_STRATEGY.md
+
+## When carrying out an owner handoff
+
+Preserve the requested experiences, including the creative ones. Read the supplied review and check current code before choosing implementation. Cover each material outcome in the handoff, including evidence for anything already satisfied and reasons for any deviation or remaining work. Do not silently drop an idea because it is outside an older plan.
+
+Work in coherent batches. Continue independent authorized work while waiting for feedback on feel. Owner play is evidence, never a mandatory pause between tasks.
+
 ## Commands
 
 ```sh
