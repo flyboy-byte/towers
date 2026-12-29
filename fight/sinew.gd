@@ -121,9 +121,9 @@ func follow(u: Unit) -> void:
 	var chest := hold * u.torso.transform
 	var skull := chest * u.head.transform
 	RenderingServer.skeleton_bone_set_transform(b, PELVIS, Transform3D(hold.basis, chest.origin) * un[PELVIS])
-	RenderingServer.skeleton_bone_set_transform(b, SPINE, Transform3D(hold.basis.slerp(chest.basis, 0.5), chest.origin) * un[SPINE])
+	RenderingServer.skeleton_bone_set_transform(b, SPINE, Transform3D(hold.basis.orthonormalized().slerp(chest.basis.orthonormalized(), 0.5), chest.origin) * un[SPINE])
 	RenderingServer.skeleton_bone_set_transform(b, CHEST, chest * un[CHEST])
-	RenderingServer.skeleton_bone_set_transform(b, NECK, Transform3D(chest.basis.slerp(skull.basis, 0.45), skull.origin) * un[NECK])
+	RenderingServer.skeleton_bone_set_transform(b, NECK, Transform3D(chest.basis.orthonormalized().slerp(skull.basis.orthonormalized(), 0.45), skull.origin) * un[NECK])
 	RenderingServer.skeleton_bone_set_transform(b, HEAD, skull * un[HEAD])
 	# ---- arms, and what they carry
 	var upper_r := chest * u.arm_r.transform
@@ -159,7 +159,7 @@ func _arm(chest: Transform3D, upper: Transform3D, fore: Transform3D, shaft: Vect
 	var b := _bones
 	var un := Men.unbind
 	var rest := chest.basis * Men.bind[first].basis
-	RenderingServer.skeleton_bone_set_transform(b, first, Transform3D(rest.slerp(upper.basis, 0.5), upper.origin) * un[first])
+	RenderingServer.skeleton_bone_set_transform(b, first, Transform3D(rest.orthonormalized().slerp(upper.basis.orthonormalized(), 0.5), upper.origin) * un[first])
 	RenderingServer.skeleton_bone_set_transform(b, first + 1, upper * un[first + 1])
 	var turn := fist(shaft, side)
 	# the forearm takes half the roll of the hand
