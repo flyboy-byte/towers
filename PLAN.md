@@ -26,7 +26,7 @@ Check each look change on the same recorded battle before and after: same result
 
 **After those:** richer ground and surroundings, placing screens in the manuscript look ([brief A](docs/BRIEFS.md#a-placing-your-army-and-the-by-hand-start-screen)), watch again and challenges ([brief C](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend)), a local model as a general ([brief D](docs/BRIEFS.md#d-a-local-model-as-a-general)).
 
-**Waits on the owner:** play the siege again; one short war as a lord; frame rate on their screen; whether the pike crowding rule is enough or weapons must really collide (costs speed).
+**Questions for an owner session, independent work can continue:** play the siege again; one short war as a lord; frame rate on their screen; whether the pike crowding rule is enough or weapons must really collide (costs speed).
 
 ## Gaps when work stopped (2026-12-28)
 
@@ -146,7 +146,7 @@ None of these is decided. Proposed by Claude, Codex or an outside audit unless [
 - **Done when:** three battles in a row with nothing confusing or broken.
 
 ### 6. Rivalries
-Not a bigger world yet: make a three-battle rivalry irresistible. In this order, each only if the one before earns it. Steps 1 to 3 and "Hold until relieved" were built early, on 2026-12-27, and are unplayed (see the table).
+Not a bigger world yet: make a three-battle rivalry irresistible. These priorities can overlap where dependencies allow. Steps 1 to 3 and "Hold until relieved" were built early, on 2026-12-27, and are unplayed (see the table).
 
 1. **First Crossing**, a fixed duel every release must still do well: same public rules, 3,000 credits each, both plans secret until both are locked, a short reveal (names, costs, one prediction each), then result, the prediction checked, and rematch / swap / change one thing. Works offline; no model calls after lock.
 2. **Rematch series:** blind draft, swap sides, swap back; both plan afresh each time from the same recap. Each rival keeps its own memory, whatever colour it plays. Never forced.
@@ -159,9 +159,9 @@ If time is short, stop after step 2.
 
 ## How we work
 
-- One active task. One person edits `fight/reins.gd`. Build it, the owner plays it.
+- Follow the [development strategy](docs/DEVELOPMENT_STRATEGY.md). Batch related tasks and advance independent work. One editor at a time for `fight/reins.gd`. Gather questions about feel for a useful play session without blocking the next task.
 - Keep the abilities, hide the buttons. No new troops, maps, resources or rewrite until stage 5 is done.
-- Scripted armies for repeat runs, one match against Sol as the final check.
+- Use scripted armies for repeats. A match against Sol can provide a live check when explicitly authorized.
 - After each playtest ask: what decided it, was it clear, what do you want to try next?
 
 The stages and their pass marks are proposals built from the owner's words and the [polish review](docs/audit/2026-12-27-polish.md); the owner changes them freely.
