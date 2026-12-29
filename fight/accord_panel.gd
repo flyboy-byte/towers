@@ -51,7 +51,7 @@ func _sides() -> Array:
 func _process(_delta: float) -> void:
 	var accord: Accord = game.accord
 	var sides := _sides()
-	visible = game.front == null and game.map_view == null and not game.over and (game.war != null or not accord.agreed.is_empty())
+	visible = game.front == null and game.map_view == null and not game.over and not game._is_raising() and (game.war != null or not accord.agreed.is_empty())
 	var waiting: bool = sides.any(func(t: int) -> bool: return not accord.offers[1 - t].is_empty())
 	if game.started and not _fought:      # the button still says when an offer waits
 		_open = false

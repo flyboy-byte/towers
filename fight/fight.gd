@@ -603,6 +603,34 @@ func _begin_battle() -> void:
 		duel.begin(self)
 	herald = preload("res://herald.gd").new()
 	Luck.start(luck_seed)
+	if Men.on and not quick and replay == null and not WhatIf.on and DisplayServer.get_name() != "headless":
+		works_view.sync()
+		var shown_keeps := works_view.keeps if Siege.on else []
+		if not works_view.bought.is_empty() or not shown_keeps.is_empty():
+			var lead_team := -1
+			if war and not WhatIf.watching:
+				if not realm and not (Duel.deploy_only or war.deployment_only):
+					for team in 2:
+						if Lobby.leads[team] == 1 and led[team]:
+							lead_team = team
+							break
+				else:
+					var cmd_team := int(fight.get("command_team", -1))
+					if cmd_team in [0, 1]:
+						lead_team = cmd_team
+			raising = Raising.new()
+			add_child(raising)
+			if raising.begin(works_view.bought, shown_keeps, men, fx, cam, lead_team, _open_battle):
+				hud.visible = false
+				intent.visible = false
+				return
+			raising = null
+	_open_battle()
+
+func _is_raising() -> bool:
+	return is_instance_valid(raising) and not raising.is_queued_for_deletion() and raising.active()
+
+func _open_battle() -> void:
 	if measure_s > 0.0:
 		_measure_start_usec = Time.get_ticks_usec()
 		_measure_frames_ms.clear()
@@ -637,12 +665,6 @@ func _begin_battle() -> void:
 			hud.say(team, armies[team].name, armies[team].says, "order")
 	if not reins:
 		hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans · G: picture quality")
-	if Men.on and not quick and replay == null:
-		works_view.sync()
-		if not works_view.bought.is_empty():
-			raising = Raising.new()
-			add_child(raising)
-			raising.begin(works_view.bought, men, fx)
 
 # ---------------------------------------------------------------- a whole war
 func _open_map() -> void:
@@ -2136,19 +2158,21 @@ var _pace_wait := 0.0
 
 func _process(delta: float) -> void:
 	# the ticks stop while he pauses, so say so here: an AI general gets no extra time to think
+	var building := _is_raising()
 	_pace_wait -= delta
-	if war and started and not over and _pace_wait <= 0.0 and (speed != _pace_sent or speed != 1.0):
+	if war and started and not over and not building and (duel == null or not duel.is_revealing()) and _pace_wait <= 0.0 and (speed != _pace_sent or speed != 1.0):
 		_pace_wait = 0.5
 		_pace_sent = speed
 		war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire(), speed)
 	# a slow machine gets a slower battle, never a different one
+	var real := minf(delta, 0.05) if not shot_dir else 1.0 / 30.0
 	var step := minf(delta, 0.05) * speed
-	if measure_s > 0.0 and started and not over:
+	if measure_s > 0.0 and started and not over and not building:
 		_measure_frames_ms.append(delta * 1000.0)
 	if shot_dir:
 		step = 1.0 / 30.0
 	if started:
-		if duel == null or not duel.is_revealing():
+		if (duel == null or not duel.is_revealing()) and not building:
 			_advance(step)
 	else:
 		orders_timer -= delta
@@ -2156,12 +2180,12 @@ func _process(delta: float) -> void:
 			orders_timer = 0.5
 			if war:
 				war.poll()
-	cam.follow(minf(delta, 0.05) if not shot_dir else step, men, clock, not over)
+	cam.follow(real, men, clock, not over)
 	Unit.eye = cam.global_position
 	Unit.now = clock
-	lod.draw(men, cam, step)
-	if is_instance_valid(raising) and not raising.is_queued_for_deletion():
-		raising.draw(clock + owed, lod.near, cam)
+	lod.draw(men, cam, real if building else step)
+	if building:
+		raising.advance(real, lod.near, cam)
 	for team in 2:
 		if up[team] != armies[team].get("shown", -1):
 			armies[team].shown = up[team]

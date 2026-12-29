@@ -6,6 +6,7 @@ extends Node3D
 var _seen := -1
 var _made := {}                # how a piece is, and the node that shows it
 var bought: Array = []
+var keeps: Array = []
 static var hide_teams := [false, false]
 
 func _ready() -> void:
@@ -22,6 +23,7 @@ func sync() -> void:
 	_seen = stamp
 	var now := {}
 	bought.clear()
+	keeps.clear()
 	for p: Dictionary in Works.pieces:
 		if not p.get("keep", false) and hide_teams[clampi(int(p.team), 0, 1)]:
 			continue
@@ -43,6 +45,8 @@ func sync() -> void:
 			now[key].p = p
 		if not p.get("keep", false) and not p.broken:
 			bought.append([p, now[key]])
+		elif p.get("keep", false) and not p.broken:
+			keeps.append([p, now[key]])
 	for gone: Node in _made.values():
 		gone.hide()
 		gone.queue_free()
