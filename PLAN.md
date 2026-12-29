@@ -5,7 +5,7 @@
 - **Done:** the whole game runs from the first page to the end screen, against the computer, Sol, Claude or any AI you connect, and it is all on `main`.
 - **Played:** the owner, 2026-12-27: slow, attackers could never win the siege, poor sound. Balance and speed fixes since are not yet played.
 - **Built 2026-12-28 evening, not yet played:** commanding under pressure, experiments on either side, a local model as a general. What and why: [the assessment](docs/ASSESSMENT.md).
-- **Played:** the owner, 2026-12-28 evening, four battles against 52 swordsmen. Read from the logs: lost the first, then won three with spears on Hold. Three more from 21:51 on the hillfort: won one, lost two to 22 bows and 3 ballistas. "Way better than yesterday"; likes the spearwork and the building scene; still had little control over how troops move. Three more from 22:38 on the meadow, all lost.
+- **Played:** the owner, 2026-12-28 evening, four battles against 52 swordsmen. Read from the logs: lost the first, then won three with spears on Hold. Three more from 21:51 on the hillfort: won one, lost two to 22 bows and 3 ballistas. "Way better than yesterday"; likes the spearwork and the building scene; still had little control over how troops move. Three more from 22:38 on the meadow, all lost. Then, 23:27 on the village with the new controls and Sol as the enemy: **won, 29 of 42 standing, "it was fun"**.
 
 ## Now: make that one fight fun
 
@@ -29,7 +29,25 @@
 | Restart did not work | R was switched off for a commander and nothing took its place. Now a Restart… button. Unplayed |
 | Weapons that break and are picked up | Tried and left out: hardly visible in a crowd, and it changed who wins (branch `gem-break`) |
 
-- **Next:** one battle that is great to watch and that you can still save. [Live decisions](docs/DIRECTIONS.md), [command brief](docs/COMMAND_FLOW.md), [component audit](docs/COMPONENT_AUDIT.md), [engine review](docs/ENGINE_REVIEW.md) (no migration), [why we play](docs/VISION.md).
+- **Next:** [the direction review, in order](#next-from-the-direction-review). [Live decisions](docs/DIRECTIONS.md), [command brief](docs/COMMAND_FLOW.md), [component audit](docs/COMPONENT_AUDIT.md), [engine review](docs/ENGINE_REVIEW.md) (no migration), [why we play](docs/VISION.md).
+
+## Next, from the direction review
+
+[D6](docs/DIRECTIONS.md#d6--a-general-who-plans-watches-and-corrects) says why. In this order; 3 and 5 can run beside the others.
+
+| | Work | Done when | Batch |
+| --- | --- | --- | --- |
+| 1 | **The whole command screen judged at once:** cards, buttons, wheel, All orders, keys, dragging, plan board. Cut or fold what repeats. Captains say why they turn aside ("Going round: stakes ahead"). Main body, sent off and truly everyone look different | One battle is commanded with few things on screen and no wondering who will move or why | A |
+| 2 | **A reason to leave a good position:** one place or thing worth holding on the ordinary meadow. Today a computer side with no general walks at you after 20 quiet seconds, so waiting pays | Holding still is sometimes wrong, and the enemy can refuse a trap | A |
+| 3 | **Where the time goes,** measured standing, marching, at the first clash, in a long melee and in a rout. Below 20 frames a second the battle itself runs slow. Then fix the largest | 400 men no longer play in slow motion | F |
+| 4 | **Seven matchups checked:** spears against horse in front, loose spears caught moving, swords inside the points, spears from behind, packed spears under arrows, bows caught by horse, tired horse on ready foot | Each goes the way a body would, or has a physical fix | C |
+| 5 | **Big files split as they are touched:** picking, building orders, waiting orders, mouse and keys, previews, cards, time. Code moves only; reference battles the same | `reins.gd` and `fight.gd` are each a few clear parts | all |
+| 6 | **A rival who remembers you,** and shows it: "You always hold the middle with spears. I brought bows." | You change your army because of what they know | D, E |
+| 7 | **Experiments in seconds:** ready questions such as 20 swordsmen against 60 levies, or how narrow a crossing lets 50 beat 200 | From the idea to the fight in under a minute | B |
+| 8 | **Forty men you would hate to lose:** three or four battles with the same army, its wounded, prisoners and dead, and almost nothing to manage | A retreat to save men feels right | E |
+| 9 | **A captain for one wing,** a local model if possible, and results marked as picks from a list, writes its own plan, or leads and adapts | You leave a wing alone and it holds. The real model waits for the owner's choice of download | D |
+
+Later, each a way to play and not a new system: plans only, live command, command with planning pauses, command through captains, and a strict comparison.
 
 ## The strategy
 
@@ -141,7 +159,6 @@ None of these is decided. Proposed by Claude, Codex or an outside audit unless [
 - **Soldiers with motives,** speeches and promises ([FEELINGS](docs/FEELINGS.md)); **generals that keep a war journal** ([LEARNING](docs/LEARNING.md)); **general and captains** as a named event ([MULTI_AGENT](docs/MULTI_AGENT.md)).
 - More story after a battle: the men who broke the line by name, what each general would change next time, replay seeking.
 - **Build time before battle** (the owner likes it, nothing decided): works go up on screen, and maybe a separate build allotment for sieges ([scope](docs/SCOPE-build-time.md)).
-- One objective that punishes both sides for waiting (the computer already advances after 20 quiet seconds).
 - One scarce thing in wars (such as food), only if play shows a missing choice.
 - A courier batch: a few different orders sent as one dispatch.
 - Speed-up: profile the simulation first, native code only if that is not enough ([Go experiment](docs/GO.md), parked).

@@ -49,6 +49,20 @@ A contributor may replace a technique within the authorized scope while preservi
 
 **Owner direction, 28 December 2026:** "we add too many checks and balances instead of medieval how it was, we're adding an if-this-then-this simulator." What happens in a fight should come from what men, shafts, shields and ground can physically do: reach, room, turning, weight, fear. Before adding a multiplier or a special case, ask what the body would do and build that, and prefer a change that lets an old special case go. First example: a shield wall is weak from the side because packed men cannot spin round and can only strike what is before them, not because a rule says "side: ×1.25". Existing modifiers are not all wrong; remove them when a physical cause can take their place. Revisit if the owner finds fights unreadable or one-sided.
 
+### D6 · A general who plans, watches and corrects
+
+**Owner direction, 28 December 2026, 23:40:** "it's direction, and I trust it", about [the direction review](audit/2026-12-28-direction-review.md). The evening to build toward: you spend three minutes arranging an army and give your captains their opening instructions. The enemy shows something you had not expected. You send one desperate correction, your men nearly break, a company you forgot saves the battle, and you want the same opponent again at once. So Towers is about preparing, watching and a few corrections that matter, never about clicking faster than an AI.
+
+- **Judge the whole screen, not each control.** No new visible control until the ones there have been looked at together. The answer to "the AI has more orders" (D2) stays: every order can be found, few are on show.
+- **Captains say why** when they do something other than what was drawn: a short line, only when it differs.
+- **It is plain who will move:** the main body, those picked, those sent off, or truly everyone.
+- **Reasons to fight.** Waiting in a good place must not be the best plan every time. Prefer ground or people worth moving for over changed damage numbers.
+- **Balance is a set of relations** (spears beat horse in front, lose from behind, and so on) that come from bodies (D5).
+- **A model that picks from a list and one that writes its own plan are different contests** and are labelled so.
+- **What brings someone back twenty times:** a rival who remembers how you beat them, wild experiments in seconds, soldiers you would hate to lose, and commanding beside a friend.
+
+The review's percentages and scores are its opinion. The order of work is in [the plan](../PLAN.md#next-from-the-direction-review). Revisit when the owner's play shows a different weak point. The owner changes the direction; contributors choose the technique.
+
 ## How to open the next substantial PR
 
 Give it a player-facing title. Cite the owner request in your own words, the relevant decision and source revision. Separate what the PR changes now from what it recommends. Explain a serious alternative, what would change your mind and any idea left behind. Name the affected experience, not just the files. State what was read, observed, inferred and left unverified. Use the optional section of the PR template. No transcript, credentials or private match data.
