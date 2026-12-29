@@ -185,6 +185,7 @@ var form_until := 0.0
 var watch := Vector3.ZERO   # the way he was told to face while he holds; none: towards whoever is nearest
 var marching := false       # on his way with his company to where it was sent
 var step := Vector3.INF     # the gap before him that he is to fill
+var post := Vector3.INF      # the place in the line he was last sent to and reached, though he may have been jostled out of it since
 var missed := false         # he has left the line and somebody has been told to fill it
 var feign_until := 0.0  # until then his flight is a trick
 var charge_of := ""     # the friends he was told to guard

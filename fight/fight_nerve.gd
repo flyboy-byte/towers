@@ -85,12 +85,12 @@ func _dress(c: Dictionary) -> void:
 		near = near or game.grid.any_within(1 - c.team, u.position, 12.0)
 	if posts.is_empty():
 		c.posts = men.map(func(u: Unit) -> Array:
-			var at := u.goal if u.state == "form" and game.clock < u.form_until else u.position      # still taking his place
+			var at := u.goal if u.state == "form" and game.clock < u.form_until else (u.post if u.post != Vector3.INF else u.position)      # still taking his place, or pushed off it by those who came after
 			return [at, u.kind, at.dot(c.face)])
 		c.posts_no = men.reduce(func(no: int, u: Unit) -> int: return maxi(no, u.heard), 0)
 		c.posts_n = men.size()
-		c.met = near
-		c.calm = 0
+		c.met = near or men.any(func(u: Unit) -> bool: return u.post != Vector3.INF and u.position.distance_to(u.post) > 0.7)
+		c.calm = 0 if near else 4      # nobody to fear: straighten the line at once
 		return
 	if near:
 		c.met = true

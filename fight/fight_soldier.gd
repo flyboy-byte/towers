@@ -268,6 +268,7 @@ func _decide(u: Unit) -> void:
 		way.y = 0.0
 		if way.length() < 0.6:
 			u.order = "hold"
+			u.post = u.goal
 			u.lane = u.position.x
 			u.slide = Vector3.ZERO
 			u.state = "hold"

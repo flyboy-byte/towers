@@ -224,6 +224,7 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			u.charge_of = o.target if o.do == "guard" else ""
 			u.feign_until = 0.0
 			u.step = Vector3.INF
+			u.post = Vector3.INF
 			if o.do != "move" or o.turn == INF:
 				u.watch = Vector3.ZERO
 			if u.state == "flee":
