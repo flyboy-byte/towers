@@ -9,7 +9,7 @@
 
 ## Now: make that one fight fun
 
-**38 spears, shields and halberds against 52 swordsmen on the meadow.** Nothing below this section starts until the owner says this fight is fun. Fun means: you see the threat, you put your line where and how you want it, the clash looks real, and you know why it ended as it did.
+**38 spears, shields and halberds against 52 swordsmen on the meadow.** This is the first test of the loop under [the strategy](#the-strategy), not a replacement for it: if this small fight is worth arguing about and trying again, everything built on it is too. It comes first; the batches below keep their order and their goals, and independent work on them need not wait for a play session. Fun means: you see the threat, you put your line where and how you want it, the clash looks real, and you know why it ended as it did.
 
 | From the owner's games | State, 2026-12-28 20:10 |
 | --- | --- |
