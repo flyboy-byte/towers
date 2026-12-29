@@ -6,7 +6,7 @@ Use [why we play](VISION.md) to weigh future ideas against what players actually
 
 ## 1. Giving orders
 
-[D2 · attention under pressure](DIRECTIONS.md#d2--watching-must-leave-room-to-command). Owner report and [source findings](COMMAND_FLOW.md). Investigate shifting numeric slots after a rout, stale selection, locating off-screen reserves and staging orders without losing the shot. Compare time policies separately. [Other component candidates](COMPONENT_AUDIT.md) are proposals, not a second work queue.
+[D2 · attention under pressure](DIRECTIONS.md#d2--watching-must-leave-room-to-command): shifting numbers, stale selection, off-screen reserves and staging without losing the shot were built on 2026-12-28 and are unplayed ([what and why](ASSESSMENT.md)). Open from it: say before a match that slow motion gives an AI more time to think; the friend's page; one alarm sound. [Other component candidates](COMPONENT_AUDIT.md) are proposals, not a second work queue.
 
 Built 2026-12-27, not yet played: nothing / selected / everyone are separate; newer waiting orders replace older ones for the same companies, "later" never pushes out "now", a fifth is refused; right-click moves or attacks (order wheel removed), with the targets outlined first; Hold, Charge, Fall back and More, the rest behind More; flags and paths for moves, "Order received", "Too late" or "Order lapsed" on arrival, the captains' latest report on the panel; formation, target, timing, guard, fake retreat, swap, pause and speed; runner wait in battle time; charge marks; the last three captains' reports; a suggested answer when a picked company is cut off or flanked; a line of what you see and what is killing you; their offer counts down with Accept and Refuse.
 

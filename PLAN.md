@@ -4,13 +4,23 @@
 
 - **Done:** the whole game runs from the first page to the end screen, against the computer, Sol, Claude or any AI you connect, and it is all on `main`.
 - **Played:** the owner, 2026-12-27: slow, attackers could never win the siege, poor sound. Balance and speed fixes since are not yet played.
-- **Next:** make one battle feel great to watch and command. The owner reports losing time finding the right troops while watching. See [D2 and the other live decisions](docs/DIRECTIONS.md) and the [command brief](docs/COMMAND_FLOW.md). Stable selection and the return to watching are candidates for this polish work.
+- **Built 2026-12-28 evening, not yet played:** commanding under pressure, experiments on either side, a local model as a general. What and why: [the assessment](docs/ASSESSMENT.md).
+- **Next:** one battle that is great to watch and that you can still save. [Live decisions](docs/DIRECTIONS.md), [command brief](docs/COMMAND_FLOW.md), [component audit](docs/COMPONENT_AUDIT.md), [engine review](docs/ENGINE_REVIEW.md) (no migration), [why we play](docs/VISION.md).
 
-[Component audit](docs/COMPONENT_AUDIT.md) · [Engine review](docs/ENGINE_REVIEW.md). These inform investment choices. No migration scheduled.
+## The strategy
 
-[Why we play](docs/VISION.md) gives the long-term direction. Use the next play session to choose which friction to fix first.
+The game is a loop: **see it, act on it, argue about it, try again.** Work goes to the weakest join in that loop, in batches, and several can move at once.
 
-## Next, in order
+| Batch | The player gets | Done | Next |
+| --- | --- | --- | --- |
+| **A. Save the battle you are watching** ([D2](docs/DIRECTIONS.md#d2--watching-must-leave-room-to-command)) | See trouble, reach the right men, get back to the show | Numbers for life, F and V, edge marks, receipts, steady camera, small panel, the rival's plan hidden | Phone and the friend's page; one alarm sound |
+| **B. "Give me that army"** ([D1](docs/DIRECTIONS.md#d1--an-argument-worth-replaying)) | A loss turns into the next match | Take their army, a list of tries, the unused reserve named | From a turning point straight to camp; a challenge file for a friend |
+| **C. 50 men who convince** | A clash worth showing someone | First pass (table below) | One ugly impact at a time, 25 against 25; formation turning |
+| **D. A mind you trust** | A free rival, then a captain for one wing | `arena/local_general.py`, tried only with a scripted stand-in | A wing link in the game; a real model (the owner's choice of download) |
+| **E. Somebody remembers** | A mercy or betrayal that matters next battle | Spared men return, lasting shields | One remembered act shown before the next choice |
+| **F. Smooth on this laptop** | No slow motion at the sizes people buy | Measured: 200 men about 47 frames a second, 400 about 20 | Crowd drawing, then soldiers' acts |
+
+## Batch C in detail
 
 From the outside review (2026-12-28), merged with what was left. The bar: **50 men fighting should impress more than 500 do now**, before bigger armies. No new campaign rules; more troops wait.
 
@@ -18,7 +28,7 @@ From the outside review (2026-12-28), merged with what was left. The bar: **50 m
 | --- | --- | --- | --- |
 | 1 | **Soldiers with weight** | Spears lower, men set their feet against horse, braking stance, uneven stride, hurt men stoop and stumble, ranks push into the backs ahead, dirt where a heavy blow is stopped | Judge it moving; formation turning |
 | 2 | **Camera as director** | Gate, assault, first blows, last stand, rescue, relief, cut off, a line running; stays out of walls; your control wins | Shot length and timing, from watching |
-| 3 | **Commanding feels good** | See-through company while you drag, a messenger's flag to the company, a horn on a charge | Flag is easy to miss on short rides |
+| 3 | **Commanding feels good** (now batch A) | See-through company while you drag, a messenger's flag to the company, a horn on a charge | Flag is easy to miss on short rides |
 | 4 | **Siege show and sound** | Ram shout, gate dust, shields up on the approach, horn and roar for the assault, quiet before it, a beaten side sounds lower, recorded blades, wood, stone, bow and crowd ([sources](fight/sounds/PROVENANCE.md)) | Listen: nobody has heard the mix. Horns, deaths and music are still made up or missing |
 | 5 | **Fast and fair** | Frame time unchanged (26 ms a frame, 419 men, before and after); reference battles unchanged | Quicker rematch and placing; frame rate on the owner's screen |
 
@@ -37,7 +47,7 @@ Check each look change on the same recorded battle before and after: same result
 - **Rematch drift:** cause found and fixed 2026-12-28: champions' orders (and orders waiting for their moment) were never recorded, so a replay left them out. Four replayed battles with champion orders matched tick for tick.
 - **Never watched or heard:** the new visuals, the end-screen buttons (Watch again, Change one decision) and the What if table, the named soldiers under "Remembered", the on-screen captions, the sound mix.
 - **Phone:** v0.1.1 has not been tried on a real phone. It was built before Watch again and the What if rematch (`c8d49ed`), so it has neither.
-- **Not started:** making a challenge file from a battle in the game and opening one there; soldiers who carry over between campaign battles; environment variations (rain, night, winter); a local model playing as a general (only the generic connection exists); a distributed command experiment.
+- **Not started:** making a challenge file from a battle in the game and opening one there; soldiers who carry over between campaign battles; environment variations (rain, night, winter); a real local model (the program for it is built); a distributed command experiment.
 
 ## Where it stands (2026-12-27)
 

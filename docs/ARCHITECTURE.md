@@ -27,6 +27,8 @@ Called codex / claude ───┘        │
 
 - **Determinism.** `luck.gd` holds the only dice a battle may use; `_tick` in `fight.gd` is the battle and `_process` only draws. New looks need dice of their own: `figure.gd`, `gear.gd`, `fx.gd` and `looks_engine.gd` still throw global dice in a fixed order, and a battle with other throws ends differently. `--quick` prints `CHECK` lines to compare.
 - **What outlives a battle.** Every battle reloads the scene, but `static var`s stay (`Duel`, `Lobby`, `Front`, `Rivalry`, `field`). A mode that sets them must put them back at the menu: First Crossing once left its no-orders rule and its purse on the next battle (`Duel.before`).
+- **What a commander may see.** `Intent._secret` hides the rival's plan, arrows and labels whenever `reins` exists. Anything new that shows a general's mind must ask it first.
+- **Company numbers** are places in `Reins._group_order`, which only ever grows. Never renumber or remove from it.
 - **The opening shot.** While works go up, `raising.gd` moves only the drawn picture, not `cam`: anything placed with `cam.unproject_position` must hide until it ends.
 - **Drawing without a screen.** Under `xvfb-run` Godot fails here and opens on the real desktop instead. Use a headless Wayland compositor (`WLR_BACKENDS=headless sway`) with its own `XDG_RUNTIME_DIR`, one at a time: each drawn game takes nearly 1 GB.
 - **No luck in blows.** `Unit.due` lets a chance build up until it comes due.
