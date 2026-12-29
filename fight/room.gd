@@ -12,8 +12,8 @@ extends RefCounted
 
 const SIDES := ["red", "blue"]
 const WINGS := ["left", "centre", "right"]
-const ORDER_GAP := 8.0
-const ORDER_MAX := 40
+const ORDER_GAP := 2.0
+const ORDER_MAX := 60
 const MEN_MAX := 80
 const MOST := {"standard": 2, "sergeant": 4, "drummer": 2, "firepot": 8, "ballista": 3, "surgeon": 2, "carpenter": 2}
 const MOST_ENTRIES := 96
@@ -97,6 +97,7 @@ const ORDERS := {
 	"feign": "pretend to run for about 6 seconds, then turn and charge whoever followed; may frighten friends close by",
 	"skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed",
 	"rally": "once per group: call runaways back; works best near your standard. It also frees your own prisoners while the battle is live: get a company within 6 m of them with none of their captors within 5 m, then rally that company; freed men fight on as hurt and tired as they were",
+	"join": "who are your groups that go over to target, another group of yours: from then on they are one company under its name",
 	"relieve": "who is your tired group, target a fresh one of yours; they change places in good order",
 	"withdraw": "who must be all; once a battle. Everyone goes back to where they began. If the enemy lets them, there is a lull of up to 50 s in which both sides heal, rest and mend field works; if he chases, you fight while retreating",
 }
@@ -469,7 +470,7 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 		return _no("a rule has only who, do, target, when, say, side, ahead, turn, width, via, then, form, why, wing")
 	var who = raw.get("who", "all")
 	who = who if typeof(who) == TYPE_ARRAY else [who]
-	if who.is_empty() or who.size() > 8 or not who.all(func(w: Variant) -> bool: return typeof(w) == TYPE_STRING and names.has(w)):
+	if who.is_empty() or who.size() > 24 or not who.all(func(w: Variant) -> bool: return typeof(w) == TYPE_STRING and names.has(w)):
 		return _no("who must be from %s" % str(names.keys()))
 	var action = raw.get("do")
 	if typeof(action) != TYPE_STRING or not ORDERS.has(action):
@@ -518,7 +519,7 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 	var target = extra.get("target")
 	if action == "withdraw" and who != ["all"]:
 		return _no("withdraw is for the whole army: who must be all")
-	if action in ["guard", "relieve"]:
+	if action in ["guard", "relieve", "join"]:
 		var own := names.keys().filter(func(n: String) -> bool: return n != "all" and n not in WINGS and not KINDS.has(n))
 		if typeof(target) != TYPE_STRING or target not in own:
 			return _no("%s needs target: one of your groups %s" % [action, str(own)])

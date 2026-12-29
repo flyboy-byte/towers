@@ -27,7 +27,7 @@ WINGS = ("left", "centre", "right")
 WHO = {"all", "knights", "squires", "horse", "infantry", "crossbows", "reserve", "left", "right", "centre",
        "knights_left", "knights_centre", "knights_right", "squires_left", "squires_right", "infantry_left", "infantry_right"}
 DO = {"hold", "advance", "charge", "fall_back"}
-ORDER_GAP, ORDER_MAX = 8.0, 40
+ORDER_GAP, ORDER_MAX = 2.0, 60
 CAPTAIN_ORDER_GAP, CAPTAIN_ORDER_MAX = 10.0, 12
 OVERRIDE_LOCK = 8.0
 TIMEOUT_POLICY = "standing orders continue; soldiers use local judgement"
@@ -121,7 +121,7 @@ def rule(raw, who_names=WHO, targets=("archers", "horse"), do_names=DO, moments=
         raise ValueError("a rule has only who, do, target, when, say")
     who = raw.get("who", "all")
     who = who if isinstance(who, list) else [who]
-    if not who or len(who) > 8 or not all(isinstance(w, str) and w in who_names for w in who):
+    if not who or len(who) > 24 or not all(isinstance(w, str) and w in who_names for w in who):
         raise ValueError(f"who must be from {sorted(who_names)}")
     action = raw.get("do")
     if not isinstance(action, str) or action not in do_names:

@@ -20,7 +20,7 @@ python3 -m arena.compat --json           # machine-readable report
 | `submit_plan` | general | Accepts a legal army and opening rules. |
 | `reject_submit_plan` | captain | Blocks captains from submitting plans. |
 | `wait_for_news` | general | Wakes on state change and includes `on_timeout` policy. |
-| `order_and_cooldown` | general | Accepts a legal order and enforces the 8 s runner cooldown. |
+| `order_and_cooldown` | general | Accepts a legal order and enforces the 2 s runner cooldown. |
 | `scope_and_order` | captain | Filters `own` to the assigned wing, blocks other wings, accepts own wing. |
 | `override_and_reconnect` | both | General order covering a wing cancels the captain's queued order; **both** are told; after missed ticks, `observe()` recovers cleanly with standing orders intact. |
 

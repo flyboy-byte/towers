@@ -177,7 +177,7 @@ func _ready() -> void:
 			else:
 				_note.text = "%s as it stood. Change one thing, then READY: the field and the enemy are the same." % whose_army
 			return
-		_note.text = ("Tap a troop to buy it, or drag it sideways onto the field." if Look.touch() else "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above.") if units.is_empty() else ("Your last army is back. Drag to move, hold then drag to draw a line." if Look.touch() else "Your last army is back. Drag empty ground to pan · Shift+drag to box · Right-drag a company to line & angle it."))
+		_note.text = ("Tap a troop to buy it, or drag it sideways onto the field." if Look.touch() else "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above.") if units.is_empty() else ("Your last army is back. Drag to move, hold then drag to draw a line." if Look.touch() else "Your last army is back. Drag a company to move it, right-drag to set its line and angle."))
 
 func _exit_tree() -> void:
 	if game and game.cam:
@@ -342,6 +342,53 @@ func _usual(kind: String) -> int:
 	if kind in ["ballista", "standard", "drummer", "sergeant", "surgeon", "carpenter"]:
 		return 1
 	return 7 if kind in RIDERS else 0
+
+# every part of the company this one belongs to
+func _same(idx: int) -> Array:
+	return range(units.size()).filter(func(i: int) -> bool: return units[i].group == units[idx].group)
+
+func _one_group(sel: Array) -> bool:
+	return sel.all(func(i: int) -> bool: return units[i].group == units[sel[0]].group)
+
+# Make one company of several: one press, and Undo takes it back.
+var _multi_join_btn: Button
+var _joining := -1      # the company that is to join whichever he clicks next
+func _join_selected() -> void:
+	if _sel_units.is_empty():
+		return
+	if _one_group(_sel_units):
+		if _same(_sel_units[0]).size() > 1:      # one company of several parts: apart again
+			_snap()
+			var parts := _same(_sel_units[0])
+			for i in parts.slice(1):
+				var old: String = units[i].group
+				var form := _form_of(old)
+				units[i].group = _new_group_name(units[i].type)
+				_set_opening(units[i].group, _usual(units[i].type))
+				if form:
+					_set_form(units[i].group, form)
+			_sel_units.assign([parts[0]])
+			_show()
+			_say("Apart again: %d companies." % parts.size())
+		else:
+			_joining = _sel_units[0]
+			_refresh()
+			_say("Now click the company they should join.")
+		return
+	_snap()
+	var big: int = _sel_units[0]
+	for i in _sel_units:
+		if int(units[i].count) > int(units[big].count):
+			big = i
+	var into: String = units[big].group
+	for i in _sel_units:
+		if units[i].group != into:
+			_drop_rules(units[i].group)
+			for part in _same(i):
+				units[part].group = into
+	_sel_units.assign(_same(big))
+	_show()
+	_say("One company now, and they take orders together. Undo or Split up parts them.")
 
 func _new_group_name(kind: String) -> String:
 	var label := kind.replace("_", " ").left(12).strip_edges()
@@ -1131,8 +1178,16 @@ func _unhandled_input(event: InputEvent) -> void:
 							_sel_units.erase(hu)
 						else:
 							_sel_units.append(hu)
+					elif _joining >= 0 and _joining < units.size() and units[_joining].group != units[hu].group:
+						_sel_units.assign(_same(_joining) + _same(hu))
+						_join_selected()
+						_joining = -1
+						_click_unit = -1
+						get_viewport().set_input_as_handled()
+						return
 					elif not _click_was_sel:
-						_sel_units = [hu]
+						_sel_units.assign(_same(hu))
+					_joining = -1
 					_sel_work = -1
 					_drag_mode = "move"
 					_grab = _ground(event.position)
@@ -1153,7 +1208,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_refresh()
 					get_viewport().set_input_as_handled()
 					return
-				_drag_mode = "box" if event.shift_pressed else "pan"
+				_drag_mode = "pan" if event.shift_pressed or Look.touch() else "box"      # as in battle: Shift moves the view
 				_box_start = event.position
 				_box_cur = event.position
 				get_viewport().set_input_as_handled()
@@ -1428,7 +1483,7 @@ func _build() -> void:
 	scroll.add_child(_shop)
 
 	# Tiny camera hint pinned under the shop
-	var cam_hint := text("Two fingers: move, zoom, turn" if Look.touch() else "Drag ground: pan · Shift+drag: box · Right-drag: line & angle · Alt/Mid: orbit · Wheel: zoom · WASD/Q/E", 11, Lobby.INK_MUTED)
+	var cam_hint := text("Two fingers: move, zoom, turn" if Look.touch() else "Hold Shift: move the view · Drag over men: pick several · Right-drag: line and angle", 11, Lobby.INK_MUTED)
 	cam_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	cam_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	cam_hint.offset_left = 14
@@ -1576,6 +1631,9 @@ func _build() -> void:
 		_turn_btns.append(tb)
 	var rm_btn := button("Remove", _remove, 72)
 	rm_btn.tooltip_text = "Delete this company and refund credits (Del)"
+	var join_btn := button("Join…", _join_selected, 58)
+	join_btn.tooltip_text = "Make this and another one company: press, then click the other"
+	c_row1.add_child(join_btn)
 	c_row1.add_child(rm_btn)
 
 	var c_row2 := HBoxContainer.new()
@@ -1643,6 +1701,8 @@ func _build() -> void:
 	var line_btn := button("Line up", _line_up_selected, 78)
 	line_btn.tooltip_text = "Arrange selected companies neatly in one horizontal line"
 	_multi_row.add_child(line_btn)
+	_multi_join_btn = button("Join", _join_selected, 78)
+	_multi_row.add_child(_multi_join_btn)
 	_multi_row.add_child(button("Copy all", _copy_selected, 78))
 	_multi_gap_pick = choice(["Gap…"] + SPACING.map(func(s: Array) -> String: return s[0]), func(i: int) -> void:
 		if i > 0 and not _sel_units.is_empty():
@@ -1837,7 +1897,13 @@ func _refresh() -> void:
 		for idx in _sel_units:
 			men_sum += int(units[idx].count)
 			cred_sum += int(units[idx].count) * _price(units[idx].type)
-		_title.text = "%d companies  ·  %d men%s" % [_sel_units.size(), men_sum, "" if _fixed() else "  ·  %d credits" % cred_sum]
+		var one := _one_group(_sel_units)
+		_multi_join_btn.text = "Split up" if one else "Join"
+		_multi_join_btn.tooltip_text = "Make them separate companies again" if one else "Make them one company that takes orders together"
+		var names := {}
+		for idx in _sel_units:
+			names[units[idx].group] = true
+		_title.text = "%s  ·  %d men%s" % ["One company" if one else "%d companies" % names.size(), men_sum, "" if _fixed() else "  ·  %d credits" % cred_sum]
 		_sub_note.text = "Drag one to move them all, or %s to draw a line & angle." % ("hold then drag" if Look.touch() else "right-drag")
 		_sub_note.visible = true
 	elif has_work:

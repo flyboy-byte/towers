@@ -1,0 +1,132 @@
+class_name CompanyCard extends Button
+# One company on the battle panel: who they are, how many, how they feel and what they are doing right now.
+# Everything is drawn, so that a card never changes size while he is aiming for it.
+
+const SIZE := Vector2(100, 66)
+const WORDS := {"fighting": Color(1.0, 0.62, 0.36), "running": Color(1.0, 0.36, 0.3), "held": Color(1.0, 0.36, 0.3)}
+
+var name_is := ""       # as he would say it
+var at := 0             # its number key, 0 for none
+var kind := ""          # what most of them are; "" for the whole army
+var men := 0
+var began := 0
+var heart := 1.0
+var breath := -1.0      # none for the whole army
+var doing := ""
+var alarm := false
+var own_job := false
+var raw := ""           # its name in the battle; "" for everyone
+var join := Callable()  # (who, into): one card was let go on another
+var can_join := false   # its men can answer
+var _aimed := false     # another card is held over this one
+var _was := []
+var _font := ThemeDB.fallback_font
+
+func _init(then: Callable) -> void:
+	focus_mode = Control.FOCUS_NONE
+	custom_minimum_size = SIZE
+	toggle_mode = true
+	for look: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		add_theme_stylebox_override(look, StyleBoxEmpty.new())
+	pressed.connect(then)
+
+# Dragging one card onto another makes the two one company: quick when it is meant, and no slip of a click does it.
+func _get_drag_data(_at: Vector2) -> Variant:
+	if raw == "" or not can_join or Look.touch():
+		return null
+	var ghost := Label.new()
+	ghost.text = "%s join…" % name_is
+	ghost.add_theme_font_size_override("font_size", 13)
+	ghost.add_theme_color_override("font_color", Lobby.GOLD_BRIGHT)
+	ghost.add_theme_constant_override("outline_size", 5)
+	ghost.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	ghost.position = Vector2(-60, -78)      # above the cards, not over them
+	var holder := Control.new()
+	holder.add_child(ghost)
+	set_drag_preview(holder)
+	return {"company": raw}
+
+func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+	_aimed = typeof(data) == TYPE_DICTIONARY and raw != "" and can_join and data.get("company", raw) != raw
+	return _aimed
+
+func _drop_data(_at: Vector2, data: Variant) -> void:
+	_aimed = false
+	join.call(str(data.company), raw)
+
+# draws again only when something on it is different
+func show_it() -> void:
+	if _aimed and (not get_viewport().gui_is_dragging() or not is_hovered() and not get_global_rect().has_point(get_global_mouse_position())):
+		_aimed = false
+	var now := [_aimed, name_is, at, kind, men, roundi(heart * 20.0), roundi(breath * 20.0), doing, alarm, own_job, button_pressed]
+	if now != _was:
+		_was = now
+		queue_redraw()
+
+func _draw() -> void:
+	var box := Rect2(Vector2.ZERO, size)
+	var face := StyleBoxFlat.new()
+	face.set_corner_radius_all(5)
+	face.bg_color = Color(0.40, 0.29, 0.13, 0.98) if button_pressed else (Color(0.27, 0.21, 0.14, 0.98) if is_hovered() else Color(0.17, 0.135, 0.10, 0.96))
+	face.border_color = Color(1.0, 0.38, 0.22) if alarm else (Lobby.GOLD_BRIGHT if button_pressed else Color(Lobby.GOLD, 0.28))
+	face.set_border_width_all(2 if button_pressed or alarm else 1)
+	if _aimed:
+		face.border_color = Lobby.STATUS_AI
+		face.set_border_width_all(3)
+	draw_style_box(face, box)
+	var ink := Lobby.GOLD_BRIGHT if button_pressed else Lobby.INK
+	_badge(Vector2(18, 20), ink)
+	var many := str(men)
+	draw_string(_font, Vector2(36, 27), many, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, ink)
+	if at > 0 and at <= 9 and not Look.touch():
+		draw_string(_font, Vector2(size.x - 14, 14), str(at), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(Lobby.INK_MUTED, 0.8))
+	var big := 12
+	while big > 9 and _font.get_string_size(name_is, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > size.x - 14.0:
+		big -= 1
+	draw_string(_font, Vector2(8, 43), name_is, HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, big, ink)
+	if doing != "":
+		draw_string(_font, Vector2(8, 56), "JOIN" if _aimed else doing + (" · own job" if own_job else ""), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, 10, Lobby.STATUS_AI if _aimed else WORDS.get(doing, Lobby.INK_MUTED))
+	# heart: how long the bar is and what colour
+	var long := size.x - 16.0
+	draw_rect(Rect2(8, size.y - 7.5, long, 2.5), Color(1, 1, 1, 0.12))
+	draw_rect(Rect2(8, size.y - 7.5, long * clampf(heart, 0.0, 1.0), 2.5), Color(0.50, 0.85, 0.45) if heart > 0.6 else (Color(0.95, 0.72, 0.25) if heart > 0.42 else Color(1.0, 0.35, 0.3)))
+	if breath >= 0.0:
+		draw_rect(Rect2(8, size.y - 4.0, long, 2), Color(1, 1, 1, 0.10))
+		draw_rect(Rect2(8, size.y - 4.0, long * clampf(breath, 0.0, 1.0), 2), Color(0.42, 0.68, 0.92))
+
+# the weapon they carry, in a few strokes
+func _badge(c: Vector2, ink: Color) -> void:
+	var line := func(a: Vector2, b: Vector2, w := 2.0) -> void: draw_line(c + a, c + b, ink, w, true)
+	var fill := func(pts: Array) -> void: draw_colored_polygon(PackedVector2Array(pts.map(func(p: Vector2) -> Vector2: return c + p)), ink)
+	match kind:
+		"":      # everyone: three heads
+			for x: float in [-7.0, 0.0, 7.0]:
+				draw_circle(c + Vector2(x, -3.0 if x == 0.0 else 0.0), 3.2, ink, true, -1.0, true)
+				line.call(Vector2(x - 3.0, 7), Vector2(x + 3.0, 7), 4.0)
+		"spearman", "heavy_spear", "pike", "javelin", "levy":
+			line.call(Vector2(-8, 9), Vector2(5, -6))
+			fill.call([Vector2(9, -11), Vector2(7, -3), Vector2(2, -7)])
+			if kind in ["heavy_spear", "pike"]:
+				line.call(Vector2(-3, 10), Vector2(9, -1), 1.5)
+		"halberd", "axe", "berserker":
+			line.call(Vector2(-7, 10), Vector2(4, -10))
+			fill.call([Vector2(0, -5), Vector2(3, -10), Vector2(10, -6), Vector2(8, 2)])
+		"archer":
+			draw_arc(c + Vector2(-3, 0), 10.0, -1.2, 1.2, 14, ink, 2.0, true)
+			line.call(Vector2(0.6, -9.3), Vector2(0.6, 9.3), 1.0)
+			line.call(Vector2(-9, 0), Vector2(9, 0), 1.5)
+		"crossbow", "ballista":
+			draw_arc(c + Vector2(0, 2), 10.0, -PI + 0.5, -0.5, 14, ink, 2.0, true)
+			line.call(Vector2(0, -9), Vector2(0, 10), 2.5)
+			line.call(Vector2(-8.8, -3), Vector2(8.8, -3), 1.0)
+		"horse", "lancer", "knight":
+			fill.call([Vector2(-7, 10), Vector2(-5, -2), Vector2(0, -10), Vector2(2, -7), Vector2(9, 0), Vector2(7, 4), Vector2(1, 2), Vector2(4, 10)])
+		"shield", "sergeant":
+			fill.call([Vector2(-8, -9), Vector2(8, -9), Vector2(8, 0), Vector2(0, 10), Vector2(-8, 0)])
+		"standard", "drummer":
+			line.call(Vector2(-6, 10), Vector2(-6, -10))
+			fill.call([Vector2(-5, -10), Vector2(9, -7), Vector2(4, -4), Vector2(9, 0), Vector2(-5, 0)])
+		_:      # a sword
+			line.call(Vector2(-3, 4), Vector2(8, -10), 2.5)
+			line.call(Vector2(-7, 0), Vector2(1, 7))
+			line.call(Vector2(-4, 5), Vector2(-8, 10), 2.5)

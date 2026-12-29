@@ -135,12 +135,13 @@ WORKS_GUIDE = {
 }
 
 TIMING = {
-    "order_limits": "General: 40 orders max, 8 s gap. Wing captain: 12 orders max, 10 s gap (a general's order takes that wing for 8 s; from a captain hired by the game for 20 s, and then he carries your order on as his goal).",
+    "order_limits": "General: 60 orders max, 2 s gap. Wing captain: 12 orders max, 10 s gap (a general's order takes that wing for 8 s; from a captain hired by the game for 20 s, and then he carries your order on as his goal).",
     "runner": "Ride time = clamp(0.7 + 0.06 * distance_from_army_centre, 0.7, 2.5) s. Drummer within 14 m cuts it to 0.55x.",
     "when_rules": "time, enemy_within (m), enemy_wavering (>=3 men or 12%), losses (0..1), arrived (move finished), way_open (the keep: gate down, tower at the wall, or no engine left). Stored silently with no runner gap when triggered; a new kept order for the same who replaces the old.",
     "special_orders": {
         "feign": "Fake flight for 5-6.5 s, then turn and charge pursuers (may scare nearby allies).",
         "rally": "Once per man. +0.18 morale (+0.3 within 14 m of standard, +20% turn chance). Also frees prisoners: a friend within 6 m, no captor within 5 m.",
+        "join": "who go over to target, another group of yours; one company from then on.",
         "relieve": "Swaps tired group with fresh group in good order.",
         "withdraw": "All, once per battle. 30 s to clear (>9 m); if clear, up to 50 s lull (heal to 70% hp, +stamina/morale, mend works with 3+ idle hands). Enemy chase breaks it (>2 or 12% close).",
     },
@@ -148,15 +149,16 @@ TIMING = {
 }
 
 HUMAN = [
-    "A human can order ONE man instantly (no 8 s company gap, 1.5 s per-man cooldown), while companies wait on the same 8 s runner gap as you.",
+    "A human can order ONE man instantly (no 2 s company gap, 1.5 s per-man cooldown), while companies wait on the same 2 s runner gap as you.",
     "If briefing includes your_enemy_before or past_battles, counter their favorite units, works, and flank bias directly (e.g. halberd/crossbow vs knights, firepot vs roof/wall/works, pike/stakes vs horse).",
     "Do not repeat your last opener, wing, or works layout: humans can read your earlier battles too. Vary strong wing, depth, and tempo.",
-    "Use kept `when` rules (arrived, enemy_within, enemy_wavering) so flanks and reserves fire with zero delay and without spending your 8 s gap.",
+    "Use kept `when` rules (arrived, enemy_within, enemy_wavering) so flanks and reserves fire with zero delay and without spending an order.",
     "Punish micromanaged shooters and isolated heroes with charge + target + wing, feign, or woods ambush (unseen beyond 12 m while still).",
     "Keep a reserve for `relieve` or `guard`, protect your standard, and use `withdraw` to reset with surgeons/carpenters before a losing grind.",
 ]
 
 NEW = [
+    "2026-12-28 23:00. Orders: a general may send one every 2 s (was 8), 60 in all (was 40). New order join: who go over to target, another group of yours, and are one company under its name from then on. Men told to move set off at once, at the double while the way is clear.",
     "2026-12-28 late. Rough moves: give side and ahead without turn and the captains pick the front, the order of the ranks and a safe way round. via (up to 4 places) sets the way yourself. Men on the march keep together, turn shields to the arrows, back away from a close enemy facing him, and run if they have no shield.",
     "2026-12-28 night. move takes then: \"charge\" (walk there, then charge: one order for going round a side). A wall or hedge has a front: packed men turn slowly and nobody can strike a man behind him, so come at its side. A spearman standing and facing a horse stops it in any shape. When a man in front falls, the man behind takes his place. Several companies share a width.",
     "2026-12-28 night. A move may take turn (degrees the line faces) and width (metres). A turned line keeps its front that way until the enemy is on it: angle spears to meet an attack from the side, or come at the open side of theirs.",

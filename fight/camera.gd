@@ -519,8 +519,9 @@ func slide(by: Vector2) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var orbit: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 \
-			or ((event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (not lock_left_drag or event.alt_pressed))
-		var pan: bool = (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and (not lock_right_drag or event.shift_pressed)
+			or ((event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (not lock_left_drag or event.alt_pressed)) \
+			or ((event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and lock_right_drag and event.shift_pressed)
+		var pan: bool = (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and not lock_right_drag
 		if orbit:
 			manual = true
 			yaw -= event.relative.x * 0.006

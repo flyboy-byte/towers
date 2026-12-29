@@ -179,6 +179,7 @@ ORDERS = {
     "feign": "pretend to run for about 6 seconds, then turn and charge whoever followed; may frighten friends close by",
     "skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed",
     "rally": "once per group: call runaways back; works best near your standard. It also frees your own prisoners while the battle is live: get a company within 6 m of them with none of their captors within 5 m, then rally that company; freed men fight on as hurt and tired as they were",
+    "join": "who are your groups that go over to target, another group of yours: from then on they are one company under its name",
     "relieve": "who is your tired group, target a fresh one of yours; they change places in good order",
     "withdraw": "who must be all; once a battle. Everyone goes back to where they began. If the enemy lets them, there is a lull of up to 50 s in which both sides heal, rest and mend field works; if he chases, you fight while retreating",
 }
@@ -1030,7 +1031,7 @@ class FightRoom(Captains, Room):
         target = extra.get("target")
         if do == "withdraw" and list(out["who"]) != ["all"]:
             raise ValueError("withdraw is for the whole army: who must be all")
-        if do in ("guard", "relieve"):
+        if do in ("guard", "relieve", "join"):
             own = set(names or self._names(side)) - {"all", *WINGS, *KINDS}
             if not isinstance(target, str) or target not in own:
                 raise ValueError(f"{do} needs target: one of your groups {sorted(own)}")

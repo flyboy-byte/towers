@@ -6,7 +6,7 @@ extends Node
 signal sent(team: int, order: Dictionary)
 signal arrived(team: int, order: Dictionary, status: String, detail: String)
 
-const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally", "relieve", "withdraw"]
+const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally", "relieve", "join", "withdraw"]
 
 const WINGS := ["left", "centre", "right"]
 
@@ -155,9 +155,48 @@ func _relieve(team: int, o: Dictionary) -> void:
 	else:
 		arrived.emit(team, o, "ok", "")
 
-func _arrive(team: int, o: Dictionary) -> void:
+# two companies become one: those told go over to the other, and answer to its name from now on
+func _join(team: int, o: Dictionary) -> void:
+	var into: Dictionary = game.companies.get("%d:%s" % [team, o.target], {})
+	var live := func(u: Unit) -> bool: return u.alive() and not u.safe and u.state != "flee"
+	var home: Array = into.men.filter(live) if into else []
+	var come: Array[Unit] = []
+	for u: Unit in game.men:
+		if u.team == team and live.call(u) and listens(u, o.who) and u.group != o.target and u.heard <= o.no:
+			come.append(u)
+	if home.is_empty() or come.is_empty():
+		arrived.emit(team, o, "lapsed", "nobody to join")
+		return
+	var at := Vector3.ZERO
+	var busy := false
+	for u: Unit in home:
+		at += u.position / home.size()
+		busy = busy or u.foes > 0
+	for u in come:
+		var old: Dictionary = game.of[u]
+		old.men.erase(u)
+		if not old.men.any(func(m: Unit) -> bool: return m.alive()):
+			old.broken = true      # nobody broke: it is only a name now
+			old.joined = into.name
+		u.group = into.name
+		u.wing = home[0].wing
+		into.men.append(u)
+		game.of[u] = into
+	into.broken = false
+	arrived.emit(team, o, "ok", "")
+	# they fall in together; a company with its hands full stays as it is and the others come up to it
+	var go := clean({"who": o.who if busy else [into.name], "do": "move", "side": across(team, at.x), "ahead": ahead(team, at.z), "form": home[0].form})
+	go.no = o.no
+	if busy:
+		go.who = come.map(func(u: Unit) -> String: return "#%d" % u.number)
+	_arrive(team, go, true)
+
+func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 	if o.do == "relieve":
 		_relieve(team, o)
+		return
+	if o.do == "join":
+		_join(team, o)
 		return
 	if o.do == "withdraw":
 		game.lull.call_back(team)
@@ -204,7 +243,8 @@ func _arrive(team: int, o: Dictionary) -> void:
 		else:
 			arrived.emit(team, o, "lapsed", "nobody left to hear it")
 		return
-	arrived.emit(team, o, "ok", "")
+	if not quietly:
+		arrived.emit(team, o, "ok", "")
 	# a newer word ends what they were to do at the end of their walk
 	rules[team] = rules[team].filter(func(r: Dictionary) -> bool: return not r.get("after", false) or not r.who.any(func(w: Variant) -> bool: return w in o.who or "all" in o.who))
 	if o.do == "move" and o.then == "charge":
@@ -271,6 +311,29 @@ static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> 
 	var along := facing(team, o.turn + PI / 2)
 	var to := Vector3(across(team, o.spot.x), 0, ahead(team, o.spot.y))
 	if told.size() > 1 and o.width > 0.0:
+		if o.get("rough", false):      # horse rides at the side it is on already, not behind the foot
+			var foot := {}
+			var ends := [o.width / 2.0 + 3.0, o.width / 2.0 + 3.0]
+			for g in told:
+				if March.behind(told[g][0]) != 1:
+					foot[g] = told[g]
+					continue
+				var men: Array[Unit] = told[g]
+				var off := 0.0
+				for u in men:
+					off += (u.position - all).dot(along) / men.size()
+				var right := 1 if off >= 0.0 else 0
+				var spots := Form.assign(men, men[0].form if men[0].form else "line", across(team, 1.0), 0.0, along)
+				var half := 0.0
+				for u in men:
+					half = maxf(half, absf(spots[u].x))
+				var at: float = (ends[right] + half) * (1.0 if right else -1.0)
+				ends[right] += half * 2.0 + 2.5
+				for u in men:
+					out[u] = [to + along * (at + spots[u].x) - front * (spots[u].y + 1.0), spots[u].y, men[0].form if men[0].form else "line"]
+			if foot.is_empty():
+				return out
+			told = foot
 		var rows := _rows(team, told, o.get("rough", false))
 		var back := 0.0
 		for row: Array in rows:
@@ -295,9 +358,10 @@ static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> 
 			back += deepest + 1.3
 		# the middle of them all stands on the line that was drawn
 		var half := (back - 1.3) / 2.0
-		for u: Unit in out:
-			out[u][0] += front * half
-			out[u][1] -= half
+		for g in told:
+			for u: Unit in told[g]:
+				out[u][0] += front * half
+				out[u][1] -= half
 		return out
 	for g in told:
 		var men: Array[Unit] = told[g]

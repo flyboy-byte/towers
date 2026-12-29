@@ -13,7 +13,7 @@ Called codex / claude ───┘        │
 | Part | Files |
 | --- | --- |
 | Start screens, lobby, army camp | `fight/front.gd`, `lobby.gd`, `camp.gd`, `connect.gd` (what to paste into an AI of your own; after the match is made, because a new match clears plans); `look.gd` holds the palettes, shields and page parts, `broadcast.gd` the two battle scrolls |
-| Player's orders, on screen | `reins.gd`, `hud.gd`, `intent.gd`, `warbar.gd`, `camera.gd`, `touch.gd`; `chronicle.gd` (the end screen: notes facts as they happen, only reads the battle, absent in `--quick`) |
+| Player's orders, on screen | `reins.gd`, `company_card.gd`, `order_wheel.gd`, `order_sign.gd` (the pictures), `hud.gd`, `intent.gd`, `warbar.gd`, `camera.gd`, `touch.gd`; `chronicle.gd` (the end screen: notes facts as they happen, only reads the battle, absent in `--quick`) |
 | Battle | `fight.gd` (the step), `unit.gd`, `combat.gd`, `command.gd` (orders, runners, reports), `march.gd` (how men walk where they are sent), `care.gd`, `tricks.gd`, `form.gd`, `lull.gd`, `accord.gd` |
 | Ground, works, sieges, scenarios | `land.gd`, `world.gd`, `works.gd`, `works_view.gd`, `raising.gd` (works going up in the opening, looks only), `siege.gd` (also rolls mantlets on open fields), `relief.gd`, `duel.gd`, `replay.gd`, `herald.gd` (lines for a watcher; only reads the battle) |
 | Host link / no-host play | `war.gd` / `local_war.gd`, `room.gd` |

@@ -1045,7 +1045,7 @@ func _finish(won: int, how: String) -> void:
 		var stood := {}
 		for team in 2:
 			stood[War.SIDE[team]] = standing(team)
-		var result_payload := {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "support": sup, "accord": accord.record(), "inputs": input_log, "checkpoints": replay_checks}
+		var result_payload := {"winner": War.SIDE[won] if won >= 0 else null, "how": how, "seconds": int(battle_time()), "dead": {"red": dead[0], "blue": dead[1]}, "standing": stood, "credits": worth, "story": told, "kills": combat.tally, "support": sup, "accord": accord.record(), "inputs": input_log, "tracks": tracks, "checkpoints": replay_checks}
 		if Relief.on:
 			result_payload["scenario"] = "relief"
 			result_payload["relief"] = relief.result_info(how)
@@ -1375,9 +1375,36 @@ func _step_up(c: Dictionary, gap: Vector3) -> void:
 		next.step = gap
 		gap = next.position
 
+# For whoever reads the log afterwards: every 2 seconds, where each company was and what it was about.
+# [second, side, company, men, side, ahead, metres left to walk, metres to the nearest enemy, doing, under arrows]
+var tracks: Array = []
+func _track() -> void:
+	if quick or ticks % 60 != 0 or tracks.size() > 4000:
+		return
+	for c: Dictionary in companies.values():
+		var n := 0
+		var mid := Vector3.ZERO
+		var left := 0.0
+		var foe := 999.0
+		var doing := {}
+		for u: Unit in c.men:
+			if not u.alive() or u.safe:
+				continue
+			n += 1
+			mid += u.position
+			left += u.position.distance_to(u.goal) if u.order == "move" else 0.0
+			if u.target and u.target.alive():
+				foe = minf(foe, u.position.distance_to(u.target.position))
+			var what: String = ("walk" if u.order == "move" else "form") if u.state == "form" else ("fight" if u.state in ["duel", "strike", "laststand", "ride"] else u.state)
+			doing[what] = doing.get(what, 0) + 1
+		if n:
+			tracks.append([int(battle_time()), War.SIDE[c.team], c.name, n, snappedf(Command.across(c.team, mid.x / n), 0.1), snappedf(Command.ahead(c.team, mid.z / n), 0.1),
+				snappedf(left / n, 0.1), snappedf(foe, 0.1), doing, clock - c.fire < 3.0])
+
 # A company loses heart together when it is taken in flank or rear, or is cut off
 # among more enemies than friends; with friends fighting beside it, it finds it again.
 func _hearts() -> void:
+	_track()
 	for c: Dictionary in companies.values():
 		var sum := Vector3.ZERO
 		var look := Vector3.ZERO
@@ -2147,7 +2174,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R:
 				if not realm and not leading:
 					_after("again")
-			KEY_C: cam.manual = false
+			KEY_C:
+				if not leading:      # nothing takes the view away from a man who is commanding
+					cam.manual = false
 			KEY_G: hud.say(0, "", "Picture quality: %s. G for the next." % Quality.turn(), "event")
 			KEY_TAB: intent.visible = started and not intent.visible
 			KEY_SPACE: pause()

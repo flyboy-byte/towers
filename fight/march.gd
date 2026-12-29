@@ -5,6 +5,7 @@ extends RefCounted
 
 const CELL := 2.0          # metres: how finely a captain looks for a way round
 const FIRE := 4.0          # seconds a company minds the arrows after the last one
+const NEAR := 7.0          # this close to the end they stop walking as they stood and take their new places
 const ONE_BODY := 9.0      # companies standing no further apart than this are moved as one
 
 var game                   # fight.gd
@@ -51,20 +52,26 @@ static func threat(fight, team: int, at: Vector3) -> Vector3:
 
 # ---------------------------------------------------------------- the way there
 func start(team: int, no: int, men: Array, via := []) -> void:
-	var b := {"team": team, "men": men, "left": 0.0, "mid": Vector3.ZERO, "goal": Vector3.ZERO, "way": via, "told": not via.is_empty(), "asked": game.clock}
+	var b := {"team": team, "men": men, "left": 0.0, "mid": Vector3.ZERO, "goal": Vector3.ZERO, "way": via, "told": not via.is_empty(), "asked": game.clock, "stood": {}, "near": false}
 	for u: Unit in men:
 		b.goal += u.goal / men.size()
+	for u: Unit in men:
+		b.mid += u.position / men.size()
+	for u: Unit in men:
+		b.stood[u] = Vector3(u.position.x - b.mid.x, 0, u.position.z - b.mid.z).limit_length(14.0)
 	bodies[no] = b
-	_count(b, no)
 	if not b.told:
 		b.way = _route(team, b.mid, b.goal, men)
+	b.near = b.way.is_empty() and b.mid.distance_to(b.goal) < NEAR
+	_count(b, no)
 
-# where this man walks to now: his place in the body at the next turn of the way, or his own place at the end of it
+# Where this man walks to now. They set off as they stand, all the same way at once, and only sort themselves
+# into the new line when they are nearly there: sorting first looks like men who have not heard the order.
 func next(u: Unit) -> Vector3:
 	var b = bodies.get(u.heard)
-	if b == null or b.way.is_empty():
+	if b == null or b.near or not b.stood.has(u):
 		return u.goal
-	return game.on_field(b.way[0] + (u.goal - b.goal).limit_length(6.0))
+	return game.on_field((b.way[0] if b.way else b.goal) + b.stood[u])
 
 func _count(b: Dictionary, no: int) -> void:
 	var left := []
@@ -100,9 +107,12 @@ func tick() -> void:
 		if b.way and (b.left < 2.5 or b.mid.distance_to(b.way[0]) < 6.0 and b.mid.distance_to(after) < b.way[0].distance_to(after)):
 			b.way.pop_front()
 			_count(b, no)
-		elif not b.told and game.clock - b.asked > 4.0:      # the enemy has moved too
+		elif not b.told and b.way.is_empty() and not b.near and game.clock - b.asked > 4.0:      # the enemy has moved too; a way once chosen is kept
 			b.asked = game.clock
 			b.way = _route(b.team, b.mid, b.goal, b.men)
+		if not b.near and b.way.is_empty() and b.mid.distance_to(b.goal) < NEAR:
+			b.near = true
+			_count(b, no)
 
 # The places to pass on the way. Straight there, unless that leads past men who would cut them down or a long
 # way under arrows and going round is clearly better.
@@ -205,6 +215,7 @@ func walk(u: Unit, fresh: float, delta: float) -> Vector3:
 	if b != null and b.men:
 		# an eye on the others: those in front shorten their step, those behind lengthen it
 		pace *= clampf(1.0 + (u.position.distance_to(next(u)) - b.left) * 0.12, 0.55, 1.3)
+	var hurry := false
 	var go := way.limit_length(1.0)
 	var look := u.position + go
 	if not u.mounted and way.length() > 0.4:
@@ -220,8 +231,15 @@ func walk(u: Unit, fresh: float, delta: float) -> Vector3:
 				look = from      # the shield goes where the arrows come from, whichever way his feet go
 				if (from - u.position).normalized().dot(dir) < -0.3:
 					pace *= 0.85
-			elif u.stamina > 0.3:
-				pace *= 1.35     # nothing to hide behind: run
-				u.stamina = maxf(0.0, u.stamina - 0.02 * delta)
+				else:
+					hurry = true
+			else:
+				hurry = true     # nothing to hide behind: run
+		else:
+			hurry = true
+		# at the double while there is ground to cover, as long as they have the breath; closed ranks cannot run
+		if hurry and u.stamina > 0.35 and b != null and u.position.distance_to(next(u)) > 2.5 and u.form not in ["roof", "hedge"]:
+			pace *= 1.35 if u.form == "wall" else 1.9
+			u.stamina = maxf(0.0, u.stamina - 0.012 * delta)
 	u.face(look, delta, 4.0)
 	return go * pace

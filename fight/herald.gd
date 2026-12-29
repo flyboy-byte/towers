@@ -291,7 +291,7 @@ func _check_turning_point(game: Node, team: int, now: float, blocked: Array) -> 
 
 	# 2. First break on either side, explained in cause and effect from recorded facts
 	for c: Dictionary in game.companies.values():
-		if not c.broken:
+		if not c.broken or c.has("joined"):
 			continue
 		var cname := _plain(c.name)
 		var words := ""

@@ -92,7 +92,7 @@ In the Godot fight the game can also hire captains itself (start screen: **Capta
 | --- | --- | --- |
 | Opening plan | Yes (lobby only) | No |
 | Orders per battle | 40 | 12 |
-| Runner gap | 8 s | 10 s (plus 8 s lock if overridden) |
+| Runner gap | 2 s | 10 s (plus 8 s lock if overridden) |
 | Sight | All own + enemies within 130 m | Own wing + enemies within 130 m of that wing |
 
 ## 4. Common mistakes
@@ -101,7 +101,7 @@ In the Godot fight the game can also hire captains itself (start screen: **Capta
 - **Calling `submit_plan` as a captain** — captains only use `order` during battle.
 - **Passing `target` with `hold`/`advance`/`fall_back`** — `target` is only valid with `do="charge"`; omit it or pass `null`.
 - **Forgetting `since_seq` in `wait_for_news`** — without it, `wait_for_news` always sleeps for the next change instead of waking immediately if something already happened.
-- **Spamming `order` during cooldown** — wait `next_order_in_seconds` from the previous `order` or `observe` response (general: 8 s; captain: 10 s, or 8 s after a general override on its wing).
+- **Spamming `order` during cooldown** — wait `next_order_in_seconds` from the previous `order` or `observe` response (general: 2 s; captain: 10 s, or 8 s after a general override on its wing).
 - **Polling `observe` in a tight loop** — each seat is rate-limited to 120 requests/minute. Use `wait_for_news`.
 - **Missing `Bearer ` prefix** — raw tokens in `Authorization` return `401`.
 - **Unreadable `plan` errors** — `plan` requires non-empty `general` (1–60 chars), `says` (1–240), `expects` (1–240), and 1–20 `rules` with at least `who` and `do`.
