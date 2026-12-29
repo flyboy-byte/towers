@@ -71,20 +71,8 @@ const SPEEDS := [
 ]
 const MAX_ORDERS := 60
 const ORDER_GAP := 2.0            # battle seconds between runners, as in the war room
-const KEYS := [
-	["Click", "go there, or attack him"],
-	["Right-click", "wheel of orders"],
-	["Drag", "lead them, draw a line"],
-	["Shift", "hold to move the view"],
-	["Wheel", "zoom"],
-	["1-9", "pick a company"],
-	["0", "pick everyone"],
-	["Space", "pause"],
-	["F", "who is in trouble"],
-	["V", "back to your view"],
-	["Tab", "show or hide the arrows"],
-	["Esc", "let go"],
-]
+const KEYS := [["R-click", "orders"], ["Shift", "view"], ["Space", "pause"], ["1-9", "pick"], ["0", "all"], ["F", "trouble"]]      # one word each: read in a glance
+const KEYS_MORE := "Click: go there or attack\nDrag from your men: lead them by that way\nDrag open ground: draw their line\nShift+click: add a company\nWheel: zoom\nV: back to your view\nTab: show or hide the arrows\nEsc: let go\n\nClick to fold this away."
 const SHAPES := ["line", "wall", "hedge", "ring", "wedge", "loose", "column", "roof", "checker"]      # one press each; under Tactics
 
 var game
@@ -457,45 +445,40 @@ func _act_button(row: Container, words: String, then: Callable, tip: String) -> 
 # what the mouse and keys do, small, down the left edge; a click on its head folds it away for good
 static var keys_open := true
 func _build_keys() -> void:
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 3)
-	col.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	col.grow_vertical = Control.GROW_DIRECTION_BOTH
-	col.offset_left = 10
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(col)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 3)
-	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	list.visible = keys_open
-	var head := Camp.button("Keys", func() -> void:
-		keys_open = not keys_open
-		list.visible = keys_open)
-	head.custom_minimum_size = Vector2(0, 20)
-	head.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	head.add_theme_font_size_override("font_size", 11)
-	head.tooltip_text = "Show or hide this list."
-	col.add_child(head)
-	col.add_child(list)
+	var box := PanelContainer.new()
+	var face := StyleBoxFlat.new()
+	face.bg_color = Color(0.07, 0.055, 0.04, 0.72)
+	face.set_corner_radius_all(4)
+	face.set_content_margin_all(6)
+	box.add_theme_stylebox_override("panel", face)
+	box.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	box.offset_left = 8
+	box.tooltip_text = KEYS_MORE
+	add_child(box)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 7)
+	grid.add_theme_constant_override("v_separation", 0)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(grid)
+	var folded := Camp.text("Keys", 11, Lobby.INK_MUTED)
+	box.add_child(folded)
+	grid.visible = keys_open
+	folded.visible = not keys_open
+	box.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			keys_open = not keys_open
+			grid.visible = keys_open
+			folded.visible = not keys_open
+			box.reset_size()
+			box.accept_event())
 	for k: Array in KEYS:
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 6)
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		list.add_child(line)
-		var cap := Camp.text(k[0], 11, Lobby.GOLD_BRIGHT)
-		var face := StyleBoxFlat.new()
-		face.bg_color = Color(0.10, 0.08, 0.06, 0.80)
-		face.border_color = Lobby.GOLD_DIM
-		face.set_border_width_all(1)
-		face.set_corner_radius_all(3)
-		face.content_margin_left = 5
-		face.content_margin_right = 5
-		cap.add_theme_stylebox_override("normal", face)
-		line.add_child(cap)
-		var says := Camp.text(k[1], 11, Lobby.INK)
-		says.add_theme_constant_override("outline_size", 4)
-		says.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-		line.add_child(says)
+		var cap := Camp.text(k[0], 12, Lobby.GOLD_BRIGHT)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(cap)
+		var says := Camp.text(k[1], 12, Lobby.INK)
+		grid.add_child(says)
 		if k[0] == "Shift":
 			_view_lbl = says
 
@@ -1550,7 +1533,6 @@ func _process(delta: float) -> void:
 	var looking := _looks()
 	Input.set_default_cursor_shape(Input.CURSOR_MOVE if looking else Input.CURSOR_ARROW)
 	if _view_lbl:
-		_view_lbl.text = "now drag to move the view" if looking else KEYS[3][1]
 		_view_lbl.add_theme_color_override("font_color", Lobby.GOLD_BRIGHT if looking else Lobby.INK)
 	if _drag_mode != "" or _armed != "" or game.speed <= 0.0:
 		game.cam.hold(400)
