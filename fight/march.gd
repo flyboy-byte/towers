@@ -275,7 +275,8 @@ func walk(u: Unit, fresh: float, delta: float) -> Vector3:
 			hurry = true
 		# at the double while there is ground to cover, as long as they have the breath; closed ranks cannot run
 		if hurry and u.stamina > 0.35 and b != null and u.position.distance_to(next(u)) > 2.5 and u.form not in ["roof", "hedge"]:
-			pace *= 1.35 if u.form == "wall" else 1.9
+			# a wall is closed where it stands: they run there and close up over the last steps, unless arrows keep the shields together
+			pace *= 1.35 if u.form == "wall" and (from != Vector3.INF or u.position.distance_to(u.goal) < 5.0) else 1.9
 			u.stamina = maxf(0.0, u.stamina - 0.012 * delta)
 	u.face(look, delta, 4.0)
 	return go * pace
