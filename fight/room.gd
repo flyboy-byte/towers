@@ -90,7 +90,7 @@ const FORMS := {
 const ORDERS := {
 	"advance": "go forward in formation and fight",
 	"hold": "stand; still answers anyone who comes within 5 m",
-	"charge": "run at them; target may name an enemy soldier type to go for",
+	"charge": "go at them, foot running the last 14 m; target may name an enemy soldier type to go for",
 	"fall_back": "give ground facing them, then hold",
 	"move": "walk to side/ahead in formation, then hold, breaking off a fight unless the enemy stands in the way; turn sets which way the line faces, width how wide it stands (several companies share it)",
 	"guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",

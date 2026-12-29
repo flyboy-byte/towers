@@ -172,7 +172,7 @@ TURNING = {"turn": (-180, 180), "width": (2, 60)}       # what a move may also s
 ORDERS = {
     "advance": "go forward in formation and fight; bowmen push a mantlet standing beside them ahead of them",
     "hold": "stand; still answers anyone who comes within 5 m; under arrows men get down behind shields, and shooters step up to 10 m to shoot back",
-    "charge": "run at them; target may name an enemy soldier type to go for",
+    "charge": "go at them, foot running the last 14 m; target may name an enemy soldier type to go for",
     "fall_back": "give ground facing them, then hold",
     "move": "walk to side/ahead in formation, then hold, breaking off a fight unless the enemy stands in the way; turn sets which way the line faces, width how wide it stands (several companies share it)",
     "guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
@@ -252,7 +252,7 @@ def clean_predict(raw):
 
 HOW = f"""You command one side of a medieval battle that people are watching. `your_army` says what men you may bring.
 
-HOW BATTLES ARE WON: A company taken in flank or rear, or cut off from friends, is shaken for a while: it guards worse, strikes slower and may break once half are gone (knights and other sworn men never). A charge into a flank hits far harder and ignores the shield wall; a charge into the front of steady foot costs the riders. A holding company helps a hard-pressed friend beside it. Attack from two sides together.
+HOW BATTLES ARE WON: A company taken in flank or rear, or cut off from friends, is shaken for a while: it guards worse, strikes slower and may break once half are gone (knights and other sworn men never). A charge into a flank hits far harder and ignores the shield wall; a charge into the front of steady foot costs the riders. A holding company helps a hard-pressed friend beside it. Foot keep ranks: those behind wait and step into gaps, so men beyond the width of the fight are better sent round a side or kept as a reserve close behind. Attack from two sides together.
 
 PLAN (submit_plan, before the fight): {{"general", "says", "expects", "army", "works"?, "rules", "predict"?, "tent"?}}.
 army: list of {{"type", "group", "x", "z", "count", "gap", "turn"?}}. x runs along your line, negative is

@@ -63,7 +63,7 @@ func _stare(passed: float) -> void:
 func _find_way(u: Unit) -> void:
 	if not Land.rough or u.state not in ["march", "form"]:
 		return
-	var to := u.position + u.slide if u.state == "form" and u.slide != Vector3.ZERO else (u.target.position if u.target else u.position)
+	var to := u.position + u.slide if u.state == "form" and u.slide != Vector3.ZERO else (u.target.position if u.target and u.target.alive() else u.position)
 	var way := Land.way(u.position, to, u.mounted)
 	if way != Vector3.ZERO:
 		u.slide = way
@@ -169,6 +169,31 @@ func _worth(u: Unit, o: Unit, d: float) -> float:
 # running for his life takes a reason: badly hurt, caught alone, or the day is lost
 func _has_cause(u: Unit) -> bool:
 	return u.hp < u.k.hp * 0.3 or game.nerve.shaken(u) and game.nerve._up(game.of[u]) <= game.of[u].men.size() * 0.5 or u.allies == 0 and u.foes >= 3 or game.up[u.team] < game.began[u.team] * 0.25
+
+# Does a friend of the line stand before him, toward where the line faces? Then his place is behind that man, and he steps up
+# when it is empty. Without this every man of the rear ranks ran round into the fight within three seconds of contact: there was
+# no line, only a crowd, and the bigger crowd in one place beat every plan. `--brawl` plays it the old way, to compare.
+static var ranks := "--brawl" not in OS.get_cmdline_user_args()
+
+func _ranked(u: Unit, e: Unit, d: float) -> bool:
+	if not ranks or u.mounted or u.form in Form.NO_RANKS or d <= u.reach() + 0.3:
+		return false
+	var face := (e.position - u.position).normalized()
+	var near := 9.0
+	for c: Dictionary in game.companies.values():
+		if c.team == u.team and c.engaged >= 2 and c.mid.distance_to(u.position) < near:
+			near = c.mid.distance_to(u.position)
+			face = c.face
+	for i in game.grid.just(u.position, 2.2, u.team):
+		var o := game.men[i]
+		if o == u or not o.alive() or o.safe or o.state in ["flee", "waver", "down"]:
+			continue
+		var to := o.position - u.position
+		to.y = 0.0
+		var deep := to.dot(face)
+		if deep > 0.45 and (to - face * deep).length() < 1.0:
+			return true
+	return false
 
 func _decide(u: Unit) -> void:
 	u.marching = false
@@ -324,6 +349,8 @@ func _decide(u: Unit) -> void:
 		if _to_place(u):
 			return
 		u.state = "hold"
+	elif d < 8.0 and _ranked(u, e, d):
+		u.state = "wait"
 	elif d < 8.0 and _blocked(u, e):
 		var way := _way_round(u, e)
 		if way == Vector3.ZERO:
@@ -408,7 +435,10 @@ func _act(u: Unit, delta: float) -> void:
 			if has:
 				var d := u.position.distance_to(e.position)
 				var near := 15.0 if u.mounted else 7.0
-				var rush := (d < near or u.order == "charge") and u.stamina > 0.3 and u.like not in ["shield", "pike"] and u.form not in Form.CLOSED
+				# told to charge, men on foot walk up briskly and run the last stretch: whoever runs all the way arrives with no
+				# breath to fight. Under arrows they run at once.
+				var run: bool = u.order == "charge" and (u.mounted or d < 14.0 or game.care.shot_at.get(u, -99.0) > game.clock - 3.0)
+				var rush := (d < near or run) and u.stamina > 0.3 and u.like not in ["shield", "pike"] and u.form not in Form.CLOSED
 				var aim := e.position - u.position
 				var v: float = u.k.speed * fresh
 				if d > near + 2.0 and u.order != "charge" and absf(aim.z) > absf(aim.x):

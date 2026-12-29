@@ -436,8 +436,11 @@ func knock_down(seconds: float) -> void:
 	if hit_how in ["charge", "trample"] and not mounted:
 		_air_v = 3.4 / mass
 
+var fell := Vector3.INF      # where he stood when he died; the body may crawl on from there, and that is only for the eye
+
 func die(how: String, away: Vector3) -> void:
 	state = "dead"
+	fell = position
 	strike = -1.0
 	move = ""
 	guard = ""

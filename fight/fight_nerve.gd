@@ -176,13 +176,14 @@ func _hearts() -> void:
 		var engaged := 0
 		var seen_allies := {}
 		var seen_foes := {}
+		var behind := 0      # enemies past the line, at its back
 		var counted := PackedByteArray()      # men stand close: each neighbour is met many times, and counts once
 		counted.resize(game.men.size())
 		for u: Unit in c.men:
 			if not u.alive() or u.safe or u.state == "flee":
 				if not u.missed:
 					u.missed = true
-					_step_up(c, u.position)
+					_step_up(c, u.fell if u.fell != Vector3.INF else u.position)
 				continue
 			n += 1
 			sum += u.position
@@ -199,13 +200,16 @@ func _hearts() -> void:
 					seen_allies[o.number] = true
 				else:
 					seen_foes[o.number] = true
-			if u.state in ["duel", "strike", "laststand"] and u.target:
+					if c.mid != Vector3.ZERO and (o.position - c.mid).dot(c.face) < -2.0:
+						behind += 1
+			if u.state in ["duel", "strike", "laststand"] and u.target and u.target.alive():      # not towards a body, which may still crawl
 				engaged += 1
 				at_them += (u.target.position - u.position).normalized()
 		c.engaged = engaged
 		c.flank *= 0.85
 		c.near_allies = seen_allies.size()
 		c.near_foes = seen_foes.size()
+		c.foes_behind = behind
 		if n == 0:
 			c.aid = false
 			c.aid_at = Vector3.INF
@@ -252,7 +256,7 @@ func _hearts() -> void:
 		c.aid_at = aid_at
 		if game.siege.bold(c.team):
 			pass
-		elif c.engaged >= 2 and c.near_foes >= 4 and c.near_foes > c.near_allies and other_near < 3:
+		elif c.engaged >= 2 and c.near_foes >= 4 and c.near_foes > c.near_allies and other_near < 3 and c.foes_behind >= maxf(3.0, up_now * 0.25):      # more of them is not enough: they must be behind
 			shake(c, "cut off")
 		elif c.flank >= maxf(2.5, minf(5.0, up_now * 0.2)):
 			shake(c, "taken in the flank")
