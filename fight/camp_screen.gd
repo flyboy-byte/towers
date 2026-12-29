@@ -114,15 +114,24 @@ func _build() -> void:
 	_shop.add_theme_constant_override("separation", 3)
 	scroll.add_child(_shop)
 
-	# Tiny camera hint pinned under the shop
-	var cam_hint := Camp.text("Two fingers: move, zoom, turn" if Look.touch() else "Hold Shift: move the view · Drag over men: pick several · Right-drag: line and angle · Right-click: plan what they do", 11, Lobby.INK_MUTED)
-	cam_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	cam_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	cam_hint.offset_left = 14
-	cam_hint.offset_bottom = -14
-	cam_hint.add_theme_color_override("font_outline_color", Color.BLACK)
-	cam_hint.add_theme_constant_override("outline_size", 4)
-	camp.add_child(cam_hint)
+	# the same small list as in battle, beside the shop
+	if not Look.touch():
+		var list := KeyList.new([["Drag", "men, or a line"], ["R-click", "plan"], ["Shift", "view"], ["Ctrl Z", "undo"]],
+			"Click a company to pick it; Shift+click adds another\nDrag men: move them\nDrag open ground: draw the line the picked men stand on\nDrag with nobody picked: sweep up several\nRight-click: what they do when the battle starts\nWheel: zoom\nEsc: let go\n\nClick to fold this away.")
+		list.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		list.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		list.offset_left = 294
+		list.offset_bottom = -14
+		camp.add_child(list)
+	else:
+		var hint := Camp.text("Two fingers: move, zoom, turn", 11, Lobby.INK_MUTED)
+		hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		hint.offset_left = 14
+		hint.offset_bottom = -14
+		hint.add_theme_color_override("font_outline_color", Color.BLACK)
+		hint.add_theme_constant_override("outline_size", 4)
+		camp.add_child(hint)
 
 	# Top Right Action Bar
 	var top := _panel(Control.PRESET_TOP_RIGHT)
@@ -538,7 +547,7 @@ func _refresh() -> void:
 		for idx in camp._sel_units:
 			names[camp.units[idx].group] = true
 		_title.text = "%s  ·  %d men%s" % ["One company" if one else "%d companies" % names.size(), men_sum, "" if camp._fixed() else "  ·  %d credits" % cred_sum]
-		_sub_note.text = "Drag one to move them all, or %s to draw a line & angle." % ("hold then drag" if Look.touch() else "right-drag")
+		_sub_note.text = "Drag one to move them all, or %s to draw a line & angle." % ("hold then drag" if Look.touch() else "drag open ground")
 		_sub_note.visible = true
 	elif has_work:
 		var w: Dictionary = camp.works[camp._sel_work]

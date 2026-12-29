@@ -1,0 +1,36 @@
+class_name KeyList extends PanelContainer
+# What the mouse and keys do here: two small columns, one word each, read in a glance. Resting on it tells more, a click folds it away.
+
+static var open := true
+var said := {}      # key -> the label that says what it does
+
+func _init(keys: Array, more: String) -> void:
+	var face := StyleBoxFlat.new()
+	face.bg_color = Color(0.07, 0.055, 0.04, 0.72)
+	face.set_corner_radius_all(4)
+	face.set_content_margin_all(6)
+	add_theme_stylebox_override("panel", face)
+	tooltip_text = more
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 7)
+	grid.add_theme_constant_override("v_separation", 0)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(grid)
+	var folded := Camp.text("Keys", 11, Lobby.INK_MUTED)
+	add_child(folded)
+	grid.visible = open
+	folded.visible = not open
+	gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			open = not open
+			grid.visible = open
+			folded.visible = not open
+			reset_size()
+			accept_event())
+	for k: Array in keys:
+		var cap := Camp.text(k[0], 12, Lobby.GOLD_BRIGHT)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(cap)
+		said[k[0]] = Camp.text(k[1], 12, Lobby.INK)
+		grid.add_child(said[k[0]])

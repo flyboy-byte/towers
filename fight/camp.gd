@@ -419,7 +419,7 @@ func _hire(kind: String, many: int, record := true, where := Vector2.INF) -> voi
 	_sel_units = [units.size() - 1]
 	_sel_work = -1
 	_show()
-	_say("Added %d %s. Drag it to move, or right-drag to draw a line." % [many, plural(kind) if many > 1 else kind.replace("_", " ")])
+	_say("Added %d %s. Drag it to move, or drag open ground to draw its line." % [many, plural(kind) if many > 1 else kind.replace("_", " ")])
 
 func _copy_selected() -> void:
 	if _sel_work >= 0 and _sel_units.is_empty():
@@ -853,12 +853,26 @@ func _unhandled_input(event: InputEvent) -> void:
 					screen._refresh()
 					get_viewport().set_input_as_handled()
 					return
+				var open_at := sight._ground(event.position)
+				if not event.shift_pressed and not Look.touch() and not _sel_units.is_empty() and open_at != Vector3.INF:      # as in battle: with men picked, a drag draws their line
+					_drag_mode = "line"
+					_line_start = open_at
+					_line_cur = open_at
+					get_viewport().set_input_as_handled()
+					return
 				_drag_mode = "pan" if event.shift_pressed or Look.touch() else "box"      # as in battle: Shift moves the view
 				_box_start = event.position
 				_box_cur = event.position
 				get_viewport().set_input_as_handled()
 			elif _drag_mode != "":
 				var mode := _drag_mode
+				if mode == "line":
+					if not _finish_line():      # only a click: he lets go of them
+						_sel_units.clear()
+						_sel_work = -1
+						screen._refresh()
+					get_viewport().set_input_as_handled()
+					return
 				_drag_mode = ""
 				if mode == "move":
 					if _drag_delta.length() > 0.1:
@@ -924,28 +938,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_line_cur = at
 					get_viewport().set_input_as_handled()
 			elif not event.pressed and _drag_mode == "line":
-				var prev := sight._line_preview()
-				var dragged := _line_start.distance_to(_line_cur) >= 1.5
-				_drag_mode = ""
-				_line_start = Vector3.INF
-				_line_cur = Vector3.INF
-				if dragged and prev.has("entries") and not prev.entries.is_empty():
-					_snap()
-					for p: Dictionary in prev.entries:
-						units[p.idx].x = p.x
-						units[p.idx].z = p.z
-						units[p.idx].gap = p.gap
-						if absf(float(p.turn)) < 0.5:
-							units[p.idx].erase("turn")
-						else:
-							units[p.idx].turn = float(p.turn)
-					_show()
-					var ang := roundi(float(prev.turn))
-					_say("Lined up %d %s · %d m%s." % [prev.entries.size(), "company" if prev.entries.size() == 1 else "companies", roundi(float(prev.length)), (" · %+d°" % ang) if ang != 0 else ""])
-				else:
-					_show()
-					if _r_press.distance_to(event.position) < 18.0:
-						plan_board.open(event.position)
+				if not _finish_line() and _r_press.distance_to(event.position) < 18.0:
+					plan_board.open(event.position)
 				get_viewport().set_input_as_handled()
 			elif event.pressed:
 				plan_board.open(event.position)
@@ -1001,6 +995,29 @@ func _unhandled_input(event: InputEvent) -> void:
 			_:
 				return
 		get_viewport().set_input_as_handled()
+
+# the line he drew is where they stand; false when it was too short to be one
+func _finish_line() -> bool:
+	var prev := sight._line_preview()
+	var dragged: bool = _line_start.distance_to(_line_cur) >= 1.5 and prev.has("entries") and not prev.entries.is_empty()
+	_drag_mode = ""
+	_line_start = Vector3.INF
+	_line_cur = Vector3.INF
+	if dragged:
+		_snap()
+		for p: Dictionary in prev.entries:
+			units[p.idx].x = p.x
+			units[p.idx].z = p.z
+			units[p.idx].gap = p.gap
+			if absf(float(p.turn)) < 0.5:
+				units[p.idx].erase("turn")
+			else:
+				units[p.idx].turn = float(p.turn)
+	_show()
+	if dragged:
+		var ang := roundi(float(prev.turn))
+		_say("Lined up %d %s · %d m%s." % [prev.entries.size(), "company" if prev.entries.size() == 1 else "companies", roundi(float(prev.length)), (" · %+d°" % ang) if ang != 0 else ""])
+	return dragged
 
 func _turn(by: float) -> void:
 	if _sel_work < 0:

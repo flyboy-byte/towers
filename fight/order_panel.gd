@@ -64,8 +64,6 @@ var _fit_btn: Button
 var _fit := "wall"                # the one shape offered without opening Tactics
 var _shape_btns := {}
 var _back_btn: Button
-# what the mouse and keys do, small, down the left edge; a click on its head folds it away for good
-static var keys_open := true
 
 func _init(of: Reins) -> void:
 	reins = of
@@ -325,42 +323,12 @@ func _act_button(row: Container, words: String, then: Callable, tip: String) -> 
 	return b
 
 func _build_keys() -> void:
-	var box := PanelContainer.new()
-	var face := StyleBoxFlat.new()
-	face.bg_color = Color(0.07, 0.055, 0.04, 0.72)
-	face.set_corner_radius_all(4)
-	face.set_content_margin_all(6)
-	box.add_theme_stylebox_override("panel", face)
-	box.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.offset_left = 8
-	box.tooltip_text = KEYS_MORE
-	reins.add_child(box)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 7)
-	grid.add_theme_constant_override("v_separation", 0)
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(grid)
-	var folded := Camp.text("Keys", 11, Lobby.INK_MUTED)
-	box.add_child(folded)
-	grid.visible = keys_open
-	folded.visible = not keys_open
-	box.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			keys_open = not keys_open
-			grid.visible = keys_open
-			folded.visible = not keys_open
-			box.reset_size()
-			box.accept_event())
-	for k: Array in KEYS:
-		var cap := Camp.text(k[0], 12, Lobby.GOLD_BRIGHT)
-		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		grid.add_child(cap)
-		var says := Camp.text(k[1], 12, Lobby.INK)
-		grid.add_child(says)
-		if k[0] == "Shift":
-			reins._view_lbl = says
+	var list := KeyList.new(KEYS, KEYS_MORE)
+	list.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	list.grow_vertical = Control.GROW_DIRECTION_BOTH
+	list.offset_left = 8
+	reins.add_child(list)
+	reins._view_lbl = list.said["Shift"]
 
 # the corner: how fast time runs, how to move the view, starting over and leaving
 func _build_corner() -> void:
