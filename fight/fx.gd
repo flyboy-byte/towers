@@ -1,8 +1,8 @@
 class_name Fx
 extends Node3D
 # Blood, sparks, dust, smoke and fire, and the battle's sound.
-# The battle throws the same dice as this does (see luck.gd), so the throws here stay as many and in the same order whatever
-# is made of them. What only looks need comes from _rng and _air.
+# Looks only, with dice of its own (_rng, _air): never randf() by itself, that is the battle's (see luck.gd). So any of this
+# can be changed and the same side still wins.
 
 const MAX_BLOOD_P := 450
 const BLOOD_GRAV := 13.5
@@ -114,10 +114,10 @@ func stain(at: Vector3, r: float) -> void:
 	if radius >= 0.48:
 		var satellites := 2 if radius >= 0.72 else 1
 		for _i in satellites:
-			var ang := randf() * TAU
-			var dist := radius * randf_range(0.62, 1.28)
+			var ang := _air.randf() * TAU
+			var dist := radius * _air.randf_range(0.62, 1.28)
 			var sat_at := Vector3(at.x + cos(ang) * dist, at.y, at.z + sin(ang) * dist)
-			_place_stain(sat_at, radius * randf_range(0.24, 0.44), true)
+			_place_stain(sat_at, radius * _air.randf_range(0.24, 0.44), true)
 
 func burst(at: Vector3, dir: Vector3, n: int, color: Color, v: float, size: float) -> void:
 	var count := clampi(n, 1, 24)
@@ -200,9 +200,9 @@ func sound(kind: String, at: Vector3) -> void:
 # something of weight has hit the ground
 func thud(at: Vector3, mass: float) -> void:
 	for i in 3:
-		var from := at + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+		var from := at + Vector3(_air.randf_range(-0.4, 0.4), 0, _air.randf_range(-0.4, 0.4))
 		from.y = _surface_y(from.x, from.z) + 0.15
-		_spawn_dust(from, Vector3(randf_range(-0.5, 0.5), 0.4, randf_range(-0.5, 0.5)), 0.2, 0.7 * mass, randf_range(0.6, 1.0), 0.28)
+		_spawn_dust(from, Vector3(_air.randf_range(-0.5, 0.5), 0.4, _air.randf_range(-0.5, 0.5)), 0.2, 0.7 * mass, _air.randf_range(0.6, 1.0), 0.28)
 
 # ---------------------------------------------------------------- the fallen, heaped
 const CELL := 0.55
@@ -221,9 +221,9 @@ var _loose: Array[Dictionary] = []
 # let go of a weapon, shield or helmet: it flies, tumbles, skips and lies flat
 func toss(node: Node3D, vel: Vector3, thick: float, lie: Vector3) -> void:
 	node.reparent(self)
-	var spin := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
-	_loose.append({"node": node, "vel": vel, "axis": spin, "rate": randf_range(4.0, 11.0), "thick": thick,
-		"lie": Basis.from_euler(Vector3(lie.x, randf() * TAU, lie.z)).get_rotation_quaternion()})
+	var spin := Vector3(_air.randf_range(-1.0, 1.0), _air.randf_range(-1.0, 1.0), _air.randf_range(-1.0, 1.0)).normalized()
+	_loose.append({"node": node, "vel": vel, "axis": spin, "rate": _air.randf_range(4.0, 11.0), "thick": thick,
+		"lie": Basis.from_euler(Vector3(lie.x, _air.randf() * TAU, lie.z)).get_rotation_quaternion()})
 
 func _update_loose(delta: float) -> void:
 	for i in range(_loose.size() - 1, -1, -1):
@@ -257,13 +257,10 @@ func _update_loose(delta: float) -> void:
 # ---------------------------------------------------------------- stains
 # the ground itself keeps them, see gore.gd
 func _place_stain(at: Vector3, r: float, animate: bool) -> void:
-	randf()                          # these once turned and tinted a picture of a stain
-	for i in 5:
-		randf_range(0.0, 1.0)
 	if World.water(at.x, at.z) > 0.3:
 		at.y = -1000.0               # the stream takes it
 	if animate and _growing_stains.size() < 180:
-		_growing_stains.append({"at": at, "r": r, "t": 0.0, "dur": randf_range(1.6, 2.5), "seen": 0.0})
+		_growing_stains.append({"at": at, "r": r, "t": 0.0, "dur": _air.randf_range(1.6, 2.5), "seen": 0.0})
 	elif at.y > -999.0:
 		Gore.spill(at, r)
 
@@ -319,16 +316,16 @@ func _spawn_blood_spray(at: Vector3, dir: Vector3, n: int, color: Color, v: floa
 		_blood_cursor = (_blood_cursor + 1) % MAX_BLOOD_P
 		if _blood_life[idx] <= 0.0:
 			_blood_active += 1
-		var jitter := Vector3(randf_range(-0.45, 0.45), randf_range(-0.18, 0.55), randf_range(-0.45, 0.45))
-		var vel := (spray_dir + jitter).normalized() * v * randf_range(0.55, 1.35)
-		_blood_pos[idx] = at + Vector3(randf_range(-0.08, 0.08), randf_range(-0.08, 0.14), randf_range(-0.08, 0.08))
+		var jitter := Vector3(_air.randf_range(-0.45, 0.45), _air.randf_range(-0.18, 0.55), _air.randf_range(-0.45, 0.45))
+		var vel := (spray_dir + jitter).normalized() * v * _air.randf_range(0.55, 1.35)
+		_blood_pos[idx] = at + Vector3(_air.randf_range(-0.08, 0.08), _air.randf_range(-0.08, 0.14), _air.randf_range(-0.08, 0.08))
 		_blood_vel[idx] = vel
-		_blood_size[idx] = size * randf_range(0.5, 1.05)
-		var max_life := randf_range(0.45, 0.78)
+		_blood_size[idx] = size * _air.randf_range(0.5, 1.05)
+		var max_life := _air.randf_range(0.45, 0.78)
 		_blood_max[idx] = max_life
 		_blood_life[idx] = max_life
-		_blood_drag[idx] = randf_range(0.5, 1.4)
-		var shade := randf_range(0.0, 0.35)
+		_blood_drag[idx] = _air.randf_range(0.5, 1.4)
+		var shade := _air.randf_range(0.0, 0.35)
 		if _blood_mm:
 			_blood_mm.set_instance_color(idx, Color(0.145, 0.0042, 0.0028) * (1.0 - shade))
 	# Crisp, fast-clearing arterial mist so impacts pop without fogging out the fighters
@@ -340,13 +337,11 @@ func _spawn_blood_spray(at: Vector3, dir: Vector3, n: int, color: Color, v: floa
 			_blood_active = maxi(0, _blood_active - 1)
 		_blood_life[idx] = 0.0
 		_drop(idx, _hidden_xform)
-		var jitter := Vector3(randf_range(-0.85, 0.85), randf_range(-0.15, 0.75), randf_range(-0.85, 0.85))
-		var vel := (spray_dir + jitter).normalized() * v * randf_range(0.28, 0.85)
-		var from := at + Vector3(randf_range(-0.12, 0.12), randf_range(-0.08, 0.18), randf_range(-0.12, 0.12))
-		var big := size * randf_range(0.4, 0.72)
-		var life := randf_range(0.32, 0.56)
-		randf_range(0.0, 1.0)
-		randf_range(0.0, 1.0)
+		var jitter := Vector3(_air.randf_range(-0.85, 0.85), _air.randf_range(-0.15, 0.75), _air.randf_range(-0.85, 0.85))
+		var vel := (spray_dir + jitter).normalized() * v * _air.randf_range(0.28, 0.85)
+		var from := at + Vector3(_air.randf_range(-0.12, 0.12), _air.randf_range(-0.08, 0.18), _air.randf_range(-0.12, 0.12))
+		var big := size * _air.randf_range(0.4, 0.72)
+		var life := _air.randf_range(0.32, 0.56)
 		if _i % 2 == 0:
 			_puff(MIST, from, vel * 0.8, big * 1.8, big * 5.2, life * 0.92, 0.20, Color(0.105, 0.0038, 0.0026))
 
@@ -371,9 +366,9 @@ func _update_blood(delta: float) -> void:
 		var pos: Vector3 = _blood_pos[i] + vel * delta
 		var gy := _ground_y(pos.x, pos.z) + 0.04
 		if pos.y <= gy:
-			if _drip_cooldown <= 0.0 and randf() < 0.25:
+			if _drip_cooldown <= 0.0 and _air.randf() < 0.25:
 				_drip_cooldown = 0.07
-				_place_stain(pos, randf_range(0.10, 0.22), false)
+				_place_stain(pos, _air.randf_range(0.10, 0.22), false)
 			_blood_life[i] = 0.0
 			_blood_active -= 1
 			_drop(i, _hidden_xform)
@@ -425,11 +420,11 @@ func _spark(at: Vector3, vel: Vector3, wide: float, life: float, weight: float, 
 func _spawn_sparks(at: Vector3, dir: Vector3, n: int, _color: Color, v: float, size: float) -> void:
 	var total := clampi(n + 3, 4, 16)
 	for _i in total:
-		var jitter := Vector3(randf_range(-1.0, 1.0), randf_range(-0.35, 0.95), randf_range(-1.0, 1.0))
-		var vel := (dir * 0.6 + jitter).normalized() * v * randf_range(0.6, 1.55)
-		var wide := size * randf_range(0.75, 1.35)
-		var life := randf_range(0.18, 0.42)
-		var heat := randf_range(0.5, 1.0)
+		var jitter := Vector3(_air.randf_range(-1.0, 1.0), _air.randf_range(-0.35, 0.95), _air.randf_range(-1.0, 1.0))
+		var vel := (dir * 0.6 + jitter).normalized() * v * _air.randf_range(0.6, 1.55)
+		var wide := size * _air.randf_range(0.75, 1.35)
+		var life := _air.randf_range(0.18, 0.42)
+		var heat := _air.randf_range(0.5, 1.0)
 		_spark(at + jitter * 0.04, vel * 1.5, wide * 0.19, life, 11.0, Color(5.2, 3.0 * heat, 1.15 * heat * heat))
 
 # ---------------------------------------------------------------- wood splinters (looks-only RNG)
@@ -587,9 +582,7 @@ func _emit_foot_dust() -> void:
 
 # grass gives little of it; bare earth and a road give all they have
 func _spawn_dust(at: Vector3, vel: Vector3, s0: float, s1: float, life: float, alpha: float) -> void:
-	var pale := randf_range(-0.07, 0.09)
-	randf()
-	randf_range(0.0, 1.0)
+	var pale := _air.randf_range(-0.07, 0.09)
 	var on_road := _road_dist(at.x, at.z) < 2.35
 	if World.water(at.x, at.z) > 0.2:
 		return
