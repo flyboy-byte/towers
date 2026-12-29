@@ -272,7 +272,7 @@ func _decide(u: Unit) -> void:
 			way = game.march.next(u) - u.position      # by way of the next turn, if the captains chose a way round
 			way.y = 0.0
 			# he was told to go, so he goes, his face to whoever is near; only a man standing in the way has to be fought
-			if far or way.normalized().dot((e.position - u.position) / maxf(d, 0.01)) < 0.3:
+			if far or not _in_the_way(u, way, e):
 				u.marching = true
 				u.slide = way
 				u.state = "form"
@@ -327,6 +327,14 @@ func _decide(u: Unit) -> void:
 			u.state = "march"
 	else:
 		u.state = "march"
+
+# would he walk into this man, going that way? two bodies and the arms between them need about a metre
+func _in_the_way(u: Unit, way: Vector3, e: Unit) -> bool:
+	var to := e.position - u.position
+	to.y = 0.0
+	var dir := way.normalized()
+	var ahead := to.dot(dir)
+	return ahead > 0.0 and ahead < way.length() + 1.0 and (to - dir * ahead).length() < (1.4 if u.mounted else 1.0)
 
 # into the gap ahead of him, or back to where he stood before the fight
 func _to_place(u: Unit) -> bool:
