@@ -1319,7 +1319,7 @@ func _process(delta: float) -> void:
 	_watch_runners()
 	var heard: Array = game.command.heard[team]
 	if _armed != "":
-		_note.text = "Click where they should go, or drag the line they should stand on" if _armed == "move" else "Click an enemy, or press Attack again for the nearest"
+		_note.text = "Click a place, or drag their line" if _armed == "move" else "Click an enemy, or press again: nearest"
 	elif Time.get_ticks_msec() - _said_at < 6000:
 		_note.text = _said
 	elif _freeable > 0:
@@ -1327,9 +1327,9 @@ func _process(delta: float) -> void:
 	elif not heard.is_empty():
 		_note.text = heard.back()
 	elif not some:
-		_note.text = "Tap your men, then Move, Attack or a shape" if Look.touch() else "Click your men or press a number, then Move, Attack or a shape"
+		_note.text = "Tap your men, then Move, Attack or a shape" if Look.touch() else "Pick men, then Move, Attack or a shape"
 	else:
-		_note.text = "Move: tap a place, or drag their line" if Look.touch() else "Right-click: go there or attack. Right-drag: draw their line"
+		_note.text = "Move: tap a place, or drag their line" if Look.touch() else "Right-click: go. Right-drag: their line"
 	_note.tooltip_text = _note.text
 
 	for i in SPEEDS.size():

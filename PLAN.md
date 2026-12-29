@@ -14,11 +14,11 @@
 | From the owner's games | State, 2026-12-28 20:10 |
 | --- | --- |
 | Only Rally and Hold were clear | Built: Move, Attack, Go round left or right, and shapes in one press. Unplayed |
-| Formations could not be angled and were hard to make | Built in battle: draw a line, its length is the width and its angle the facing. The placement screen is being done |
+| Formations could not be angled and were hard to make | Built in battle: draw a line, its length is the width and its angle the facing. The same on the placement screen, with shapes and turn buttons. Unplayed |
 | Moving around the field got lost | Built: drag moves the view, Shift and drag boxes men. Unplayed |
-| Spears looked like clubs | Built: gripped up the shaft, point level; heavy spearmen carry a spear. Hits and blocks are being done |
-| Spears should be good only when used right | Being measured: a wall should protect its front and not its side |
-| Walls and stakes cannot be seen while placing | Being done |
+| Spears looked like clubs | Built: gripped up the shaft, point level; heavy spearmen carry a spear. A thrust now stops on the shield or lands in the body, seen in stills. Unplayed |
+| Spears should be good only when used right | Built from bodies, not bonuses: packed men turn slowly and strike only what is before them. Measured: attacked from the front and the side together, the wall keeps 28 of 38 men instead of 35, and still wins. Unplayed |
+| Walls and stakes cannot be seen while placing | Built: they show at once, also while dragged and after undo. Unplayed |
 | A longer building scene: crews dig and build, a panning camera, stone sped up | Being done |
 | Weapons that break and are picked up | A trial on its own branch; kept only if it adds something |
 
