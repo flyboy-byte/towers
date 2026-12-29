@@ -84,7 +84,12 @@ func show_plan() -> void:
 		_head.text = "Plan: %d companies" % who.size()
 		_rows.add_child(Camp.text("Right-click gives them all the same order.\nPick one company to see its plan.", 12, Lobby.INK))
 		return
-	_head.text = "Plan: %s" % _nice(who[0])
+	var parts: Array = camp.units.filter(func(u: Dictionary) -> bool: return u.group == who[0])
+	var many: int = parts.reduce(func(n: int, u: Dictionary) -> int: return n + int(u.count), 0)
+	var kinds := {}
+	for u: Dictionary in parts:
+		kinds[u.type] = true
+	_head.text = "Plan: %d %s" % [many, "men together" if kinds.size() > 1 else (camp.plural(parts[0].type) if many > 1 else str(parts[0].type).replace("_", " "))]
 	var mine := steps(who[0])
 	for i in mine.size():
 		_rows.add_child(_row(i, mine[i], who[0]))

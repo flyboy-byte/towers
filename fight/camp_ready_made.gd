@@ -3,6 +3,45 @@ class_name CampReadyMade extends RefCounted
 
 const SHOOTERS := ["archer", "crossbow", "javelin", "firepot", "ballista"]
 
+# what stands where, for a purse of about 1000: kind, how many, how far to the right, how far back, gap, what they open with, shape
+const ARMIES := {
+	"shield_wall": [
+		["standard", 1, 0.0, 9.5, 1.3, 1],
+		["drummer", 1, -4.0, 10.5, 1.3, 1],
+		["shield", 14, 0.0, 7.0, 1.05, 0, "wall"],
+		["pike", 10, 0.0, 9.0, 1.1, 0, "wall"],
+		["archer", 14, 0.0, 15.0, 1.5, 4],
+		["horse", 6, 18.0, 11.0, 1.9, 6],
+		["sword", 6, -14.0, 8.5, 1.25, 0],
+	],
+	"hammer": [
+		["standard", 1, 0.0, 10.0, 1.3, 1],
+		["shield", 12, 0.0, 7.0, 1.05, 1, "wall"],
+		["halberd", 8, 0.0, 9.2, 1.2, 0],
+		["archer", 8, 0.0, 15.0, 1.5, 4],
+		["horse", 6, -18.0, 11.0, 1.9, 6],
+		["horse", 6, 18.0, 11.0, 1.9, 7],
+		["knight", 2, 0.0, 11.5, 2.0, 2],
+	],
+	"arrows": [
+		["standard", 1, 0.0, 12.5, 1.3, 1],
+		["crossbow", 12, 0.0, 14.0, 1.45, 4],
+		["archer", 18, 0.0, 17.0, 1.55, 4],
+		["pike", 12, 0.0, 9.0, 1.05, 1, "wall"],
+		["shield", 10, -14.0, 9.5, 1.1, 1, "wall"],
+		["shield", 10, 14.0, 9.5, 1.1, 1, "wall"],
+	],
+	"charge": [
+		["standard", 1, 0.0, 12.0, 1.3, 2],
+		["drummer", 1, 3.0, 12.5, 1.3, 2],
+		["lancer", 4, -13.0, 9.5, 2.0, 3, "wedge"],
+		["knight", 4, 0.0, 8.0, 2.0, 3, "wedge"],
+		["lancer", 4, 13.0, 9.5, 2.0, 3, "wedge"],
+		["axe", 10, 0.0, 11.5, 1.25, 3],
+		["sword", 12, 0.0, 14.0, 1.25, 2],
+	],
+}
+
 var camp: Camp
 
 func _init(of: Camp) -> void:
@@ -61,40 +100,30 @@ func _place_bulk(kind: String, total: int, x_center: float, z_row: float, gap: f
 			camp._set_form(g, form_name)
 		cur_x += w + 1.6
 
+# every part shrinks or grows with the purse, so none is left with one man standing by himself
 func _preset_credits(preset_id: String) -> void:
-	var scale := maxf(1.0, float(camp._budget()) / 1000.0)
-	match preset_id:
-		"shield_wall":
-			_place_bulk("standard", 1, 0.0, 9.5, 1.3, 1)
-			_place_bulk("drummer", 1, -4.0, 10.5, 1.3, 1)
-			_place_bulk("shield", roundi(14 * scale), 0.0, 7.0, 1.05, 0, "wall")
-			_place_bulk("pike", roundi(10 * scale), 0.0, 9.0, 1.1, 0, "wall")
-			_place_bulk("archer", roundi(14 * scale), 0.0, 15.0, 1.5, 4)
-			_place_bulk("horse", roundi(6 * scale), 18.0, 11.0, 1.9, 6)
-			_place_bulk("sword", roundi(6 * scale), -14.0, 8.5, 1.25, 0)
-		"hammer":
-			_place_bulk("standard", 1, 0.0, 10.0, 1.3, 1)
-			_place_bulk("shield", roundi(12 * scale), 0.0, 7.0, 1.05, 1, "wall")
-			_place_bulk("halberd", roundi(8 * scale), 0.0, 9.2, 1.2, 0)
-			_place_bulk("archer", roundi(8 * scale), 0.0, 15.0, 1.5, 4)
-			_place_bulk("horse", roundi(6 * scale), -18.0, 11.0, 1.9, 6)
-			_place_bulk("horse", roundi(6 * scale), 18.0, 11.0, 1.9, 7)
-			_place_bulk("knight", roundi(2 * scale), 0.0, 11.5, 2.0, 2)
-		"arrows":
-			_place_bulk("standard", 1, 0.0, 12.5, 1.3, 1)
-			_place_bulk("crossbow", roundi(12 * scale), 0.0, 14.0, 1.45, 4)
-			_place_bulk("archer", roundi(18 * scale), 0.0, 17.0, 1.55, 4)
-			_place_bulk("pike", roundi(12 * scale), 0.0, 9.0, 1.05, 1, "wall")
-			_place_bulk("shield", roundi(10 * scale), -14.0, 9.5, 1.1, 1, "wall")
-			_place_bulk("shield", roundi(10 * scale), 14.0, 9.5, 1.1, 1, "wall")
-		"charge":
-			_place_bulk("standard", 1, 0.0, 12.0, 1.3, 2)
-			_place_bulk("drummer", 1, 3.0, 12.5, 1.3, 2)
-			_place_bulk("lancer", roundi(4 * scale), -13.0, 9.5, 2.0, 3, "wedge")
-			_place_bulk("knight", roundi(4 * scale), 0.0, 8.0, 2.0, 3, "wedge")
-			_place_bulk("lancer", roundi(4 * scale), 13.0, 9.5, 2.0, 3, "wedge")
-			_place_bulk("axe", roundi(10 * scale), 0.0, 11.5, 1.25, 3)
-			_place_bulk("sword", roundi(12 * scale), 0.0, 14.0, 1.25, 2)
+	var rows: Array = ARMIES[preset_id]
+	var whole := 0.0
+	for row: Array in rows:
+		whole += camp._price(row[0]) * row[1]
+	var scale := camp._budget() / whole
+	var left := camp._budget()
+	var many: Array[int] = []
+	for row: Array in rows:
+		many.append(1 if row[1] == 1 else maxi(1, floori(row[1] * scale)))
+		left -= camp._price(row[0]) * many[-1]
+	# what rounding left over buys one more man here and there
+	var bought := true
+	while bought:
+		bought = false
+		for at in rows.size():
+			if rows[at][1] > 1 and camp._price(rows[at][0]) <= left:
+				many[at] += 1
+				left -= camp._price(rows[at][0])
+				bought = true
+	for at in rows.size():
+		var row: Array = rows[at]
+		_place_bulk(row[0], many[at], row[2], row[3], row[4], row[5], row[6] if row.size() > 6 else "")
 
 func _preset_fixed(preset_id: String) -> void:
 	var front_z := 7.0
