@@ -162,6 +162,26 @@ const FINISH := [
 	[1.0, {RX: -1.05, RY: 0.2, WP: 1.3, LEAN: 0.75, DROP: -0.28, HIP1: -0.95, KNEE1: 1.25, HIP0: 0.2, KNEE0: 1.0, HEADX: 0.3}],
 	[1.35, {RX: -1.0, RY: 0.2, WP: 1.3, LEAN: 0.7, DROP: -0.28, HIP1: -0.95, KNEE1: 1.25, HIP0: 0.2, KNEE0: 1.0, HEADX: 0.3}]]
 
+# Spear thrusts keep the shaft straight and level beside or over the shield — never swung like a club.
+const SPEAR_THRUST := [
+	[      # level thrust beside the shield
+		[0.62, {RX: 0.45, RZ: -0.18, WP: -0.02, WY: -0.04, TWIST: -0.45, LEAN: -0.06, EXT: -0.22, HIP1: -0.28}],
+		[1.0, {RX: -1.35, RY: 0.10, RZ: -0.14, WP: 0.0, WY: 0.02, TWIST: 0.22, LEAN: 0.30, EXT: 0.12, HIP1: -0.62, KNEE1: 0.62, HIP0: 0.42, DROP: -0.06}],
+		[1.28, {RX: -1.30, RY: 0.10, RZ: -0.14, WP: 0.0, WY: 0.02, TWIST: 0.22, LEAN: 0.28, EXT: 0.08, HIP1: -0.60, KNEE1: 0.60, HIP0: 0.40, DROP: -0.06}]],
+	[      # high thrust over the shield rim
+		[0.62, {RX: -1.55, RZ: -0.26, WP: -0.08, WY: -0.03, TWIST: -0.40, LEAN: -0.04, EXT: -0.26, HIP1: -0.24}],
+		[1.0, {RX: -1.52, RY: 0.10, RZ: -0.16, WP: 0.08, WY: 0.02, TWIST: 0.24, LEAN: 0.26, EXT: 0.12, HIP1: -0.58, KNEE1: 0.58, HIP0: 0.40, DROP: -0.04}],
+		[1.28, {RX: -1.48, RY: 0.10, RZ: -0.16, WP: 0.08, WY: 0.02, TWIST: 0.22, LEAN: 0.24, EXT: 0.08, HIP1: -0.55, KNEE1: 0.55, HIP0: 0.38, DROP: -0.04}]],
+	[      # low thrust past the shield edge
+		[0.62, {RX: 0.38, RZ: -0.16, WP: 0.04, WY: -0.04, TWIST: -0.42, LEAN: 0.10, EXT: -0.24, DROP: -0.10, KNEE0: 0.50, KNEE1: 0.50}],
+		[1.0, {RX: -1.05, RY: 0.10, RZ: -0.14, WP: 0.04, WY: 0.02, TWIST: 0.22, LEAN: 0.42, EXT: 0.10, HIP1: -0.72, KNEE1: 0.78, HIP0: 0.48, DROP: -0.16}],
+		[1.28, {RX: -1.02, RY: 0.10, RZ: -0.14, WP: 0.04, WY: 0.02, TWIST: 0.20, LEAN: 0.40, EXT: 0.06, HIP1: -0.70, KNEE1: 0.75, HIP0: 0.45, DROP: -0.16}]],
+]
+const SPEAR_FINISH := [
+	[0.62, {RX: -1.55, RZ: -0.22, WP: 0.55, LEAN: 0.05, EXT: -0.25, DROP: 0.0}],
+	[1.0, {RX: -1.05, RY: 0.12, RZ: -0.14, WP: 0.75, LEAN: 0.58, EXT: 0.10, DROP: -0.20, HIP1: -0.82, KNEE1: 1.05, HIP0: 0.25, KNEE0: 0.85, HEADX: 0.25}],
+	[1.32, {RX: -1.0, RY: 0.12, RZ: -0.14, WP: 0.72, LEAN: 0.54, EXT: 0.05, DROP: -0.20, HIP1: -0.80, KNEE1: 1.02, HIP0: 0.24, KNEE0: 0.82, HEADX: 0.25}]]
+
 # how much of him there is to get moving and to stop again
 const MASS := {"knight": 1.6, "halberd": 1.3, "axe": 1.25, "berserker": 1.2, "sergeant": 1.25, "heavy_spear": 1.15, "spearman": 1.15, "ballista": 1.3, "netman": 0.9, "shield": 1.15, "lancer": 1.4, "horse": 1.15, "crossbow": 0.95, "archer": 0.85, "javelin": 0.85, "levy": 0.8, "drummer": 0.9}
 # how hard each kind of blow shakes the man it lands on
@@ -284,6 +304,7 @@ var _give := Vector3.ZERO  # how far the blow has carried his body off his feet'
 var _givev := Vector3.ZERO
 var _sag := Vector2.ZERO   # knees buckling: how much, how fast
 var _shove := 0.0          # his shield or guard knocked back
+var _shove_tilt := Vector3.ZERO   # shield rotational kick from a blocked blow
 var _hurt := ""            # where the worst of it is
 var _aim_w := 0.0          # how surely the weapon is on its mark
 var _aim_at := Vector3.ZERO
@@ -402,20 +423,20 @@ func _react() -> void:
 	var d := hit_dir
 	match hit_how:
 		"thrust", "pike":
-			# folds over the point
-			_jarv += Vector3(8.0 if d.z < 0.3 else -8.0, d.x * 5.0, 0) * k
-			_sag.y += 1.6 * k
+			# folds sharply over the point
+			_jarv += Vector3(11.0 if d.z < 0.3 else -11.0, d.x * 6.5, 0) * k
+			_sag.y += 2.2 * k
 		"slash_r":
-			_jarv += Vector3(d.z * 4.0, 9.0, 5.0) * k
+			_jarv += Vector3(d.z * 5.0, 10.5, 6.0) * k
 		"slash_l":
-			_jarv += Vector3(d.z * 4.0, -9.0, -5.0) * k
+			_jarv += Vector3(d.z * 5.0, -10.5, -6.0) * k
 		"overhead", "chop":
-			_jarv += Vector3(8.0, d.x * 4.0, d.x * -3.0) * k
-			_sag.y += 4.0 * k
+			_jarv += Vector3(9.5, d.x * 4.5, d.x * -3.5) * k
+			_sag.y += 4.5 * k
 		_:
-			_jarv += Vector3(d.z * 9.0, d.x * 7.0, d.x * -6.0) * k
-			_sag.y += 1.0 * k
-	_givev += Vector3(d.x, 0, d.z) * 1.8 * k
+			_jarv += Vector3(d.z * 9.5, d.x * 7.5, d.x * -6.5) * k
+			_sag.y += 1.2 * k
+	_givev += Vector3(d.x, 0, d.z) * 2.2 * k
 	if hit_size > 0.6 or _hurt == "":
 		_hurt = "head" if hit_y > 1.4 else ("leg" if randf() < 0.3 else ("gut" if hit_how in ["thrust", "pike", "arrow"] else "arm"))
 
@@ -423,11 +444,37 @@ func _react() -> void:
 func recoil(away: Vector3, force: float) -> void:
 	var d := global_basis.orthonormalized().inverse() * away
 	_shove = minf(1.4, _shove + force)
-	_sag.y += 2.2 * force / mass       # his knees take it
-	if fx and force > 0.9:
-		fx.kick(position + away * -0.3)
-	_jarv += Vector3(d.z * 4.0, d.x * 3.0, 0) * force / mass
-	_givev += Vector3(d.x, 0, d.z) * 1.6 * force / mass
+	_shove_tilt = Vector3(clampf(-0.28 * force, -0.45, 0.0), clampf(d.x * 0.42 * force, -0.45, 0.45), clampf(-d.x * 0.18 * force, -0.25, 0.25))
+	_sag.y += 2.6 * force / mass       # his knees take it
+	if fx:
+		if shield_node:
+			var face := _shield_face(away)
+			var normal := _shield_normal(-away)
+			fx.splinters(face, normal, 5 if force < 1.0 else 9)
+			fx.burst(face, normal, 3, Color(1.0, 0.85, 0.45), 2.8, 0.017)
+			fx.sound("knock", face)
+		elif weapon:
+			var parry_at := weapon.global_position + weapon.global_basis.z.normalized() * 0.35
+			fx.burst(parry_at, -away, 5, Color(1.0, 0.88, 0.5), 3.2, 0.018)
+		if force > 0.9:
+			fx.kick(position + away * -0.3)
+	_jarv += Vector3(d.z * 5.2, d.x * 4.2, 0) * force / mass
+	_givev += Vector3(d.x, 0, d.z) * 1.9 * force / mass
+
+# outward normal of the shield's front face, ensured to point toward `toward`
+func _shield_normal(toward: Vector3) -> Vector3:
+	if shield_node == null:
+		return toward.normalized() if toward.length_squared() > 0.0001 else basis.z.normalized()
+	var n := shield_node.global_basis.z.normalized()
+	if n.dot(toward) < 0.0:
+		n = -n
+	return n
+
+# world point on the front face of this man's shield (matches arms.py board ridges)
+func _shield_face(from_away: Vector3) -> Vector3:
+	var n := _shield_normal(-from_away)
+	var thick := 0.06 if "s_pavise" in wears else 0.025
+	return shield_node.global_position + n * thick
 
 func knock_down(seconds: float) -> void:
 	state = "down"
@@ -554,15 +601,18 @@ func _stance() -> PackedFloat32Array:
 				p[TWIST] = -0.15
 			if kind in SPEARS:
 				p[EXT] = CHOKE[kind]
-				if fighting or state == "brace":
-					p[RX] = -0.3
-					p[RB] = 1.2
+				var close_foe := target != null and target.alive() and position.distance_squared_to(target.position) < 81.0
+				if fighting or state == "brace" or foes > 0 or close_foe:
+					p[RX] = -0.34
+					p[RZ] = -0.18
+					p[RB] = 1.15
 					p[WP] = -0.04
-					p[TWIST] = -0.25
-				else:      # carried upright at the shoulder
+					p[WY] = (fposmod(_quirk * 9.7, 1.0) - 0.5) * 0.08
+					p[TWIST] = -0.22
+				else:      # carried sloped forward at the shoulder
 					p[RX] = -0.4
 					p[RB] = 1.1
-					p[WP] = -1.35
+					p[WP] = -1.12
 	if shield_node and state not in ["flee", "cheer", "yield"]:
 		p[LX] = -0.75 if not fighting else -1.05
 		p[LY] = -0.2
@@ -743,12 +793,12 @@ func _formation_pose(p: PackedFloat32Array) -> void:
 			p[HEADX] = 0.14
 			if shield_node:
 				p[LX] = -1.20
-				p[LY] = -0.44
+				p[LY] = -0.22 if kind in SPEARS else -0.44
 				p[LB] = 0.80
-				p[RX] = -0.78
-				p[RZ] = -0.06
-				p[RB] = 1.15
-				p[WP] = -0.18
+				p[RX] = -0.58 if kind in SPEARS else -0.78
+				p[RZ] = -0.18 if kind in SPEARS else -0.06
+				p[RB] = 1.12
+				p[WP] = -0.04 if kind in SPEARS else -0.18
 			elif like == "pike":
 				p[RX] = -0.60
 				p[WP] = -0.06
@@ -766,7 +816,7 @@ func _formation_pose(p: PackedFloat32Array) -> void:
 			p[RX] = -0.32
 			p[RZ] = -0.14
 			p[RB] = 1.15
-			p[WP] = 0.55
+			p[WP] = -0.08 if kind in SPEARS else 0.55
 			if shield_node:
 				if rk == 0:
 					# front wall of shields locked tightly upright
@@ -918,7 +968,7 @@ func _mood(p: PackedFloat32Array) -> void:
 		p[LX] += tired * 0.5
 		p[LB] -= tired * 0.35
 	if like != "pike":
-		p[WP] += tired * 0.65
+		p[WP] += tired * (0.15 if kind in SPEARS else 0.65)
 	var wound := clampf(1.0 - hp / (k.hp * 0.6), 0.0, 1.0)
 	p[LEAN] += wound * 0.18
 	if wound > 0.2 and state != "strike":
@@ -959,8 +1009,8 @@ func _mood(p: PackedFloat32Array) -> void:
 		p[RX] = -0.28 + tremor * 2.0
 		p[RZ] = -0.32
 		p[RB] = 1.48
-		p[WP] = 0.42
-		p[WY] = 0.58
+		p[WP] = -0.06 if kind in SPEARS else 0.42
+		p[WY] = 0.14 if kind in SPEARS else 0.58
 		if shield_node:
 			p[LX] = -1.32
 			p[LY] = -0.42
@@ -984,9 +1034,13 @@ func _footwork(p: PackedFloat32Array) -> void:
 	p[TWIST] += sin(t * 0.6) * 0.1
 	p[KNEE0] += maxf(0.0, sin(t * 1.1)) * 0.2
 	p[KNEE1] += maxf(0.0, -sin(t * 1.1)) * 0.2
-	if like != "pike":
+	if like != "pike" and kind not in SPEARS:
 		p[WP] += sin(t * 1.3) * 0.14
 		p[WY] += cos(t * 1.3) * 0.18
+	elif kind in SPEARS:
+		# steady bristling point wall, small breathing drift only
+		p[WP] += sin(t * 1.2) * 0.035
+		p[WY] += cos(t * 0.9) * 0.035
 	if sin(t * 0.43) > 0.9:
 		var jab := sin(t * 5.0)
 		p[RX] -= maxf(0.0, jab) * 0.45
@@ -1099,7 +1153,9 @@ func _attack_pose(p: PackedFloat32Array) -> void:
 	var low := target != null and target.state == "down" and move not in ["shoot", "throw", "feint", "trample", "mslash", "bash"]
 	var other := fposmod(_quirk * 5.0 + _blows * GOLD, 1.0)
 	if low:
-		keys = FINISH
+		keys = SPEAR_FINISH if kind in SPEARS or like == "pike" else FINISH
+	elif kind in SPEARS and move == "thrust":
+		keys = SPEAR_THRUST[int(other * SPEAR_THRUST.size()) % SPEAR_THRUST.size()]
 	elif VARIANTS.has(move) and like != "pike" and like != "halberd":
 		var ways: Array = VARIANTS[move]
 		var pick := int(other * (ways.size() + 1))
@@ -1112,6 +1168,9 @@ func _attack_pose(p: PackedFloat32Array) -> void:
 		for n in SIZE:
 			p[n] = lerpf(p[n], base[n], back)
 		p[LEAN] -= 0.18 * (1.0 - back)
+		if move in ["thrust", "pike"]:
+			# shaft driven back through the hand on impact with shield or guard
+			p[EXT] -= 0.22 * (1.0 - back)
 	_aim(p, t)
 	_seek(p, real, low, other)
 	if _stepped > 0.1:
@@ -1129,7 +1188,7 @@ func _seek(p: PackedFloat32Array, t: float, low: bool, other: float) -> void:
 	var skewered := stab and not blocked and t > 1.0 and v.state == "dead"
 	var hold := 1.55 if skewered else (1.22 if stab else 1.05)
 	if blocked:
-		hold = 1.04
+		hold = 1.12 if stab else 1.08
 	var w := smoothstep(0.6, 0.97, t) * (1.0 - smoothstep(hold, hold + 0.22, t))
 	if w <= 0.001:
 		return
@@ -1140,11 +1199,13 @@ func _seek(p: PackedFloat32Array, t: float, low: bool, other: float) -> void:
 	if expect_block and v.state != "down":
 		_aim_deep = -0.02
 		if v.shield_node:
-			_aim_at = v.shield_node.global_position + back * 0.07 + Vector3(0, 0.12 if move in ["overhead", "chop", "mslash"] else 0.0, 0)
+			var n := v._shield_normal(back)
+			var thick := 0.06 if "s_pavise" in v.wears else 0.025
+			_aim_at = v.shield_node.global_position + n * thick + Vector3(0, 0.12 if move in ["overhead", "chop", "mslash"] else 0.04, 0)
 		else:
 			_aim_at = v.weapon.global_position + v.weapon.global_basis.z.normalized() * 0.3
 	else:
-		_aim_deep = 0.3 if stab else 0.12
+		_aim_deep = 0.18 if stab else 0.12
 		var x := 0.0
 		var y := 0.3
 		match move:
@@ -1191,24 +1252,35 @@ func _strike_home() -> void:
 		return
 	var hand := weapon.get_parent() as Node3D
 	var xf := hand.global_transform
-	var from := xf * weapon.position
+	# Anchor on the palm itself so rotating the shaft never drags its origin off target.
+	var palm_local := Sinew.grip(Sinew.fist(weapon.basis.z, -1.0), -1.0)
+	var palm_w := xf * palm_local
 	var size := rig.basis.x.length()
-	var short := from.distance_to(_aim_at) - (tip * size - _aim_deep)
-	var slide := 0.0
+	var want_dist := palm_w.distance_to(_aim_at) - _aim_deep
+	var ext := _now[EXT]
+	var short := 0.0
 	if tip > 1.3:
-		slide = clampf(short, -1.3, 0.4)     # the shaft runs through his hands
-		short -= slide
+		var min_ext := -1.25 if like == "halberd" else -(tip - 0.48)
+		var max_ext := 0.55 if like == "halberd" else 0.70
+		var want_ext := clampf(want_dist / size - tip, min_ext, max_ext)
+		ext = lerpf(_now[EXT], want_ext, w)
+		short = want_dist - (want_ext + tip) * size
+	else:
+		short = want_dist - (ext + tip) * size
 	if not mounted:
 		_stepped = clampf(short, -0.4, 0.85) * w
 		body.position += inv * (ahead * _stepped)
-		from += ahead * _stepped
-	var dir := (xf.basis.orthonormalized().inverse() * (_aim_at - from)).normalized()
+		palm_w += ahead * _stepped
+	var to_target := _aim_at - palm_w
+	if to_target.length_squared() < 0.0025:
+		return
+	var dir := (xf.basis.orthonormalized().inverse() * to_target.normalized()).normalized()
 	if dir.length_squared() < 0.5:
 		return
 	var up := Vector3.RIGHT if absf(dir.y) > 0.95 else Vector3.UP
 	var aim := weapon.basis.orthonormalized().slerp(Basis.looking_at(-dir, up), w)
 	weapon.basis = aim
-	weapon.position = Sinew.grip(Sinew.fist(aim.z, -1.0), -1.0) + aim.z * (_now[EXT] + slide * w / size)
+	weapon.position = Sinew.grip(Sinew.fist(aim.z, -1.0), -1.0) + aim.z * ext
 
 # elbows fold in the windup and drive straight into the blow
 func _bend(p: PackedFloat32Array, t: float, end: float) -> void:
@@ -1227,9 +1299,9 @@ func _bend(p: PackedFloat32Array, t: float, end: float) -> void:
 func _aim(p: PackedFloat32Array, t: float) -> void:
 	if target == null or move in ["shoot", "feint", "trample", "throw"]:
 		return
-	var tip: float = {"pike": 2.8, "halberd": 1.7, "knight": 1.0, "horse": 1.0}.get(like, 0.75)
+	var len: float = (tip + float(CHOKE.get(kind, 0.0))) if tip > 0.0 else float({"pike": 2.8, "halberd": 1.7, "knight": 1.0, "horse": 1.0}.get(like, 1.55 if kind in SPEARS else 0.75))
 	var lean := 0.4
-	var reach := 0.5 * sin(lean) + 0.62 * 0.95 + tip * 0.95
+	var reach := 0.5 * sin(lean) + 0.62 * 0.95 + len * 0.95
 	if move == "bash":
 		reach = 0.7
 	reach *= rig.basis.z.length()
@@ -1239,9 +1311,10 @@ func _aim(p: PackedFloat32Array, t: float) -> void:
 	if mounted:
 		p[LEAN] += clampf(want, 0.0, 0.8) * 0.4 * w
 		return
-	if like == "pike" or like == "halberd":
-		p[EXT] += clampf(want, -1.4, 0.0) * w
-		p[LUNGE] += clampf(want, 0.0, 0.7) * w
+	if tip > 1.3 or like == "pike" or like == "halberd" or kind in SPEARS:
+		var spear := kind in SPEARS
+		p[EXT] += clampf(want, -1.1 if spear else -1.4, 0.35 if spear else 0.0) * w
+		p[LUNGE] += clampf(want, 0.0, 0.45 if spear else 0.7) * w
 	else:
 		p[LUNGE] += clampf(want, -0.3, 0.75) * w
 
@@ -1257,8 +1330,8 @@ func _guard_pose(p: PackedFloat32Array, delta: float) -> void:
 		g[LB] = 0.75
 		g[LX] = -2.15 if guard == "high" else -1.3
 		g[LY] = {"left": 0.15, "right": -0.85, "high": -0.2, "front": -0.4}[guard]
-		g[RX] = -0.4
-		g[WP] = -1.2 if kind not in SPEARS else -0.15
+		g[RX] = -0.38 if kind in SPEARS else -0.4
+		g[WP] = -1.2 if kind not in SPEARS else -0.06
 		g[HEADX] += 0.2
 	elif like == "pike" or like == "halberd":
 		# the shaft across the line of the blow
@@ -1884,8 +1957,9 @@ func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
 				held = (m as Node3D).basis * held
 				m = m.get_parent()
 		var undo := held.orthonormalized().inverse()
-		shield_node.basis = undo * Basis.from_euler(Vector3(minf(0.0, q[LX] + 1.25), 0, 0))
-		shield_node.position = Vector3(_shield_at.x, _shield_at.y, 0) + undo * Vector3(0, 0, _shield_at.z - _shove * 0.16)
+		var kick := Basis.from_euler(_shove_tilt)
+		shield_node.basis = undo * Basis.from_euler(Vector3(minf(0.0, q[LX] + 1.25), 0, 0)) * kick
+		shield_node.position = Vector3(_shield_at.x, _shield_at.y, 0) + undo * Vector3(0, 0, _shield_at.z - _shove * 0.18)
 	if mounted:
 		var gallop := clampf(_gait, 0.0, 2.0) * 0.45
 		var rear := clampf(-q[BPITCH] / 0.5, 0.0, 1.0)
@@ -1924,6 +1998,7 @@ func far_enough() -> bool:
 # everything laid over the pose: the shake of a blow, flight, the heap he lies on
 func _ride_the_blow(delta: float) -> void:
 	_shove = maxf(0.0, _shove - delta * 3.0)
+	_shove_tilt = _shove_tilt.lerp(Vector3.ZERO, 1.0 - exp(-12.0 * delta))
 	if _air_v != 0.0 or _air > 0.0:
 		_air += _air_v * delta
 		_air_v -= 11.0 * delta
