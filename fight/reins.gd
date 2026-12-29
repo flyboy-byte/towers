@@ -1428,20 +1428,24 @@ func _order(o: Dictionary) -> void:
 	o = o.duplicate()
 	_apply_extras(o)
 	o.who = ["all"] if o.get("do") == "withdraw" else _who()
+	var had := _own.duplicate()
 	_note_job(o)
 	if everyone and not _own.is_empty() and o.do != "withdraw":
 		var rest: Array = _group_order.filter(func(n: String) -> bool: return _told(n) and _state(n) != "gone")
 		if rest and rest.size() <= 24:
 			o.who = rest
 	if o.who.is_empty():
+		_own = had
 		_said = "Pick a company first."
 		return
 	if o.do not in ["rally", "withdraw"] and _selected_stats().men == 0:
+		_own = had
 		_said = "They cannot hear that now: only Rally can bring them back."
 		return
 	# a newer order takes the place of a waiting one, but "later" never pushes out "now"
 	var kept := _wait.filter(func(w: Dictionary) -> bool: return w.has("when") != o.has("when") or not _covers(o.who, w.who))
 	if kept.size() >= 4:
+		_own = had      # an order never given changes nobody's job
 		_said = "Four orders are already waiting. Cancel one first."
 		return
 	_wait = kept
