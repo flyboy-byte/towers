@@ -305,21 +305,12 @@ func _offer_champions() -> void:
 	if is_instance_valid(_champ_pick):
 		_champ_pick.get_parent().visible = true
 	if not is_instance_valid(_champ_pick):
-		var box := HBoxContainer.new()
-		box.add_theme_constant_override("separation", 8)
-		var name_l := _label(12, BRASS)
-		name_l.text = "HAIKU CHAMPIONS"
-		box.add_child(name_l)
-		_champ_pick = OptionButton.new()
-		_champ_pick.custom_minimum_size = Vector2(96, 30)
-		for item: String in ["Off", "1 a side", "2 a side"]:
-			_champ_pick.add_item(item)
+		_champ_pick = Page.pick(["Off", "1 a side", "2 a side"], Callable())
 		_champ_pick.tooltip_text = "One small AI inside one soldier. Spends your Claude plan."
 		_champ_pick.item_selected.connect(func(i: int) -> void:
 			game.war.champions = i
 			game.war.tell("about", {"champions": i}))
-		box.add_child(_champ_pick)
-		game.lobby._purse_box.get_parent().add_child(box)
+		Lobby._named(game.lobby._purse_box.get_parent(), "Haiku champions", _champ_pick)
 	if _champ_pick.selected != game.war.champions:
 		_champ_pick.select(game.war.champions)
 
@@ -333,30 +324,18 @@ func _offer_captains() -> void:
 	if not is_instance_valid(_captain_pick):
 		if off:
 			return
-		var box := HBoxContainer.new()
-		box.add_theme_constant_override("separation", 8)
-		var name_l := _label(12, BRASS)
-		name_l.text = "CAPTAINS"
-		box.add_child(name_l)
-		_captain_pick = OptionButton.new()
-		_captain_pick.custom_minimum_size = Vector2(96, 30)
-		for item: String in ["Off", "1 a side", "2 a side", "3 a side"]:
-			_captain_pick.add_item(item)
+		_captain_pick = Page.pick(["Off", "1 a side", "2 a side", "3 a side"], Callable())
 		_captain_pick.tooltip_text = "An AI for each wing, under the general. Spends your Claude plan."
 		_captain_pick.item_selected.connect(func(i: int) -> void:
 			game.war.captains = i
 			game.war.tell("about", {"captains": i}))
-		box.add_child(_captain_pick)
-		_captain_model = OptionButton.new()
-		_captain_model.custom_minimum_size = Vector2(88, 30)
-		for item: String in CAPTAIN_MODELS:
-			_captain_model.add_item(item.capitalize())
+		var box := Lobby._named(game.lobby._purse_box.get_parent(), "Captains", _captain_pick)
+		_captain_model = Page.pick(CAPTAIN_MODELS.map(func(m: String) -> String: return m.capitalize()), Callable())
 		_captain_model.tooltip_text = "Which Claude model the captains are. Haiku costs less."
 		_captain_model.item_selected.connect(func(i: int) -> void:
 			game.war.captain_model = CAPTAIN_MODELS[i]
 			game.war.tell("about", {"captain_model": CAPTAIN_MODELS[i]}))
 		box.add_child(_captain_model)
-		game.lobby._purse_box.get_parent().add_child(box)
 	_captain_pick.get_parent().visible = not off
 	_captain_model.visible = game.war.captains > 0
 	if _captain_pick.selected != game.war.captains:

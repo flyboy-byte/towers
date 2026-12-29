@@ -675,6 +675,10 @@ func _send() -> void:
 	_ready_btn.disabled = true
 	_say("Sending your plan…")
 	var plan := {"general": general, "says": "I placed every man myself.", "expects": "We win.", "army": plan_units, "works": works, "rules": good}
+	var said := claim(plan_units)
+	if not said.is_empty():
+		plan.expects = CLAIMS[foretold] + "."
+		plan["predict"] = said
 	game.war.seat(team, "plan", plan, func(ok: bool, data: Dictionary) -> void:
 		_ready_btn.disabled = false
 		if not ok:
@@ -684,6 +688,27 @@ func _send() -> void:
 		if f:
 			f.store_string(JSON.stringify(army()))
 		done.emit(true))
+
+# What a player can foretell before the battle; the chronicle says afterwards whether it came true (Duel._eval_prediction).
+const CLAIMS := ["Foretell nothing", "They break first", "We win within 2 minutes", "We lose under a third", "They lose over half", "My main line stands a minute"]
+static var foretold := 0      # kept from one battle to the next
+
+func claim(army_units: Array) -> Dictionary:
+	match foretold:
+		1: return {"kind": "first_break", "side": "enemy"}
+		2: return {"kind": "win_by", "within": 120}
+		3: return {"kind": "losses_under", "pct": 33}
+		4: return {"kind": "enemy_casualties", "pct": 50}
+		5:
+			var sizes := {}
+			for u: Dictionary in army_units:
+				sizes[u.group] = sizes.get(u.group, 0) + int(u.count)
+			var main := ""
+			for g: String in sizes:
+				if main == "" or sizes[g] > sizes[main]:
+					main = g
+			return {"kind": "hold_line", "group": main, "seconds": 60}
+	return {}
 
 # ---------------------------------------------------------------- on the field
 func _show() -> void:

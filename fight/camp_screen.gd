@@ -105,6 +105,10 @@ func _build() -> void:
 	col.add_child(_purse_bar)
 	_army_stat = Page.words("", 16, "soft", "title")
 	col.add_child(_army_stat)
+	var call := Page.pick(Camp.CLAIMS, func(i: int) -> void: Camp.foretold = i, "Say before the battle what will happen. The chronicle tells whether you were right.")
+	call.select(Camp.foretold)
+	call.fit_to_longest_item = false      # or the panel grows with it
+	col.add_child(call)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
