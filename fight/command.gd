@@ -57,7 +57,7 @@ func listens(u: Unit, who: Array) -> bool:
 # one order as the men will hear it, from a rule, an agent or a file
 static func clean(r: Dictionary) -> Dictionary:
 	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "wing": str(r.get("wing", "")) if r.get("wing") in WINGS else "", "when": r.when if typeof(r.get("when")) == TYPE_DICTIONARY else {}, "say": str(r.get("say", "")).left(160), "why": str(r.get("why", "")).left(160),
-		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "",
+		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "", "then": "charge" if r.get("then") == "charge" else "",
 		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)),
 		# x is to the general's right, y is past the middle of the field
 		"spot": Vector2(clampf(float(r.get("side", 0.0)), -World.half - 2.0, World.half + 2.0), clampf(float(r.get("ahead", -8.0)), -World.edge + 2.0, World.edge - 2.0))}
@@ -172,6 +172,7 @@ func _arrive(team: int, o: Dictionary) -> void:
 			u.hunt_wing = o.wing if o.do == "charge" else ""
 			u.charge_of = o.target if o.do == "guard" else ""
 			u.feign_until = 0.0
+			u.step = Vector3.INF
 			if o.do != "move" or o.turn == INF:
 				u.watch = Vector3.ZERO
 			if u.state == "flee":
@@ -197,6 +198,12 @@ func _arrive(team: int, o: Dictionary) -> void:
 			arrived.emit(team, o, "lapsed", "nobody left to hear it")
 		return
 	arrived.emit(team, o, "ok", "")
+	# a newer word ends what they were to do at the end of their walk
+	rules[team] = rules[team].filter(func(r: Dictionary) -> bool: return not r.get("after", false) or not r.who.any(func(w: Variant) -> bool: return w in o.who or "all" in o.who))
+	if o.do == "move" and o.then == "charge":
+		var next := clean({"who": o.who, "do": "charge", "when": {"arrived": true}})
+		keep(team, next)
+		next.after = true
 	all /= n
 	if o.do == "move" and o.turn != INF:
 		var spots := places(team, o, told, all)

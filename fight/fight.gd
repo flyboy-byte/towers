@@ -1317,6 +1317,25 @@ func _spare(c: Dictionary) -> Dictionary:
 			best = {"name": o.name, "men": free.size(), "far": far}
 	return best
 
+# The man behind steps into the gap, and the man behind him into his.
+func _step_up(c: Dictionary, gap: Vector3) -> void:
+	for ranks in 8:
+		var next: Unit = null
+		var best := 2.6
+		for o: Unit in c.men:
+			if not o.alive() or o.safe or o.order not in ["hold", ""] or o.state not in ["hold", "wait"] or o.step != Vector3.INF or o.form in ["ring", "loose", "wedge"] or o.shoots():
+				continue
+			var way := gap - o.position
+			way.y = 0.0
+			var deep: float = way.dot(c.face)
+			if deep > 0.6 and way.length() < best and (way - c.face * deep).length() < 0.9:
+				best = way.length()
+				next = o
+		if next == null:
+			return
+		next.step = gap
+		gap = next.position
+
 # A company loses heart together when it is taken in flank or rear, or is cut off
 # among more enemies than friends; with friends fighting beside it, it finds it again.
 func _hearts() -> void:
@@ -1332,6 +1351,9 @@ func _hearts() -> void:
 		counted.resize(men.size())
 		for u: Unit in c.men:
 			if not u.alive() or u.safe or u.state == "flee":
+				if not u.missed:
+					u.missed = true
+					_step_up(c, u.position)
 				continue
 			n += 1
 			sum += u.position
@@ -1679,6 +1701,14 @@ func _decide(u: Unit) -> void:
 	if behind:
 		answer = minf(answer, u.reach() + 0.2)      # he built it to stand behind
 	if holding and d > answer:
+		if u.step != Vector3.INF:
+			var way := u.step - u.position
+			way.y = 0.0
+			if way.length() > 0.35:
+				u.slide = way
+				u.state = "form"
+				return
+			u.step = Vector3.INF
 		u.state = "hold"
 	elif d < 8.0 and _blocked(u, e):
 		var way := _way_round(u, e)

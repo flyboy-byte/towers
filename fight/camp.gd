@@ -810,6 +810,31 @@ func _show() -> void:
 		_sel_work = -1
 	_refresh()
 
+# an end brought near the end of another piece joins it, so a fence has no hole by accident
+func _join_ends(which: int, x: float, z: float) -> Vector2:
+	var fences := ["stakes", "ditch", "barricade", "wagons", "mantlet"]
+	var at := Vector2(x, z)
+	if works[which].type not in fences:
+		return at
+	var best := 1.0
+	var shift := Vector2.ZERO
+	for i in works.size():
+		if i == which or works[i].type not in fences:
+			continue
+		for a in [-0.5, 0.5]:
+			for b in [-0.5, 0.5]:
+				var mine: Vector2 = at + _reach_of(works[which]) * a
+				var its: Vector2 = Vector2(works[i].x, works[i].z) + _reach_of(works[i]) * b
+				if mine.distance_to(its) < best:
+					best = mine.distance_to(its)
+					shift = its - mine
+	return at + shift
+
+# from one end of a piece to the other, in the general's own metres
+func _reach_of(w: Dictionary) -> Vector2:
+	var rad := deg_to_rad(float(w.get("turn", 0.0)))
+	return Vector2(cos(rad) * side(), sin(rad) * side()) * float(w.length)
+
 func _sync_works_live() -> void:
 	WorksView.hide_teams[team] = false
 	Works.clear(team)
@@ -1066,6 +1091,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				var least := -28.0 if w.type == "ladder" else float(offer.works_limits.bounds.z[0])
 				var nx := snappedf(clampf(_held_work.x + (at.x - _grab.x) * side(), -World.half, World.half), 0.25)
 				var nz := snappedf(clampf(_held_work.y + (at.z - _grab.z) * side(), least, 28.0), 0.25)
+				var joined := _join_ends(_sel_work, nx, nz)
+				nx = clampf(joined.x, -World.half, World.half)
+				nz = clampf(joined.y, least, 28.0)
 				if nx != float(w.x) or nz != float(w.z):
 					w.x = nx
 					w.z = nz

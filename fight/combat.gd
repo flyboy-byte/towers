@@ -203,7 +203,7 @@ func ride_down(u: Unit, v: Unit) -> bool:
 	# into the side or back of a company nobody has a point lowered or a shield up
 	var side: bool = tricks.game.flanked(v, u)
 	var steady: bool = not side and front and not v.mounted and v.state not in ["down", "flee", "waver"] and not tricks.netted.has(v) and not tricks.game.shaken(v)
-	var spears := v.kind == "spearman" and (_in_wall(v) or tricks.hedge(v))
+	var spears := v.kind == "spearman" and v.vel.length() < 0.8      # he has his feet set
 	if steady and (v.like == "pike" or spears):
 		v.begin("thrust" if spears else "pike", 0.12)
 		fx.sound("hit", u.position + Vector3(0, 1.2, 0))

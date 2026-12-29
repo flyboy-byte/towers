@@ -72,7 +72,7 @@ const SPEEDS := [
 const MAX_ORDERS := 40
 const ORDER_GAP := 8.0            # battle seconds between runners, as in the war room
 const KEYS_TIP := "Drag: move the view · Shift+drag: box your men · 1-9: a company, twice to look at it · F: whoever is in trouble · V: back to your view · Right-click: move or attack (Ctrl: always move) · Right-drag: draw their line, at any angle · Q/E: turn · C: story camera · Tab: plans"
-const SHAPES := ["line", "wall", "hedge", "ring", "wedge", "loose"]      # one press each; the rest are under More
+const SHAPES := ["line", "wall", "hedge", "ring", "wedge", "loose"]      # one press each; under Tactics
 
 var game
 var team := 0
@@ -111,7 +111,7 @@ var _talk_row: HBoxContainer
 var _talk_box: LineEdit
 var _speed_btns: Array[Button] = []
 var _main_btns: Array[Button] = []
-var _options: VBoxContainer      # everything behind "More"
+var _options: VBoxContainer      # everything behind Tactics
 var _more_btn: Button
 var panel: Control               # the order panel; speech sits above it
 var _hov_foe: Unit = null        # the enemy a right-click would attack
@@ -154,7 +154,11 @@ var _move_btn: Button
 var _attack_btn: Button
 var _round_btns: Array[Button] = []
 var _shape_row: HBoxContainer
+var _fit_btn: Button
+var _fit := "wall"                # the one shape offered without opening Tactics
+var _pace := -1.0                 # the speed before he began to draw a line
 var _shape_btns := {}
+var _back_btn: Button
 var _box_start := Vector2.ZERO
 var _box_cur := Vector2.ZERO
 var _line_start := Vector3.INF
@@ -287,7 +291,7 @@ func _ready() -> void:
 	_build_card()
 	_enlist()
 
-	# Row 2: Big primary buttons + context-sensitive Shoot / Rally + More menu
+	# Row 2: Big primary buttons + context-sensitive Shoot / Rally + Tactics
 	var acts := HBoxContainer.new()
 	acts.add_theme_constant_override("separation", 6)
 	col.add_child(acts)
@@ -302,9 +306,17 @@ func _ready() -> void:
 		b.tooltip_text = d[2]
 		acts.add_child(b)
 		_main_btns.append(b)
+		if d[1] == "fall_back":
+			_back_btn = b
 
+	_fit_btn = _act_button(acts, "Shield wall", func() -> void: _form_up(_fit), "The shape these men are best at.")
+
+	# everything else is one press away, under Tactics
+	var ways := HBoxContainer.new()
+	ways.add_theme_constant_override("separation", 6)
+	_options.add_child(ways)
 	for way: Array in [["Go round left", -1.0], ["Go round right", 1.0]]:
-		var b := _act_button(acts, way[0], _go_round.bind(way[1]), "Two orders: walk round that end of their line, then attack its side.")
+		var b := _act_button(ways, way[0], _go_round.bind(way[1]), "One order: walk round that end of their line, then charge into its side.")
 		_round_btns.append(b)
 
 	# the shape they stand in: one press, where they are
@@ -319,7 +331,7 @@ func _ready() -> void:
 		b.tooltip_text = FORM_INFO[f][1]
 		_shape_row.add_child(b)
 		_shape_btns[f] = b
-	col.add_child(_shape_row)
+	_options.add_child(_shape_row)
 
 	var extra := HBoxContainer.new()
 	extra.add_theme_constant_override("separation", 6)
@@ -358,7 +370,7 @@ func _ready() -> void:
 		b.tooltip_text = sp[2]
 		acts.add_child(b)
 		_speed_btns.append(b)
-	_more_btn = Camp.button("More", func() -> void:
+	_more_btn = Camp.button("Tactics", func() -> void:
 		_options.visible = not _options.visible)
 	_more_btn.custom_minimum_size = Vector2(64, 32)
 	_more_btn.tooltip_text = "Formations, targets, timing, special orders and heralds."
@@ -490,6 +502,21 @@ func _shape_of(name: String) -> String:
 			return u.form
 	return "line"
 
+# the shape these men are best at: what most of them carry decides
+func _fitting() -> String:
+	var votes := {"wall": 0, "hedge": 0, "loose": 0, "wedge": 0}
+	for name: String in _group_order:
+		if not everyone and not picked.has(name):
+			continue
+		for u: Unit in game.companies["%d:%s" % [team, name]].men:
+			if u.alive():
+				votes["loose" if u.kind in SHOOTERS else ("wedge" if u.mounted else ("hedge" if u.kind in ["pike", "spearman"] else "wall"))] += 1
+	var best := "wall"
+	for f: String in votes:
+		if votes[f] > votes[best]:
+			best = f
+	return best
+
 # past the end of the line he can see, level with it, and into its side
 func _go_round(way: float) -> void:
 	var end := -INF
@@ -503,13 +530,9 @@ func _go_round(way: float) -> void:
 	if n == 0:
 		_said = "They cannot see anyone to go round."
 		return
-	if _wait.size() > 2:
-		_said = "Too many orders are waiting. Cancel one first."
-		return
 	_when_pick.select(0)
 	_order({"do": "move", "side": snappedf(clampf((end + 9.0) * way, -World.half, World.half), 0.1),
-		"ahead": snappedf(clampf(deep / n, 2.0 - World.edge, World.edge - 2.0), 0.1), "turn": roundi(-90.0 * way)})
-	_order({"do": "charge", "when": {"arrived": true}})
+		"ahead": snappedf(clampf(deep / n, 2.0 - World.edge, World.edge - 2.0), 0.1), "turn": roundi(-90.0 * way), "then": "charge"})
 	_said = "Round their %s, then into them." % ("right" if way > 0.0 else "left")
 
 # a button for every company, and for one that comes to the field later
@@ -1192,6 +1215,8 @@ func _fmt_order(o: Dictionary) -> String:
 	var form := str(o.get("form", ""))
 	if form != "":
 		act += " [%s]" % form
+	if o.get("then", "") != "":
+		act += ", then attack"
 	var w = o.get("when", {})
 	if typeof(w) == TYPE_DICTIONARY and not w.is_empty():
 		act += " {%s}" % _fmt_when(w)
@@ -1229,6 +1254,15 @@ func _process(delta: float) -> void:
 	_over.queue_redraw()
 	if game.over:
 		return
+	# time runs slowly while he draws a line, and goes back to what it was
+	var draws := _drag_mode == "line" and _line_start != Vector3.INF and _line_cur != Vector3.INF and _line_start.distance_to(_line_cur) > 1.5
+	if draws and _pace < 0.0 and game.speed > 0.3:
+		_pace = game.speed
+		game.speed = 0.3
+	elif not draws and _pace >= 0.0:
+		if is_equal_approx(game.speed, 0.3):
+			game.speed = _pace
+		_pace = -1.0
 	_target_tick -= delta
 	if _target_tick <= 0.0:
 		_target_tick = 0.5
@@ -1290,6 +1324,7 @@ func _process(delta: float) -> void:
 		_armed = ""
 	_move_btn.set_pressed_no_signal(_armed == "move")
 	_attack_btn.set_pressed_no_signal(_armed == "attack")
+	_back_btn.visible = some and (_options.visible or st.shaken > 0 or picked.keys().any(func(n: String) -> bool: return _roll[n].why != ""))
 	for b in _round_btns:
 		b.visible = some and not everyone and not Siege.on
 	_shape_row.visible = some
@@ -1304,6 +1339,10 @@ func _process(delta: float) -> void:
 		for f: String in _shape_btns:
 			_shape_btns[f].set_pressed_no_signal(f == now)
 		_shape_btns.hedge.visible = points
+		_fit = _fitting()
+		_fit_btn.text = "Spear hedge" if _fit == "hedge" else FORM_INFO[_fit][0]
+		_fit_btn.tooltip_text = FORM_INFO[_fit][1]
+		_fit_btn.set_pressed_no_signal(now == _fit)
 	for name: String in picked:
 		if _roll[name].up and _roll[name].why != "":
 			_sel_lbl.text += " · %s %s: Fall back to get out, or send help" % [name, _roll[name].why]
@@ -1485,7 +1524,7 @@ func _line_order_preview() -> Dictionary:
 			seen += 1
 	var to_foe := foe / seen - mid if seen else Command.facing(team, 0.0)
 	var front := run.normalized().rotated(Vector3.UP, PI / 2)
-	if front.dot(to_foe) < 0.0:
+	if (front.dot(to_foe) < 0.0) != Input.is_key_pressed(KEY_SHIFT):      # Shift turns their backs to him: a flank refused
 		front = -front
 	var turn := rad_to_deg(atan2(front.dot(Command.facing(team, PI / 2)), front.dot(Command.facing(team, 0.0))))
 	var o := {"do": "move", "turn": roundi(turn), "width": snappedf(clampf(run.length(), 2.0, 60.0), 0.1),
@@ -1754,6 +1793,21 @@ func _draw_over() -> void:
 		var rect := Rect2(_box_start, _box_cur - _box_start).abs()
 		_over.draw_rect(rect, Color(Lobby.GOLD, 0.16), true)
 		_over.draw_rect(rect, Lobby.GOLD_BRIGHT, false, 2.0)
+
+	# the closed lines he has picked show which way their points and shields are
+	if _drag_mode == "" and not everyone:
+		for name: String in picked:
+			if not _roll.has(name) or _roll[name].up == 0 or _shape_of(name) not in ["wall", "hedge", "roof"]:
+				continue
+			var c: Dictionary = game.companies["%d:%s" % [team, name]]
+			var arc := PackedVector2Array()
+			for step in [[-3.0, 1.6], [0.0, 2.8], [3.0, 1.6]]:
+				var at: Vector3 = c.mid + c.face * step[1] + c.face.cross(Vector3.UP) * step[0]
+				at.y = World.ground(at.x, at.z) + 0.1
+				if not cam.is_position_behind(at):
+					arc.append(cam.unproject_position(at))
+			if arc.size() == 3:
+				_over.draw_polyline(arc, Color(Lobby.GOLD_BRIGHT, 0.75), 3.0, true)
 
 	# Right-drag line preview (shows exact midpoint + chosen formation)
 	if _drag_mode == "line" and _line_start != Vector3.INF and _line_cur != Vector3.INF:

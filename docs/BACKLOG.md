@@ -112,7 +112,7 @@ Built 2026-12-27 (not yet run against a full tournament): `python3 -m arena.comp
 
 ## 11. Left from before the audits
 
-- From [the research on similar games](research/README.md), not started: men in the rear rank step up when one in front falls; a line that turns far wheels instead of men crossing through each other; Go round as one order instead of two; fewer buttons on the order panel once the owner says which are never used
+- From [the research on similar games](research/README.md), built 2026-12-28, unplayed: three verbs and one fitting shape with the rest under Tactics, slow time while drawing a line, go round as one order (`then`), a shared line for several companies, the man behind takes a fallen man's place, a standing spearman stops a horse in any shape, stakes that join end to end, a mark for the front of a closed line. Left out: number bonuses ([D5](DIRECTIONS.md)); left-drag boxing (drag moves the view on both screens). Not started: a real wheel for long lines (they keep their order, so few paths cross)
 
 - Watch a close clash on a real screen and note what reads badly (review F-02; [the old guide](archive/BATTLE_EXPERIENCE.md))
 - The browser game still steps by frame time and sees everything ([F-04](evidence/F-04-control.md)); parked with it
