@@ -14,6 +14,8 @@ varying flat vec3 side;        // which picture round the tree, how far to the n
 varying flat vec3 tint;        // and what the grey of the twigs took away from the leaves' green in the picture
 varying flat vec3 right;
 varying flat vec3 over;
+varying float tall;             // how high above its foot
+varying flat float cut;              // looked down on: how much of it is open here
 varying float clump;            // how light this bit of the crown is beside what is round it
 varying float bole;             // trunk and boughs, not leaves
 
@@ -35,6 +37,8 @@ void vertex() {
 	bool needles = layer >= 7.0 && layer <= 12.0;
 	tint = own_green(root, 0.5, needles) * (needles ? vec3(1.35, 1.38, 1.20) : vec3(1.0, 1.02, 0.75));
 	gone = aside(root, vec2(INSTANCE_CUSTOM.z * 2.0, INSTANCE_CUSTOM.w) * size, eye);
+	tall = p.y - root.y;
+	cut = opened(root, eye);
 	VERTEX = (VIEW_MATRIX * vec4(share == 0.0 || gone >= 1.0 ? vec3(0.0, -1e5, 0.0) : p, 1.0)).xyz;
 	NORMAL = (VIEW_MATRIX * vec4(to, 0.0)).xyz;
 }
@@ -61,6 +65,9 @@ void fragment() {
 	vec3 c = textureGrad(look, at, gx, gy).rgb;
 	// trunks are redder than any leaf, and stand in the shade of their own crowns
 	float wood = smoothstep(0.92, 1.0, c.r / max(c.g, 0.004));
+	if (fract(grain(FRAGCOORD.xy) + 0.61) < cut * smoothstep(0.6, 1.4, tall) * mix(0.97, 0.35, wood * (1.0 - smoothstep(2.5, 5.0, tall)))) {
+		discard;
+	}
 	const vec3 EYE = vec3(0.30, 0.59, 0.11);
 	clump = dot(c, EYE) / max(dot(textureLod(look, at, 4.0).rgb, EYE), 0.004);
 	if (layer >= 7.0 && layer <= 12.0) {

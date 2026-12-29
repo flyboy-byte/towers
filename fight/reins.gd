@@ -780,8 +780,19 @@ func _order(o: Dictionary) -> void:
 	_given += 1
 	_said = wording._fmt_order(o)
 
+# He sees into a wood from above, but no more than an AI general is told of it: men lying in wait there show themselves
+# when one of his is near enough to notice them (Command._seen).
+var _veiled := false
+func _veil(on: bool) -> void:
+	_veiled = on
+	for u: Unit in game.men:
+		if u.team != team:
+			u.visible = not on or not u.hidden or not u.alive() or game.command._seen(team, u)
+
 func _process(delta: float) -> void:
 	visible = not game.over
+	if game.over and _veiled:
+		_veil(false)
 	_enlist()
 	_count()
 	board._show_man()
@@ -801,6 +812,8 @@ func _process(delta: float) -> void:
 	_target_tick -= delta
 	if _target_tick <= 0.0:
 		_target_tick = 0.5
+		if Land.woods:
+			_veil(true)
 		if _options.visible:
 			board._refresh_targets()
 			board._tell_field()

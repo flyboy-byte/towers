@@ -13,6 +13,7 @@ varying float ao;
 varying float pale;
 varying float up;
 varying float foot;
+varying float cut;             // where its trunk ends, for whoever looks down into the wood
 
 void vertex() {
 	layer = floor(COLOR.b * 255.0 + 0.5);
@@ -26,13 +27,14 @@ void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 	gone = shadow_only ? 0.0 : aside(root, crown * length(MODEL_MATRIX[1].xyz), eye);
+	cut = shadow_only ? 0.0 : opened(root, eye) * smoothstep(2.0, 4.0, place.y - root.y);
 	if (gone >= 1.0) {
 		VERTEX = vec3(0.0, -1e5, 0.0);
 	}
 }
 
 void fragment() {
-	if (!shadow_only && hidden(FRAGCOORD.xy, -1.0)) {
+	if (!shadow_only && (hidden(FRAGCOORD.xy, -1.0) || fract(grain(FRAGCOORD.xy) + 0.61) < cut * 0.94)) {
 		discard;
 	}
 	vec3 at = vec3(UV, layer);

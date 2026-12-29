@@ -70,6 +70,7 @@ Newest at the bottom. "Played" means by a person. [The state of every part](docs
 | 12-29 | Speed: 400 men keep full pace on this laptop at the automatic picture quality, 40 to 52 frames a second (meadow, village). High quality is too much for its graphics chip: 14 frames, 0.7 pace | Measured, not played |
 | 12-29 | The computer has a general: it helps companies in trouble, picks whom its horse goes for, stands when it shoots better, and says why. As strong as the same army without it (11 of 24 against 12), not stronger. Frontal fights no longer count as flank attacks: battles are closer and about a fifth longer | Not yet |
 | 12-29 | Placing in the manuscript look; ranks fill their gaps after a march. Watch again repeated 7 of 7 battles exactly, orders and the computer's general included, and a new try opens in under a second | Not yet |
+| 12-29 | You can see your men in a wood (owner: "if my troops go in the forest, I can't even see them"): from above the crowns of trees on the battlefield open and trunks, bushes and shade stay; from low down the wood is whole. Enemies lying in wait there stay unseen until one of yours is within 12 m, as for an AI. 50 frames a second there, was 29 | Not yet |
 
 Tried and left out: a general who keeps a reserve, sends horse wide or throws everyone at one end (it lost far more often); weapons that break and are picked up (hardly visible, and it changed who wins).
 

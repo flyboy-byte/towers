@@ -7,6 +7,7 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 uniform sampler2DArray leaves : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray shape_n : filter_linear_mipmap_anisotropic, repeat_disable;     // slope
 uniform sampler2DArray shape_t : filter_linear_mipmap_anisotropic, repeat_disable;     // leaf or air
+const float THIN = 0.95;
 uniform float high = 12.0;
 
 varying flat float layer;
@@ -32,6 +33,9 @@ void vertex() {
 	VERTEX = v;
 	place = (MODEL_MATRIX * vec4(v, 1.0)).xyz;
 	gone = shadow_only ? 0.0 : aside(root, crown * length(MODEL_MATRIX[1].xyz), eye);
+	if (!shadow_only) {
+		gone = max(gone, opened(root, eye) * THIN * smoothstep(0.5, 1.1, place.y - root.y));
+	}
 	if (gone >= 1.0) {
 		VERTEX = vec3(0.0, -1e5, 0.0);
 	}

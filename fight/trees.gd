@@ -55,9 +55,10 @@ static func wide(kind: String) -> float:
 ## what the camera looks at: trees in between step aside
 static func look_at(focus: Vector3) -> void:
 	if _far:
-		_far.set_shader_parameter("seen", focus)
-		for m: ShaderMaterial in _near:
+		var field := Vector2(World.half, World.edge) + Vector2(3, 3)
+		for m: ShaderMaterial in _near + [_far]:
 			m.set_shader_parameter("seen", focus)
+			m.set_shader_parameter("field", field)
 
 static func mesh(kind: String, how: String) -> ArrayMesh:
 	var key := kind + how

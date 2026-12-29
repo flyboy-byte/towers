@@ -37,7 +37,9 @@ func draw(men: Array[Unit], cam: Camera3D, delta: float) -> void:
 		_choose(men, cam)
 	_frames += 1
 	for u in men:
-		if near.has(u):
+		if not u.visible:       # lying in wait among trees, for all the player knows
+			crowd.hide(u)
+		elif near.has(u):
 			u.pose(delta)
 		else:
 			_stand_in(u, delta)

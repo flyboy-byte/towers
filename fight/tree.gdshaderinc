@@ -10,6 +10,8 @@ uniform float wind = 1.0;
 uniform bool shadow_only = false;
 uniform vec2 crown = vec2(12.0, 4.0);  // how tall the tree is, and how far its boughs reach
 
+uniform vec2 field = vec2(0.0);        // the battlefield, from its middle to its sides: trees on it open up for whoever looks down
+
 varying flat float share;              // how much of this weight is drawn, while two weights change places
 varying flat float gone;               // how much of it has stepped aside for the lens
 varying vec3 place;
@@ -57,6 +59,13 @@ float aside(vec3 root, vec2 size, vec3 eye) {
 	float reach = room + 0.4 + size.y * smoothstep(0.0, 0.30, h) * (1.0 - 0.7 * smoothstep(0.55, 1.0, h));
 	return (1.0 - smoothstep(reach * 0.85, reach * 1.08, distance(pass.xz, root.xz)))
 			* (1.0 - smoothstep(room * 0.4, room * 1.2, pass.y - root.y - size.x)) * smoothstep(0.96, 0.88, t);
+}
+
+// Seen from above, a wood on the battlefield shows who is in it: its crowns thin out and trunks and shade stay. It goes by
+// the place and the lens alone, never by who stands there, or it would give away an ambush. From low down the wood is whole
+float opened(vec3 root, vec3 eye) {
+	vec2 out_of = abs(root.xz) - field;
+	return field.x > 0.0 && max(out_of.x, out_of.y) < 0.0 ? smoothstep(5.5, 10.0, eye.y - root.y) : 0.0;
 }
 
 // two weights share the points of the picture between them; and a tree that steps aside goes twig by twig, each by its own
