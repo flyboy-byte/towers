@@ -212,15 +212,15 @@ func _sign(r: Dictionary) -> String:
 
 # ---------------------------------------------------------------- adding by pointing
 func open(mouse: Vector2) -> void:
-	var over := camp._hit_unit(mouse)
+	var over := camp.sight._hit_unit(mouse)
 	if camp._sel_units.is_empty():
 		if over < 0:
 			camp._say("Pick a company first, then right-click where it should go.")
 			return
 		camp._sel_units.assign(camp._same(over))
-		camp._refresh()
+		camp.screen._refresh()
 	var other: String = camp.units[over].group if over >= 0 and camp.units[over].group not in groups() else ""
-	_spot = {"mouse": mouse, "place": camp._ground(mouse), "other": other}
+	_spot = {"mouse": mouse, "place": camp.sight._ground(mouse), "other": other}
 	# a second place to go is meant for when they have reached the first
 	_when = 1 if groups().any(func(g: String) -> bool: return steps(g).any(func(r: Dictionary) -> bool: return r.do == "move")) else 0
 	if other != "":
@@ -267,7 +267,7 @@ func _chose(what: String) -> void:
 	for g: String in [who[0]] if what == "withdraw" else who:
 		var r := {"who": ["all"] if what == "withdraw" else [g], "do": "move" if goes else what, "when": MOMENTS[_when][1].duplicate()}
 		if goes:
-			var off := camp._world(mids[g].x, mids[g].y) - camp._world(all.x, all.y)
+			var off := camp.sight._world(mids[g].x, mids[g].y) - camp.sight._world(all.x, all.y)
 			r.side = snappedf(clampf(Command.across(camp.team, _spot.place.x + off.x), -World.half, World.half), 0.1)
 			r.ahead = snappedf(clampf(Command.ahead(camp.team, _spot.place.z + off.z), 2.0 - World.edge, World.edge - 2.0), 0.1)
 			if what == "go_charge":
@@ -297,7 +297,7 @@ func draw_on(over: Control) -> void:
 			continue
 		done.append(u.group)
 		var lit: bool = u.group in mine
-		var was := camp._world(u.x, u.z)
+		var was := camp.sight._world(u.x, u.z)
 		var plan := steps(u.group)
 		for i in plan.size():
 			var r: Dictionary = plan[i]
@@ -316,7 +316,7 @@ func draw_on(over: Control) -> void:
 			if lit and not cam.is_position_behind(to):
 				var p := cam.unproject_position(to)
 				if r.get("turn") != null:
-					camp._draw_face_arrow(cam, to, Command.facing(camp.team, deg_to_rad(float(r.turn))), 3.8, Lobby.GOLD_BRIGHT, 2.8)
+					camp.marks._draw_face_arrow(cam, to, Command.facing(camp.team, deg_to_rad(float(r.turn))), 3.8, Lobby.GOLD_BRIGHT, 2.8)
 				over.draw_circle(p, 11.0, Color(0.07, 0.055, 0.04, 0.95), true, -1.0, true)
 				over.draw_arc(p, 11.0, 0, TAU, 24, Lobby.GOLD_BRIGHT, 1.5, true)
 				over.draw_string(_font, p + Vector2(-3.5, 4.5), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Lobby.GOLD_BRIGHT)
