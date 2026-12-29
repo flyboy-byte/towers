@@ -111,4 +111,4 @@ Built 2026-12-27 (not yet run against a full tournament): `python3 -m arena.comp
 
 ## Method (how to work)
 
-One owner for `reins.gd`; one active task, played by the owner before the next; scripted armies for repeats and one Sol match as the final check; ask afterwards which decision mattered; back up the saves folder before a new build; no new troops, resources, maps or rewrite (P, W).
+Follow the [development strategy](DEVELOPMENT_STRATEGY.md). Keep one editor for `reins.gd` at a time and batch related work. Use scripted armies for repeats and only run a live Sol match with explicit authorization. Ask which decision mattered when someone plays. Protect saves before a new build. Keep the polish scope unless the owner changes it (P, W).
