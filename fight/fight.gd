@@ -1237,11 +1237,25 @@ func _think() -> void:
 # two armies that will not come to blows are not a battle
 func _stare(passed: float) -> void:
 	combat.quiet += passed
+	# the last few of a beaten army look about them, and nobody is coming
+	for team in 2:
+		if led[team] or Siege.on or up[team] == 0 or up[team] > began[team] * 0.1 or up[1 - team] < up[team] * 5:
+			continue
+		if combat.quiet >= 15.0:
+			_finish(1 - team, "surrender")
+			return
+		for u in men:
+			if u.team == team and u.alive() and u.foes == 0 and u.state in ["shoot", "hold", "march", "back"]:
+				u.morale -= 0.05 * passed
 	if combat.quiet == 20.0:
 		# with no general to ask, the captains of the stronger side see there is no point in waiting
 		var team := Siege.ATK if Siege.on else (0 if up[0] >= up[1] else 1)
+		var why := "Nobody is fighting and we are the stronger."
+		if led[team] and not led[1 - team] and not Siege.on:      # the stronger side has a general who waits: the others must come
+			team = 1 - team
+			why = "They will stand there all day."
 		if not led[team]:
-			command.send(team, Command.clean({"who": "all", "do": "advance", "say": "They will not come. Then we go to them.", "why": "Nobody is fighting and we are the stronger."}))
+			command.send(team, Command.clean({"who": "all", "do": "advance", "say": "They will not come. Then we go to them.", "why": why}))
 	if combat.quiet == 40.0:
 		hud.say(0, "", "Neither side will come on", "event")
 		for team in 2:

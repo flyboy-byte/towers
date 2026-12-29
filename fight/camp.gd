@@ -2061,6 +2061,12 @@ func _draw_ground_rect(cam: Camera3D, r: Rect2, fill: Color, stroke: Color, widt
 func _tag(p: Vector2, words: String, bright: bool) -> Rect2:
 	var size := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var rect := Rect2(p - Vector2(size.x / 2.0 + 6, 11), Vector2(size.x + 12, 19))
+	for tries in 8:      # above whatever is written there already
+		var under := (_tag_rects + _work_rects).filter(func(e: Array) -> bool: return e[1].intersects(rect))
+		if under.is_empty():
+			break
+		rect.position.y = under[0][1].position.y - 20.0
+	p.y = rect.position.y + 11.0
 	_over.draw_rect(rect, Color(0.06, 0.05, 0.04, 0.90 if bright else 0.58))
 	if bright:
 		_over.draw_rect(rect, Lobby.GOLD_BRIGHT, false, 1.5)
