@@ -101,11 +101,12 @@ func _think(r: Dictionary) -> Dictionary:
 		most[k] = maxi(most.get(k, 0), seen[k])
 	for k: String in most:
 		first += most[k]
-	if own.any(func(c: Dictionary) -> bool: return c.fighting):
-		fought = now
 	var bows := own.filter(func(c: Dictionary) -> bool: return _part(c, SHOOTS) > 0.5)
 	var horse := own.filter(func(c: Dictionary) -> bool: return _part(c, HORSE) > 0.5)
 	var foot := own.filter(func(c: Dictionary) -> bool: return c not in bows and c not in horse)
+	# at blows, not at arrows: one engine that shot all day once kept a whole army standing for ten minutes
+	if (foot + horse).any(func(c: Dictionary) -> bool: return c.fighting):
+		fought = now
 	for what: Callable in [
 		func() -> Dictionary: return _end_it(own, up, running, first, now),
 		func() -> Dictionary: return _help(own, foot, foes, now),

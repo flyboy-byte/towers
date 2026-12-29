@@ -72,6 +72,7 @@ Newest at the bottom. "Played" means by a person. [The state of every part](docs
 | 12-29 | Placing in the manuscript look; ranks fill their gaps after a march. Watch again repeated 7 of 7 battles exactly, orders and the computer's general included, and a new try opens in under a second | Not yet |
 | 12-29 | You can see your men in a wood (owner: "if my troops go in the forest, I can't even see them"): from above the crowns of trees on the battlefield open and trunks, bushes and shade stay; from low down the wood is whole. Enemies lying in wait there stay unseen until one of yours is within 12 m, as for an AI. 50 frames a second there, was 29 | Not yet |
 | 12-29 | The meadow is fair: it sloped up toward blue, and of 32 battles between equal armies blue won 23. Now 25 to 19 over 44. Both sides also have the same luck in men, new with every seed, and find their way round houses alike. Left: at the bridge, the army with the crossing on one particular hand wins about 2 in 3 of exact mirror battles | Not yet |
+| 12-29 | The enemy general no longer stands for ten minutes because one engine is still shooting: with nobody at blows for up to a minute it comes on. Two such battles went from 13 minutes to under 3 | Not yet |
 
 Tried and left out: a general who keeps a reserve, sends horse wide or throws everyone at one end (it lost far more often); weapons that break and are picked up (hardly visible, and it changed who wins).
 
