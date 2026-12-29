@@ -1,5 +1,9 @@
 # What we want to find out
 
+## Owner clarification · 28 December 2026
+
+The owner endorses the [long-term vision developed with ChatGPT / OpenAI Codex](https://github.com/flyboy-byte/towers/pull/10) as project direction. Preserve the original AI duel and the goal of making play as creative as development. Carry that intent through implementation, including the parts that make a match fun to watch, question and retry. The owner wants [flexible development strategies](DEVELOPMENT_STRATEGY.md), with room for substantial uninterrupted work. Play feedback guides priorities without imposing a build–play cycle. Specific experiments remain open to better approaches.
+
 ## What the owner has said (2026-12-26)
 
 Stated by the owner. It outranks the proposals further down.
