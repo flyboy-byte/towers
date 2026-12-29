@@ -102,6 +102,6 @@ Men parry, tire, waver, flee, pull up the fallen, bind wounds behind the line, o
 
 ## More
 
-[Why we play](docs/VISION.md) · [What we're after](docs/INTENT.md) · [Plan](PLAN.md) · [Battles so far](docs/BATTLES.md) · [Backlog](docs/BACKLOG.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Grid prototype](docs/GRID_ARENA.md)
+[Why we play](docs/VISION.md) · [Design decisions](docs/DIRECTIONS.md) · [What we're after](docs/INTENT.md) · [Plan](PLAN.md) · [Battles so far](docs/BATTLES.md) · [Backlog](docs/BACKLOG.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Grid prototype](docs/GRID_ARENA.md)
 
 Licensed under the [MIT License](LICENSE). Towers is an independent project.

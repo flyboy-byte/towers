@@ -2,6 +2,8 @@
 
 ## Owner clarification · 28 December 2026
 
+Watching the battle can leave too little time to find and command the right troops against an AI. Bigger menus can make this worse. Preserve attention, orientation and the ability to act. Keep consequential design decisions visible and revisable, including the engine choice. See [live decisions](DIRECTIONS.md) for scope and reconsideration.
+
 The owner endorses the [long-term vision developed with ChatGPT / OpenAI Codex](https://github.com/flyboy-byte/towers/pull/10) as project direction. Preserve the original AI duel and the goal of making play as creative as development. Carry that intent through implementation, including the parts that make a match fun to watch, question and retry. The owner wants [flexible development strategies](DEVELOPMENT_STRATEGY.md), with room for substantial uninterrupted work. Play feedback guides priorities without imposing a build–play cycle. Specific experiments remain open to better approaches.
 
 ## What the owner has said (2026-12-26)

@@ -4,7 +4,9 @@
 
 - **Done:** the whole game runs from the first page to the end screen, against the computer, Sol, Claude or any AI you connect, and it is all on `main`.
 - **Played:** the owner, 2026-12-27: slow, attackers could never win the siege, poor sound. Balance and speed fixes since are not yet played.
-- **Next:** make one battle feel great to watch. Presentation, not mechanics.
+- **Next:** make one battle feel great to watch and command. The owner reports losing time finding the right troops while watching. See [D2 and the other live decisions](docs/DIRECTIONS.md) and the [command brief](docs/COMMAND_FLOW.md). Stable selection and the return to watching are candidates for this polish work.
+
+[Component audit](docs/COMPONENT_AUDIT.md) · [Engine review](docs/ENGINE_REVIEW.md). These inform investment choices. No migration scheduled.
 
 [Why we play](docs/VISION.md) gives the long-term direction. Use the next play session to choose which friction to fix first.
 

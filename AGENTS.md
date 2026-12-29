@@ -6,6 +6,8 @@ The game is `fight/` (Godot 4) with its war room `arena/fightroom.py` (Python, M
 
 ## Design direction and implementation requests
 
+For direction-setting work consult [the live decisions](docs/DIRECTIONS.md). Distinguish review, preservation, scheduling and implementation. Preserve the owner’s outcome when rewriting a plan. Reconsider the technique when its trigger occurs. A merged audit does not authorize every idea in it.
+
 Read [the owner-endorsed development strategy](docs/DEVELOPMENT_STRATEGY.md) for design decisions and broad implementation handoffs. Preserve the requested player outcomes. Implementation details can change with evidence. Explain substitutions, omissions and open work in the existing handoff. A prior queue does not overrule a newer owner request.
 
 Several tasks can advance together. Coordinate shared files, run relevant checks and keep moving on authorized work without waiting for an owner playthrough after each change. Play informs design judgment. It has no fixed cadence.
