@@ -4,6 +4,12 @@ Read in this order: [the plan](PLAN.md) (what is done, what is next), [what the 
 
 The game is `fight/` (Godot 4) with its war room `arena/fightroom.py` (Python, MCP). The browser game in `game/` and the grid prototype are parked: keep them running, add nothing.
 
+## Design direction and implementation requests
+
+Read [the owner-endorsed development strategy](docs/DEVELOPMENT_STRATEGY.md) for design decisions and broad implementation handoffs. Preserve the requested player outcomes. Implementation details can change with evidence. Explain substitutions, omissions and open work in the existing handoff. A prior queue does not overrule a newer owner request.
+
+Several tasks can advance together. Coordinate shared files, run relevant checks and keep moving on authorized work without waiting for an owner playthrough after each change. Play informs design judgment. It has no fixed cadence.
+
 ## What matters
 
 - People should enjoy watching it and playing it with friends. For design work, say what the player decides and what a watcher sees.
