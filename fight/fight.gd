@@ -1156,6 +1156,8 @@ func _deploy(team: int, army: Dictionary) -> void:
 			for u: Unit in c.men:
 				u.depth = absf(u.position.z) - mean
 	var name := str(army.get("commander", "Unnamed")).left(40)
+	if armies[1 - team].get("name", "") == name:      # two of one name: the chronicle must tell them apart
+		name += " (%s)" % War.SIDE[team]
 	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(160), "men": count, "cost": cost, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0, "raw": army}
 	command.learn(team, army.get("rules"))
 	if accord:
@@ -1849,7 +1851,12 @@ func _act(u: Unit, delta: float) -> void:
 	if u.state in ["hold", "wait", "cheer"]:
 		u.stamina = minf(1.0, u.stamina + (0.005 if u.ducks() else 0.02) * delta)
 		if has:
-			u.face(e.position, delta, 3.0)
+			# a line set to face one way keeps facing it: a wall until they are on it, others until they are close
+			var near := u.reach() + 1.0 if u.form in Form.TIGHT else 10.0
+			if u.watch != Vector3.ZERO and u.state != "cheer" and u.position.distance_to(e.position) > near:
+				u.face(u.position + u.watch * 5.0, delta, 3.0)
+			else:
+				u.face(e.position, delta, 3.0)
 	if u.state == "down":
 		u.vel = Vector3.ZERO
 		return

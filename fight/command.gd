@@ -58,6 +58,7 @@ func listens(u: Unit, who: Array) -> bool:
 static func clean(r: Dictionary) -> Dictionary:
 	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "wing": str(r.get("wing", "")) if r.get("wing") in WINGS else "", "when": r.when if typeof(r.get("when")) == TYPE_DICTIONARY else {}, "say": str(r.get("say", "")).left(160), "why": str(r.get("why", "")).left(160),
 		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "",
+		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)),
 		# x is to the general's right, y is past the middle of the field
 		"spot": Vector2(clampf(float(r.get("side", 0.0)), -World.half - 2.0, World.half + 2.0), clampf(float(r.get("ahead", -8.0)), -World.edge + 2.0, World.edge - 2.0))}
 
@@ -171,6 +172,8 @@ func _arrive(team: int, o: Dictionary) -> void:
 			u.hunt_wing = o.wing if o.do == "charge" else ""
 			u.charge_of = o.target if o.do == "guard" else ""
 			u.feign_until = 0.0
+			if o.do != "move" or o.turn == INF:
+				u.watch = Vector3.ZERO
 			if u.state == "flee":
 				fleeing += 1
 				continue
@@ -195,6 +198,16 @@ func _arrive(team: int, o: Dictionary) -> void:
 		return
 	arrived.emit(team, o, "ok", "")
 	all /= n
+	if o.do == "move" and o.turn != INF:
+		var spots := places(team, o, told, all)
+		for u: Unit in spots:
+			u.form = spots[u][2]
+			u.depth = spots[u][1]
+			u.goal = game.on_field(spots[u][0])
+			u.form_until = 0.0
+			u.lane = u.goal.x
+			u.watch = facing(team, o.turn)
+		return
 	var right := across(team, 1.0)      # +1 or -1: which way his right is
 	for g in told:
 		var men: Array[Unit] = told[g]
@@ -231,6 +244,37 @@ func _arrive(team: int, o: Dictionary) -> void:
 		elif o.do == "move":
 			for u in men:
 				u.goal = game.on_field(u.position + to - middle)
+
+# the way a line looks when it is turned: 0 straight at the enemy's side, plus to the general's right
+static func facing(team: int, turn: float) -> Vector3:
+	return Vector3(across(team, sin(turn)), 0, ahead(team, cos(turn)))
+
+# Where each man goes when a line is drawn at an angle: man -> [place, how deep he stands, shape]. The commander's
+# preview asks this too, so what he is shown is what they do. One company takes the width as drawn;
+# several keep their places beside each other and wheel together.
+static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> Dictionary:
+	var out := {}
+	var front := facing(team, o.turn)
+	var along := facing(team, o.turn + PI / 2)
+	var to := Vector3(across(team, o.spot.x), 0, ahead(team, o.spot.y))
+	for g in told:
+		var men: Array[Unit] = told[g]
+		var middle := Vector3.ZERO
+		for u in men:
+			middle += u.position / men.size()
+		var at := to
+		if told.size() > 1:
+			var stood: Vector3 = men[0].watch if men[0].watch != Vector3.ZERO else facing(team, 0.0)
+			at += Vector3(middle.x - all.x, 0, middle.z - all.z).rotated(Vector3.UP, stood.signed_angle_to(front, Vector3.UP))
+		var form: String = o.form if o.form else (men[0].form if men[0].form else "line")
+		var spots := Form.assign(men, form, across(team, 1.0), o.width if told.size() == 1 else 0.0, along)
+		var mean := 0.0
+		for u in men:
+			mean += spots[u].y / men.size()
+		for u in men:
+			var p: Vector2 = spots[u]
+			out[u] = [at + along * p.x - front * (p.y - mean), p.y - mean, form]
+	return out
 
 # once a battle for each man: the captain stands in front of the runaways
 var rallied := {}

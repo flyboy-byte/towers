@@ -52,7 +52,7 @@ KINDS = {
     "horse": "a gallop carries him right through loose men; stopped by closed walls, other horses and pikes",
     "lancer": "the heaviest charge there is; poor once stopped",
     "knight": "very hard to kill, tires in his armour, his death shakes everyone near",
-    "heavy_spear": "big shield and short sword; throws two heavy spears just before contact, and one caught in an enemy shield drags it down",
+    "heavy_spear": "big shield and spear, held short for close work; throws two heavy spears just before contact, and one caught in an enemy shield drags it down",
     "sergeant": "men near him tire slower, and in his company a spent front man changes places with a fresh one behind",
     "spearman": "shield and spear; strikes over the shoulder of the man in front; shoulder to shoulder he stops horses",
     "netman": "throws one net that tangles a man or horse for a few seconds, then fights with a fish spear",
@@ -168,12 +168,13 @@ FORMS = {
     "hedge": "pikes and spearmen deep; very strong in front; cannot turn to the sides, and falls apart on rough ground",
     "checker": "blocks with gaps like a chequerboard, so tired blocks fall back and fresh ones come through",
 }
+TURNING = {"turn": (-180, 180), "width": (2, 60)}       # what a move may also say
 ORDERS = {
     "advance": "go forward in formation and fight; bowmen push a mantlet standing beside them ahead of them",
     "hold": "stand; still answers anyone who comes within 5 m; under arrows men get down behind shields, and shooters step up to 10 m to shoot back",
     "charge": "run at them; target may name an enemy soldier type to go for",
     "fall_back": "give ground facing them, then hold",
-    "move": "walk to side/ahead in formation, then hold",
+    "move": "walk to side/ahead in formation, then hold; turn sets which way the line faces, width how wide it stands",
     "guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
     "feign": "pretend to run for about 6 seconds, then turn and charge whoever followed; may frighten friends close by",
     "skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed",
@@ -262,7 +263,7 @@ length in metres along the piece; turn in degrees, 0 lies along your line. They 
 A line of works is only as good as the men behind it, and an enemy may walk round the end.
 rules: what your men do without asking you, each {{"who", "do", "form"?, "target"?, "when"?, "say"?, "why"?}}.
 do is one of the orders listed under `orders`; form (optional, any order) is one listed under `forms`.
-move needs side and ahead, in metres; `land` gives the size of the field.
+move needs side and ahead, in metres, `land` gives the size of the field. It may take turn (degrees the line faces: 0 straight ahead, 45 half right, -90 to your left) and with it width (metres end to end, 2 to 60). A turned line keeps facing that way until they are on it, so its front is strong and its sides are open.
 when: time (seconds), enemy_within (metres), enemy_wavering (true), losses (0 to 1, of your whole army), arrived (true: they have
 finished their last move), way_open (true; the keep only: the gate is down, a siege tower is at the wall, or no engine is left to wait for). No when = at the start. During the battle an order may carry when too: the men keep it until its moment.
 A charge at a target may name a wing (left, centre, right): which part of their line, as you see it.
@@ -996,8 +997,8 @@ class FightRoom(Captains, Room):
     def _rule(self, side, raw, names=None):
         if not isinstance(raw, dict):
             raise ValueError("a rule is an object")
-        extra = {k: raw[k] for k in ("side", "ahead", "form", "why", "target", "wing") if raw.get(k) is not None}
-        out = base_rule({k: v for k, v in raw.items() if k not in ("side", "ahead", "form", "why", "target", "wing")},
+        extra = {k: raw[k] for k in ("side", "ahead", "turn", "width", "form", "why", "target", "wing") if raw.get(k) is not None}
+        out = base_rule({k: v for k, v in raw.items() if k not in ("side", "ahead", "turn", "width", "form", "why", "target", "wing")},
                         who_names=names or self._names(side), do_names=ORDERS, moments=MOMENTS)
         do = out["do"]
         if (do == "move") != ("side" in extra and "ahead" in extra) or (do != "move" and {"side", "ahead"} & set(extra)):
@@ -1005,6 +1006,11 @@ class FightRoom(Captains, Room):
         for key, most in zip(("side", "ahead"), self._reach()):
             if key in extra and not (_finite_num(extra[key]) and abs(extra[key]) <= most):
                 raise ValueError(f"{key} must be a number from -{most} to {most}")
+        for key, (low, high) in TURNING.items():
+            if key in extra and (do != "move" or not _finite_num(extra[key]) or not low <= extra[key] <= high):
+                raise ValueError(f"{key} goes with move and is a number from {low} to {high}")
+        if "width" in extra and "turn" not in extra:
+            raise ValueError("width needs turn (0 is straight ahead)")
         if "form" in extra and extra["form"] not in list(FORMS):
             raise ValueError(f"form must be from {sorted(FORMS)}")
         if "why" in extra:

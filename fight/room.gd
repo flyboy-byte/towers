@@ -51,7 +51,7 @@ const KINDS := {
 	"horse": "a gallop carries him right through loose men; stopped by closed walls, other horses and pikes",
 	"lancer": "the heaviest charge there is; poor once stopped",
 	"knight": "very hard to kill, tires in his armour, his death shakes everyone near",
-	"heavy_spear": "big shield and short sword; throws two heavy spears just before contact, and one caught in an enemy shield drags it down",
+	"heavy_spear": "big shield and spear, held short for close work; throws two heavy spears just before contact, and one caught in an enemy shield drags it down",
 	"sergeant": "men near him tire slower, and in his company a spent front man changes places with a fresh one behind",
 	"spearman": "shield and spear; strikes over the shoulder of the man in front; shoulder to shoulder he stops horses",
 	"netman": "throws one net that tangles a man or horse for a few seconds, then fights with a fish spear",
@@ -92,7 +92,7 @@ const ORDERS := {
 	"hold": "stand; still answers anyone who comes within 5 m",
 	"charge": "run at them; target may name an enemy soldier type to go for",
 	"fall_back": "give ground facing them, then hold",
-	"move": "walk to side/ahead in formation, then hold",
+	"move": "walk to side/ahead in formation, then hold; turn sets which way the line faces, width how wide it stands",
 	"guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
 	"feign": "pretend to run for about 6 seconds, then turn and charge whoever followed; may frighten friends close by",
 	"skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed",
@@ -448,17 +448,19 @@ func _army(raw: Variant, half: float, money: int, money_all: int, siege: bool) -
 			return []
 	return out
 
+const TURNING := {"turn": [-180, 180], "width": [2, 60]}
+
 func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return _no("a rule is an object")
 	if names.is_empty():
 		names = _names(side)
 	var extra := {}
-	for k in ["side", "ahead", "form", "why", "target", "wing"]:
+	for k in ["side", "ahead", "turn", "width", "form", "why", "target", "wing"]:
 		if raw.get(k) != null:
 			extra[k] = raw[k]
-	if not _only(raw, ["who", "do", "target", "when", "say", "side", "ahead", "form", "why", "wing"]):
-		return _no("a rule has only who, do, target, when, say, side, ahead, form, why, wing")
+	if not _only(raw, ["who", "do", "target", "when", "say", "side", "ahead", "turn", "width", "form", "why", "wing"]):
+		return _no("a rule has only who, do, target, when, say, side, ahead, turn, width, form, why, wing")
 	var who = raw.get("who", "all")
 	who = who if typeof(who) == TYPE_ARRAY else [who]
 	if who.is_empty() or who.size() > 8 or not who.all(func(w: Variant) -> bool: return typeof(w) == TYPE_STRING and names.has(w)):
@@ -488,6 +490,13 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 		var key: String = ["side", "ahead"][i]
 		if extra.has(key) and not (_num(extra[key]) and absf(float(extra[key])) <= reach[i]):
 			return _no("%s must be a number from -%s to %s" % [key, reach[i], reach[i]])
+	for key: String in TURNING:
+		if extra.has(key):
+			var span: Array = TURNING[key]
+			if action != "move" or not _num(extra[key]) or float(extra[key]) < span[0] or float(extra[key]) > span[1]:
+				return _no("%s goes with move and is a number from %d to %d" % [key, span[0], span[1]])
+	if extra.has("width") and not extra.has("turn"):
+		return _no("width needs turn (0 is straight ahead)")
 	if extra.has("form") and not FORMS.has(extra.form):
 		return _no("form must be from %s" % str(FORMS.keys()))
 	if extra.has("why"):

@@ -508,6 +508,14 @@ func _keyboard_move(delta: float) -> void:
 			manual = true
 			yaw -= delta * 1.35
 
+# take hold of the ground and pull it along
+func slide(by: Vector2) -> void:
+	manual = true
+	want += (basis.x * -by.x + (basis.z * Vector3(1, 0, 1)).normalized() * -by.y) * dist * 0.0015
+	want.y = 0.0 if absf(want.y) < 0.001 else want.y
+	want.x = clampf(want.x, -World.half * 1.15, World.half * 1.15)
+	want.z = clampf(want.z, -World.edge * 1.15, World.edge * 1.15)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var orbit: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 \
@@ -518,12 +526,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			yaw -= event.relative.x * 0.006
 			pitch = clampf(pitch + event.relative.y * 0.004, 0.08, 1.45)
 		elif pan:
-			manual = true
-			want += (basis.x * -event.relative.x + basis.z * -event.relative.y) * Vector3(1, 0, 1) * dist * 0.0015
-			var lim_x := World.half * 1.15
-			var lim_z := World.edge * 1.15
-			want.x = clampf(want.x, -lim_x, lim_x)
-			want.z = clampf(want.z, -lim_z, lim_z)
+			slide(event.relative)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			manual = true

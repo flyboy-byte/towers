@@ -1,14 +1,14 @@
 class_name Reins
 extends CanvasLayer
 # How a player at this computer leads the battle: box-select, number keys, a few
-# orders, right-click to move or attack, right-drag to draw a line.
+# orders, right-click to move or attack, right-drag to draw the line they will stand on:
+# its length is their width and its angle the way they face. Move and Attack do the same with the left button.
 # A company keeps its number all battle: a number never comes to mean somebody else.
 # Every order travels the exact same war-room road and limits as an AI general.
 
 const DO := [
 	["Hold", "hold", "Stand ground; still fights anyone who comes close. Under arrows they get down behind shields and shoot back."],
 	["Advance", "advance", "Walk forward in formation and fight."],
-	["Charge", "charge", "Run at the enemy. Uses Target and Wing if set."],
 	["Fall back", "fall_back", "Give ground while facing the enemy, then hold."],
 ]
 const SHOOTERS := ["archer", "crossbow", "javelin", "firepot", "ballista"]
@@ -71,7 +71,8 @@ const SPEEDS := [
 ]
 const MAX_ORDERS := 40
 const ORDER_GAP := 8.0            # battle seconds between runners, as in the war room
-const KEYS_TIP := "1-9 pick a company, twice to look at it · F: whoever is in trouble · V: back to your view · Right-click: move or attack (Ctrl: always move) · Right-drag: draw a line · WASD/QE: camera · C: story camera · Tab: plans"
+const KEYS_TIP := "Drag: move the view · Shift+drag: box your men · 1-9: a company, twice to look at it · F: whoever is in trouble · V: back to your view · Right-click: move or attack (Ctrl: always move) · Right-drag: draw their line, at any angle · Q/E: turn · C: story camera · Tab: plans"
+const SHAPES := ["line", "wall", "hedge", "ring", "wedge", "loose"]      # one press each; the rest are under More
 
 var game
 var team := 0
@@ -146,7 +147,14 @@ var _over: Control
 var _font := ThemeDB.fallback_font
 
 # Interaction state
-var _drag_mode := ""              # "", "box", "line"
+var _drag_mode := ""              # "", "pan", "box", "line"
+var _armed := ""                  # "move" or "attack": the next left press says where, or whom
+var _shape := {}                  # company -> the shape last asked of it, for the next line he draws
+var _move_btn: Button
+var _attack_btn: Button
+var _round_btns: Array[Button] = []
+var _shape_row: HBoxContainer
+var _shape_btns := {}
 var _box_start := Vector2.ZERO
 var _box_cur := Vector2.ZERO
 var _line_start := Vector3.INF
@@ -283,15 +291,35 @@ func _ready() -> void:
 	var acts := HBoxContainer.new()
 	acts.add_theme_constant_override("separation", 6)
 	col.add_child(acts)
+	_move_btn = _act_button(acts, "Move", func() -> void: _arm("move"), "Then click where to go, or drag the line they should stand on.")
+	_attack_btn = _act_button(acts, "Attack", func() -> void: _arm("attack"), "Then click an enemy. Press Attack twice to go for whoever is nearest.")
 	for d: Array in DO:
 		if d[1] == "advance":
 			continue
-		var b := Camp.button(d[0], _order.bind({"do": d[1]}), 88)
-		b.custom_minimum_size = Vector2(88, 32)
+		var b := Camp.button(d[0], _order.bind({"do": d[1]}), 72)
+		b.custom_minimum_size = Vector2(72, 32)
 		b.add_theme_font_size_override("font_size", 14)
 		b.tooltip_text = d[2]
 		acts.add_child(b)
 		_main_btns.append(b)
+
+	for way: Array in [["Go round left", -1.0], ["Go round right", 1.0]]:
+		var b := _act_button(acts, way[0], _go_round.bind(way[1]), "Two orders: walk round that end of their line, then charge into its side.")
+		_round_btns.append(b)
+
+	# the shape they stand in: one press, where they are
+	_shape_row = HBoxContainer.new()
+	_shape_row.add_theme_constant_override("separation", 4)
+	_shape_row.add_child(_mini_label("Shape"))
+	for f: String in SHAPES:
+		var b := Camp.button("Spear hedge" if f == "hedge" else FORM_INFO[f][0], _form_up.bind(f), 0)
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(0, 28)
+		b.add_theme_font_size_override("font_size", 12)
+		b.tooltip_text = FORM_INFO[f][1]
+		_shape_row.add_child(b)
+		_shape_btns[f] = b
+	col.add_child(_shape_row)
 
 	var extra := HBoxContainer.new()
 	extra.add_theme_constant_override("separation", 6)
@@ -426,6 +454,64 @@ func _ready() -> void:
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_options.add_child(keys)
 
+func _act_button(row: HBoxContainer, words: String, then: Callable, tip: String) -> Button:
+	var b := Camp.button(words, then, 72)
+	b.custom_minimum_size = Vector2(72, 32)
+	b.add_theme_font_size_override("font_size", 14)
+	b.tooltip_text = tip
+	row.add_child(b)
+	_main_btns.append(b)
+	return b
+
+# Move or Attack was pressed: the next click on the field finishes the order
+func _arm(what: String) -> void:
+	if _armed == what:
+		_armed = ""
+		if what == "attack":
+			_order({"do": "charge"})
+		return
+	_armed = what
+
+func _form_up(form: String) -> void:
+	_order({"do": "hold", "form": form})
+	_remember(form)
+
+func _remember(form: String) -> void:
+	for name: String in _group_order:
+		if everyone or picked.has(name):
+			_shape[name] = form
+
+# the shape a company stands in, or was last told to take
+func _shape_of(name: String) -> String:
+	if _shape.has(name):
+		return _shape[name]
+	for u: Unit in game.companies["%d:%s" % [team, name]].men:
+		if u.alive() and u.form != "":
+			return u.form
+	return "line"
+
+# past the end of the line he can see, level with it, and into its side
+func _go_round(way: float) -> void:
+	var end := -INF
+	var deep := 0.0
+	var n := 0
+	for u: Unit in game.men:
+		if u.team != team and u.alive() and not u.safe and u.state != "flee" and game.command._seen(team, u):
+			end = maxf(end, Command.across(team, u.position.x) * way)
+			deep += Command.ahead(team, u.position.z)
+			n += 1
+	if n == 0:
+		_said = "They cannot see anyone to go round."
+		return
+	if _wait.size() > 2:
+		_said = "Too many orders are waiting. Cancel one first."
+		return
+	_when_pick.select(0)
+	_order({"do": "move", "side": snappedf(clampf((end + 9.0) * way, -World.half, World.half), 0.1),
+		"ahead": snappedf(clampf(deep / n, 2.0 - World.edge, World.edge - 2.0), 0.1), "turn": roundi(-90.0 * way)})
+	_order({"do": "charge", "when": {"arrived": true}})
+	_said = "Round their %s, then into them." % ("right" if way > 0.0 else "left")
+
 # a button for every company, and for one that comes to the field later
 func _enlist() -> void:
 	var fresh := false
@@ -510,7 +596,7 @@ func _tag_of(name: String) -> String:
 
 # nothing open or picked, so Escape would leave the battle
 func idle() -> bool:
-	return _drag_mode == "" and not _options.visible and not _talk_row.visible and not everyone and picked.is_empty() and man == null
+	return _drag_mode == "" and _armed == "" and not _options.visible and not _talk_row.visible and not everyone and picked.is_empty() and man == null
 
 func _exit_tree() -> void:
 	if game and game.command and game.command.arrived.is_connected(_on_arrived):
@@ -1007,6 +1093,7 @@ func _receipt(name: String) -> String:
 # let go of whatever the hand was drawing; nothing is ordered
 func call_off() -> void:
 	_drag_mode = ""
+	_armed = ""
 	_line_start = Vector3.INF
 	_line_cur = Vector3.INF
 	_r_press = Vector2.INF
@@ -1045,7 +1132,7 @@ func _apply_extras(o: Dictionary) -> void:
 			o.erase("wing")
 		else:
 			o.erase("wing")
-	var wi := _when_pick.selected
+	var wi := _when_pick.selected if not o.has("when") else 0
 	if wi > 0 and wi < WHEN_OPTS.size():
 		var raw_when: Dictionary = WHEN_OPTS[wi][1]
 		var w := {}
@@ -1152,7 +1239,8 @@ func _process(delta: float) -> void:
 		_can_free = _freeable > 0 and (everyone or not picked.is_empty()) and not game.accord.reachable(team, _who()).is_empty()
 	_watch_trouble()
 	# the picture holds still while he aims or plans
-	if _drag_mode != "" or game.speed <= 0.0:
+	game.cam.lock_right_drag = everyone or not picked.is_empty()      # with nobody picked it moves the view
+	if _drag_mode != "" or _armed != "" or game.speed <= 0.0:
 		game.cam.hold(400)
 	if _drag_mode != "line":
 		_aim(get_viewport().get_mouse_position())
@@ -1198,6 +1286,24 @@ func _process(delta: float) -> void:
 	_sel_lbl.text = ("%s · %d men" % [sel_name, st.men] + (" · %d shaken" % st.shaken if st.shaken > 0 else "")) if some else "Pick a company"
 	for b: Button in _main_btns:
 		b.visible = some
+	if not some:
+		_armed = ""
+	_move_btn.set_pressed_no_signal(_armed == "move")
+	_attack_btn.set_pressed_no_signal(_armed == "attack")
+	for b in _round_btns:
+		b.visible = some and not everyone and not Siege.on
+	_shape_row.visible = some
+	if some:
+		var now := ""
+		var points := false
+		for name: String in _group_order:
+			if (everyone or picked.has(name)) and _roll[name].up:
+				var its := _shape_of(name)
+				now = its if now == "" or now == its else "mixed"
+				points = points or _roll[name].kinds.has("pike") or _roll[name].kinds.has("spearman")
+		for f: String in _shape_btns:
+			_shape_btns[f].set_pressed_no_signal(f == now)
+		_shape_btns.hedge.visible = points
 	for name: String in picked:
 		if _roll[name].up and _roll[name].why != "":
 			_sel_lbl.text += " · %s %s: Fall back to get out, or send help" % [name, _roll[name].why]
@@ -1212,16 +1318,18 @@ func _process(delta: float) -> void:
 	_cancel_wait_btn.visible = not _wait.is_empty()
 	_watch_runners()
 	var heard: Array = game.command.heard[team]
-	if Time.get_ticks_msec() - _said_at < 6000:
+	if _armed != "":
+		_note.text = "Click where they should go, or drag the line they should stand on" if _armed == "move" else "Click an enemy, or press Attack again for the nearest"
+	elif Time.get_ticks_msec() - _said_at < 6000:
 		_note.text = _said
 	elif _freeable > 0:
 		_note.text = "%d of yours can be freed: pick the company beside them, then Rally" % _freeable
 	elif not heard.is_empty():
 		_note.text = heard.back()
 	elif not some:
-		_note.text = "Tap a company to lead it" if Look.touch() else "Click a company, or press its number"
+		_note.text = "Tap your men, then Move, Attack or a shape" if Look.touch() else "Click your men or press a number, then Move, Attack or a shape"
 	else:
-		_note.text = "Hold where to go, or on an enemy" if Look.touch() else "Right-click: go there, or attack"
+		_note.text = "Move: tap a place, or drag their line" if Look.touch() else "Right-click: go there or attack. Right-drag: draw their line"
 	_note.tooltip_text = _note.text
 
 	for i in SPEEDS.size():
@@ -1299,6 +1407,17 @@ func _unit_at(mouse: Vector2, of: int) -> Unit:
 				hit = u
 	return hit
 
+# whoever he can see within a few steps of a place on the ground
+func _foe_near(at: Vector3) -> Unit:
+	var best := 8.0
+	var hit: Unit = null
+	if at != Vector3.INF:
+		for u: Unit in game.men:
+			if u.team != team and u.alive() and not u.hidden and u.position.distance_to(at) < best:
+				best = u.position.distance_to(at)
+				hit = u
+	return hit
+
 func _banner_at(mouse: Vector2) -> String:
 	for i in range(_banner_rects.size() - 1, -1, -1):
 		var entry: Array = _banner_rects[i]
@@ -1326,27 +1445,58 @@ func _edge_of(at: Vector3) -> Vector2:
 # what lies under the pointer: men move while the hand is still, so this is asked every frame
 func _aim(mouse: Vector2) -> void:
 	_hov_foe = null
-	if (everyone or not picked.is_empty()) and not Input.is_key_pressed(KEY_CTRL) and get_viewport().gui_get_hovered_control() == null and not Look.touch():
+	if (everyone or not picked.is_empty()) and _armed != "move" and not Input.is_key_pressed(KEY_CTRL) and get_viewport().gui_get_hovered_control() == null and not Look.touch():
 		var foe := _unit_at(mouse, 1 - team)
 		_hov_foe = foe if foe and not foe.hidden else null
 
+# The order a drawn line means, and where every man would stand. The line's length is their width, its
+# angle the way they face; of its two sides they face the one the enemy is on.
 func _line_order_preview() -> Dictionary:
 	if _line_start == Vector3.INF or _line_cur == Vector3.INF:
 		return {}
 	var mid := (_line_start + _line_cur) / 2.0
-	var drag_len := Vector2(_line_cur.x - _line_start.x, _line_cur.z - _line_start.z).length()
-	var st := _selected_stats()
-	var n := maxi(1, int(st.men))
-	var chosen_form := "line"
-	if drag_len < maxi(3.5, n * 0.25):
-		chosen_form = "column"
-	elif drag_len < n * 0.55:
-		chosen_form = "wall"
-	elif drag_len > n * 1.15:
-		chosen_form = "loose"
-	var side_m := snappedf(clampf(Command.across(team, mid.x), -World.half, World.half), 0.1)
-	var ahead_m := snappedf(clampf(Command.ahead(team, mid.z), 2.0 - World.edge, World.edge - 2.0), 0.1)
-	return {"mid": mid, "length": drag_len, "form": chosen_form, "side": side_m, "ahead": ahead_m, "men": n}
+	var run := Vector3(_line_cur.x - _line_start.x, 0, _line_cur.z - _line_start.z)
+	var out := {"mid": mid, "length": run.length(), "spots": {}, "shapes": {}}
+	if run.length() < 1.5:
+		return out
+	var told := {}
+	var all := Vector3.ZERO
+	var n := 0
+	for name: String in _group_order:
+		if not everyone and not picked.has(name):
+			continue
+		var men: Array[Unit] = []
+		for u: Unit in game.companies["%d:%s" % [team, name]].men:
+			if u.alive() and not u.safe and u.state != "flee":
+				men.append(u)
+				all += u.position
+				n += 1
+		if men:
+			told[name] = men
+			out.shapes[_shape_of(name)] = true
+	if n == 0:
+		return out
+	all /= n
+	var foe := Vector3.ZERO
+	var seen := 0
+	for u: Unit in game.men:
+		if u.team != team and u.alive() and not u.safe and u.state != "flee" and game.command._seen(team, u):
+			foe += u.position
+			seen += 1
+	var to_foe := foe / seen - mid if seen else Command.facing(team, 0.0)
+	var front := run.normalized().rotated(Vector3.UP, PI / 2)
+	if front.dot(to_foe) < 0.0:
+		front = -front
+	var turn := rad_to_deg(atan2(front.dot(Command.facing(team, PI / 2)), front.dot(Command.facing(team, 0.0))))
+	var o := {"do": "move", "turn": roundi(turn), "width": snappedf(clampf(run.length(), 2.0, 60.0), 0.1),
+		"side": snappedf(clampf(Command.across(team, mid.x), -World.half, World.half), 0.1),
+		"ahead": snappedf(clampf(Command.ahead(team, mid.z), 2.0 - World.edge, World.edge - 2.0), 0.1)}
+	if out.shapes.size() == 1:
+		o.form = out.shapes.keys()[0]
+	out.order = o
+	out.front = front
+	out.spots = Command.places(team, Command.clean(o), told, all / 1.0)
+	return out
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(event: InputEvent) -> void:
@@ -1407,8 +1557,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventMouseMotion:
-		if _drag_mode == "box":
+		if _drag_mode in ["box", "pan"]:
 			_box_cur = event.position
+			if _drag_mode == "pan" and _box_start.distance_to(_box_cur) >= 8.0:
+				game.cam.slide(event.relative)
 			get_viewport().set_input_as_handled()
 		elif _drag_mode == "line":
 			var at := _ground(event.position)
@@ -1425,17 +1577,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				var hu := _unit_at(event.position, team)
 				_hov_group = hu.group if hu else ""
 	elif event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT and not event.alt_pressed:
+		var button: int = event.button_index
+		# after Move or Attack the left button does what the right one always does
+		var by_hand: bool = _armed != "" and button == MOUSE_BUTTON_LEFT and (event.pressed or _drag_mode == "line")
+		if by_hand:
+			button = MOUSE_BUTTON_RIGHT
+		if button == MOUSE_BUTTON_LEFT and not event.alt_pressed:
 			if event.pressed and _drag_mode == "line":      # the other button: think better of it
 				call_off()
 				_said = "Called off."
 				get_viewport().set_input_as_handled()
 			elif event.pressed:
-				_drag_mode = "box"
+				_drag_mode = "box" if event.shift_pressed else "pan"
 				_box_start = event.position
 				_box_cur = event.position
 				get_viewport().set_input_as_handled()
-			elif _drag_mode == "box":
+			elif _drag_mode in ["box", "pan"]:
+				var boxed := _drag_mode == "box"
 				_drag_mode = ""
 				if _box_start.distance_to(_box_cur) < 8.0:
 					# Single click selects a whole company (plus read-only soldier bio card if directly on a man)
@@ -1456,10 +1614,10 @@ func _unhandled_input(event: InputEvent) -> void:
 								man = foe
 							elif not event.shift_pressed:
 								_clear_pick()
-				else:
+				elif boxed:
 					var rect := Rect2(_box_start, _box_cur - _box_start).abs()
 					var cam: Camera3D = game.cam
-					if not event.shift_pressed or everyone:
+					if everyone:
 						_clear_pick()
 					man = null
 					for u: Unit in game.men:
@@ -1467,12 +1625,24 @@ func _unhandled_input(event: InputEvent) -> void:
 							if rect.has_point(cam.unproject_position(u.position + Vector3(0, 0.7, 0))):
 								picked[u.group] = true
 				get_viewport().set_input_as_handled()
-		elif event.button_index == MOUSE_BUTTON_RIGHT and not event.shift_pressed:
+		elif button == MOUSE_BUTTON_RIGHT and not event.shift_pressed:
+			if event.pressed and not everyone and picked.is_empty():
+				_said = "Pick your men first: click them, or press a number."
+				return      # the camera's
 			if event.pressed:
+				if not by_hand:
+					_armed = ""
 				_r_press = event.position
-				_r_foe = null if event.ctrl_pressed else _unit_at(event.position, 1 - team)
+				_r_foe = null if event.ctrl_pressed or _armed == "move" else _unit_at(event.position, 1 - team)
 				if _r_foe and _r_foe.hidden:
 					_r_foe = null
+				if _armed == "attack" and _r_foe == null:
+					_r_foe = _foe_near(_ground(event.position))
+					if _r_foe == null:
+						_r_press = Vector2.INF
+						_said = "Nobody there. Click nearer to an enemy."
+						get_viewport().set_input_as_handled()
+						return
 				_hov_foe = _r_foe if everyone or not picked.is_empty() else null
 				var at := _ground(event.position)
 				if at != Vector3.INF:
@@ -1481,13 +1651,15 @@ func _unhandled_input(event: InputEvent) -> void:
 					_line_cur = at
 				get_viewport().set_input_as_handled()
 			elif _r_press != Vector2.INF:
-				var dragged := _r_press.distance_to(event.position) > 18.0
+				var dragged := _r_press.distance_to(event.position) > 18.0 and _armed != "attack"
 				_r_press = Vector2.INF
 				if dragged:
 					var prev := _line_order_preview()
 					call_off()
-					if not prev.is_empty():
-						_order({"do": "move", "side": prev.side, "ahead": prev.ahead, "form": prev.form})
+					if prev.has("order"):
+						if prev.order.has("form"):
+							_remember(prev.order.form)
+						_order(prev.order)
 				else:
 					var foe := _r_foe      # whom he pressed on, though they have run on since
 					call_off()
@@ -1589,37 +1761,37 @@ func _draw_over() -> void:
 			_draw_banner(get_viewport().get_mouse_position() + Vector2(0, -50), "Pick a company first", 0.0, false, true, 1.0)
 		elif not prev.is_empty() and prev.length <= 1.5 and _hov_foe == null:
 			_draw_banner(get_viewport().get_mouse_position() + Vector2(0, -50), "Move here", 1.0, true, false, 1.0)
-		elif not prev.is_empty() and prev.length > 1.5:
-			var a := cam.unproject_position(_line_start) if not cam.is_position_behind(_line_start) else Vector2.INF
-			var b := cam.unproject_position(_line_cur) if not cam.is_position_behind(_line_cur) else Vector2.INF
-			if a != Vector2.INF and b != Vector2.INF:
-				_over.draw_line(a, b, Lobby.GOLD_BRIGHT, 3.0)
-				# the company as it will stand: the same places the captains will give them
-				var mid_v: Vector3 = prev.mid
-				var back := Vector3(0, 0, -1.0 if team == 0 else 1.0)
-				var places := Form.slots(mini(150, int(prev.men)), str(prev.form), false)
-				var feet: Array[Vector2] = []
-				for v: Vector2 in places:
-					var at := mid_v + Vector3(v.x, 0, 0) + back * v.y
-					at.y = World.ground(at.x, at.z) + 0.05
-					if not cam.is_position_behind(at):
-						var head := cam.unproject_position(at + Vector3(0, 1.5, 0))
-						var foot := cam.unproject_position(at)
-						_over.draw_line(foot, head, Color(Lobby.GOLD_BRIGHT, 0.3), clampf((foot.y - head.y) * 0.3, 2.0, 14.0))
-						_over.draw_circle(head, clampf((foot.y - head.y) * 0.16, 1.5, 7.0), Color(Lobby.GOLD_BRIGHT, 0.45))
-						feet.append(foot)
-				if feet.size() > 2:
-					var hull := Geometry2D.convex_hull(PackedVector2Array(feet))
-					if hull.size() > 3 and not Geometry2D.triangulate_polygon(hull.slice(0, -1)).is_empty():
-						_over.draw_colored_polygon(hull.slice(0, -1), Color(Lobby.GOLD, 0.14))
-				var dir_f := Vector3(0, 0, 1.0 if team == 0 else -1.0)
-				var tip_v := mid_v + dir_f * 4.5
-				if not cam.is_position_behind(mid_v) and not cam.is_position_behind(tip_v):
-					var ms := cam.unproject_position(mid_v)
-					var ts := cam.unproject_position(tip_v)
-					_over.draw_line(ms, ts, Lobby.GOLD_BRIGHT, 3.0)
-					var fl: String = str(FORM_INFO.get(prev.form, [prev.form, ""])[0])
-					_draw_banner(ms + Vector2(0, -18), "Move · %s" % fl, 1.0, true, false, 1.0)
+		elif prev.has("order"):
+			var feet: Array[Vector2] = []
+			for u: Unit in prev.spots:      # each man where he will stand
+				var at: Vector3 = game.on_field(prev.spots[u][0])
+				at.y = World.ground(at.x, at.z) + 0.05
+				if not cam.is_position_behind(at):
+					var head := cam.unproject_position(at + Vector3(0, 1.5, 0))
+					var foot := cam.unproject_position(at)
+					_over.draw_line(foot, head, Color(Lobby.GOLD_BRIGHT, 0.35), clampf((foot.y - head.y) * 0.3, 2.0, 14.0))
+					_over.draw_circle(head, clampf((foot.y - head.y) * 0.16, 1.5, 7.0), Color(Lobby.GOLD_BRIGHT, 0.5))
+					feet.append(foot)
+			if feet.size() > 2:
+				var hull := Geometry2D.convex_hull(PackedVector2Array(feet))
+				if hull.size() > 3 and not Geometry2D.triangulate_polygon(hull.slice(0, -1)).is_empty():
+					_over.draw_colored_polygon(hull.slice(0, -1), Color(Lobby.GOLD, 0.14))
+			# an arrow on the ground, the way they will face
+			var tail: Vector3 = prev.mid + prev.front * 1.5
+			var tip: Vector3 = prev.mid + prev.front * 5.5
+			var wing: Vector3 = prev.front.cross(Vector3.UP) * 1.1
+			var marks := PackedVector2Array()
+			for at: Vector3 in [tail, tip, tip - prev.front * 1.6 + wing, tip - prev.front * 1.6 - wing]:
+				at.y = World.ground(at.x, at.z) + 0.1
+				if cam.is_position_behind(at):
+					break
+				marks.append(cam.unproject_position(at))
+			if marks.size() == 4:
+				_over.draw_line(marks[0], marks[1], Lobby.GOLD_BRIGHT, 4.0)
+				_over.draw_line(marks[2], marks[1], Lobby.GOLD_BRIGHT, 4.0)
+				_over.draw_line(marks[3], marks[1], Lobby.GOLD_BRIGHT, 4.0)
+			var words: String = FORM_INFO[prev.order.form][0] if prev.order.has("form") else "Together, as they stand"
+			_draw_banner(get_viewport().get_mouse_position() + Vector2(0, -50), "%s · %d m wide" % [words, roundi(prev.length)] if prev.order.has("form") else words, 1.0, true, false, 1.0)
 
 # a flag where a company was told to move, and the way there
 func _draw_move(o: Dictionary, sent: bool) -> void:

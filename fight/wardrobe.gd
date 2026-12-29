@@ -60,7 +60,7 @@ const ARMS := {
 	"standard": ["w_sword", "w_sword_brass", "w_sword", "w_sword_brass", "w_sword", "w_sword_brass", "w_sword", "w_sword_brass"],
 	"levy": ["w_pitchfork", "w_flail", "w_cleaver", "w_hayfork", "w_pitchfork", "w_cleaver", "w_flail", "w_hayfork"],
 	"pike": ["w_pike"], "halberd": ["w_halberd"], "javelin": ["w_javelin"], "axe": ["w_dane_axe"], "lancer": ["w_lance"],
-	"heavy_spear": ["w_short_sword"], "sergeant": ["w_mace"], "spearman": ["w_spear"], "netman": ["w_eelspear"], "drummer": ["w_drumstick"],
+	"heavy_spear": ["w_spear"], "sergeant": ["w_mace"], "spearman": ["w_spear"], "netman": ["w_eelspear"], "drummer": ["w_drumstick"],
 	"berserker": ["w_great_axe"], "firepot": ["w_firepot"], "surgeon": ["w_knife"], "carpenter": ["w_hammer"],
 }
 const BOARDS := {"tower": "s_kite", "heater": "s_heater", "round": "s_round", "great_round": "s_great_round", "buckler": "s_buckler", "pavise": "s_pavise"}

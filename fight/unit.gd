@@ -97,6 +97,10 @@ const MOVES := {
 		[1.0, {RX: -0.7, WP: -0.9, LEAN: -0.2}]]},
 }
 
+# Shafts held in one hand beside a shield: gripped a third of the way up, point first, the butt behind the elbow.
+const SPEARS := ["spearman", "heavy_spear", "netman"]
+const CHOKE := {"spearman": -0.62, "heavy_spear": -0.75, "netman": -0.5}
+
 # Ways to die. Times are seconds.
 const DEATHS := {
 	# knees give way, he sags and rolls onto his side
@@ -176,6 +180,7 @@ var duck := false       # told to hold, and arrows are coming
 var form := ""
 var depth := 0.0        # how far behind the middle of his company he belongs
 var form_until := 0.0
+var watch := Vector3.ZERO   # the way he was told to face while he holds; none: towards whoever is nearest
 var feign_until := 0.0  # until then his flight is a trick
 var charge_of := ""     # the friends he was told to guard
 var number := 0         # his place in the roll of both armies
@@ -547,6 +552,17 @@ func _stance() -> PackedFloat32Array:
 				p[RB] = 1.25
 				p[WP] = -1.05
 				p[TWIST] = -0.15
+			if kind in SPEARS:
+				p[EXT] = CHOKE[kind]
+				if fighting or state == "brace":
+					p[RX] = -0.3
+					p[RB] = 1.2
+					p[WP] = -0.04
+					p[TWIST] = -0.25
+				else:      # carried upright at the shoulder
+					p[RX] = -0.4
+					p[RB] = 1.1
+					p[WP] = -1.35
 	if shield_node and state not in ["flee", "cheer", "yield"]:
 		p[LX] = -0.75 if not fighting else -1.05
 		p[LY] = -0.2
@@ -565,7 +581,7 @@ func _stance() -> PackedFloat32Array:
 		p[HIP0] += wide * 0.18
 		p[KNEE1] += wide * 0.3
 		p[DROP] -= wide * 0.05
-		p[WP] += (fposmod(_quirk * 13.7, 1.0) - 0.5) * 0.4
+		p[WP] += (fposmod(_quirk * 13.7, 1.0) - 0.5) * (0.4 if kind not in SPEARS else 0.16)
 		p[TWIST] += (fposmod(_quirk * 3.9, 1.0) - 0.5) * 0.3
 		if wide < 0.2 and not shield_node:
 			p[HIP0] = -0.3
@@ -595,7 +611,7 @@ func _stance() -> PackedFloat32Array:
 			p[RX] = -2.35
 			p[RZ] = -0.55
 			p[RB] = 0.45
-			p[WP] = -1.35
+			p[WP] = -1.35 if kind not in SPEARS else 0.1      # overhand, point at them
 		if shield_node:
 			p[LX] = -1.32
 			p[LY] = -0.30
@@ -662,11 +678,11 @@ func _brace_pose(p: PackedFloat32Array) -> void:
 			p[LX] = -1.3
 			p[LY] = -0.4
 			p[LB] = 0.75
-		if like == "pike" or kind == "spearman":
+		if like == "pike" or kind in SPEARS:
 			p[RX] = -0.6
 			p[WP] = 0.1
 			p[RB] = 1.0
-	elif (like == "pike" or kind == "spearman") and far < 9.0:
+	elif (like == "pike" or kind in SPEARS) and far < 9.0:
 		var down := clampf((9.0 - far) / 5.0, 0.0, 1.0)
 		p[RX] = lerpf(p[RX], -0.55, down)
 		p[WP] = lerpf(p[WP], -0.02, down)
@@ -780,7 +796,7 @@ func _formation_pose(p: PackedFloat32Array) -> void:
 					p[LY] = 0.16
 					p[LZ] = 0.34
 					p[LB] = 0.90
-				if like == "pike" or kind == "spearman":
+				if like == "pike" or kind in SPEARS:
 					p[RX] = -0.62
 					p[RY] = -0.06
 					p[RZ] = -0.34
@@ -800,7 +816,7 @@ func _formation_pose(p: PackedFloat32Array) -> void:
 					p[LY] = 0.12
 					p[LZ] = 0.26
 					p[LB] = 0.90
-				if like == "pike" or kind == "spearman":
+				if like == "pike" or kind in SPEARS:
 					p[RX] = -0.96
 					p[RZ] = -0.26
 					p[RB] = 0.88
@@ -819,7 +835,7 @@ func _formation_pose(p: PackedFloat32Array) -> void:
 					p[LY] = 0.10
 					p[LZ] = 0.22
 					p[LB] = 0.88
-				if like == "pike" or kind == "spearman":
+				if like == "pike" or kind in SPEARS:
 					p[RX] = -0.82
 					p[RZ] = -0.22
 					p[RB] = 0.82
@@ -838,7 +854,7 @@ func _formation_pose(p: PackedFloat32Array) -> void:
 				p[LY] = 0.02 if kind == "spearman" else -0.40
 				p[LZ] = 0.16 if kind == "spearman" else 0.0
 				p[LB] = 0.84
-			if like == "pike" or kind == "spearman":
+			if like == "pike" or kind in SPEARS:
 				p[RX] = -0.78
 				p[RZ] = -0.26
 				p[RB] = 0.92
@@ -1242,7 +1258,7 @@ func _guard_pose(p: PackedFloat32Array, delta: float) -> void:
 		g[LX] = -2.15 if guard == "high" else -1.3
 		g[LY] = {"left": 0.15, "right": -0.85, "high": -0.2, "front": -0.4}[guard]
 		g[RX] = -0.4
-		g[WP] = -1.2
+		g[WP] = -1.2 if kind not in SPEARS else -0.15
 		g[HEADX] += 0.2
 	elif like == "pike" or like == "halberd":
 		# the shaft across the line of the blow

@@ -157,6 +157,7 @@ HUMAN = [
 ]
 
 NEW = [
+    "2026-12-28 night. A move may take turn (degrees the line faces) and width (metres). A turned line keeps its front that way until the enemy is on it: angle spears to meet an attack from the side, or come at the open side of theirs.",
     "Long arms need room: halberds, axes and berserkers packed shoulder to shoulder swing far less often (open them out, loose order or a gap of 1.4 or more), and a pike is clumsy against a man within 1.5 m. Put shields or spears where the crush is.",
     "2026-12-28. Your predict is shown to the audience in the game's words, made from its condition; your text is only your remark. Losses are men dead, fled or held, not men tended or exchanged home. Both sides crossing or breaking at once is neither first.",
     "2026-12-27 night. Fire pots cost 40 and burn less. The keep: the attacker now has 1.2 times the defender's army credits, and its last bowmen storm too when its foot are nearly gone.",

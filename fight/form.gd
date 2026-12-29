@@ -7,7 +7,8 @@ const TIGHT := ["wall", "ring", "roof", "hedge"]     # men who let the enemy com
 const FRONT := {"shield": 0, "knight": 1, "lancer": 1, "axe": 2, "halberd": 2, "sword": 2, "horse": 2, "levy": 3, "pike": 4, "standard": 5, "javelin": 6, "crossbow": 7, "archer": 8,
 	"heavy_spear": 0, "sergeant": 1, "spearman": 1, "berserker": 1, "netman": 3, "drummer": 5, "firepot": 7, "surgeon": 8, "carpenter": 8, "ballista": 9}
 
-static func slots(n: int, form: String, mounted: bool) -> Array[Vector2]:
+# width: metres from one end to the other, for the shapes that have ends; 0 leaves it to the shape
+static func slots(n: int, form: String, mounted: bool, width := 0.0) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var gap := 1.2
 	match form:
@@ -17,9 +18,12 @@ static func slots(n: int, form: String, mounted: bool) -> Array[Vector2]:
 		"hedge": gap = 0.95
 	if mounted:
 		gap = maxf(gap * 1.6, 1.9)
+	# as wide as he was told, but never deeper than eight
+	var told := clampi(roundi(width / gap) + 1, ceili(n / 8.0), n) if width > 0.0 else 0
 	if form == "roof" or form == "hedge":
 		# a square under one roof of shields, or a deep block of points
 		var wide := maxi(3, ceili(sqrt(n))) if form == "roof" else maxi(4, ceili(n / 4.0))
+		wide = told if told else wide
 		for i in n:
 			var row := i / wide
 			var here := mini(wide, n - row * wide)
@@ -58,6 +62,8 @@ static func slots(n: int, form: String, mounted: bool) -> Array[Vector2]:
 		var ranks := 1 if n <= 7 else (3 if form == "wall" and n > 24 else 2)
 		# a big company stands deeper, not wider than 36 m
 		var wide := 3 if form == "column" else mini(ceili(float(n) / ranks), int(36.0 / gap) + 1)
+		if told and form != "column":
+			wide = told
 		for i in n:
 			var row := i / wide
 			var here := mini(wide, n - row * wide)
@@ -66,13 +72,15 @@ static func slots(n: int, form: String, mounted: bool) -> Array[Vector2]:
 	return out
 
 # give every man a place: the right men in front, and nobody crossing over needlessly
-static func assign(men: Array[Unit], form: String, right: float) -> Dictionary:
-	var places := slots(men.size(), form, men[0].mounted)
+# along: which way the line runs, from his left to his right, when it is not square to the field
+static func assign(men: Array[Unit], form: String, right: float, width := 0.0, along := Vector3.ZERO) -> Dictionary:
+	var places := slots(men.size(), form, men[0].mounted, width)
+	var way := along if along != Vector3.ZERO else Vector3(right, 0, 0)
 	var order: Array[Unit] = men.duplicate()
 	order.sort_custom(func(a: Unit, b: Unit) -> bool:
 		var fa: int = FRONT.get(a.kind, 2)
 		var fb: int = FRONT.get(b.kind, 2)
-		return fa < fb if fa != fb else a.position.x * right < b.position.x * right)
+		return fa < fb if fa != fb else a.position.dot(way) < b.position.dot(way))
 	var out := {}
 	if form == "ring":
 		return _round(order, places)
@@ -83,7 +91,7 @@ static func assign(men: Array[Unit], form: String, right: float) -> Dictionary:
 		while j < order.size() and is_equal_approx(places[j].y, places[i].y):
 			j += 1
 		var rank := order.slice(i, j)
-		rank.sort_custom(func(a: Unit, b: Unit) -> bool: return a.position.x * right < b.position.x * right)
+		rank.sort_custom(func(a: Unit, b: Unit) -> bool: return a.position.dot(way) < b.position.dot(way))
 		for n in rank.size():
 			out[rank[n]] = places[i + n]
 		i = j
