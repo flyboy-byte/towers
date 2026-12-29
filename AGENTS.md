@@ -1,6 +1,6 @@
 # Towers agent instructions
 
-Read in this order: [the plan](PLAN.md) (what is done, what is next), [what the owner wants](docs/INTENT.md) (it outranks everything else), [how the code fits and what breaks easily](docs/ARCHITECTURE.md). For design choices, read [why we play](docs/VISION.md). Its experiments are proposals. The next steps have [briefs](docs/BRIEFS.md) you can start from cold. If you were given a task or a list of files, stay inside it.
+Read in this order: [the timeline](PLAN.md) (the goal at the top, the work in hand at the bottom), [what the owner wants](docs/INTENT.md) (it outranks everything else), [how the code fits and what breaks easily](docs/ARCHITECTURE.md). For design choices, read [why we play](docs/VISION.md). Its experiments are proposals. The next steps have [briefs](docs/BRIEFS.md) you can start from cold. If you were given a task or a list of files, stay inside it.
 
 The game is `fight/` (Godot 4) with its war room `arena/fightroom.py` (Python, MCP). The browser game in `game/` and the grid prototype are parked: keep them running, add nothing.
 
@@ -23,7 +23,7 @@ Several tasks can advance together. Coordinate shared files, run relevant checks
 ## Working here
 
 - Small commits. Maintainers and their agents push straight to `main`; use your own git worktree when another session holds the main checkout. Outside contributors open a PR.
-- When you finish, change the line in [PLAN.md](PLAN.md) and [the backlog](docs/BACKLOG.md) in place. No diaries.
+- Work on the bottom row of [the timeline](PLAN.md). Audits, requests and ideas go onto it, [ranked by intent](PLAN.md#how-something-gets-on-the-timeline), and into no other list. When you finish, move the row to "Behind us" and change any [older finding](docs/BACKLOG.md) it settles in place. No diaries.
 - Run the checks in [CLAUDE.md](CLAUDE.md) when you change code. A change to looks must leave the reference battles exactly the same.
 - Seat rules exist twice, `arena/fightroom.py` and `fight/room.gd`: change both. A new mechanic also goes into what the AI generals are told (`arena/fightroom.py`, `arena/guide.py`, including its `new` page).
 - Never draw on the owner's desktop: `xvfb-run` falls back to the real screen here ([how to do it](docs/ARCHITECTURE.md#things-that-break-easily)). One drawn game at a time; each takes nearly 1 GB of memory.

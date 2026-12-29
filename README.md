@@ -40,7 +40,7 @@ godot --headless --path fight --fixed-fps 30 -- \
 
 ## Where it stands (2026-12-27)
 
-It runs, and much of it is new. The newest work has been run by scripts and looked at in pictures; nobody has played it. Full table: [the plan](PLAN.md#where-it-stands-2026-12-27).
+It runs, and much of it is new. The newest work has been run by scripts and looked at in pictures; nobody has played it. Full table: [the plan](PLAN.md#behind-us).
 
 | | |
 | --- | --- |

@@ -1,6 +1,6 @@
 # What the audits found
 
-Every actionable finding from the audits in [audit/](audit/), sorted by what the player feels. [PLAN.md](../PLAN.md) says what is being worked on; this is where the next item comes from. Status is from **reading the code on 2026-12-27**, not from playing: "built" never means played. C = command, T = troops, W = weekend, P = polish, E = expansion. Sections 7 on are for after the polish stages.
+Every actionable finding from the audits in [audit/](audit/), sorted by what the player feels. The order of work is [the timeline](../PLAN.md); this is the detail behind its rows. New findings go on the timeline, not here. Status is from **reading the code on 2026-12-27**, not from playing: "built" never means played. C = command, T = troops, W = weekend, P = polish, E = expansion. Sections 7 on are for after the polish stages.
 
 Use [why we play](VISION.md) to weigh future ideas against what players actually try again. The active queue stays in the plan.
 

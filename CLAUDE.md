@@ -12,6 +12,10 @@ Preserve the requested experiences, including the creative ones. Read the suppli
 
 Work in coherent batches. Continue independent authorized work while waiting for feedback on feel. Owner play is evidence, never a mandatory pause between tasks.
 
+## Audits, reviews and feature requests
+
+[PLAN.md](PLAN.md) is one timeline: the goal at the top, the work in hand at the bottom. We always work on the bottom row. When the owner gives an audit, a review, a feature request or an idea: read all of it as direction first, give every idea a place on the timeline or a reason why not, rank it by intent ([the steps](PLAN.md#how-something-gets-on-the-timeline)), and tell the owner in a few lines what went where. Keep no second list. Then go on with the bottom row.
+
 ## Commands
 
 ```sh

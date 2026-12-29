@@ -1,6 +1,6 @@
 # Ready to build
 
-One brief for each coming step of [the plan](../PLAN.md#next-in-order), written so a person or an agent can start cold. The plan says the order and what is done; this says how. When a step is finished, delete its brief and change its line in the plan. Written 2026-12-27 from reading the code. **The designs are proposals by Claude**; the owner chose the manuscript look, the rest is theirs to change.
+One brief for each coming step of [the plan](../PLAN.md#the-timeline), written so a person or an agent can start cold. The plan says the order and what is done; this says how. When a step is finished, delete its brief and change its line in the plan. Written 2026-12-27 from reading the code. **The designs are proposals by Claude**; the owner chose the manuscript look, the rest is theirs to change.
 
 Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the three reference battles stay the same, Look only (no colours of its own), pictures looked at before it goes in.
 
@@ -33,7 +33,7 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 
 ## E. One battle that looks and sounds great (the main work)
 
-The order is now [the plan's five steps](../PLAN.md#next-in-order); the notes below say where and what is fragile.
+The order is now [the plan's timeline](../PLAN.md#the-timeline); the notes below say where and what is fragile.
 
 **The player gets** a battle they would show a friend. The owner asked for gore and physics; only blood and death effects exist.
 

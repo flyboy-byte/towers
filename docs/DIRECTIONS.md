@@ -20,7 +20,7 @@ A request can combine these. Use the latest explicit owner instruction for the s
 
 - [INTENT](INTENT.md) records the owner's enduring aims. [VISION](VISION.md) keeps the experience and imagination alive. Keep the full argument in the originating PR or audit.
 - **This page** holds the few cross-cutting decisions that could otherwise vanish or become accidental rules. Point here from the working plan. A completed ticket may disappear from the queue while its reason stays here.
-- [PLAN](../PLAN.md) holds current work. [BACKLOG](BACKLOG.md) holds candidates and unresolved problems. The agent instructions explain how to consult these sources. Avoid copying a rule into every file.
+- [PLAN](../PLAN.md) is the one timeline: current work, coming work and far goals, ranked by intent. [BACKLOG](BACKLOG.md) keeps the detail of older audit findings; new ones go on the timeline. The agent instructions explain how to consult these sources. Avoid copying a rule into every file.
 - Ordinary fixes need no new record. Use one when an owner endorses a direction, a decision affects several components, or reversing it later would be expensive. Keep the record in the same PR as the decision. No separate approval ceremony.
 
 For each enduring choice, identify **source and scope, outcome, current approach, evidence or uncertainty, reconsideration trigger, and who can change it**. A link and a paragraph are enough. Label unadopted options as proposals. Mark temporary limits with the event that ends them. If an assumption becomes stale or its trigger arrives, bring the decision back into the relevant work, explain what changed and choose to retain, revise, replace or retire it. No automatic reversal, indefinite freeze or scheduled audit treadmill.
@@ -59,9 +59,10 @@ A contributor may replace a technique within the authorized scope while preservi
 - **Reasons to fight.** Waiting in a good place must not be the best plan every time. Prefer ground or people worth moving for over changed damage numbers.
 - **Balance is a set of relations** (spears beat horse in front, lose from behind, and so on) that come from bodies (D5).
 - **A model that picks from a list and one that writes its own plan are different contests** and are labelled so.
-- **What brings someone back twenty times:** a rival who remembers how you beat them, wild experiments in seconds, soldiers you would hate to lose, and commanding beside a friend.
+- **What brings someone back twenty times:** a rival who remembers how you beat them, wild experiments in seconds, soldiers you would hate to lose, and, much later, commanding beside a friend.
+- **Polish first** (owner, 23:44 the same day): two players and local AI come way after moving, formations, placing and commanding are polished.
 
-The review's percentages and scores are its opinion. The order of work is in [the plan](../PLAN.md#next-from-the-direction-review). Revisit when the owner's play shows a different weak point. The owner changes the direction; contributors choose the technique.
+The review's percentages and scores are its opinion. The order of work is in [the plan](../PLAN.md#the-timeline). Revisit when the owner's play shows a different weak point. The owner changes the direction; contributors choose the technique.
 
 ## How to open the next substantial PR
 

@@ -52,9 +52,13 @@ The owner wants playing Towers to feel as creative and rewarding as building it.
 
 [Why we play](VISION.md) preserves the longer vision and proposes ways to test it. The owner endorsed the direction. Individual features, target numbers and sequencing remain experiments.
 
+## 2026-12-28, late · One timeline
+
+The goals are big, "but not too much". Plan, goals and intent form one timeline, and we always work at its bottom. Audits and feature requests are reported onto it and ranked by intent, which gives the order of building. The owner trusts [the direction review](audit/2026-12-28-direction-review.md) as direction.
+
 ## Proposed: early design notes
 
-Written early on, mostly as proposals. Not the owner's words, except where a line says it was decided. What is being done is in [the plan](../PLAN.md); ideas not chosen are listed [there](../PLAN.md#ideas-not-yet-chosen).
+Written early on, mostly as proposals. Not the owner's words, except where a line says it was decided. What is being done is in [the plan](../PLAN.md); ideas not chosen are listed [there](../PLAN.md#the-timeline).
 
 ### Why build Towers?
 

@@ -16,7 +16,7 @@ The main game is **`fight/`** (Godot 4) with its war room in **`arena/fightroom.
 
 ## Agent handoff
 
-Start at [PLAN.md](PLAN.md), the one status page. When you finish, change its table and the backlog line in place.
+Start at [PLAN.md](PLAN.md), the one status page. When you finish, move its row to "Behind us".
 
 ## Evidence workflow
 
