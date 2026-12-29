@@ -55,6 +55,7 @@ Done: learned history is keyed by stable `competitor_id` (`memory.json` v2) inst
 
 ## 6. Nobody has tried
 
+- The new movement of men and horses in a real charge and melee, at playing distance: only seen in side views and a few battle pictures (P)
 - A full war by hand or with live agents on screen (W). Headless: computer lords, one battle by hand, and resuming a saved war all work (2026-12-27)
 - A cousin or friend on a phone: reconnect, delay, setup (W); Android app on a real phone (P)
 - Frame rate at 50, 100, 200 a side on the owner's screen; a second machine (W). Simulation timed without drawing: [scope](SCOPE-campaign-and-scale.md)

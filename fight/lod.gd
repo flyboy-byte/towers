@@ -190,6 +190,11 @@ static func pose_as(u: Unit, what: String, copy: Callable) -> void:
 	var dropped := u._dropped
 	var motion := MOTION.map(func(n: String) -> Variant: return u.get(n))
 	var at := u.body.position
+	var strides := u._strides
+	var yawing := u._yawing
+	u._no_stride()
+	u._yawing = 0.0
+	u._strides = 1.0 if what.begins_with("pace") else 0.0
 	_still(u)
 	u._lift = 0.0
 	u._lift_to = 0.0
@@ -265,6 +270,9 @@ static func pose_as(u: Unit, what: String, copy: Callable) -> void:
 	for i in MOTION.size():
 		u.set(MOTION[i], motion[i])
 	u._near = near_was
+	u._strides = strides
+	u._yawing = yawing
+	u._no_stride()
 	u._now = now
 	u._speed = speed
 	u.body.position = at

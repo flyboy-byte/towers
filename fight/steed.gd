@@ -28,6 +28,7 @@ static var _way := [PackedFloat32Array(), PackedFloat32Array()]             # an
 var node: MeshInstance3D
 var state := Vector4.ZERO                           # as with a man: palette row, parts he has lost, blood
 var _bones: RID
+var _turning := 0.0                                 # rad/s
 var _said := Vector4(-1, 0, 0, 0)
 var _lead := 1.0                                    # which fore leg goes first in a canter
 var _own := 0.0                                     # no two horses nod together
@@ -35,6 +36,7 @@ var _walk := INF
 var _phase := 0.0
 var _speed := 0.0
 var _yaw := INF
+var _was_clock := -1.0
 var _bend := 0.0
 var _rested := 0.0
 
@@ -95,24 +97,30 @@ func follow(u: Unit) -> void:
 	var way := (u.walk - _walk) * 0.6875 / size
 	_walk = u.walk
 	var fast := u._gait * 2.2 / size
-	_speed = lerpf(_speed, fast, 0.25)
-	var on := smoothstep(0.08, 0.7, fast)
-	var trot := smoothstep(1.9, 2.6, _speed)
-	var canter := smoothstep(3.7, 4.7, _speed)
-	var gallop := smoothstep(5.4, 7.4, _speed)
-	var stride := 0.95 + 0.47 * _speed
-	_phase = fposmod(_phase + way / stride, 1.0)
-	_rested = 0.0 if on > 0.0 or u.foes > 0 else _rested + 0.016
-	var beat := _phase * TAU
-	var t := u._clock * 0.6 + _own
-	# ---- his body: a trot throws it up twice a stride, a canter rocks it once
+	var tick := clampf(u._clock - _was_clock, 0.0, 0.1) if _was_clock >= 0.0 else 0.016
+	_was_clock = u._clock
+	_speed = lerpf(_speed, fast, 1.0 - exp(-8.0 * tick))
 	var yaw := u.rotation.y
 	if _yaw == INF:
 		_yaw = yaw
-	_bend = lerpf(_bend, clampf(angle_difference(_yaw, yaw) * 9.0, -0.5, 0.5), 0.12)
-	_yaw = yaw
-	var body := u.body.transform
 	var alive := u.state != "dead"
+	var turning := angle_difference(_yaw, yaw) / maxf(tick, 0.001) if alive else 0.0
+	_turning = lerpf(_turning, clampf(turning, -4.0, 4.0), 1.0 - exp(-8.0 * tick))
+	_yaw = yaw
+	var round_on := smoothstep(0.35, 1.4, absf(_turning)) * (1.0 - smoothstep(0.3, 0.9, fast))
+	var on := maxf(smoothstep(0.08, 0.7, fast), round_on)
+	# a battle's horses cover less ground than real ones: marching is a walk, and a charge (about 3.6 m/s here) a gallop
+	var trot := smoothstep(1.85, 2.35, _speed)
+	var canter := smoothstep(2.55, 2.95, _speed)
+	var gallop := smoothstep(3.05, 3.5, _speed)
+	var stride := lerpf(lerpf(lerpf(1.05 + 0.3 * _speed, 2.0, trot), 2.1, canter), 2.3, gallop)
+	_phase = fposmod(_phase + way / stride + minf(absf(_turning), 3.0) * round_on * tick * 0.3, 1.0)
+	_rested = 0.0 if on > 0.0 or u.foes > 0 else _rested + tick
+	var beat := _phase * TAU
+	var t := u._clock * 0.6 + _own
+	# ---- his body: a trot throws it up twice a stride, a canter rocks it once
+	_bend = lerpf(_bend, clampf(_turning * 0.3, -0.5, 0.5), 1.0 - exp(-7.0 * tick))
+	var body := u.body.transform
 	var up := asin(clampf(body.basis.z.y, -1.0, 1.0))
 	var rear := clampf((up - 0.16) / 0.34, 0.0, 1.0) if alive else 0.0
 	var run := on * (1.0 - rear)
@@ -134,8 +142,11 @@ func follow(u: Unit) -> void:
 		var turn := Basis(Vector3.RIGHT, rock - fall * (1.0 - rear))
 		var pivot := Vector3(0.0, 1.2, -0.05)
 		body = Transform3D(turn, pivot - turn * pivot + Vector3(0.0, lift, 0.0)) * body
+		# he banks into a turn taken at speed, about the ground under him
+		body = Transform3D(Basis(Vector3.BACK, -clampf(_turning * _speed * 0.03, -0.2, 0.2) * (1.0 - rear)), Vector3.ZERO) * body
 		u.body.transform = body
 		u.torso.rotation.x -= rock * 0.6
+		_ride(u, beat, run, trot * (1.0 - canter), canter * (1.0 - gallop), gallop, rear)
 	var b := body.basis
 	_put(TRUNK, body * turns[TRUNK], b)
 	var loin := b * Basis(Vector3.RIGHT, (-rock * 0.8 + sin(beat + 0.4) * 0.05 * gallop) * run)
@@ -218,6 +229,19 @@ func follow(u: Unit) -> void:
 	if state != _said:
 		_said = state
 		node.set_instance_shader_parameter("state", state)
+
+# the man goes with the horse: rising to the trot, swinging to the canter, up out of the saddle at the gallop
+func _ride(u: Unit, beat: float, run: float, trot: float, canter: float, gallop: float, rear: float) -> void:
+	var rise := (maxf(0.0, sin(beat + 0.3)) * 0.085 * trot + (0.5 + 0.5 * sin(beat - 1.2)) * 0.025 * canter + (0.075 + sin(beat * 1.0 - 1.0) * 0.015) * gallop) * run
+	var fight := 1.0 if u.move != "" or u.guard != "" else 0.0
+	u.torso.position.y += rise
+	u.torso.rotation.x += (0.1 * trot + 0.06 * canter + 0.32 * gallop) * run * (1.0 - fight * 0.6) + sin(beat - 0.9) * 0.05 * canter * run - rear * 0.15
+	u.head.rotation.x -= (0.08 * trot + 0.26 * gallop) * run * (1.0 - fight * 0.6)
+	for i in 2:
+		u.legs[i].position.y = u.seat + rise
+		u.knees[i].rotation.x -= rise * 2.6
+	# the rein hand follows the horse's neck
+	u.arm_l.rotation.x -= (sin(beat * 2.0 + 1.0) * 0.05 * (1.0 - trot - canter - gallop) + sin(beat - 0.6) * 0.1 * (canter + gallop)) * run
 
 # sets one hoof down: toe is where its front edge stands, heel how far it is tipped onto that edge
 func _leg(i: int, end: int, side: float, body: Transform3D, upper: Basis, toe: Vector3, heel: float) -> void:

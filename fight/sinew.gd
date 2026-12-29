@@ -92,7 +92,8 @@ func follow(u: Unit) -> void:
 	var ankle_l := shin_l.origin - shin_l.basis.y * ANKLE
 	var ground := u.footing()
 	if u.on_his_feet():
-		var up := ground - minf(minf(ankle_r.y, ankle_l.y) - SOLE, minf(shin_r.origin.y, shin_l.origin.y) - 0.055)
+		# a raised heel stands on its toes, and a running man leaves the ground
+		var up := ground - minf(minf(ankle_r.y - u.heel[0], ankle_l.y - u.heel[1]) - SOLE, minf(shin_r.origin.y, shin_l.origin.y) - 0.055) + u.hop
 		u.body.position.y += up
 		hold.origin.y += up
 		thigh_r.origin.y += up
@@ -115,13 +116,16 @@ func follow(u: Unit) -> void:
 			ground = INF
 		foot_r = foot_r.slerp(level, upright * clampf(0.94 - (ankle_r.y - SOLE - ground) * 2.6, 0.12, 0.94))
 		foot_l = foot_l.slerp(level, upright * clampf(0.94 - (ankle_l.y - SOLE - ground) * 2.6, 0.12, 0.94))
+	foot_r = foot_r * Basis(Vector3.RIGHT, u.toe_down[0])
+	foot_l = foot_l * Basis(Vector3.RIGHT, u.toe_down[1])
 	RenderingServer.skeleton_bone_set_transform(b, FOOT_R, Transform3D(foot_r, ankle_r) * un[FOOT_R])
 	RenderingServer.skeleton_bone_set_transform(b, FOOT_L, Transform3D(foot_l, ankle_l) * un[FOOT_L])
 	# ---- the trunk
 	var chest := hold * u.torso.transform
 	var skull := chest * u.head.transform
-	RenderingServer.skeleton_bone_set_transform(b, PELVIS, Transform3D(hold.basis, chest.origin) * un[PELVIS])
-	RenderingServer.skeleton_bone_set_transform(b, SPINE, Transform3D(hold.basis.orthonormalized().slerp(chest.basis.orthonormalized(), 0.5), chest.origin) * un[SPINE])
+	var pelvis := hold.basis * Basis(Vector3.UP, u.hip_twist)
+	RenderingServer.skeleton_bone_set_transform(b, PELVIS, Transform3D(pelvis, chest.origin) * un[PELVIS])
+	RenderingServer.skeleton_bone_set_transform(b, SPINE, Transform3D(pelvis.orthonormalized().slerp(chest.basis.orthonormalized(), 0.5), chest.origin) * un[SPINE])
 	RenderingServer.skeleton_bone_set_transform(b, CHEST, chest * un[CHEST])
 	RenderingServer.skeleton_bone_set_transform(b, NECK, Transform3D(chest.basis.orthonormalized().slerp(skull.basis.orthonormalized(), 0.45), skull.origin) * un[NECK])
 	RenderingServer.skeleton_bone_set_transform(b, HEAD, skull * un[HEAD])
