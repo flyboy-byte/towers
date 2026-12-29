@@ -754,7 +754,9 @@ func _spawn_caption(team: int, who: String, words: String, kind: String) -> void
 		bar_r.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		row.add_child(bar_r)
 
-	while _captions.get_child_count() >= MAX_CAPTIONS:
+	var game := get_parent()
+	var most := 1 if game and game.reins != null else MAX_CAPTIONS      # who commands needs the field more than the talk
+	while _captions.get_child_count() >= most:
 		var oldest := _captions.get_child(0)
 		_captions.remove_child(oldest)
 		oldest.queue_free()

@@ -99,6 +99,8 @@ var _waiting_lbl: Label
 var _cancel_wait_btn: Button
 var _skirmish_btn: Button
 var _rally_btn: Button
+var _recall_btn: Button            # those he sent off come back under his hand
+var _given := 0                   # orders given: after a few he needs no teaching
 var _target_pick: OptionButton
 var _wing_wrap: HBoxContainer
 var _wing_pick: OptionButton
@@ -229,6 +231,14 @@ func _ready() -> void:
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_note.clip_text = true
 	top.add_child(_note)
+	_rally_btn = Camp.button("Rally", _order.bind({"do": "rally"}), 110)
+	_rally_btn.tooltip_text = "Call back men who are running or losing heart, once for each man. Beside prisoners it frees them."
+	_recall_btn = Camp.button("Call them back", _pick_all_of_them, 130)
+	for b: Button in [_rally_btn, _recall_btn]:
+		b.custom_minimum_size.y = 26
+		b.add_theme_font_size_override("font_size", 13)
+		b.visible = false
+		top.add_child(b)
 	_orders_lbl = Camp.text("", 12, Lobby.STATUS_WAIT)
 	_orders_lbl.tooltip_text = "Orders you have left this battle. The other general has as many."
 	top.add_child(_orders_lbl)
@@ -300,13 +310,13 @@ func _ready() -> void:
 	_cards_scroll.add_child(_chip_row)
 	_all = CompanyCard.new(func() -> void: _pick_everyone())
 	_all.name_is = "Everyone"
-	_all.tooltip_text = "Pick your whole army. Companies you sent off on their own job stay on it; press again to take them too."
+	_all.tooltip_text = "Pick your whole army. Companies you sent off keep their own job, and the card then says Main body; press again to take them too."
 	_chip_row.add_child(_all)
 	_enlist()
 
-	# eight buttons that never move: what cannot be done now is dim, not gone
+	# Six buttons that never move. The wheel has the rest; Rally stands beside the words when there is somebody to call back.
 	var acts := GridContainer.new()
-	acts.columns = 4
+	acts.columns = 3
 	acts.add_theme_constant_override("h_separation", 5)
 	acts.add_theme_constant_override("v_separation", 4)
 	bar.add_child(acts)
@@ -314,8 +324,6 @@ func _ready() -> void:
 	_act_button(acts, "Hold", _order.bind({"do": "hold"}), DO[0][2])
 	_fit_btn = _act_button(acts, "Shield wall", func() -> void: _form_up(_fit), "The shape these men are best at.")
 	_back_btn = _act_button(acts, "Fall back", _order.bind({"do": "fall_back"}), DO[2][2])
-	_act_button(acts, "Advance", _order.bind({"do": "advance"}), DO[1][2])
-	_rally_btn = _act_button(acts, "Rally", _order.bind({"do": "rally"}), "Call back men who are running or losing heart, once for each man. Beside prisoners it frees them.")
 	_join_btn = _act_button(acts, "Join…", _join_start, "Make companies one: press this, tick their cards, then Make them one. Or just drag one card onto another.")
 	_more_btn = _act_button(acts, "All orders", func() -> void: _options.visible = not _options.visible, "Every order there is. An AI general has these and no others.")
 	_main_btns.erase(_more_btn)
@@ -324,6 +332,7 @@ func _ready() -> void:
 	var ways := HBoxContainer.new()
 	ways.add_theme_constant_override("separation", 6)
 	_options.add_child(ways)
+	_small(ways, "Advance", _order.bind({"do": "advance"}), DO[1][2])
 	for way: Array in [["Go round left", -1.0], ["Go round right", 1.0]]:
 		var b := _small(ways, way[0], _go_round.bind(way[1]), "One order: walk round that end of their line, then charge into its side.")
 		_round_btns.append(b)
@@ -822,6 +831,12 @@ func _pick_everyone() -> void:
 		_own.clear()
 	_clear_pick()
 	everyone = true
+
+func _pick_all_of_them() -> void:
+	_own.clear()
+	_clear_pick()
+	everyone = true
+	_said = "Everyone answers to your next order."
 
 func _pick_by_type(kind: String, add: bool) -> void:
 	man = null
@@ -1450,6 +1465,7 @@ func _order(o: Dictionary) -> void:
 		return
 	_wait = kept
 	_wait.append(o)
+	_given += 1
 	_said = _fmt_order(o)
 
 func _fmt_when(w: Dictionary) -> String:
@@ -1482,7 +1498,7 @@ func _fmt_order(o: Dictionary) -> String:
 		"join": act = "join %s" % _nice(target)
 	var who := _list(_words(o.get("who", ["all"])))
 	if everyone and not _own.is_empty() and "all" not in _words(o.get("who", ["all"])):
-		who = "Everyone but %s" % _list(_own.keys())
+		who = "Main body"
 	var w = o.get("when", {})
 	return "%s: %s%s" % [who, act, " (%s)" % _fmt_when(w) if typeof(w) == TYPE_DICTIONARY and not w.is_empty() else ""]
 
@@ -1575,7 +1591,7 @@ func _process(delta: float) -> void:
 	var some := everyone or not picked.is_empty()
 	var mine: Array = _group_order.filter(func(n: String) -> bool: return _told(n) and _state(n) != "gone")
 	if some:
-		var who := ("Everyone" if _own.is_empty() else "Everyone but %s" % _list(_own.keys())) if everyone else _list(picked.keys())
+		var who := ("Everyone" if _own.is_empty() else "Main body, without %s" % _list(_own.keys())) if everyone else _list(picked.keys())
 		var now_doing := _doing(mine)
 		var words := "%s, %d m to go" % [now_doing[0], roundi(now_doing[1])] if now_doing[0] == "walking" and now_doing[1] > 1.0 else str(now_doing[0])
 		_sel_lbl.text = "%s: %s%s" % [who, words, ", under arrows" if now_doing[2] else ""]
@@ -1614,7 +1630,10 @@ func _process(delta: float) -> void:
 			_sel_lbl.text = "%s: %s" % [_nice(name), _roll[name].why] if picked.size() == 1 else _sel_lbl.text + ". %s: %s" % [_nice(name), _roll[name].why]
 			break
 	_skirmish_btn.disabled = not st.shooters
-	_rally_btn.disabled = not some or (st.callable == 0 and not _can_free)      # each man answers it once
+	_rally_btn.visible = some and (st.callable > 0 or _can_free)      # each man answers it once
+	_rally_btn.text = "Rally %d" % st.callable if st.callable > 0 else "Free them"
+	_recall_btn.visible = everyone and not _own.is_empty()
+	_recall_btn.tooltip_text = "Take %s back: your next order is for everyone." % _list(_own.keys())
 
 	var wait_line := _waiting_text()
 	_waiting_lbl.text = wait_line
@@ -1658,15 +1677,14 @@ func _process(delta: float) -> void:
 		_note.text = "%d of yours are prisoners: pick the company beside them, then Rally" % _freeable
 	elif not some:
 		_note.text = "Tap your men, or their card" if Look.touch() else "Click your men or their card, or drag over several"
-	elif everyone and not _own.is_empty():
-		_note.text = "%s keep to their own job. Press Everyone again to take them too" % _list(_own.keys())
 	else:
-		_note.text = "Click where they should go, or an enemy to attack. Right-click: every other order"
+		_note.text = "Click where they should go, or an enemy to attack. Right-click: every other order" if _given < 3 else ""
 	_note.tooltip_text = _note.text
 
 	for i in SPEEDS.size():
 		_speed_btns[i].set_pressed_no_signal(absf(game.speed - float(SPEEDS[i][1])) < 0.05)
 	_all.set_pressed_no_signal(everyone)
+	_all.name_is = "Everyone" if _own.is_empty() else "Main body"
 	_all.men = 0
 	_all.heart = 0.0
 
@@ -1698,8 +1716,9 @@ func _process(delta: float) -> void:
 				most = r.kinds[k]
 				btn.kind = k
 		btn.show_it()
-		_all.men += r.up
-		_all.heart += r.morale * r.up
+		if not _own.has(name):      # the card counts those who would answer to it
+			_all.men += r.up
+			_all.heart += r.morale * r.up
 		for k: String in _roll[name].kinds:
 			live_types[k] = live_types.get(k, 0) + _roll[name].kinds[k]
 	_all.heart /= maxf(1.0, _all.men)
@@ -1713,13 +1732,16 @@ func _process(delta: float) -> void:
 	var broad := panel.get_combined_minimum_size().x
 	panel.offset_left = -taken / 2.0 - broad / 2.0
 	panel.offset_right = -taken / 2.0 + broad / 2.0
-	var room := wide - 505.0 - taken - 24.0
+	var room := wide - 390.0 - taken - 24.0
 	_cards_scroll.custom_minimum_size = Vector2(minf(cards, room), CompanyCard.SIZE.y + (0.0 if cards <= room else 10.0))
+	var spread := false
 	for k: String in _type_btns:
 		var b: Button = _type_btns[k]
 		var cnt: int = int(live_types.get(k, 0))
 		b.visible = cnt > 0
+		spread = spread or _group_order.filter(func(n: String) -> bool: return _state(n) == "up" and _roll[n].kinds.has(k)).size() > 1
 		b.text = "%s %d" % [game.PLURAL.get(k, k).capitalize(), cnt]
+	(_type_row.get_parent().get_parent() as Control).visible = spread      # one company of each kind: the cards do it
 
 # an order got there, or did not: say so over the companies it was meant for
 func _on_arrived(t: int, o: Dictionary, status: String, detail: String) -> void:
@@ -2179,6 +2201,8 @@ func _draw_over() -> void:
 				if u.alive() and not u.safe and not cam.is_position_behind(u.position):
 					_over.draw_circle(cam.unproject_position(u.position), 5.0 if is_sel else 4.0, Color(Lobby.GOLD_BRIGHT, 0.9 if is_sel else 0.5), false, 1.8 if is_sel else 1.2)
 		var tag := _tag_of(name) if is_sel or is_hov or trouble or _state(name) != "up" or _slot(name) > 9 or Look.touch() else str(_slot(name))
+		if _own.has(name):
+			tag += " · sent off"
 		# in trouble: say why on the banner, while there is still time to answer
 		if trouble and r.up:
 			tag += " · %s" % _alarms[name][1]
@@ -2225,6 +2249,8 @@ func _draw_over() -> void:
 		var b: Dictionary = game.march.bodies[no]
 		if b.team == team and b.mid != Vector3.ZERO and b.mid.distance_to(b.goal) > 3.0:
 			_draw_way([b.mid] + b.way + [b.goal], Color(Lobby.GOLD_BRIGHT, 0.4))
+			if b.has("why") and b.way and not cam.is_position_behind(b.way[0]):      # not the way he would think: say why, at the bend
+				_draw_banner(cam.unproject_position(b.way[0]), "Going round: %s" % b.why, 1.0, false, true, 1.0)
 
 	# whom a right-click would attack
 	if is_instance_valid(_hov_foe) and _hov_foe.alive():
@@ -2300,8 +2326,21 @@ func _draw_over() -> void:
 				_over.draw_line(marks[3], marks[1], Lobby.GOLD_BRIGHT, 4.0)
 			var words: String = FORM_INFO[prev.order.form][0] if prev.order.has("form") else "Together, as they stand"
 			if not prev.order.has("turn"):
-				words = "Bring them here" if prev.get("pulled", false) else "Move here"
+				var foe := _foe_ahead(prev.mid, prev.front)
+				words = ("Bring them here" if prev.get("pulled", false) else "Move here") + (", facing their %s" % foe if foe != "" else "")
 			_draw_banner(get_viewport().get_mouse_position() + Vector2(0, -50), "%s · %d m wide" % [words, roundi(prev.length)] if prev.order.has("form") else words, 1.0, true, false, 1.0)
+
+# whom a line at this place would look at: the nearest in front of it
+func _foe_ahead(at: Vector3, front: Vector3) -> String:
+	var near := 60.0
+	var kind := ""
+	for u: Unit in game.men:
+		if u.team != team and u.alive() and not u.safe and u.state != "flee" and game.command._seen(team, u):
+			var to := u.position - at
+			if to.length() < near and to.normalized().dot(front) > 0.6:
+				near = to.length()
+				kind = u.kind
+	return str(game.PLURAL.get(kind, kind))
 
 # a way over the ground
 func _draw_way(places: Array, col: Color) -> void:

@@ -62,8 +62,40 @@ func start(team: int, no: int, men: Array, via := []) -> void:
 	bodies[no] = b
 	if not b.told:
 		b.way = _route(team, b.mid, b.goal, men)
+		_tell(b)
 	b.near = b.way.is_empty() and b.mid.distance_to(b.goal) < NEAR
 	_count(b, no)
+
+# The captains took another way than the general would think: they say so once, and why. An AI general hears the same words.
+func _tell(b: Dictionary) -> void:
+	if b.way.is_empty() or b.has("why"):
+		return
+	b.why = shuns
+	var names := []
+	for u: Unit in b.men:
+		if u.group not in names:
+			names.append(u.group)
+	game.command.news(b.team, "%s: going round, %s" % [" and ".join(names) if names.size() < 3 else "%d companies" % names.size(), b.why])
+
+# what the straight way would lead them into
+var shuns := ""
+func _reason(a: Vector3, z: Vector3, foes: Array, nav: AStarGrid2D) -> String:
+	var n := maxi(1, ceili(a.distance_to(z) / CELL))
+	var worst := 0.0
+	var why := "the straight way is slower"
+	for i in range(1, n + 1):
+		var at := a.lerp(z, float(i) / n)
+		if nav.is_point_solid(_cell(at, nav)):
+			return "no way straight through"
+		for f: Array in foes:
+			var far := at.distance_to(f[0])
+			var whom: String = game.PLURAL.get(f[3], f[3])
+			var close: float = minf(f[1], 12.0) * 0.4 * (1.0 - far / 11.0) if far < 11.0 else 0.0
+			var shot: float = minf(f[1], 12.0) * 0.06 if far < f[2] else 0.0
+			if maxf(close, shot) > worst:
+				worst = maxf(close, shot)
+				why = "their %s stand in the way" % whom if close >= shot else "out of reach of their %s" % whom
+	return why
 
 # Where this man walks to now. They set off as they stand, all the same way at once, and only sort themselves
 # into the new line when they are nearly there: sorting first looks like men who have not heard the order.
@@ -110,6 +142,7 @@ func tick() -> void:
 		elif not b.told and b.way.is_empty() and not b.near and game.clock - b.asked > 4.0:      # the enemy has moved too; a way once chosen is kept
 			b.asked = game.clock
 			b.way = _route(b.team, b.mid, b.goal, b.men)
+			_tell(b)
 		if not b.near and b.way.is_empty() and b.mid.distance_to(b.goal) < NEAR:
 			b.near = true
 			_count(b, no)
@@ -126,15 +159,17 @@ func _route(team: int, a: Vector3, z: Vector3, men: Array) -> Array:
 		var up := 0
 		var bows := 0
 		var reach := 0.0
+		var kind := ""
 		for u: Unit in c.men:
 			if u.alive() and not u.safe and u.state != "flee" and game.command._seen(team, u):
 				up += 1
+				kind = u.kind
 				if u.shoots():
 					bows += 1
 					reach = maxf(reach, u.reach())
 		# those he is sent at, and those already on him, are not to be walked round
 		if up and c.mid.distance_to(z) > 9.0 and c.mid.distance_to(a) > 9.0:
-			foes.append([c.mid, up, reach if bows * 2 > up else 0.0])
+			foes.append([c.mid, up, reach if bows * 2 > up else 0.0, kind])
 	if foes.is_empty():
 		return []
 	var w := ceili((World.half + 1.0) / CELL)
@@ -166,6 +201,7 @@ func _route(team: int, a: Vector3, z: Vector3, men: Array) -> Array:
 		round_cost += bit * nav.get_point_weight_scale(path[i])
 	if _straight_cost(a, z, nav) * 0.75 < round_cost or long > a.distance_to(z) * 1.9:
 		return []
+	shuns = _reason(a, z, foes, nav)
 	# only the corners that matter
 	var out := []
 	var i := 0

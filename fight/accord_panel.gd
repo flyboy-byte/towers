@@ -56,7 +56,7 @@ func _process(_delta: float) -> void:
 	if game.started and not _fought:      # the button still says when an offer waits
 		_open = false
 	_fought = game.started
-	_toggle.text = "Rules of war: they offer terms" if waiting else "Rules of war"
+	_toggle.text = ("Terms offered" if game.started else "Rules of war: they offer terms") if waiting else "Rules of war"
 	_card.visible = _open
 	if game.started:
 		_placing = -1

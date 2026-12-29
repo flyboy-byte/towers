@@ -5,6 +5,8 @@ class_name CompanyCard extends Button
 const SIZE := Vector2(100, 66)
 const WORDS := {"fighting": Color(1.0, 0.62, 0.36), "running": Color(1.0, 0.36, 0.3), "held": Color(1.0, 0.36, 0.3)}
 
+const AWAY := Color(0.45, 0.68, 0.92)
+
 var name_is := ""       # as he would say it
 var at := 0             # its number key, 0 for none
 var kind := ""          # what most of them are; "" for the whole army
@@ -77,6 +79,9 @@ func _draw() -> void:
 		face.set_border_width_all(3 if _aimed or ticked else 1)
 	if ticked:
 		face.bg_color = Color(0.12, 0.24, 0.33, 0.98)
+	if own_job and not (_aimed or ticking or alarm):      # sent off: another colour, so nobody takes it for the main body
+		face.border_color = AWAY
+		face.bg_color = face.bg_color.lerp(Color(0.10, 0.17, 0.24), 0.6)
 	draw_style_box(face, box)
 	var ink := Lobby.GOLD_BRIGHT if button_pressed else Lobby.INK
 	_badge(Vector2(18, 20), ink)
@@ -94,7 +99,7 @@ func _draw() -> void:
 		big -= 1
 	draw_string(_font, Vector2(8, 43), name_is, HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, big, ink)
 	if doing != "":
-		draw_string(_font, Vector2(8, 56), "JOIN" if _aimed else doing + (" · own job" if own_job else ""), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, 10, Lobby.STATUS_AI if _aimed else WORDS.get(doing, Lobby.INK_MUTED))
+		draw_string(_font, Vector2(8, 56), "JOIN" if _aimed else doing + (" · sent off" if own_job else ""), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, 10, Lobby.STATUS_AI if _aimed else WORDS.get(doing, Lobby.INK_MUTED))
 	# heart: how long the bar is and what colour
 	var long := size.x - 16.0
 	draw_rect(Rect2(8, size.y - 7.5, long, 2.5), Color(1, 1, 1, 0.12))
