@@ -224,6 +224,7 @@ func _hearts() -> void:
 		var up_now := _up(c)
 		if up_now == 0:
 			continue
+		var behind := 0 # steady friends of other companies within 20 m who are not at blows
 		var other_near := 0 # friends of other companies within 12 m
 		var aid := false
 		var aid_at := Vector3.INF
@@ -239,8 +240,14 @@ func _hearts() -> void:
 					aid_at = o.mid
 			if o != c:
 				for u: Unit in o.men:
-					if u.alive() and u.state != "flee" and u.position.distance_squared_to(c.mid) < 144.0:
+					if not u.alive() or u.safe or u.state in ["flee", "waver"]:
+						continue
+					var far: float = u.position.distance_squared_to(c.mid)
+					if far < 144.0:
 						other_near += 1
+					if far < 400.0 and u.state not in ["duel", "strike", "laststand"]:
+						behind += 1
+		c.at_hand = minf(behind * 0.5, 4.0)
 		c.aid = aid
 		c.aid_at = aid_at
 		if game.siege.bold(c.team):

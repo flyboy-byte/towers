@@ -142,7 +142,8 @@ static func record(game: Node, won: int, dead: Array) -> void:
 		return
 	var now := {
 		"won": won, "standing": [game.standing(0), game.standing(1)], "dead": dead.duplicate(),
-		"t": int(game.battle_time()), "ordered": not game.input_log.is_empty(),
+		"t": int(game.battle_time()), "ordered": game.input_log.any(func(i: Dictionary) -> bool: return i.get("data", {}).get("by", "") != "general"),
+		"answered": game.generals.any(func(g: Variant) -> bool: return g != null),
 	}
 	if on:
 		last[side] = {"camp": tried, "raw": fielded}
@@ -319,6 +320,8 @@ static func note(game: Node) -> String:
 		said.append("Nothing in your army was changed.")
 	if ordered:
 		said.append("Orders given during a battle are not repeated, so they differ too.")
+	if tries[-1].how.get("answered", false):
+		said.append("The computer’s general answers what it sees, so it may do something else this time.")
 	return " ".join(said)
 
 static func _result(how: Dictionary) -> String:

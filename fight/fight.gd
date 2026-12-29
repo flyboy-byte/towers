@@ -70,6 +70,8 @@ var _measure_frames_ms: Array[float] = []
 var _measure_contact_s := -1.0
 var replay: RefCounted      # optional --replay=<inputs.json> for headless deterministic rerun (preload avoids needing class cache rebuild)
 const ReplayScript := preload("res://replay.gd")
+var generals := [null, null]      # a General for each side the computer leads, once the battle opens
+var general_for := ""       # --general=red|blue|both: in a --quick battle nobody commands unless asked
 var input_log: Array = []   # orders/parley with tick injected and effective_tick when delivered
 var _tracked_orders := {}   # order_no -> true for orders logged from _answer/replay
 var replay_checks: Array = []
@@ -127,6 +129,8 @@ func _ready() -> void:
 		elif a.begins_with("--seed="):
 			chosen = int(a.trim_prefix("--seed="))
 			seed_given = true
+		elif a.begins_with("--general"):
+			general_for = a.trim_prefix("--general").trim_prefix("=") if "=" in a else "both"
 		elif a.begins_with("--replay="):
 			replay = ReplayScript.load_file(a.trim_prefix("--replay="))
 		elif a.ends_with(".json") and n < 2:
@@ -531,7 +535,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			var key := "%d:%s" % [team, u.group]
 			if not companies.has(key):
 				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false,
-					"face": face_dir, "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "aid_at": Vector3.INF, "fire": -99.0, "shot_from": Vector3.INF, "alarm": false, "turn": {}, "gone": -1}
+					"face": face_dir, "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "at_hand": 0.0, "pressed": false, "aid": false, "aid_at": Vector3.INF, "fire": -99.0, "shot_from": Vector3.INF, "alarm": false, "turn": {}, "gone": -1}
 			companies[key].men.append(u)
 			of[u] = companies[key]
 			u.wing = Command.wing_of(x)
@@ -796,6 +800,10 @@ func _tick() -> void:
 			return
 		if up[0] == 0 or up[1] == 0:
 			verdict._finish(-1 if up[0] == up[1] else (0 if up[0] > 0 else 1), "field" if up[0] != up[1] else "draw")
+	if fighting and not over and ticks % 30 == 11 and not (replay and replay.active):
+		for who in generals:
+			if who:
+				who.tick()
 	if replay and replay.active and fighting and not over:
 		replay.step(self)
 

@@ -370,7 +370,16 @@ func _begin_battle() -> void:
 func _is_raising() -> bool:
 	return is_instance_valid(game.raising) and not game.raising.is_queued_for_deletion() and game.raising.active()
 
+# the computer leads a side nobody else does; not where orders are locked, nor in a siege, which has captains of its own
+func _appoint() -> void:
+	for team in 2:
+		var asked: bool = game.general_for in ["both", War.SIDE[team]] if game.quick or game.general_for else true
+		var computer: bool = not game.led[team] and not (WhatIf.on and WhatIf.leads[team] != 0)      # a second try: an AI's army keeps its plan
+		if asked and computer and not Duel.deploy_only and not Siege.on and not Relief.on and not (game.war and game.war.deployment_only):
+			game.generals[team] = General.new(game, team)
+
 func _open_battle() -> void:
+	_appoint()
 	if game.measure_s > 0.0:
 		game._measure_start_usec = Time.get_ticks_usec()
 		game._measure_frames_ms.clear()

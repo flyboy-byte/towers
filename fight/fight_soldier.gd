@@ -69,9 +69,12 @@ func _find_way(u: Unit) -> void:
 		u.slide = way
 		u.state = "form"
 
-# does `by` come at him round the side or the back of his company? A ring has neither.
+# Does `by` come at him round the side or the back of his company? A ring has neither. Two companies face to face are not
+# flanking each other because a man of one has got in beside a man of the other: his company's own front must lie across theirs.
 func flanked(v: Unit, by: Unit) -> bool:
 	if not game.of.has(v) or v.form == "ring":
+		return false
+	if game.of.has(by) and game.of[by].face.dot(game.of[v].face) < -0.5:
 		return false
 	var way := by.position - v.position
 	way.y = 0.0
@@ -88,7 +91,9 @@ func _look(u: Unit) -> void:
 		if best and now != best:
 			best.attackers += 1
 			u.target = best
-	var goal: float = 0.45 + u.nerve * 0.45 + clampf((u.allies - u.foes) * 0.05, -0.3, 0.2) - (1.0 - u.hp / u.k.hp) * 0.3 - (1.0 - u.stamina) * 0.12
+	# he counts those about him, and the friends he knows are close behind, though they are not at blows yet
+	var with_him: float = u.allies + (game.of[u].at_hand if game.of.has(u) else 0.0)
+	var goal: float = 0.45 + u.nerve * 0.45 + clampf((with_him - u.foes) * 0.05, -0.3, 0.2) - (1.0 - u.hp / u.k.hp) * 0.3 - (1.0 - u.stamina) * 0.12
 	if game.banner_near(u, 9.0):
 		goal += 0.12
 	goal -= minf(0.18, near.z * 0.045) * (1.3 - u.nerve)      # fear is catching

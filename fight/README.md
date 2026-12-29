@@ -124,7 +124,7 @@ Seats nobody takes are played by the computer, so you can just watch. To seat an
 
 ## Lead a side yourself, or let a friend
 
-Each side on the start screen has a **Led by** choice: the computer (a ready-made army that follows its written plan, no AI model), me, a friend, or an AI. It starts as you against the computer.
+Each side on the start screen has a **Led by** choice: the computer (a ready-made army with its written plan, and the game's own general, who sends orders during the battle from the same reports an AI gets; no AI model, no cost), me, a friend, or an AI. It starts as you against the computer.
 
 1. Press **Place my army**. Buy men on the left, drag them on the field, and pick below what each company does at the start. Your last army comes back by itself, or start from a ready-made one.
 2. Press **READY**, then **FIGHT**.

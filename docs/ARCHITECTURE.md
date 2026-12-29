@@ -33,6 +33,7 @@ Called codex / claude ───┘        │
 | --- | --- | --- |
 | Formations: shapes and what each does | `form.gd` | `tricks.gd` (the hedge's points), `unit_poses.gd` (how it looks), `room.gd` and `arena/fightroom.py` (names a general may use) |
 | Moving: ways, pace, keeping together | `march.gd` | `fight_soldier.gd` (when a man leaves a fight), `command.gd` (`places`) |
+| The computer's general: whom it helps, whom its horse goes for, when it stands | `general.gd` | `command.gd` (`report`, all it may know) |
 | Orders: runners, what an order does | `command.gd` | seat rules in `room.gd` and `arena/fightroom.py` |
 | Blows, guards, arrows | `combat.gd` (rules), `combat_show.gd` (their blood, sparks and sounds) | kinds of men in `unit.gd` |
 | Courage, re-forming | `fight_nerve.gd` | |

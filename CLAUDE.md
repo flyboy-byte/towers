@@ -30,8 +30,10 @@ Reference battles at seed 7, to run after touching `fight/` (they can run side b
 
 | Extra flag | Must print |
 | --- | --- |
-| none | `Lady Ysolde wins how=field left=16 dead=[22, 33] t=122` |
-| `--map=keep` | `Baron Roderic wins how=keep left=26 dead=[23, 17] t=63` |
-| `--first-crossing`, no army files | `Warden Edric wins how=field left=112 dead=[27, 82] t=121` |
+| none | `Lady Ysolde wins how=field left=20 dead=[23, 26] t=92` |
+| `--map=keep` | `Baron Roderic wins how=keep left=21 dead=[31, 21] t=71` |
+| `--first-crossing`, no army files | `Warden Edric wins how=field left=114 dead=[24, 80] t=122` |
+
+In `--quick` nobody commands an army unless you add `--general=red`, `blue` or `both`, which puts the game's own general (`fight/general.gd`) in charge, as in a played battle.
 
 If you change the rules of battle on purpose, update this table in the same commit. Set `XDG_DATA_HOME` to a temporary folder so tests stay out of the owner's battle logs, and `TOWERS_NO_MODELS=1` for any run with a war room: champions are on by default and are real Claude agents.
