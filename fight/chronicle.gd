@@ -13,6 +13,10 @@ var _game: Node
 var _stands := [{}, {}]
 var _last: Dictionary
 var _blow := {}        # the company that lost most after it was taken at a disadvantage, and how
+var _blow_by_team := [{}, {}]
+var _how := ""
+var _turning_point := ""
+var _turning_t := -1
 var _names: Array[String] = []
 var _entries: Array[Dictionary] = []
 var _losses: Array[String] = []
@@ -58,18 +62,24 @@ func record_break(company: Dictionary, time: int) -> void:
 		if u.alive() and not u.safe and (u.state != "flee" or u.feigning()):
 			standing.append(u)
 	var team: int = company.team
-	_breaks[team] = {"kind": "break", "t": time, "team": team, "company": company.name,
+	var cname := _plain(company.name)
+	_breaks[team] = {"kind": "break", "t": time, "team": team, "company": cname,
 		"at": _centre(company.men if standing.is_empty() else standing),
-		"words": "%s’s %s broke." % [_names[team], company.name]}
+		"words": "%s’s %s broke." % [_names[team], cname]}
+
+func record_turning_point(words: String, time: int) -> void:
+	if _turning_point == "":
+		_turning_point = words
+		_turning_t = time
 
 func record_yield(u: Unit, time: int) -> void:
 	if _yields[u.team].is_empty():
 		_yields[u.team] = {"kind": "yield", "team": u.team, "t": time, "at": _point(u),
-			"words": "A man of %s’s %s yielded." % [_names[u.team], u.group]}
+			"words": "A man of %s’s %s yielded." % [_names[u.team], _plain(u.group)]}
 
 func record_stand(u: Unit, time: int) -> void:
 	_stands[u.team] = {"kind": "stand", "team": u.team, "t": time, "at": _point(u),
-		"words": "%s of %s’s %s made a last stand." % [Heroes.name_of(_game, u), _names[u.team], u.group]}
+		"words": "%s of %s’s %s made a last stand." % [Heroes.name_of(_game, u), _names[u.team], _plain(u.group)]}
 
 # Accord tells these as they happen, while the men are still where it happened. The first of each is kept.
 func record_rescue(team: int, freed: Array, time: int) -> void:
@@ -87,18 +97,29 @@ func record_exchange(home: Array, time: int, words: String) -> void:
 
 func record_final_positions(game: Node, won: int, how: String) -> void:
 	# The verdict changes unit states (cheer, yield, flee). Read positions before that happens.
+	_how = how
 	_heroes = Heroes.pick(game)
 	var most := 2
+	var most_team := [2, 2]
 	for c: Dictionary in game.companies.values():
-		if c.turn.is_empty() or c.turn.up - game._up(c) <= most:
+		if c.turn.is_empty():
 			continue
-		most = c.turn.up - game._up(c)
-		_blow = {"team": c.team, "t": c.turn.t, "company": c.name,
-			"words": "%s’s %s, %d strong, was %s. %s" % [_names[c.team], c.name, c.turn.up, c.turn.why,
-				"None were left standing." if game._up(c) == 0 else "%d more were lost." % most]}
+		var lost_here: int = c.turn.up - game._up(c)
+		var cname := _plain(c.name)
 		var spare: Dictionary = c.turn.get("spare", {})
+		var spare_txt := ""
 		if not spare.is_empty() and spare.far < 60.0:
-			_blow.words += " At that moment %s, %d strong, stood %d m away and out of the fight." % [spare.name, spare.men, roundi(spare.far)]
+			spare_txt = " At that moment %s, %d strong, stood %d m away and out of the fight." % [_plain(spare.name), spare.men, roundi(spare.far)]
+		var entry := {"team": c.team, "t": c.turn.t, "company": cname, "why": str(c.turn.why),
+			"up": int(c.turn.up), "lost": lost_here, "left": game._up(c), "spare": spare,
+			"words": "%s’s %s, %d strong, was %s. %s%s" % [_names[c.team], cname, c.turn.up, c.turn.why,
+				"None were left standing." if game._up(c) == 0 else "%d more were lost." % lost_here, spare_txt]}
+		if lost_here > most_team[c.team]:
+			most_team[c.team] = lost_here
+			_blow_by_team[c.team] = entry
+		if lost_here > most:
+			most = lost_here
+			_blow = entry
 	if how in ["keep", "time"]:
 		var at := Siege.centre()
 		_last = {"kind": "end", "team": won, "at": Vector2(at.x, at.z)}
@@ -278,10 +299,158 @@ func _illustrate() -> void:
 		key += "\n" + "    ".join(legend)
 	_words(_illustration, key, "small", "soft", centre)
 
+func _plain_why() -> Dictionary:
+	var won: int = int(_game.winner)
+	var viewer: int = WhatIf.side if WhatIf.on else (int(WhatIf.kept.get("player", -1)) if not WhatIf.kept.is_empty() and int(WhatIf.kept.get("player", -1)) >= 0 else (int(_game.reins.team) if _game.reins else -1))
+	var dead: Array[int] = [int(_result.dead[0]), int(_result.dead[1])]
+	var began: Array[int] = [int(_game.began[0]), int(_game.began[1])]
+	var can_tweak: bool = bool(_result.get("what_if", false)) and not bool(_result.get("choosing", false))
+	var cta := " Use Change one decision below." if can_tweak else ""
+	var head := "Why it ended"
+	if won >= 0 and viewer >= 0:
+		head = "Why you won" if won == viewer else "Why you lost"
+	elif won >= 0:
+		head = "Why %s won" % _names[won]
+
+	if won < 0:
+		var reason := str(_result.why) + "."
+		if _how in ["truce", "standoff", "draw"]:
+			return {"head": head, "why": "%s (%d dead to %d.)" % [reason, dead[0], dead[1]],
+				"try_next": "Try next: shift one company forward to force contact.%s" % cta}
+		return {"head": head, "why": reason, "try_next": ""}
+
+	var loser := 1 - won
+	var viewer_won: bool = viewer == won
+	var viewer_lost: bool = viewer == loser
+	if _how in ["keep", "time", "overrun", "relieved", "quarter", "surrender"]:
+		var ending := str(_result.why) + ". %d dead under %s, %d under %s." % [dead[0], _names[0], dead[1], _names[1]]
+		var tip := ""
+		if viewer_lost:
+			tip = "Try next: adjust one company’s starting spot or timing.%s" % cta
+		elif viewer_won:
+			tip = "Try next: see if your plan holds from the other side, or tweak one decision.%s" % cta
+		return {"head": head, "why": ending, "try_next": tip}
+
+	var blocked: Array[int] = [0, 0]
+	if _game.combat != null:
+		for who: String in _game.combat.support:
+			var t := int(who.get_slice(" ", 0))
+			if t >= 0 and t < 2:
+				blocked[t] += roundi(float(_game.combat.support[who].get("blocked", 0.0)))
+
+	var shooter_kinds := ["archer", "crossbow", "javelin", "firepot", "ballista"]
+	var total_kills: Array[int] = [0, 0]
+	var shooter_kills: Array[int] = [0, 0]
+	var top_kind: Array[String] = ["", ""]
+	var top_kills: Array[int] = [0, 0]
+	if _game.combat != null:
+		var by_kind := [{}, {}]
+		for key: String in _game.combat.tally:
+			var t := int(key.get_slice(" ", 0))
+			var k := key.get_slice(" ", 1)
+			var n := int(_game.combat.tally[key][1])
+			if t >= 0 and t < 2 and n > 0:
+				total_kills[t] += n
+				if k in shooter_kinds:
+					shooter_kills[t] += n
+				by_kind[t][k] = int(by_kind[t].get(k, 0)) + n
+		for t in 2:
+			for k: String in by_kind[t]:
+				if int(by_kind[t][k]) > top_kills[t]:
+					top_kills[t] = int(by_kind[t][k])
+					top_kind[t] = k
+
+	var l_blow: Dictionary = _blow_by_team[loser]
+	var l_break: Dictionary = _breaks[loser]
+	var big_blow: bool = not l_blow.is_empty() and (int(l_blow.lost) >= 4 or int(l_blow.lost) * 100 >= maxi(1, int(l_blow.up)) * 35)
+	var outnumbered: bool = maxi(began[0], began[1]) >= mini(began[0], began[1]) * 1.25 and absi(began[0] - began[1]) >= 6
+	var shield_gap: bool = blocked[won] >= 400 and blocked[won] >= maxi(1, blocked[loser]) * 2
+	var ranged_won: bool = shooter_kills[won] >= 6 and shooter_kills[won] * 2 >= maxi(1, total_kills[won])
+	var win_left: int = _game.standing(won)
+	var close: bool = (maxi(dead[0], dead[1]) > 0 and absi(dead[0] - dead[1]) * 4 <= maxi(dead[0], dead[1])) or (began[won] > 0 and win_left * 4 <= began[won])
+
+	if big_blow:
+		var cname := ("Your %s" % str(l_blow.company)) if viewer_lost else (("Their %s" % str(l_blow.company)) if viewer_won else ("%s’s %s" % [_names[loser], str(l_blow.company)]))
+		var how_lbl := "hit from the side" if "flank" in str(l_blow.why) else str(l_blow.why)
+		var spare: Dictionary = l_blow.get("spare", {})
+		var s := "%s was %s at %d s and lost %d men." % [cname, how_lbl, int(l_blow.t), int(l_blow.lost)]
+		if not spare.is_empty() and float(spare.far) < 45.0:
+			var sname := _plain(spare.name)
+			s += " %s (%d strong) stood %d m away out of the fight." % [sname.left(1).to_upper() + sname.substr(1), int(spare.men), roundi(float(spare.far))]
+		var tip := ""
+		if viewer_lost:
+			tip = "Try next: protect %s’s side — keep a spare company beside it, or form a Ring.%s" % [str(l_blow.company), cta]
+		elif viewer_won:
+			tip = "Try next: test whether your attack still works if they guard that flank.%s" % cta
+		return {"head": head, "why": s, "try_next": tip}
+
+	if shield_gap:
+		var line_lead := "Your front line" if viewer_won else ("Their front line" if viewer_lost else "%s’s front line" % _names[won])
+		var s := "%s blocked far more damage (%d vs %d)" % [line_lead, blocked[won], blocked[loser]]
+		if not l_break.is_empty():
+			var broke_name := ("their %s" % str(l_break.company)) if viewer_won else (("your %s" % str(l_break.company)) if viewer_lost else ("%s’s %s" % [_names[loser], str(l_break.company)]))
+			s += ", and %s broke first at %d s." % [broke_name, int(l_break.t)]
+		else:
+			s += "."
+		if top_kind[won] != "" and top_kills[won] >= 3:
+			var k_word := str(_game.PLURAL.get(top_kind[won], top_kind[won]))
+			s += " %s killed the most (%d)." % [k_word.left(1).to_upper() + k_word.substr(1), top_kills[won]]
+		var tip := ""
+		if viewer_lost:
+			tip = "Try next: go round their front instead of attacking shields head-on, or swap in halberds or bows.%s" % cta
+		elif viewer_won:
+			tip = "Try next: try cracking your own line with their army, or change one company.%s" % cta
+		return {"head": head, "why": s, "try_next": tip}
+
+	if ranged_won:
+		var side_word := "Your" if viewer_won else ("Their" if viewer_lost else "%s’s" % _names[won])
+		var s := "%s bows and thrown weapons accounted for %d of the %d kills." % [side_word, shooter_kills[won], total_kills[won]]
+		var tip := "Try next: close the gap faster, use Spread out, or send riders at their shooters.%s" % cta if viewer_lost else "Try next: test your shooters against a faster advance.%s" % cta
+		return {"head": head, "why": s, "try_next": tip}
+
+	if outnumbered:
+		var bigger := 0 if began[0] > began[1] else 1
+		var s := ""
+		if viewer_lost and bigger == won:
+			s = "Simply outnumbered: you started with %d against %d (%d dead to %d)." % [began[loser], began[won], dead[loser], dead[won]]
+		elif viewer_won and bigger == won:
+			s = "You outnumbered them %d to %d (%d dead to %d)." % [began[won], began[loser], dead[won], dead[loser]]
+		else:
+			s = "Numbers played a big part: %d against %d (%d dead to %d)." % [began[won], began[loser], dead[won], dead[loser]]
+		var tip := "Try next: keep your line tighter or hit one side instead of spreading out.%s" % cta if viewer_lost else "Try next: swap one company for a tougher test.%s" % cta
+		return {"head": head, "why": s, "try_next": tip}
+
+	if close:
+		var s := "It was a close fight (%d dead under %s, %d under %s)." % [dead[0], _names[0], dead[1], _names[1]]
+		if not l_break.is_empty():
+			s += " %s’s %s broke first at %d s." % [_names[loser], str(l_break.company), int(l_break.t)]
+		return {"head": head, "why": s, "try_next": "Try next: move one company’s starting spot or timing.%s" % cta}
+
+	return {"head": head, "why": "No single turning point stood out (%d dead under %s, %d under %s)." % [dead[0], _names[0], dead[1], _names[1]],
+		"try_next": "Try next: shift one company’s starting spot or formation.%s" % cta}
+
 func _write() -> void:
 	if _result.replayed != "":
 		_words(_notes, _result.replayed, "body", "mark")
 		_notes.add_child(Look.divider())
+	var why_info := _plain_why()
+	var card := Look.panel("plate")
+	var inner := HBoxContainer.new()
+	inner.add_theme_constant_override("separation", 10)
+	card.add_child(inner)
+	var bar := ColorRect.new()
+	bar.custom_minimum_size = Vector2(4.0, 0.0)
+	bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var win_col := "mark" if int(_game.winner) < 0 else _ink(int(_game.winner))
+	bar.color = Look.col(win_col)
+	inner.add_child(bar)
+	var ccol := _column(inner)
+	ccol.add_theme_constant_override("separation", 4)
+	_words(ccol, why_info.head, "small", "mark")
+	_words(ccol, why_info.why, "body", "ink")
+	if why_info.try_next != "":
+		_words(ccol, why_info.try_next, "small", "soft")
+	_notes.add_child(card)
 	if not _result.ledger.is_empty():
 		_write_ledger()
 	_words(_notes, "The course of battle", "head", "title")
@@ -455,6 +624,9 @@ func _refresh_summary() -> void:
 
 static func _ink(team: int) -> String:
 	return "red" if team == 0 else "blue"
+
+static func _plain(raw_name: Variant) -> String:
+	return str(raw_name).replace("_", " ")
 
 class FieldDrawing extends Control:
 	const SIGNS := {"break": "×", "yield": "◇", "freed": "+", "swap": "=", "stand": "✦", "end": "◎"}

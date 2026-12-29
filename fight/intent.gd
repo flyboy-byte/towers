@@ -19,7 +19,11 @@ const MOOD := {
 	"destroyed": Color(0.5, 0.5, 0.5),
 }
 const SHAKEN := ["cut off", "taken in the flank", "charged in the flank"]
-const DOING := {"advance": "advancing", "hold": "holding", "charge": "charging", "fall_back": "falling back", "move": "moving", "guard": "guarding", "feign": "fake retreat", "skirmish": "skirmishing", "rally": "rallying", "relieve": "relieving", "withdraw": "withdrawing", "own judgement": "own judgement"}
+const DOING := {"advance": "advancing", "hold": "holding", "charge": "attacking", "fall_back": "falling back", "move": "moving", "guard": "guarding", "feign": "fake retreat", "skirmish": "skirmishing", "rally": "rallying", "relieve": "relieving", "withdraw": "withdrawing", "own judgement": "own judgement"}
+const FORM_LABELS := {
+	"line": "Line", "wall": "Shield wall", "loose": "Spread out", "wedge": "Wedge",
+	"ring": "Ring", "column": "Column", "roof": "Shield roof", "hedge": "Pike hedge", "checker": "Checkerboard",
+}
 const BRASS := Color(0.79, 0.62, 0.30, 0.88)
 const PARCHMENT := Color(0.95, 0.90, 0.78)
 const MUTED := Color(0.78, 0.73, 0.62, 0.92)
@@ -200,9 +204,9 @@ func heard(team: int, o: Dictionary) -> void:
 static func _say(what: String, form: String, target: String) -> String:
 	var s: String = DOING.get(what, what)
 	if target:
-		s += " → " + target
+		s += " → " + target.replace("_", " ")
 	if form and form != "as placed":
-		s += " (%s)" % form
+		s += " (%s)" % str(FORM_LABELS.get(form, form.capitalize()))
 	return s
 
 func _hook_war() -> void:
@@ -627,12 +631,13 @@ func _refresh() -> void:
 			for od in orders.slice(0, limit):
 				if typeof(od) != TYPE_DICTIONARY:
 					continue
-				var who_s := ", ".join(od.get("who", [])) if typeof(od.get("who")) == TYPE_ARRAY else str(od.get("who", ""))
-				var head_s := "%ds %s: %s" % [int(od.get("t", 0)), who_s, str(od.get("do", ""))]
+				var who_s := (", ".join(od.get("who", [])) if typeof(od.get("who")) == TYPE_ARRAY else str(od.get("who", ""))).replace("_", " ")
+				var do_s := str(od.get("do", ""))
+				var head_s := "%ds %s: %s" % [int(od.get("t", 0)), who_s, str(DOING.get(do_s, do_s.replace("_", " ")))]
 				if od.has("by"):
 					head_s = "%s · %s" % [str(od.by), head_s]
 				if od.get("target"):
-					head_s += " → " + str(od.get("target"))
+					head_s += " → " + str(od.get("target")).replace("_", " ")
 				var w_s := str(od.get("why", ""))
 				o_lines.append([head_s + ("\n  " + w_s if w_s else ""), PARCHMENT])
 		b.orders.visible = not o_lines.is_empty()
@@ -695,7 +700,7 @@ func _refresh() -> void:
 				captain_of.erase(r.wing)
 				var draw_tag: bool = mind_mode == 2 or urg >= 2 or (mind_mode == 1 and (r.order not in ["", "own judgement", "hold"] or r.men < r.of)) or r.order == "charge"
 				if draw_tag or led_by != "":
-					_tags.append([c, "%s%s · %s" % ["Capt. %s · " % led_by if led_by else "", r.name, r.mood if r.mood in SHAKEN else doing], COLOR[team], MOOD.get(r.mood, Color.WHITE), float(r.men) / maxi(r.of, 1)])
+					_tags.append([c, "%s%s · %s" % ["Capt. %s · " % led_by if led_by else "", str(r.name).replace("_", " "), r.mood if r.mood in SHAKEN else doing], COLOR[team], MOOD.get(r.mood, Color.WHITE), float(r.men) / maxi(r.of, 1)])
 			list.append({"r": r, "doing": doing, "urg": urg})
 		list.sort_custom(func(a: Dictionary, bb: Dictionary) -> bool:
 			if a.urg != bb.urg:
@@ -722,7 +727,7 @@ func _refresh() -> void:
 					extra += " · %s" % r.breath
 				if r.hurt_resting > 0:
 					extra += " · %d hurt" % r.hurt_resting
-			row.text = "%s  %d/%d  %s%s" % [r.name, r.men, r.of, item.doing, extra]
+			row.text = "%s  %d/%d  %s%s" % [str(r.name).replace("_", " "), r.men, r.of, item.doing, extra]
 			row.add_theme_color_override("font_color", MOOD.get(r.mood, Color.WHITE))
 		while rows.get_child_count() > n:
 			var rc := rows.get_child(rows.get_child_count() - 1)

@@ -1,19 +1,33 @@
 extends RefCounted
-# Says now and then, to someone only watching, what is about to matter: a company cut off, an
-# open flank, bows left alone, the reserve going in, prisoners within reach, half an army
-# running. Every line is read off the battle as it stands; it changes nothing, throws no dice,
-# calls no model, and is silent when a person commands a side.
+# Watches the battle and says what matters. For a spectator it names moments every few seconds;
+# for a person leading a side it shows the ONE visible threat that matters now (never reading
+# the rival's hidden plan or orders, never duplicating captain news) and says the turning point
+# once in plain cause and effect. Changes nothing, throws no dice, calls no model.
 
-const GAP := 9.0        # battle seconds between two lines
+const GAP := 9.0        # battle seconds between two spectator lines
 const HELD := 15.0      # this long after first blows, a company still out of it is a reserve
+const THREAT_HOLD := 4.0 # minimum battle seconds a chosen threat stays put (prevents flickering)
 
-var _said := {}          # key -> true: each thing is said once
+var _said := {}          # key -> true: each spectator thing is said once
 var _last := -99.0
-var _met := -1.0        # battle time of the first blows
-var _fresh := {}        # company key -> true while it has not yet fought
+var _met := -1.0         # battle time of the first blows
+var _fresh := {}         # company key -> true while it has not yet fought
+
+# Player-mode state (purely derived from visible units & own companies)
+var _threat := {}        # active single threat shown to the commander
+var _threat_at := -99.0  # battle time when _threat was picked
+var _turn_said := false  # turning point is said ONCE per battle
+var _held_front := {}    # own company key -> true once it held melee in front
+var _prev_blocked := [0.0, 0.0]
+
+func current_threat_text() -> String:
+	return str(_threat.get("text", ""))
 
 func tick(game: Node) -> void:
-	if game.reins != null or not (game.quick or not (1 in Lobby.leads or 2 in Lobby.leads)):
+	if game.reins != null:
+		_tick_player(game, int(game.reins.team))
+		return
+	if not (game.quick or not (1 in Lobby.leads or 2 in Lobby.leads)):
 		return
 	var now: float = game.battle_time()
 	var found: Array = []      # [priority, key, team, words]
@@ -44,7 +58,7 @@ func tick(game: Node) -> void:
 			if u.team == team and u.state == "flee" and not u.feigning():
 				running += 1
 		if running >= 6 and running * 4 >= game.up[team] + running:
-			found.append([2, "running %d" % team, team, "%s's line is coming apart: %d men running." % [game.armies[team].name, running]])
+			found.append([2, "running %d" % team, team, "%s’s line is coming apart: %d men running." % [game.armies[team].name, running]])
 	found = found.filter(func(f: Array) -> bool: return not _said.has(f[1]))
 	if found.is_empty():
 		return
@@ -56,6 +70,281 @@ func tick(game: Node) -> void:
 	if game.quick:
 		print("SAW %d:%02d %s" % [int(now) / 60, int(now) % 60, line[3]])
 
+# ---------------------------------------------------------------- player mode
+func _tick_player(game: Node, team: int) -> void:
+	if game.over:
+		game.hud.set_threat({})
+		return
+	var now: float = game.battle_time()
+	var blocked := _blocked_totals(game)
+	_track_front_holding(game, team, blocked[team] > _prev_blocked[team] + 15.0)
+	_prev_blocked = blocked
+
+	if not _turn_said:
+		_check_turning_point(game, team, now, blocked)
+
+	var best := _find_player_threat(game, team, now)
+	if best.is_empty():
+		# Clear if expired or resolved
+		if not _threat.is_empty() and now >= _threat_at + THREAT_HOLD:
+			_threat = {}
+	elif _threat.is_empty():
+		_threat = best
+		_threat_at = now
+	else:
+		var same_key: bool = best.key == _threat.key
+		var higher: bool = int(best.prio) > int(_threat.prio)
+		var held_long: bool = now >= _threat_at + THREAT_HOLD
+		if same_key:
+			# Refresh live positions smoothly without resetting timer
+			_threat.from = best.from
+			_threat.to = best.to
+			_threat.text = best.text
+			_threat.side = best.side
+		elif higher or held_long:
+			_threat = best
+			_threat_at = now
+
+	if not _threat.is_empty():
+		# Keep positions fresh if target company moved while held
+		var ck := "%d:%s" % [team, str(_threat.raw_company)]
+		if game.companies.has(ck):
+			var c: Dictionary = game.companies[ck]
+			if _up(c).is_empty():
+				_threat = {}
+			else:
+				_threat.to = c.mid
+	game.hud.set_threat(_threat)
+
+func _track_front_holding(game: Node, team: int, blocked_more: bool) -> void:
+	for key: String in game.companies:
+		var c: Dictionary = game.companies[key]
+		if c.team != team:
+			continue
+		if c.engaged >= 2 or (blocked_more and c.engaged >= 1):
+			_held_front[key] = true
+
+# Only reads visible enemy positions/kinds (command._seen) and own company positions.
+# Never reads rival rules, orders, hunt targets or hidden units.
+# Groups visible bodies by where they stand relative to each company's facing
+# (behind, left side, right side, ahead) so flankers cannot merge into a centre blob.
+func _find_player_threat(game: Node, team: int, now: float) -> Dictionary:
+	var own: Array = []
+	for c: Dictionary in game.companies.values():
+		if c.team != team:
+			continue
+		var men := _up(c)
+		if men.size() < 2:
+			continue
+		var shooters := men.filter(func(u: Unit) -> bool: return u.shoots()).size()
+		own.append({"c": c, "men": men, "n": men.size(), "shooters": shooters * 2 > men.size(), "name": _plain(c.name)})
+	if own.is_empty():
+		return {}
+
+	var seen_foes: Array[Unit] = []
+	for u: Unit in game.men:
+		if u.team != team and u.alive() and not u.safe and u.state != "flee" and game.command._seen(team, u):
+			seen_foes.append(u)
+	if seen_foes.is_empty():
+		return {}
+
+	var cands: Array = []
+	for o: Dictionary in own:
+		var c: Dictionary = o.c
+		var cname: String = o.name
+		var face: Vector3 = c.face
+		face.y = 0.0
+		if face.length_squared() < 0.01:
+			face = Command.facing(team, 0.0)
+		face = face.normalized()
+		var shaken_now: bool = c.shaken > game.clock
+		var is_flanked: bool = shaken_now and ("flank" in str(c.why))
+		var is_cut_off: bool = shaken_now and str(c.why) == "cut off"
+
+		# Bucket visible enemy bodies physically around this company.
+		var sides := {} # "behind" | "your left" | "your right" | "ahead" -> {sum, n, kinds, dist_sum, min_d}
+		for u: Unit in seen_foes:
+			var to: Vector3 = u.position - c.mid
+			to.y = 0.0
+			var far := to.length()
+			if far < 1.5 or far > 36.0:
+				continue
+			var dir := to / far
+			var across_rel := Command.across(team, u.position.x - c.mid.x)
+			var dot := dir.dot(face)
+			var bucket := "ahead"
+			if dot < -0.35 and absf(across_rel) < 6.0:
+				bucket = "behind"
+			elif absf(across_rel) >= 6.0 and dot <= 0.88:
+				bucket = "your left" if across_rel < 0.0 else "your right"
+			elif dot <= 0.35:
+				bucket = "your left" if across_rel < 0.0 else "your right"
+			if not sides.has(bucket):
+				sides[bucket] = {"sum": Vector3.ZERO, "n": 0, "kinds": {}, "min_d": 999.0}
+			var b: Dictionary = sides[bucket]
+			b.sum += u.position
+			b.n += 1
+			b.min_d = minf(float(b.min_d), far)
+			b.kinds[u.kind] = int(b.kinds.get(u.kind, 0)) + 1
+
+		for bucket: String in sides:
+			var b: Dictionary = sides[bucket]
+			var count := int(b.n)
+			if count < 3:
+				continue
+			var fpos: Vector3 = b.sum / count
+			var far := float(b.min_d)
+			var to_mid: Vector3 = fpos - c.mid
+			to_mid.y = 0.0
+			var main_kind := _top_kind(b.kinds)
+			var foe_word := _plural_cap(game, main_kind) if int(b.kinds[main_kind]) * 2 >= count else "Enemy men"
+			var screening := _near(game, team, c.mid + to_mid * 0.55, 6.0, true)
+
+			# 1. Actively hit on the side or cut off right now (highest urgency)
+			if is_flanked and bucket != "ahead" and far <= 18.0:
+				cands.append({
+					"prio": 5, "dist": far,
+					"key": "flanked:%s:%s" % [c.name, bucket],
+					"text": "%s hitting %s from %s." % [foe_word, cname, bucket],
+					"from": fpos, "to": c.mid, "side": bucket,
+					"company": cname, "raw_company": c.name, "kind": main_kind,
+				})
+				continue
+			if is_cut_off and far <= 14.0:
+				cands.append({
+					"prio": 5, "dist": far,
+					"key": "cutoff:%s" % c.name,
+					"text": "%s cutting off %s — no friends near." % [foe_word, cname],
+					"from": fpos, "to": c.mid, "side": bucket,
+					"company": cname, "raw_company": c.name, "kind": main_kind,
+				})
+				continue
+
+			# 2. Bodies coming round the side or behind, with few friends between
+			if bucket != "ahead" and screening < 3 and o.n >= 3 and far <= 32.0:
+				var verb := "coming behind" if bucket == "behind" else ("coming round %s" % bucket)
+				var prio := 4 if (far <= 24.0 or c.engaged >= 1) else 3
+				cands.append({
+					"prio": prio, "dist": far,
+					"key": "flank:%s:%s" % [c.name, bucket],
+					"text": "%s %s, at %s." % [foe_word, verb, cname],
+					"from": fpos, "to": c.mid, "side": bucket,
+					"company": cname, "raw_company": c.name, "kind": main_kind,
+				})
+				continue
+
+			# 3. Unprotected shooters with enemies closing in
+			if o.shooters and far <= 22.0 and _near(game, team, c.mid, 10.0, true) < 3:
+				cands.append({
+					"prio": 4 if far <= 14.0 else 3, "dist": far,
+					"key": "bows:%s:%s" % [c.name, bucket],
+					"text": "%s closing on %s, no foot near." % [foe_word, cname],
+					"from": fpos, "to": c.mid, "side": bucket,
+					"company": cname, "raw_company": c.name, "kind": main_kind,
+				})
+				continue
+
+			# 4. Outnumbered straight ahead before contact
+			if now >= 2.0 and bucket == "ahead" and far <= 22.0 and count >= o.n * 1.4 and o.n >= 4 and c.engaged < 2:
+				cands.append({
+					"prio": 2, "dist": far,
+					"key": "front:%s" % c.name,
+					"text": "%s coming at %s (%d to %d)." % [foe_word, cname, count, o.n],
+					"from": fpos, "to": c.mid, "side": "ahead",
+					"company": cname, "raw_company": c.name, "kind": main_kind,
+				})
+
+	if cands.is_empty():
+		return {}
+	cands.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a.prio) != int(b.prio):
+			return int(a.prio) > int(b.prio)
+		return float(a.dist) < float(b.dist))
+	return cands[0]
+
+func _top_kind(kinds: Dictionary) -> String:
+	var best := ""
+	var best_n := 0
+	for k: String in kinds:
+		if int(kinds[k]) > best_n:
+			best_n = int(kinds[k])
+			best = k
+	return best
+
+func _check_turning_point(game: Node, team: int, now: float, blocked: Array) -> void:
+	# 1. Own company turned by flank or cut off (strongest personal turning point)
+	for key: String in game.companies:
+		var c: Dictionary = game.companies[key]
+		if c.team != team or c.turn.is_empty():
+			continue
+		var cname := _plain(c.name)
+		var why := str(c.turn.get("why", ""))
+		var held := bool(_held_front.get(key, false))
+		var words := ""
+		if "flank" in why:
+			words = "Your %s held them in front, but they were hit from the side." % cname if held else "Your %s was hit from the side." % cname
+		elif why == "cut off":
+			words = "Your %s held on, but they were cut off with no friends near." % cname if held else "Your %s was cut off with no friends near." % cname
+		if words != "":
+			_emit_turn(game, team, now, words, c.mid)
+			return
+
+	# 2. First break on either side, explained in cause and effect from recorded facts
+	for c: Dictionary in game.companies.values():
+		if not c.broken:
+			continue
+		var cname := _plain(c.name)
+		var words := ""
+		if c.team == team:
+			if c.near_foes >= c.near_allies + 2:
+				words = "Your %s was outnumbered and gave way first." % cname
+			else:
+				words = "Your %s wore down and gave way first." % cname
+		else:
+			var twhy := str(c.turn.get("why", "")) if not c.turn.is_empty() else ""
+			if "flank" in twhy:
+				words = "Your men hit their %s from the side, and it gave way." % cname
+			elif twhy == "cut off":
+				words = "Their %s was cut off, and it gave way." % cname
+			elif float(blocked[team]) >= 250.0 and float(blocked[team]) >= float(blocked[1 - team]) * 1.5:
+				var anchor := _strongest_holder(game, team)
+				words = "Your %s held the front, and their %s gave way." % [anchor, cname] if anchor != "" else "Your front line held, and their %s gave way." % cname
+			else:
+				words = "Their %s was the first to give way." % cname
+		_emit_turn(game, c.team, now, words, c.mid)
+		return
+
+func _emit_turn(game: Node, team: int, now: float, words: String, at: Vector3) -> void:
+	_turn_said = true
+	if game.hud:
+		game.hud.say_turning_point(words, team, at)
+		if game.hud.chronicle:
+			game.hud.chronicle.record_turning_point(words, int(now))
+
+func _strongest_holder(game: Node, team: int) -> String:
+	var best_name := ""
+	var best_n := 0
+	for key: String in game.companies:
+		var c: Dictionary = game.companies[key]
+		if c.team != team:
+			continue
+		var n := _up(c).size()
+		if _held_front.get(key, false) and n > best_n:
+			best_n = n
+			best_name = _plain(c.name)
+	return best_name
+
+func _blocked_totals(game: Node) -> Array:
+	var out := [0.0, 0.0]
+	if game.combat == null:
+		return out
+	for who: String in game.combat.support:
+		var t := int(who.get_slice(" ", 0))
+		if t >= 0 and t < 2:
+			out[t] += float(game.combat.support[who].get("blocked", 0.0))
+	return out
+
+# ---------------------------------------------------------------- spectator helpers
 # a company that stayed out of it while the others fought, now going in
 func _reserves(game: Node, now: float, found: Array) -> void:
 	for key: String in game.companies:
@@ -94,5 +383,12 @@ func _near(game: Node, team: int, at: Vector3, within: float, foot_only := false
 			n += 1
 	return n
 
+func _plain(raw_name: Variant) -> String:
+	return str(raw_name).replace("_", " ")
+
+func _plural_cap(game: Node, kind: String) -> String:
+	var w := str(game.PLURAL.get(kind, kind)).replace("_", " ")
+	return w.left(1).to_upper() + w.substr(1)
+
 func _name(game: Node, c: Dictionary) -> String:
-	return "%s's %s" % [game.armies[c.team].name, str(c.name).replace("_", " ")]
+	return "%s’s %s" % [game.armies[c.team].name, _plain(c.name)]

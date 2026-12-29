@@ -13,6 +13,8 @@ const HOLD := 6.0        # seconds a quote stays
 
 var _sides := [{"name": "", "men": 0, "of": 0}, {"name": "", "men": 0, "of": 0}]
 var _news := ""
+var _news_kind := ""     # "", "threat", "turn"
+var _news_min_y := 0.0   # drops below a centered panel (e.g. keep siege ring) when visible
 var _quote := {}
 var _left := 0.0
 
@@ -28,8 +30,12 @@ func score(team: int, who: String, men: int, of: int) -> void:
 		_sides[team] = now
 		queue_redraw()
 
-func news(words: String) -> void:
+func news(words: String, kind := "", min_y := 0.0) -> void:
+	if words == _news and kind == _news_kind and is_equal_approx(min_y, _news_min_y):
+		return
 	_news = words
+	_news_kind = kind
+	_news_min_y = min_y
 	queue_redraw()
 
 func say(team: int, who: String, words: String) -> void:
@@ -82,19 +88,38 @@ func _scroll(r: Rect2, team: int, k: float) -> void:
 	draw_string(Look.font("body"), Vector2(x0, r.position.y + 58.0 * k), line, align, wide, int(18 * k), Look.col("ink"))
 
 func _slip_news(k: float, side_wide: float, side_high: float) -> void:
-	var f := Look.font("italic")
-	var px := int(20 * k)
-	var wide := f.get_string_size(_news, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 30.0
-	var room := size.x - 2.0 * (side_wide + 30.0)
+	var is_turn := _news_kind == "turn"
+	var is_threat := _news_kind == "threat"
+	var f := Look.font("body" if is_turn else "italic")
+	var px := int((20 if is_turn else 19) * k)
+	var line_w := f.get_string_size(_news, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var room := size.x - 2.0 * (side_wide + 32.0)
 	var y := 14.0
-	if wide > room:      # no room between the scrolls: beneath them
-		y = side_high + 24.0
-		room = size.x - 28.0
-	wide = minf(wide, room)
-	var r := Rect2((size.x - wide) / 2.0, y, wide, 30.0 * k)
-	draw_rect(r, Look.col("frame", 0.85))
-	draw_line(Vector2(r.position.x, r.end.y), r.end, Look.col("gold"), 2.0)
-	draw_string(f, Vector2(r.position.x, r.position.y + 21.0 * k), _news, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, Look.col("lead_ink"))
+	if _news_min_y > 0.0:
+		y = maxf(y, _news_min_y)
+		room = size.x - 36.0
+	elif line_w + 38.0 > room:      # no room between the scrolls: beneath them
+		y = side_high + 22.0
+		room = size.x - 36.0
+	var wide := clampf(line_w + 40.0, minf(220.0, room), minf(room, 760.0))
+	var text_w := maxf(80.0, wide - 32.0)
+	var text_sz := f.get_multiline_string_size(_news, HORIZONTAL_ALIGNMENT_CENTER, text_w, px, 2)
+	var h := maxf(32.0 * k, text_sz.y + 14.0 * k)
+	var r := Rect2((size.x - wide) / 2.0, y, wide, h)
+	var accent := Look.col("gold") if is_turn else (Color(0.95, 0.42, 0.18) if is_threat else Look.col("gold"))
+	var bg := Look.col("frame", 0.94 if is_turn else (0.90 if is_threat else 0.85))
+	draw_rect(Rect2(r.position + Vector2(0, 2), r.size), Color(0, 0, 0, 0.34))
+	draw_rect(r, bg)
+	draw_line(Vector2(r.position.x, r.end.y), r.end, accent, 2.5 if is_turn or is_threat else 2.0)
+	if is_threat:
+		draw_rect(Rect2(r.position, Vector2(4.0, r.size.y)), accent)
+		draw_rect(Rect2(Vector2(r.end.x - 4.0, r.position.y), Vector2(4.0, r.size.y)), accent)
+	elif is_turn:
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 1.5)), Color(accent, 0.55))
+		draw_rect(Rect2(r.position, Vector2(4.0, r.size.y)), Look.col("red"))
+		draw_rect(Rect2(Vector2(r.end.x - 4.0, r.position.y), Vector2(4.0, r.size.y)), Look.col("red"))
+	var top_pad := (r.size.y - text_sz.y) * 0.5 + f.get_ascent(px) - 1.0
+	draw_multiline_string(f, Vector2(r.position.x + 16.0, r.position.y + top_pad), _news, HORIZONTAL_ALIGNMENT_CENTER, text_w, px, 2, Look.col("lead_ink"))
 
 func _slip_quote(k: float) -> void:
 	var f := Look.font("italic")
