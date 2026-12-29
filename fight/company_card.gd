@@ -84,7 +84,7 @@ func _draw() -> void:
 		face.bg_color = face.bg_color.lerp(Color(0.10, 0.17, 0.24), 0.6)
 	draw_style_box(face, box)
 	var ink := Lobby.GOLD_BRIGHT if button_pressed else Lobby.INK
-	_badge(Vector2(18, 20), ink)
+	badge(self, kind, Vector2(18, 20), ink)
 	var many := str(men)
 	draw_string(_font, Vector2(36, 27), many, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, ink)
 	if ticking:
@@ -109,35 +109,50 @@ func _draw() -> void:
 		draw_rect(Rect2(8, size.y - 4.0, long * clampf(breath, 0.0, 1.0), 2), Color(0.42, 0.68, 0.92))
 
 # the weapon they carry, in a few strokes
-func _badge(c: Vector2, ink: Color) -> void:
-	var line := func(a: Vector2, b: Vector2, w := 2.0) -> void: draw_line(c + a, c + b, ink, w, true)
-	var fill := func(pts: Array) -> void: draw_colored_polygon(PackedVector2Array(pts.map(func(p: Vector2) -> Vector2: return c + p)), ink)
-	match kind:
+static func badge(on: CanvasItem, what: String, c: Vector2, ink: Color) -> void:
+	var line := func(a: Vector2, b: Vector2, w := 2.0) -> void: on.draw_line(c + a, c + b, ink, w, true)
+	var fill := func(pts: Array) -> void: on.draw_colored_polygon(PackedVector2Array(pts.map(func(p: Vector2) -> Vector2: return c + p)), ink)
+	match what:
 		"":      # everyone: three heads
 			for x: float in [-7.0, 0.0, 7.0]:
-				draw_circle(c + Vector2(x, -3.0 if x == 0.0 else 0.0), 3.2, ink, true, -1.0, true)
+				on.draw_circle(c + Vector2(x, -3.0 if x == 0.0 else 0.0), 3.2, ink, true, -1.0, true)
 				line.call(Vector2(x - 3.0, 7), Vector2(x + 3.0, 7), 4.0)
 		"spearman", "heavy_spear", "pike", "javelin", "levy":
 			line.call(Vector2(-8, 9), Vector2(5, -6))
 			fill.call([Vector2(9, -11), Vector2(7, -3), Vector2(2, -7)])
-			if kind in ["heavy_spear", "pike"]:
+			if what in ["heavy_spear", "pike"]:
 				line.call(Vector2(-3, 10), Vector2(9, -1), 1.5)
 		"halberd", "axe", "berserker":
 			line.call(Vector2(-7, 10), Vector2(4, -10))
 			fill.call([Vector2(0, -5), Vector2(3, -10), Vector2(10, -6), Vector2(8, 2)])
 		"archer":
-			draw_arc(c + Vector2(-3, 0), 10.0, -1.2, 1.2, 14, ink, 2.0, true)
+			on.draw_arc(c + Vector2(-3, 0), 10.0, -1.2, 1.2, 14, ink, 2.0, true)
 			line.call(Vector2(0.6, -9.3), Vector2(0.6, 9.3), 1.0)
 			line.call(Vector2(-9, 0), Vector2(9, 0), 1.5)
 		"crossbow", "ballista":
-			draw_arc(c + Vector2(0, 2), 10.0, -PI + 0.5, -0.5, 14, ink, 2.0, true)
+			on.draw_arc(c + Vector2(0, 2), 10.0, -PI + 0.5, -0.5, 14, ink, 2.0, true)
 			line.call(Vector2(0, -9), Vector2(0, 10), 2.5)
 			line.call(Vector2(-8.8, -3), Vector2(8.8, -3), 1.0)
 		"horse", "lancer", "knight":
 			fill.call([Vector2(-7, 10), Vector2(-5, -2), Vector2(0, -10), Vector2(2, -7), Vector2(9, 0), Vector2(7, 4), Vector2(1, 2), Vector2(4, 10)])
 		"shield", "sergeant":
 			fill.call([Vector2(-8, -9), Vector2(8, -9), Vector2(8, 0), Vector2(0, 10), Vector2(-8, 0)])
-		"standard", "drummer":
+		"drummer":
+			on.draw_arc(c + Vector2(0, -4), 8.0, 0, TAU, 20, ink, 2.0, true)
+			line.call(Vector2(-8, -4), Vector2(-6, 8)); line.call(Vector2(8, -4), Vector2(6, 8)); line.call(Vector2(-6, 8), Vector2(6, 8))
+			line.call(Vector2(-2, -4), Vector2(8, -11), 1.5)
+		"carpenter":
+			line.call(Vector2(-6, 10), Vector2(3, -5), 2.5)
+			fill.call([Vector2(-4, -10), Vector2(9, -3), Vector2(7, 1), Vector2(-6, -6)])
+		"surgeon", "firepot":      # a jar: salve, or fire
+			fill.call([Vector2(-4, -5), Vector2(4, -5), Vector2(8, 2), Vector2(5, 9), Vector2(-5, 9), Vector2(-8, 2)])
+			line.call(Vector2(-5, -8), Vector2(5, -8), 2.5)
+			if what == "firepot":
+				line.call(Vector2(0, -8), Vector2(4, -12), 1.5)
+		"netman":
+			for k: float in [-7.0, -2.3, 2.3, 7.0]:
+				line.call(Vector2(k, -8), Vector2(k, 8), 1.2); line.call(Vector2(-8, k), Vector2(8, k), 1.2)
+		"standard":
 			line.call(Vector2(-6, 10), Vector2(-6, -10))
 			fill.call([Vector2(-5, -10), Vector2(9, -7), Vector2(4, -4), Vector2(9, 0), Vector2(-5, 0)])
 		_:      # a sword

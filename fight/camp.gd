@@ -108,10 +108,12 @@ func _ready() -> void:
 	cam.lock_left_drag = true
 	cam.lock_right_drag = true
 	cam.pan_keys = true
-	cam.want = Vector3(0, 0, side() * (Land.gap() + 11.0))
 	cam.yaw = 0.0 if team == 0 else PI
 	cam.pitch = 0.78
-	cam.dist = 42.0
+	cam.dist = 44.0
+	# in the middle of what the shop leaves open, not half behind it
+	var metre := get_viewport().get_visible_rect().size.y / (2.0 * cam.dist * tan(deg_to_rad(cam.fov / 2.0)))
+	cam.want = Vector3(-side() * CampScreen.SHOP_WIDE / 2.0 / maxf(metre, 1.0), 0, side() * (Land.gap() + 11.0))
 	game.war.seat(team, "briefing", null, func(ok: bool, data: Dictionary) -> void:
 		if not ok:
 			_note.text = "The war room does not answer: " + str(data.get("error", "no connection"))
@@ -153,10 +155,12 @@ func _exit_tree() -> void:
 func _reset_view() -> void:
 	var cam: StoryCamera = game.cam
 	cam.manual = true
-	cam.want = Vector3(0, 0, side() * (Land.gap() + 11.0))
 	cam.yaw = 0.0 if team == 0 else PI
 	cam.pitch = 0.78
-	cam.dist = 42.0
+	cam.dist = 44.0
+	# in the middle of what the shop leaves open, not half behind it
+	var metre := get_viewport().get_visible_rect().size.y / (2.0 * cam.dist * tan(deg_to_rad(cam.fov / 2.0)))
+	cam.want = Vector3(-side() * CampScreen.SHOP_WIDE / 2.0 / maxf(metre, 1.0), 0, side() * (Land.gap() + 11.0))
 
 # ---------------------------------------------------------------- undo
 func _snap() -> void:
@@ -400,7 +404,7 @@ func _block(kind: String) -> int:
 func _drop_spot() -> Vector2:
 	var mouse := get_viewport().get_mouse_position()
 	var at := sight._ground(mouse)
-	if mouse.x < 290.0 or at == Vector3.INF:
+	if mouse.x < CampScreen.SHOP_WIDE + 4.0 or at == Vector3.INF:
 		return Vector2.INF
 	return Vector2(snappedf(clampf(at.x * side(), -World.half, World.half), 0.5), snappedf(clampf(at.z * side() - Land.gap(), 3.0, 28.0), 0.5))
 

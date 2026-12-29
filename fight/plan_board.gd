@@ -20,13 +20,7 @@ var _font := ThemeDB.fallback_font
 
 func _init(of: Camp) -> void:
 	camp = of
-	var s := StyleBoxFlat.new()
-	s.bg_color = Lobby.UMBER
-	s.border_color = Lobby.GOLD_DIM
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(5)
-	s.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", s)
+	add_theme_stylebox_override("panel", Page.leaf())
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	offset_right = -12
@@ -35,10 +29,11 @@ func _init(of: Camp) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	add_child(col)
-	_head = Camp.text("", 14, Lobby.GOLD_BRIGHT)
+	_head = Page.words("", 18, "title", "title")
 	col.add_child(_head)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	Page.slim(scroll)
 	col.add_child(scroll)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 5)
@@ -47,7 +42,7 @@ func _init(of: Camp) -> void:
 	_rows.minimum_size_changed.connect(func() -> void:
 		scroll.custom_minimum_size = Vector2(330, minf(_rows.get_combined_minimum_size().y, 300.0))
 		reset_size.call_deferred())
-	var foot := Camp.text("Hold on the field: add an order" if Look.touch() else "Right-click the field: add an order", 12, Lobby.INK_MUTED)
+	var foot := Page.words("Hold on the field: add an order" if Look.touch() else "Right-click the field: add an order", 15, "soft", "italic")
 	col.add_child(foot)
 	wheel = OrderWheel.new()
 	wheel.chosen.connect(_chose)
@@ -82,7 +77,7 @@ func show_plan() -> void:
 		return
 	if who.size() > 1:
 		_head.text = "Plan: %d companies" % who.size()
-		_rows.add_child(Camp.text("Right-click gives them all the same order.\nPick one company to see its plan.", 12, Lobby.INK))
+		_rows.add_child(Page.words("Right-click gives them all the same order.\nPick one company to see its plan.", 15, "ink"))
 		return
 	var parts: Array = camp.units.filter(func(u: Dictionary) -> bool: return u.group == who[0])
 	var many: int = parts.reduce(func(n: int, u: Dictionary) -> int: return n + int(u.count), 0)
@@ -94,12 +89,10 @@ func show_plan() -> void:
 	for i in mine.size():
 		_rows.add_child(_row(i, mine[i], who[0]))
 	if mine.is_empty():
-		_rows.add_child(Camp.text("No orders: they use their own judgement.", 12, Lobby.INK))
+		_rows.add_child(Page.words("No orders: they use their own judgement.", 15, "ink"))
 
 func _pick(items: Array, now: int, then: Callable, wide := 0) -> OptionButton:
-	var o := Camp.choice(items, then)
-	Camp.dress(o)
-	o.add_theme_font_size_override("font_size", 12)
+	var o := Page.pick(items, then, "", 14)
 	o.custom_minimum_size = Vector2(wide, 24)
 	o.fit_to_longest_item = false
 	o.select(now)
@@ -118,7 +111,7 @@ func _row(i: int, r: Dictionary, group: String) -> Control:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 5)
 	box.add_child(top)
-	top.add_child(Camp.text(str(i + 1), 13, Lobby.GOLD_BRIGHT))
+	top.add_child(Page.words(str(i + 1), 17, "mark", "title"))
 	var when: Dictionary = r.when if r.get("when") != null else {}
 	var keys := when.keys()
 	# every condition must hold; one more can always be added
@@ -148,7 +141,7 @@ func _row(i: int, r: Dictionary, group: String) -> Control:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(gap)
-	var out := Camp.button("✕", func() -> void:
+	var out := Page.button("✕", func() -> void:
 		camp._snap()
 		camp.rules.erase(r)
 		camp._show())
@@ -161,17 +154,17 @@ func _row(i: int, r: Dictionary, group: String) -> Control:
 	box.add_child(low)
 	var sign := Control.new()
 	sign.custom_minimum_size = Vector2(30, 24)
-	sign.draw.connect(func() -> void: OrderSign.draw(sign, _sign(r), Vector2(20, 12), Lobby.GOLD_BRIGHT, 0.8))
+	sign.draw.connect(func() -> void: OrderSign.draw(sign, _sign(r), Vector2(20, 12), Look.col("ink"), 0.8))
 	low.add_child(sign)
 	var shared := "" if r.who == [group] else ("everyone: " if "all" in r.who else "with others: ")
 	if r.do == "move":
-		low.add_child(Camp.text(shared + ("go there, then" if r.get("then") else "go there"), 12))
+		low.add_child(Page.words(shared + ("go there, then" if r.get("then") else "go there"), 15))
 		low.add_child(_pick(["hold", "charge"], 1 if r.get("then") else 0, func(m: int) -> void:
 			_change(r, func(x: Dictionary) -> void:
 				if m == 1: x.then = "charge"
 				else: x.erase("then")), 72))
 		for t: Array in [["⟲", -15.0], ["⟳", 15.0]]:
-			var b := Camp.button(t[0], func() -> void:
+			var b := Page.button(t[0], func() -> void:
 				_change(r, func(x: Dictionary) -> void:
 					x.turn = wrapf(float(x.get("turn", 0.0) if x.get("turn") != null else 0.0) + t[1], -180.0, 180.0)))
 			b.custom_minimum_size = Vector2(24, 24)
@@ -188,7 +181,7 @@ func _row(i: int, r: Dictionary, group: String) -> Control:
 					if m: x.width = wide[m]
 					else: x.erase("width")), 80))
 	else:
-		low.add_child(Camp.text(shared + str(WORDS.get(r.do, r.do)) + (" " + _nice(str(r.target)) if r.do in ["guard", "relieve", "join"] else ""), 12))
+		low.add_child(Page.words(shared + str(WORDS.get(r.do, r.do)) + (" " + _nice(str(r.target)) if r.do in ["guard", "relieve", "join"] else ""), 15))
 	if r.do == "charge":
 		var foes: Array = [""] + Reins.TARGET_KINDS
 		low.add_child(_pick(foes.map(func(k: String) -> String: return camp.plural(k) if k else "the nearest"), maxi(0, foes.find(str(r.get("target", "") if r.get("target") != null else ""))), func(m: int) -> void:
