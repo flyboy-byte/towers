@@ -254,9 +254,9 @@ HOW = f"""You command one side of a medieval battle that people are watching. `y
 HOW BATTLES ARE WON: A company taken in flank or rear, or cut off from friends, is shaken for a while: it guards worse, strikes slower and may break once half are gone (knights and other sworn men never). A charge into a flank hits far harder and ignores the shield wall; a charge into the front of steady foot costs the riders. A holding company helps a hard-pressed friend beside it. Attack from two sides together.
 
 PLAN (submit_plan, before the fight): {{"general", "says", "expects", "army", "works"?, "rules", "predict"?, "tent"?}}.
-army: list of {{"type", "group", "x", "z", "count", "gap"}}. x runs along your line, negative is
+army: list of {{"type", "group", "x", "z", "count", "gap", "turn"?}}. x runs along your line, negative is
 your left (-30 to 30 on a small field); z is how far back you start, 3 (close to the enemy) to 28 (`land` says what that is on this field). gap is metres between
-men, 0.9 to 6 (about 1.05 for a closed wall). group is a short lower-case name you invent and later order by;
+men, 0.9 to 6 (about 1.05 for a closed wall). turn (optional) is degrees the company faces, -180 to 180 (0 faces the enemy, positive turns to your right). group is a short lower-case name you invent and later order by;
 not all, left, centre, right or another soldier type.
 works: field works to shape the ground, list of {{"type", "x", "z", "length", "turn"}}. x and z as for men (z may go down to 0);
 length in metres along the piece; turn in degrees, 0 lies along your line. They stop your own men too, so leave gaps to sally from.
@@ -350,7 +350,7 @@ RELIEF_RULES = {
 def army(raw, allowed=None, half=30, credits=CREDITS, credits_all=None, siege=False, allow_reserve=False):
     if not isinstance(raw, list) or not 1 <= len(raw) <= MOST_ENTRIES:
         raise ValueError(f"army needs 1-{MOST_ENTRIES} entries")
-    allowed_keys = {"type", "group", "x", "z", "count", "gap"} | ({"reserve"} if allow_reserve else set())
+    allowed_keys = {"type", "group", "x", "z", "count", "gap", "turn"} | ({"reserve"} if allow_reserve else set())
     out, by_kind = [], {}
     for entry in raw:
         if not isinstance(entry, dict) or set(entry) - allowed_keys:
@@ -369,6 +369,11 @@ def army(raw, allowed=None, half=30, credits=CREDITS, credits_all=None, siege=Fa
             if not _finite_num(value) or not low <= value <= high:
                 raise ValueError(f"{key} must be a number from {low} to {high}")
             clean[key] = value
+        if "turn" in entry and entry["turn"] is not None:
+            turn = entry["turn"]
+            if not _finite_num(turn) or not -180 <= turn <= 180:
+                raise ValueError("turn must be a number from -180 to 180")
+            clean["turn"] = turn
         if allow_reserve and "reserve" in entry:
             if not isinstance(entry["reserve"], bool):
                 raise ValueError("reserve must be true or false")
