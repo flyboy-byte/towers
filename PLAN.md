@@ -1,6 +1,6 @@
 # Towers · the timeline
 
-**2026-12-28.** One page: where we are going at the top, what we are doing at the bottom. **We always work on the bottom row.** When it is done it moves to [Behind us](#behind-us) and the row above becomes the bottom. [What the owner wants](docs/INTENT.md) outranks everything here.
+**2026-12-28.** One page: where we are going at the top, what we are doing at the bottom. The bottom is where most of the effort goes. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
 
 ## The goal
 
@@ -10,11 +10,11 @@ Medieval, AI against AI or you against either, light, free, on your own computer
 
 ## The timeline
 
-Read it from the bottom up. The number is the order of work. *From* says who asked: **owner**, **review** ([28 December](docs/audit/2026-12-28-direction-review.md), trusted by the owner), or **proposed** (nobody has chosen it yet).
+Read it from the bottom up. The numbers are our best guess at a good order today. *From* says who asked: **owner**, **review** ([28 December](docs/audit/2026-12-28-direction-review.md), trusted by the owner), or **proposed** (nobody has chosen it yet).
 
 | # | Area | What the player gets | Serves the goal by | Done when | From |
 | --- | --- | --- | --- | --- | --- |
-| | | **FAR: another kind of play.** Not before the polish below is done and the owner says it is fun | | | |
+| | | **FAR: another kind of play.** Comes well after the polish below | | | |
 | 19 | campaign | Independent kingdoms, longer wars, a real siege of a great castle | More powers with their own aims | Not defined | owner |
 | 18 | minds | Soldiers with motives, generals who keep a war diary ([feelings](docs/FEELINGS.md), [learning](docs/LEARNING.md)) | Minds worth arguing about | Not defined | owner |
 | 17 | maps | Any map, your own included; rain, night, winter | New ground, new plans | A field you made can be fought on | owner |
@@ -38,31 +38,22 @@ Read it from the bottom up. The number is the order of work. *From* says who ask
 | | | **NOW: the bottom** | | | |
 | **1** | command | **The whole command screen judged at once.** Few things showing, every order still findable. Captains say why they turn aside. Main body, sent off and truly everyone look different. `reins.gd` is split into parts on the way | One correction, made in time | A battle with no wondering who will move or why | review, owner |
 
-**Beside any row:** a bug that spoils a battle is fixed at once. The big files are split where a row touches them, moving code only.
+"Done when" says what we hope to see. If a better sign turns up, use that.
 
-## How something gets on the timeline
+## How it moves
 
-Every audit, review, feature request and idea ends up here, as the owner asked on 2026-12-28.
+**What the owner asked for (2026-12-28):** work at the bottom; audits and requests land here and are ranked by intent; a request in the area we are working on goes first; an audit of the whole project makes us look at every row again; two players, local AI and wars come well after moving, formations, placing and commanding.
 
-1. **Read all of it** for where it points, before looking for bugs. Keep a long one in [docs/audit](docs/audit/).
-2. **Give each idea one place:** part of a row that exists, a new row, or no, with the reason. Say which in the reply. Two rows that serve the same thing become one.
-3. **Place it by these factors.** The first that separates two rows decides:
-   1. **Same area as the work in hand?** It joins the bottom row and is done first. While we debug movement, anything the owner asks about movement goes there, ahead of the rest of that row.
-   2. **Does it break play?** Fixed at once, whatever its area.
-   3. **Polish or a new kind of play?** Moving, formations, placing and commanding come well before two players, local AI and wars.
-   4. **Who asked?** The owner, or the owner's battles, before a review; a review before a proposal.
-   5. **How much closer to [the goal](#the-goal)?**
-   6. **Does another row need it first?** Then it goes below that row.
-   7. **Size:** the smaller one first.
-4. **Another area waits its turn.** The bottom row stays until it is done, unless the owner changes the area. Then the new area's rows move to the bottom and the old row waits just above, with what is left written in it.
-5. **If it pulls against intent,** ask the owner one question. Keep the timeline under 20 rows: far ideas are merged, not piled up.
+**How to use that with judgment:**
 
-**A whole-project audit reopens the whole timeline** (owner, 2026-12-28). One request gets one place; an audit of everything means:
+- **Read an audit or idea for its direction first.** Then say where it fits, what it changes, or why it does not. An idea may change a row, replace it, or show that the order was wrong.
+- **Weigh, do not calculate.** What helps to decide: is it in the area in hand, does it spoil play, did the owner ask or feel it, does it bring the goal closer, does something else need it first, is it small. No factor wins by itself. When the ranking and good sense disagree, follow good sense and say so in a line.
+- **Leave the order when there is a reason:** a bug, a small thing while you are in that file, two rows that belong together, independent work side by side, a quick experiment that could change what we build. No permission is needed for work that can be undone.
+- **Stop when a row stops paying.** Good enough can be done. Split it, move it, or drop it with the reason. Nothing here has to be finished because it is written here.
+- **Far rows are dreams, not specifications.** Keep them loose. Learning something cheap about one early is fine; building it early needs the owner.
+- **Ask the owner** only when a change would alter what the game is.
 
-1. Reassess the goal, then every row already here: still right, wrong place, already done, or no longer worth it.
-2. Give every item of the audit its place by the same factors, merged with what is there.
-3. Reorder all of it, the bottom row too if the audit gives a good reason. Work half done is finished or its rest written down first.
-4. Tell the owner what moved, what is new, what was dropped and why. Ask only where it pulls against intent.
+If this page ever makes a good idea harder to try, the page is wrong: change it.
 
 ## Behind us
 

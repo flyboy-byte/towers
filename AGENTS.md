@@ -23,7 +23,7 @@ Several tasks can advance together. Coordinate shared files, run relevant checks
 ## Working here
 
 - Small commits. Maintainers and their agents push straight to `main`; use your own git worktree when another session holds the main checkout. Outside contributors open a PR.
-- Work on the bottom row of [the timeline](PLAN.md). Audits, requests and ideas go onto it, [ranked by intent](PLAN.md#how-something-gets-on-the-timeline), and into no other list. When you finish, move the row to "Behind us" and change any [older finding](docs/BACKLOG.md) it settles in place. No diaries.
+- [The timeline](PLAN.md) shows where most effort goes now. It is a map, [moved with judgment](PLAN.md#how-it-moves), not a gate. New ideas and findings go there, not into another list. When something is finished, say so under "Behind us" and update any [older finding](docs/BACKLOG.md) it settles. No diaries.
 - Run the checks in [CLAUDE.md](CLAUDE.md) when you change code. A change to looks must leave the reference battles exactly the same.
 - Seat rules exist twice, `arena/fightroom.py` and `fight/room.gd`: change both. A new mechanic also goes into what the AI generals are told (`arena/fightroom.py`, `arena/guide.py`, including its `new` page).
 - Never draw on the owner's desktop: `xvfb-run` falls back to the real screen here ([how to do it](docs/ARCHITECTURE.md#things-that-break-easily)). One drawn game at a time; each takes nearly 1 GB of memory.

@@ -54,7 +54,7 @@ The owner wants playing Towers to feel as creative and rewarding as building it.
 
 ## 2026-12-28, late · One timeline
 
-The goals are big, "but not too much". Plan, goals and intent form one timeline, and we always work at its bottom. Audits and feature requests are reported onto it and ranked by intent, which gives the order of building. The owner trusts [the direction review](audit/2026-12-28-direction-review.md) as direction.
+The goals are big, "but not too much". Plan, goals and intent form one timeline, and we work at its bottom. Audits and feature requests are reported onto it and ranked by intent, which gives the order of building. It must not become rigid: "very very very important". The owner trusts [the direction review](audit/2026-12-28-direction-review.md) as direction.
 
 ## Proposed: early design notes
 

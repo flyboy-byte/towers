@@ -61,6 +61,7 @@ A contributor may replace a technique within the authorized scope while preservi
 - **A model that picks from a list and one that writes its own plan are different contests** and are labelled so.
 - **What brings someone back twenty times:** a rival who remembers how you beat them, wild experiments in seconds, soldiers you would hate to lose, and, much later, commanding beside a friend.
 - **Polish first** (owner, 23:44 the same day): two players and local AI come way after moving, formations, placing and commanding are polished.
+- **The order is a guide** (raised by Codex, taken up by the owner as very important, 23:48): a timeline that cannot bend would stop the project from learning. See [how it moves](../PLAN.md#how-it-moves).
 
 The review's percentages and scores are its opinion. The order of work is in [the plan](../PLAN.md#the-timeline). Revisit when the owner's play shows a different weak point. The owner changes the direction; contributors choose the technique.
 
