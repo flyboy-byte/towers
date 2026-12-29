@@ -1,0 +1,54 @@
+# How a direction becomes a decision, and how it changes
+
+This is the working agreement for owner-directed reviews. It connects [intent](INTENT.md), [vision](VISION.md), [development strategy](DEVELOPMENT_STRATEGY.md) and [the current queue](../PLAN.md). See [the component audit](COMPONENT_AUDIT.md) for the reasoning behind the opening decisions.
+
+**An owner-endorsed outcome survives a plan rewrite. A particular implementation has to keep earning its place.** A reviewer can disagree and should say why. Neither the author's name, an emphatic heading, a merge, nor repetition in several files confers permanent authority.
+
+## What did the owner ask for?
+
+| Request | What to do | What remains open |
+| --- | --- | --- |
+| Review this plan | Read it in context, challenge it, name what to retain, change or reject and why. Return the review. | No implied edit, adoption, implementation or merge. |
+| Preserve this as my direction | Identify the particular outcome endorsed and its scope. Link the source and put a concise entry below if it will govern future choices. | Examples, numbers, proposed schedules and alternative designs stay proposals unless explicitly adopted. |
+| Fold this into the plan | Map material recommendations to existing work, new scoped work, evidence of completion or an explicit reason to defer or decline. Keep the link to the outcome in each relevant row. | Scheduling is separate from adopting a lasting constraint. |
+| Implement this handoff | Follow the requested outcomes through the player path. Reuse what exists, do the authorized work and account for deviations. | A decision about one dependency need not stop unrelated work. |
+| Revisit or replace a decision | Compare the original reason to new evidence. Edit its current entry and dependent guidance together. | If the new proposal changes an owner commitment, identify the choice for the owner. Continue other work. |
+
+A request can combine these. Use the latest explicit owner instruction for the scope it actually covers. Respect task, privacy, licensing, safety and spending boundaries. A design decision grants no additional permissions.
+
+## Where the decision lives
+
+- [INTENT](INTENT.md) records the owner's enduring aims. [VISION](VISION.md) keeps the experience and imagination alive. Keep the full argument in the originating PR or audit.
+- **This page** holds the few cross-cutting decisions that could otherwise vanish or become accidental rules. Point here from the working plan. A completed ticket may disappear from the queue while its reason stays here.
+- [PLAN](../PLAN.md) holds current work. [BACKLOG](BACKLOG.md) holds candidates and unresolved problems. The agent instructions explain how to consult these sources. Avoid copying a rule into every file.
+- Ordinary fixes need no new record. Use one when an owner endorses a direction, a decision affects several components, or reversing it later would be expensive. Keep the record in the same PR as the decision. No separate approval ceremony.
+
+For each enduring choice, identify **source and scope, outcome, current approach, evidence or uncertainty, reconsideration trigger, and who can change it**. A link and a paragraph are enough. Label unadopted options as proposals. Mark temporary limits with the event that ends them. If an assumption becomes stale or its trigger arrives, bring the decision back into the relevant work, explain what changed and choose to retain, revise, replace or retire it. No automatic reversal, indefinite freeze or scheduled audit treadmill.
+
+A contributor may replace a technique within the authorized scope while preserving the outcome and reporting the trade. Only the owner changes an owner commitment. When replacing a lasting decision, leave a short pointer to its successor and reasoning, and remove conflicting active instructions. Git keeps the history. If two documents conflict, surface the specific conflict instead of choosing whichever is convenient.
+
+## Live decisions
+
+### D1 · An argument worth replaying
+
+**Owner direction.** [Original intent](INTENT.md) and [PR #10](https://github.com/flyboy-byte/towers/pull/10). Keep a quick, private-draft AI matchup that a human can understand, watch, command and revisit. Preserve local play and a deployment-only route without extra model calls after lock. Longer wars and swarms extend this promise. First Crossing is the present example. Its exact map, countdown, layout and army allowance can evolve. Revisit when changes to onboarding, pricing, seats or replay make a quick duel harder to reach or explain. The owner decides any reduction of the promise.
+
+### D2 · Watching must leave room to command
+
+**Owner-reported problem, 28 December 2026.** Watching costs the human attention. Finding the right troops during a collapse can consume the remaining chance to act. Preserve the ability to identify, select, direct and confirm without abandoning the field. A request for better menus does not imply more controls on screen. Stable company keys, optional focus and time controls are design candidates in [the command brief](COMMAND_FLOW.md). Revisit when input, HUD, camera, speed, multiplayer or AI timing changes. Contributors may change the interaction. The owner sets the desired balance of urgency and deliberation.
+
+### D3 · Develop in meaningful batches
+
+**Owner direction.** [PR #11](https://github.com/flyboy-byte/towers/pull/11). Carry creative goals through a handoff and allow substantial uninterrupted work. Human feedback weighs heavily on feel. It is not a gate between tasks. Current polish priorities are a queue choice, not a perpetual ban on mechanics. Revisit priorities when feedback identifies another bottleneck or new work is explicitly requested. Do not infer enjoyment from scripts.
+
+### D4 · Keep Godot as the working choice and keep evaluating it
+
+**Current engineering default, not a permanent owner preference.** At [99e7a869](https://github.com/flyboy-byte/towers/tree/99e7a869) no reviewed evidence establishes that an engine replacement solves the reported workflow or contact problems. Keep shipping in the current stack. [Engine review](ENGINE_REVIEW.md) names the signals and alternatives. A relevant signal deserves a written assessment in that work even when a switch is unlikely. Record why the evidence favors staying or reopening. This audit authorizes no port, parallel engine, rewrite or dependency change. The owner chooses whether to fund a separate feasibility effort and any eventual migration.
+
+## How to open the next substantial PR
+
+Give it a player-facing title. Cite the owner request in your own words, the relevant decision and source revision. Separate what the PR changes now from what it recommends. Explain a serious alternative, what would change your mind and any idea left behind. Name the affected experience, not just the files. State what was read, observed, inferred and left unverified. Use the optional section of the PR template. No transcript, credentials or private match data.
+
+For stacked work, name the parent PR and target its branch while it is open. Review the incremental diff. After its parent lands, verify the next base and diff, especially after squash merges. A downstream proposal does not silently amend the parent.
+
+**Example of a useful closeout:** “D2. The player can recall the same reserve after the center routs. We kept the existing panel and changed the slot mapping. Touch still needs a way to recall an off-screen reserve. The proposed permanent roster would cover the crossing, so the next candidate is a temporary locator.” This example describes a possible future change, not current behavior.
