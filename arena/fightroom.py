@@ -263,7 +263,7 @@ length in metres along the piece; turn in degrees, 0 lies along your line. They 
 A line of works is only as good as the men behind it, and an enemy may walk round the end.
 rules: what your men do without asking you, each {{"who", "do", "form"?, "target"?, "when"?, "say"?, "why"?}}.
 do is one of the orders listed under `orders`; form (optional, any order) is one listed under `forms`.
-move needs side and ahead, in metres, `land` gives the size of the field. It may take turn (degrees the line faces: 0 straight ahead, 45 half right, -90 to your left) and with it width (metres end to end, 2 to 60). A turned line keeps facing that way until they are on it, so its front is strong and its sides are open. then: "charge" makes them charge when they get there, in the same order.
+move needs side and ahead, in metres, `land` gives the size of the field. It may take turn (degrees the line faces: 0 straight ahead, 45 half right, -90 to your left) and with it width (metres end to end, 2 to 60). A turned line keeps facing that way until they are on it, so its front is strong and its sides are open. then: "charge" makes them charge when they get there, in the same order. Leave turn out and the captains choose: they face the nearest danger, put shields in front and bows behind, and go round enemies in the way if that is clearly safer. via: up to 4 places [side, ahead] they must pass on the way. On the march a company keeps together and turns its shields to the arrows.
 when: time (seconds), enemy_within (metres), enemy_wavering (true), losses (0 to 1, of your whole army), arrived (true: they have
 finished their last move), way_open (true; the keep only: the gate is down, a siege tower is at the wall, or no engine is left to wait for). No when = at the start. During the battle an order may carry when too: the men keep it until its moment.
 A charge at a target may name a wing (left, centre, right): which part of their line, as you see it.
@@ -1002,8 +1002,8 @@ class FightRoom(Captains, Room):
     def _rule(self, side, raw, names=None):
         if not isinstance(raw, dict):
             raise ValueError("a rule is an object")
-        extra = {k: raw[k] for k in ("side", "ahead", "turn", "width", "then", "form", "why", "target", "wing") if raw.get(k) is not None}
-        out = base_rule({k: v for k, v in raw.items() if k not in ("side", "ahead", "turn", "width", "then", "form", "why", "target", "wing")},
+        extra = {k: raw[k] for k in ("side", "ahead", "turn", "width", "via", "then", "form", "why", "target", "wing") if raw.get(k) is not None}
+        out = base_rule({k: v for k, v in raw.items() if k not in ("side", "ahead", "turn", "width", "via", "then", "form", "why", "target", "wing")},
                         who_names=names or self._names(side), do_names=ORDERS, moments=MOMENTS)
         do = out["do"]
         if (do == "move") != ("side" in extra and "ahead" in extra) or (do != "move" and {"side", "ahead"} & set(extra)):
@@ -1016,6 +1016,11 @@ class FightRoom(Captains, Room):
                 raise ValueError(f"{key} goes with move and is a number from {low} to {high}")
         if "width" in extra and "turn" not in extra:
             raise ValueError("width needs turn (0 is straight ahead)")
+        if "via" in extra:
+            most = self._reach()
+            if do != "move" or not isinstance(extra["via"], list) or not 1 <= len(extra["via"]) <= 4 or not all(
+                    isinstance(p, list) and len(p) == 2 and all(_finite_num(v) and abs(v) <= m for v, m in zip(p, most)) for p in extra["via"]):
+                raise ValueError("via goes with move: up to 4 places [side, ahead] to pass on the way")
         if "then" in extra and (do != "move" or extra["then"] != "charge"):
             raise ValueError("then goes with move and is charge or absent")
         if "form" in extra and extra["form"] not in list(FORMS):

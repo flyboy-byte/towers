@@ -71,7 +71,7 @@ const SPEEDS := [
 ]
 const MAX_ORDERS := 40
 const ORDER_GAP := 8.0            # battle seconds between runners, as in the war room
-const KEYS_TIP := "Drag: move the view · Shift+drag: box your men · 1-9: a company, twice to look at it · F: whoever is in trouble · V: back to your view · Right-click: move or attack (Ctrl: always move) · Right-drag: draw their line, at any angle · Q/E: turn · C: story camera · Tab: plans"
+const KEYS_TIP := "Drag your men: take them there, by the way you draw (onto an enemy: attack) · Drag the ground: move the view · Shift+drag: box your men · 1-9: a company, twice to look at it · F: whoever is in trouble · V: back to your view · Right-click: move or attack (Ctrl: always move) · Right-drag: draw their line, at any angle · Q/E: turn · C: story camera · Tab: plans"
 const SHAPES := ["line", "wall", "hedge", "ring", "wedge", "loose"]      # one press each; under Tactics
 
 var game
@@ -147,7 +147,9 @@ var _over: Control
 var _font := ThemeDB.fallback_font
 
 # Interaction state
-var _drag_mode := ""              # "", "pan", "box", "line"
+var _drag_mode := ""              # "", "pan", "box", "line", "lead"
+var _path: Array[Vector3] = []    # where the pointer has been since the drag began
+var _grab := ""                   # the company he took hold of
 var _armed := ""                  # "move" or "attack": the next left press says where, or whom
 var _shape := {}                  # company -> the shape last asked of it, for the next line he draws
 var _move_btn: Button
@@ -1119,6 +1121,7 @@ func call_off() -> void:
 	_armed = ""
 	_line_start = Vector3.INF
 	_line_cur = Vector3.INF
+	_path.clear()
 	_r_press = Vector2.INF
 	_r_foe = null
 	_hov_foe = null
@@ -1255,7 +1258,7 @@ func _process(delta: float) -> void:
 	if game.over:
 		return
 	# time runs slowly while he draws a line, and goes back to what it was
-	var draws := _drag_mode == "line" and _line_start != Vector3.INF and _line_cur != Vector3.INF and _line_start.distance_to(_line_cur) > 1.5
+	var draws := _drag_mode in ["line", "lead"] and _line_start != Vector3.INF and _line_cur != Vector3.INF and _line_start.distance_to(_line_cur) > 1.5
 	if draws and _pace < 0.0 and game.speed > 0.3:
 		_pace = game.speed
 		game.speed = 0.3
@@ -1276,7 +1279,7 @@ func _process(delta: float) -> void:
 	game.cam.lock_right_drag = everyone or not picked.is_empty()      # with nobody picked it moves the view
 	if _drag_mode != "" or _armed != "" or game.speed <= 0.0:
 		game.cam.hold(400)
-	if _drag_mode != "line":
+	if _drag_mode not in ["line", "lead"]:
 		_aim(get_viewport().get_mouse_position())
 	var left := 25 - int((Time.get_ticks_msec() - _offer_at) / 1000)      # OFFER_LIFE in the war room
 	_offer_row.visible = left > 0
@@ -1368,7 +1371,7 @@ func _process(delta: float) -> void:
 	elif not some:
 		_note.text = "Tap your men, then Move, Attack or a shape" if Look.touch() else "Pick men, then Move, Attack or a shape"
 	else:
-		_note.text = "Move: tap a place, or drag their line" if Look.touch() else "Right-click: go. Right-drag: their line"
+		_note.text = "Drag them where you want" if Look.touch() else "Drag them where you want them"
 	_note.tooltip_text = _note.text
 
 	for i in SPEEDS.size():
@@ -1516,6 +1519,24 @@ func _line_order_preview() -> Dictionary:
 	if n == 0:
 		return out
 	all /= n
+	# A stroke that begins among his men and leaves them pulls them along it. One too short for so many to stand
+	# on is only a place. Either way the captains choose how they stand there.
+	var pulled := _drag_mode == "lead" or _line_start.distance_to(all) < minf(mid.distance_to(all), 6.0)
+	if pulled or run.length() < n / 4.0:
+		var to := _line_cur if pulled else mid
+		var rough := {"do": "move", "side": snappedf(clampf(Command.across(team, to.x), -World.half, World.half), 0.1),
+			"ahead": snappedf(clampf(Command.ahead(team, to.z), 2.0 - World.edge, World.edge - 2.0), 0.1)}
+		if pulled:
+			var turns := _turns_of(_path)
+			if turns:
+				rough.via = turns.map(func(p: Vector3) -> Array: return [snappedf(clampf(Command.across(team, p.x), -World.half, World.half), 0.1), snappedf(clampf(Command.ahead(team, p.z), 2.0 - World.edge, World.edge - 2.0), 0.1)])
+		var plain := March.sense(game, team, Command.clean(rough), told, all)
+		out.order = rough
+		out.pulled = pulled
+		out.mid = to
+		out.front = Command.facing(team, plain.turn)
+		out.spots = Command.places(team, plain, told, all)
+		return out
 	var foe := Vector3.ZERO
 	var seen := 0
 	for u: Unit in game.men:
@@ -1536,6 +1557,50 @@ func _line_order_preview() -> Dictionary:
 	out.front = front
 	out.spots = Command.places(team, Command.clean(o), told, all / 1.0)
 	return out
+
+# the corners of a stroke, at most four: what is left when the shaking of the hand is taken out
+func _turns_of(path: Array[Vector3]) -> Array:
+	for slack in [2.0, 3.0, 4.5, 7.0]:
+		var kept := _bends(path, slack)
+		if kept.size() <= 4:
+			return kept
+	return []
+
+func _bends(path: Array, slack: float) -> Array:
+	if path.size() < 3:
+		return []
+	var a := Vector2(path[0].x, path[0].z)
+	var z := Vector2(path[-1].x, path[-1].z)
+	var worst := slack
+	var at := -1
+	for i in range(1, path.size() - 1):
+		var p := Vector2(path[i].x, path[i].z)
+		var off := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, z))
+		if off > worst:
+			worst = off
+			at = i
+	if at < 0:
+		return []
+	return _bends(path.slice(0, at + 1), slack) + [path[at]] + _bends(path.slice(at), slack)
+
+# he lets go: on an enemy they go for him, by the way he drew; on the ground they go there
+func _let_go(at: Vector2) -> void:
+	var prev := _line_order_preview()
+	var foe := _unit_at(at, 1 - team)
+	var turns := _turns_of(_path)
+	call_off()
+	if foe and foe.alive() and not foe.hidden:
+		if turns:
+			var last: Vector3 = turns.pop_back()
+			var o := {"do": "move", "side": snappedf(clampf(Command.across(team, last.x), -World.half, World.half), 0.1),
+				"ahead": snappedf(clampf(Command.ahead(team, last.z), 2.0 - World.edge, World.edge - 2.0), 0.1), "then": "charge"}
+			if turns:
+				o.via = turns.map(func(p: Vector3) -> Array: return [snappedf(clampf(Command.across(team, p.x), -World.half, World.half), 0.1), snappedf(clampf(Command.ahead(team, p.z), 2.0 - World.edge, World.edge - 2.0), 0.1)])
+			_order(o)
+		else:
+			_order({"do": "charge", "target": foe.kind, "wing": Command.wing_of(Command.across(team, foe.position.x))})
+	elif prev.has("order"):
+		_order(prev.order)
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(event: InputEvent) -> void:
@@ -1601,10 +1666,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _drag_mode == "pan" and _box_start.distance_to(_box_cur) >= 8.0:
 				game.cam.slide(event.relative)
 			get_viewport().set_input_as_handled()
-		elif _drag_mode == "line":
+		elif _drag_mode in ["line", "lead"]:
 			var at := _ground(event.position)
 			if at != Vector3.INF:
 				_line_cur = at
+				if _path.is_empty() or _path[-1].distance_to(at) > 1.0:
+					_path.append(at)
+			if _drag_mode == "lead":
+				_box_cur = event.position
+				if _grab != "" and _box_start.distance_to(_box_cur) >= 8.0:
+					if not everyone and not picked.has(_grab):      # he took hold of men he had not picked
+						_toggle(_grab, event.shift_pressed)
+					_grab = ""
 			get_viewport().set_input_as_handled()
 		else:
 			if everyone or not picked.is_empty():
@@ -1622,7 +1695,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if by_hand:
 			button = MOUSE_BUTTON_RIGHT
 		if button == MOUSE_BUTTON_LEFT and not event.alt_pressed:
-			if event.pressed and _drag_mode == "line":      # the other button: think better of it
+			if event.pressed and _drag_mode in ["line", "lead"]:      # the other button: think better of it
 				call_off()
 				_said = "Called off."
 				get_viewport().set_input_as_handled()
@@ -1630,8 +1703,24 @@ func _unhandled_input(event: InputEvent) -> void:
 				_drag_mode = "box" if event.shift_pressed else "pan"
 				_box_start = event.position
 				_box_cur = event.position
+				var mine := _banner_at(event.position)
+				if mine == "":
+					var held := _unit_at(event.position, team)
+					mine = held.group if held and held.state != "flee" else ""
+				var from := _ground(event.position)
+				if mine != "" and _drag_mode == "pan" and from != Vector3.INF:      # he has hold of his men
+					_drag_mode = "lead"
+					_grab = mine
+					_line_start = from
+					_line_cur = from
+					_path.assign([from])
 				get_viewport().set_input_as_handled()
-			elif _drag_mode in ["box", "pan"]:
+			elif _drag_mode == "lead" and _box_start.distance_to(event.position) >= 8.0:
+				_let_go(event.position)
+				get_viewport().set_input_as_handled()
+			elif _drag_mode in ["box", "pan", "lead"]:
+				if _drag_mode == "lead":
+					call_off()
 				var boxed := _drag_mode == "box"
 				_drag_mode = ""
 				if _box_start.distance_to(_box_cur) < 8.0:
@@ -1664,6 +1753,11 @@ func _unhandled_input(event: InputEvent) -> void:
 							if rect.has_point(cam.unproject_position(u.position + Vector3(0, 0.7, 0))):
 								picked[u.group] = true
 				get_viewport().set_input_as_handled()
+		elif button == MOUSE_BUTTON_RIGHT and _drag_mode == "lead":      # the other button: think better of it
+			if event.pressed:
+				call_off()
+				_said = "Called off."
+				get_viewport().set_input_as_handled()
 		elif button == MOUSE_BUTTON_RIGHT and not event.shift_pressed:
 			if event.pressed and not everyone and picked.is_empty():
 				_said = "Pick your men first: click them, or press a number."
@@ -1688,6 +1782,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_drag_mode = "line"
 					_line_start = at
 					_line_cur = at
+					_path.assign([at])
 				get_viewport().set_input_as_handled()
 			elif _r_press != Vector2.INF:
 				var dragged := _r_press.distance_to(event.position) > 18.0 and _armed != "attack"
@@ -1777,6 +1872,12 @@ func _draw_over() -> void:
 	for o: Dictionary in _riding:
 		_draw_move(o, true)
 
+	# those on the march: the way their captains are taking them
+	for no: int in game.march.bodies:
+		var b: Dictionary = game.march.bodies[no]
+		if b.team == team and b.mid != Vector3.ZERO and b.mid.distance_to(b.goal) > 3.0:
+			_draw_way([b.mid] + b.way + [b.goal], Color(Lobby.GOLD_BRIGHT, 0.4))
+
 	# whom a right-click would attack
 	if is_instance_valid(_hov_foe) and _hov_foe.alive():
 		var side := Command.wing_of(Command.across(team, _hov_foe.position.x))
@@ -1810,13 +1911,17 @@ func _draw_over() -> void:
 				_over.draw_polyline(arc, Color(Lobby.GOLD_BRIGHT, 0.75), 3.0, true)
 
 	# Right-drag line preview (shows exact midpoint + chosen formation)
-	if _drag_mode == "line" and _line_start != Vector3.INF and _line_cur != Vector3.INF:
+	if _drag_mode in ["line", "lead"] and _line_start != Vector3.INF and _line_cur != Vector3.INF:
 		var prev := _line_order_preview()
 		if not everyone and picked.is_empty():
 			_draw_banner(get_viewport().get_mouse_position() + Vector2(0, -50), "Pick a company first", 0.0, false, true, 1.0)
 		elif not prev.is_empty() and prev.length <= 1.5 and _hov_foe == null:
 			_draw_banner(get_viewport().get_mouse_position() + Vector2(0, -50), "Move here", 1.0, true, false, 1.0)
+		elif _drag_mode == "lead" and is_instance_valid(_hov_foe):
+			_draw_way(_path, Color(1.0, 0.35, 0.3, 0.9))
 		elif prev.has("order"):
+			if prev.get("pulled", false):
+				_draw_way(_path, Color(Lobby.GOLD_BRIGHT, 0.8))
 			var feet: Array[Vector2] = []
 			for u: Unit in prev.spots:      # each man where he will stand
 				var at: Vector3 = game.on_field(prev.spots[u][0])
@@ -1846,7 +1951,20 @@ func _draw_over() -> void:
 				_over.draw_line(marks[2], marks[1], Lobby.GOLD_BRIGHT, 4.0)
 				_over.draw_line(marks[3], marks[1], Lobby.GOLD_BRIGHT, 4.0)
 			var words: String = FORM_INFO[prev.order.form][0] if prev.order.has("form") else "Together, as they stand"
+			if not prev.order.has("turn"):
+				words = "Bring them here" if prev.get("pulled", false) else "Move here"
 			_draw_banner(get_viewport().get_mouse_position() + Vector2(0, -50), "%s · %d m wide" % [words, roundi(prev.length)] if prev.order.has("form") else words, 1.0, true, false, 1.0)
+
+# a way over the ground
+func _draw_way(places: Array, col: Color) -> void:
+	var line := PackedVector2Array()
+	for p: Vector3 in places:
+		var at := Vector3(p.x, World.ground(p.x, p.z) + 0.1, p.z)
+		if game.cam.is_position_behind(at):
+			return
+		line.append(game.cam.unproject_position(at))
+	if line.size() > 1:
+		_over.draw_polyline(line, col, 3.0, true)
 
 # a flag where a company was told to move, and the way there
 func _draw_move(o: Dictionary, sent: bool) -> void:

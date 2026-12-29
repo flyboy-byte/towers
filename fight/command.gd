@@ -58,9 +58,16 @@ func listens(u: Unit, who: Array) -> bool:
 static func clean(r: Dictionary) -> Dictionary:
 	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "wing": str(r.get("wing", "")) if r.get("wing") in WINGS else "", "when": r.when if typeof(r.get("when")) == TYPE_DICTIONARY else {}, "say": str(r.get("say", "")).left(160), "why": str(r.get("why", "")).left(160),
 		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "", "then": "charge" if r.get("then") == "charge" else "",
-		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)),
+		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)), "via": _places_told(r.get("via")),
 		# x is to the general's right, y is past the middle of the field
 		"spot": Vector2(clampf(float(r.get("side", 0.0)), -World.half - 2.0, World.half + 2.0), clampf(float(r.get("ahead", -8.0)), -World.edge + 2.0, World.edge - 2.0))}
+
+static func _places_told(raw: Variant) -> Array:
+	var out := []
+	for p in raw if typeof(raw) == TYPE_ARRAY else []:
+		if typeof(p) == TYPE_ARRAY and p.size() == 2 and out.size() < 4:
+			out.append(Vector2(clampf(float(p[0]), -World.half - 2.0, World.half + 2.0), clampf(float(p[1]), -World.edge + 2.0, World.edge - 2.0)))
+	return out
 
 # a runner takes longer to men who are further from the middle of the army
 func _ride(team: int, who: Array) -> float:
@@ -205,6 +212,7 @@ func _arrive(team: int, o: Dictionary) -> void:
 		keep(team, next)
 		next.after = true
 	all /= n
+	o = March.sense(game, team, o, told, all)
 	if o.do == "move" and o.turn != INF:
 		var spots := places(team, o, told, all)
 		for u: Unit in spots:
@@ -214,6 +222,7 @@ func _arrive(team: int, o: Dictionary) -> void:
 			u.form_until = 0.0
 			u.lane = u.goal.x
 			u.watch = facing(team, o.turn)
+		game.march.start(team, o.no, spots.keys(), o.via.map(func(p: Vector2) -> Vector3: return Vector3(across(team, p.x), 0, ahead(team, p.y))))
 		return
 	var right := across(team, 1.0)      # +1 or -1: which way his right is
 	for g in told:
@@ -222,9 +231,6 @@ func _arrive(team: int, o: Dictionary) -> void:
 		for u in men:
 			middle += u.position
 		middle /= men.size()
-		var to := middle
-		if o.do == "move":
-			to = middle + Vector3(across(team, o.spot.x), 0, ahead(team, o.spot.y)) - Vector3(all.x, 0, all.z)
 		if o.do == "feign":
 			for u in men:
 				u.feign_until = game.clock + u.vary(5.0, 6.5)
@@ -243,16 +249,13 @@ func _arrive(team: int, o: Dictionary) -> void:
 				var p: Vector2 = places[u]
 				u.form = o.form
 				u.depth = p.y - mean
-				u.goal = game.on_field(to + Vector3(p.x * right, 0, ahead(team, -u.depth)))
+				u.goal = game.on_field(middle + Vector3(p.x * right, 0, ahead(team, -u.depth)))
 				far = maxf(far, u.position.distance_to(u.goal) / u.k.speed)
 			for u in men:
 				if o.form in ["wall", "hedge", "roof"]:      # a closed line has a front
 					u.watch = facing(team, 0.0)
-				u.form_until = 0.0 if o.do == "move" else game.clock + minf(9.0, far * 1.25 + 0.4)
+				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
 				u.lane = u.goal.x
-		elif o.do == "move":
-			for u in men:
-				u.goal = game.on_field(u.position + to - middle)
 
 # the way a line looks when it is turned: 0 straight at the enemy's side, plus to the general's right
 static func facing(team: int, turn: float) -> Vector3:
@@ -268,7 +271,7 @@ static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> 
 	var along := facing(team, o.turn + PI / 2)
 	var to := Vector3(across(team, o.spot.x), 0, ahead(team, o.spot.y))
 	if told.size() > 1 and o.width > 0.0:
-		var rows := _rows(team, told)
+		var rows := _rows(team, told, o.get("rough", false))
 		var back := 0.0
 		for row: Array in rows:
 			var strong := 0
@@ -317,19 +320,21 @@ static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> 
 
 # companies told together, front row first and left to right, by how they stand now: two that cover the
 # same ground are one behind the other
-static func _rows(team: int, told: Dictionary) -> Array:
+static func _rows(team: int, told: Dictionary, rough := false) -> Array:
 	var first: Unit = told[told.keys()[0]][0]
 	var look: Vector3 = first.watch if first.watch != Vector3.ZERO else facing(team, 0.0)
 	var side := look.rotated(Vector3.UP, -PI / 2)
 	var all := []
 	for g in told:
-		var c := {"men": told[g], "name": str(g), "deep": 0.0, "from": INF, "till": -INF}
+		var c := {"men": told[g], "name": str(g), "deep": 0.0, "from": INF, "till": -INF, "role": 0}
+		if rough:      # the captains choose: shields in front, bows at the back
+			c.role = March.behind(told[g][0]) * 10 + int(Form.FRONT.get(told[g][0].kind, 2))
 		for u: Unit in c.men:
 			c.deep -= u.position.dot(look) / c.men.size()
 			c.from = minf(c.from, u.position.dot(side))
 			c.till = maxf(c.till, u.position.dot(side))
 		all.append(c)
-	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.deep < b.deep or a.deep == b.deep and a.name < b.name)
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.role < b.role if a.role != b.role else (a.deep < b.deep or a.deep == b.deep and a.name < b.name))
 	var rows := []
 	for c: Dictionary in all:
 		var joins: bool = not rows.is_empty() and rows[-1].all(func(o: Dictionary) -> bool:

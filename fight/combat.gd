@@ -474,6 +474,7 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 			return
 	if v:
 		care.shot_at[v] = care.game.clock
+		care.shot_from[v] = Vector3(from.x, 0, from.z)
 	var is_bolt := by.kind == "ballista"
 	var wall = Works.cover(from, v.position if v else to)
 	var blocked_by_ground := false

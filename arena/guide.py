@@ -157,6 +157,7 @@ HUMAN = [
 ]
 
 NEW = [
+    "2026-12-28 late. Rough moves: give side and ahead without turn and the captains pick the front, the order of the ranks and a safe way round. via (up to 4 places) sets the way yourself. Men on the march keep together, turn shields to the arrows, back away from a close enemy facing him, and run if they have no shield.",
     "2026-12-28 night. move takes then: \"charge\" (walk there, then charge: one order for going round a side). A wall or hedge has a front: packed men turn slowly and nobody can strike a man behind him, so come at its side. A spearman standing and facing a horse stops it in any shape. When a man in front falls, the man behind takes his place. Several companies share a width.",
     "2026-12-28 night. A move may take turn (degrees the line faces) and width (metres). A turned line keeps its front that way until the enemy is on it: angle spears to meet an attack from the side, or come at the open side of theirs.",
     "Long arms need room: halberds, axes and berserkers packed shoulder to shoulder swing far less often (open them out, loose order or a gap of 1.4 or more), and a pike is clumsy against a man within 1.5 m. Put shields or spears where the crush is.",

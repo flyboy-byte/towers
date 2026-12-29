@@ -462,11 +462,11 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 	if names.is_empty():
 		names = _names(side)
 	var extra := {}
-	for k in ["side", "ahead", "turn", "width", "then", "form", "why", "target", "wing"]:
+	for k in ["side", "ahead", "turn", "width", "via", "then", "form", "why", "target", "wing"]:
 		if raw.get(k) != null:
 			extra[k] = raw[k]
-	if not _only(raw, ["who", "do", "target", "when", "say", "side", "ahead", "turn", "width", "then", "form", "why", "wing"]):
-		return _no("a rule has only who, do, target, when, say, side, ahead, turn, width, then, form, why, wing")
+	if not _only(raw, ["who", "do", "target", "when", "say", "side", "ahead", "turn", "width", "via", "then", "form", "why", "wing"]):
+		return _no("a rule has only who, do, target, when, say, side, ahead, turn, width, via, then, form, why, wing")
 	var who = raw.get("who", "all")
 	who = who if typeof(who) == TYPE_ARRAY else [who]
 	if who.is_empty() or who.size() > 8 or not who.all(func(w: Variant) -> bool: return typeof(w) == TYPE_STRING and names.has(w)):
@@ -503,6 +503,10 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 				return _no("%s goes with move and is a number from %d to %d" % [key, span[0], span[1]])
 	if extra.has("width") and not extra.has("turn"):
 		return _no("width needs turn (0 is straight ahead)")
+	if extra.has("via"):
+		if action != "move" or typeof(extra.via) != TYPE_ARRAY or extra.via.is_empty() or extra.via.size() > 4 or not extra.via.all(func(p: Variant) -> bool:
+				return typeof(p) == TYPE_ARRAY and p.size() == 2 and _num(p[0]) and _num(p[1]) and absf(float(p[0])) <= reach[0] and absf(float(p[1])) <= reach[1]):
+			return _no("via goes with move: up to 4 places [side, ahead] to pass on the way")
 	if extra.has("then") and (action != "move" or typeof(extra.then) != TYPE_STRING or extra.then != "charge"):
 		return _no("then goes with move and is charge or absent")
 	if extra.has("form") and not FORMS.has(extra.form):

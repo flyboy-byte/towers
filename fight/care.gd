@@ -18,6 +18,7 @@ var been := {}              # once a battle each
 var helps := {}             # man -> the hurt friend he walks with
 var from := {}              # helper -> where he stood
 var shot_at := {}           # man -> when an arrow last came his way
+var shot_from := {}         # and from where
 var tended := {}            # man -> when a surgeon last had his hands on him
 var tended_by := {}         # man -> surgeon who tended him
 var returned := {}        # man -> true: went back to the fight mended. Only the chronicle reads it.

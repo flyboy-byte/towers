@@ -5,7 +5,7 @@
 - **Done:** the whole game runs from the first page to the end screen, against the computer, Sol, Claude or any AI you connect, and it is all on `main`.
 - **Played:** the owner, 2026-12-27: slow, attackers could never win the siege, poor sound. Balance and speed fixes since are not yet played.
 - **Built 2026-12-28 evening, not yet played:** commanding under pressure, experiments on either side, a local model as a general. What and why: [the assessment](docs/ASSESSMENT.md).
-- **Played:** the owner, 2026-12-28 evening, four battles against 52 swordsmen. Read from the logs: lost the first, then won three with spears on Hold.
+- **Played:** the owner, 2026-12-28 evening, four battles against 52 swordsmen. Read from the logs: lost the first, then won three with spears on Hold. Three more from 21:51 on the hillfort: won one, lost two to 22 bows and 3 ballistas. "Way better than yesterday"; likes the spearwork and the building scene; still had little control over how troops move.
 
 ## Now: make that one fight fun
 
@@ -16,11 +16,12 @@
 | Only Rally and Hold were clear | Built: Move, Attack, Go round left or right, and shapes in one press. Unplayed |
 | Formations could not be angled and were hard to make | Built in battle: draw a line, its length is the width and its angle the facing. The same on the placement screen, with shapes and turn buttons. Unplayed |
 | Moving around the field got lost | Built: drag moves the view, Shift and drag boxes men. Unplayed |
-| Spears looked like clubs | Built: gripped up the shaft, point level; heavy spearmen carry a spear. A thrust now stops on the shield or lands in the body, seen in stills. Unplayed |
+| Spears looked like clubs | Built: gripped up the shaft, point level; heavy spearmen carry a spear. A thrust now stops on the shield or lands in the body, seen in stills. Played: the owner likes it |
 | Spears should be good only when used right | Built from bodies, not bonuses: packed men turn slowly and strike only what is before them. Measured: attacked from the front and the side together, the wall keeps 28 of 38 men instead of 35, and still wins. Unplayed |
 | No sense of what matters or why it ended | Built: one warning at a time of who is coming and where, the turning point said once, and an end screen that opens with why you won or lost. Unplayed |
 | Walls and stakes cannot be seen while placing | Built: they show at once, also while dragged and after undo. Unplayed |
-| A longer building scene: crews dig and build, a panning camera, stone sped up | Built: a panning scene of up to 14 seconds, any key skips, the battle clock waits. Unplayed |
+| A longer building scene: crews dig and build, a panning camera, stone sped up | Built: a panning scene of up to 14 seconds, any key skips, the battle clock waits. Played: the owner likes it |
+| Little control over troop movement; soldiers should know the best way to carry out a rough command | Built: take hold of men and drag them, by any path, onto an enemy to attack. The captains choose front, ranks and a safe way round; men keep together and turn shields to the arrows (`fight/march.gd`). Replaying the owner's three battles on 4 seeds each gave mixed results, better in two and fewer enemy dead in the third. Unplayed |
 | Weapons that break and are picked up | Tried and left out: hardly visible in a crowd, and it changed who wins (branch `gem-break`) |
 
 - **Next:** one battle that is great to watch and that you can still save. [Live decisions](docs/DIRECTIONS.md), [command brief](docs/COMMAND_FLOW.md), [component audit](docs/COMPONENT_AUDIT.md), [engine review](docs/ENGINE_REVIEW.md) (no migration), [why we play](docs/VISION.md).

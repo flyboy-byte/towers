@@ -874,6 +874,19 @@ func _draw_reason_callout(cam: Camera3D) -> void:
 	for i in lines.size():
 		_field.draw_string(_font, rect.position + Vector2(9, 28 + i * 14), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(PARCHMENT, 0.95 * alpha))
 
+# a place part of the way along a bent path
+static func _along(places: Array, t: float) -> Vector3:
+	var all := 0.0
+	for i in range(1, places.size()):
+		all += places[i].distance_to(places[i - 1])
+	var left := all * t
+	for i in range(1, places.size()):
+		var bit: float = places[i].distance_to(places[i - 1])
+		if left <= bit or i == places.size() - 1:
+			return places[i - 1].lerp(places[i], clampf(left / maxf(bit, 0.001), 0.0, 1.0))
+		left -= bit
+	return places[-1]
+
 func _arrow(cam: Camera3D, team: int, o: Dictionary, seen: float) -> void:
 	var from := Vector3.ZERO
 	var n := 0
@@ -899,11 +912,16 @@ func _arrow(cam: Camera3D, team: int, o: Dictionary, seen: float) -> void:
 						to = u.position
 	if from.distance_to(to) < 3.0:
 		return
-	var bow := (to - from).cross(Vector3.UP) * 0.12
+	# by the way they are really going; what the other side has in mind is not for a commander to see
+	var places := [from, to]
+	var b = game.march.bodies.get(int(o.get("no", -1)))
+	if o.do == "move" and b != null and (game.reins == null or game.reins.team == team):
+		places = [from] + b.way + [to]
+	var bow := (to - from).cross(Vector3.UP) * (0.12 if places.size() == 2 else 0.0)
 	var line := PackedVector2Array()
 	for i in 17:
 		var t := i / 16.0
-		var at := _spot(from.lerp(to, t) + bow * sin(t * PI), 0.25)
+		var at := _spot(_along(places, t) + bow * sin(t * PI), 0.25)
 		if cam.is_position_behind(at):
 			return
 		line.append(cam.unproject_position(at))

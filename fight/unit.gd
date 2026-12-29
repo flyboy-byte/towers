@@ -201,6 +201,7 @@ var form := ""
 var depth := 0.0        # how far behind the middle of his company he belongs
 var form_until := 0.0
 var watch := Vector3.ZERO   # the way he was told to face while he holds; none: towards whoever is nearest
+var marching := false       # on his way with his company to where it was sent
 var step := Vector3.INF     # the gap before him that he is to fill
 var missed := false         # he has left the line and somebody has been told to fill it
 var feign_until := 0.0  # until then his flight is a trick

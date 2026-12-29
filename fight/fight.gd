@@ -46,6 +46,7 @@ var grid: Grid              # who is where, rebuilt every tick
 var camp: Camp              # open while the player places his men
 var reins: Reins            # his orders during the battle
 var care: Care              # hurt men, and the friends who see to them
+var march: March            # how men walk where they are sent
 var siege: Siege            # the keep: who storms it, their engines, and how it is won
 var relief: Relief          # "Hold until relieved": smaller defence + delayed reserve from same purse
 var accord: Accord          # the rules of war the two sides have sworn: tents, quarter, exchange
@@ -179,6 +180,8 @@ func _ready() -> void:
 	care = Care.new()
 	care.game = self
 	combat.care = care
+	march = March.new()
+	march.game = self
 	siege = Siege.new()
 	siege.game = self
 	relief = Relief.new()
@@ -1187,7 +1190,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			var key := "%d:%s" % [team, u.group]
 			if not companies.has(key):
 				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false,
-					"face": face_dir, "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "aid_at": Vector3.INF, "fire": -99.0, "alarm": false, "turn": {}, "gone": -1}
+					"face": face_dir, "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "pressed": false, "aid": false, "aid_at": Vector3.INF, "fire": -99.0, "shot_from": Vector3.INF, "alarm": false, "turn": {}, "gone": -1}
 			companies[key].men.append(u)
 			of[u] = companies[key]
 			u.wing = Command.wing_of(x)
@@ -1598,6 +1601,7 @@ func _has_cause(u: Unit) -> bool:
 	return u.hp < u.k.hp * 0.3 or shaken(u) and _up(of[u]) <= of[u].men.size() * 0.5 or u.allies == 0 and u.foes >= 3 or up[u.team] < began[u.team] * 0.25
 
 func _decide(u: Unit) -> void:
+	u.marching = false
 	if u.state == "laststand" and (u.foes == 0 or u.order == "fall_back" or tricks.shift.has(u)):
 		u.state = "march"       # he lived through it, or was called back: he fears nothing, but he obeys
 	tricks.temper(u)
@@ -1690,7 +1694,11 @@ func _decide(u: Unit) -> void:
 	if u.order == "move" and d > maxf(5.0, u.reach() + 0.5 if not u.shoots() else 6.0):
 		var way := u.goal - u.position
 		way.y = 0.0
-		if way.length() < 0.6:
+		if way.length() >= 0.6:
+			way = march.next(u) - u.position      # by way of the next turn, if the captains chose a way round
+			way.y = 0.0
+			u.marching = true
+		if not u.marching:
 			u.order = "hold"
 			u.lane = u.position.x
 			u.slide = Vector3.ZERO
@@ -1836,7 +1844,9 @@ func _act(u: Unit, delta: float) -> void:
 					u.stamina = maxf(0.0, u.stamina - 0.03 * delta)
 		"form":
 			# to his place in the ranks, or wherever the company was sent
-			if u.slide != Vector3.ZERO:
+			if u.marching and u.slide != Vector3.ZERO:
+				go = march.walk(u, fresh, delta)
+			elif u.slide != Vector3.ZERO:
 				var way := u.slide
 				var pace: float = u.k.speed * fresh * (0.8 if u.mounted else (1.25 if u.order == "skirmish" or siege.bold(u.team) else 0.95))
 				go = way.limit_length(1.0) * pace
@@ -2237,6 +2247,7 @@ func _tick() -> void:
 			_muster()
 			_stare(0.5)
 			care.tick(0.5)
+			march.tick()
 			accord.tick(0.5)
 			lull.tick(0.5)
 			command.tick()
