@@ -256,22 +256,26 @@ func _decide(u: Unit) -> void:
 		if e.position.distance_to(game.centre(u.team, u.charge_of)) > 9.0:
 			u.state = "hold"
 			return
-	if u.order == "move" and d > maxf(5.0, u.reach() + 0.5 if not u.shoots() else 6.0):
+	if u.order == "move":
+		var far := d > maxf(5.0, u.reach() + 0.5 if not u.shoots() else 6.0)
 		var way := u.goal - u.position
 		way.y = 0.0
-		if way.length() >= 0.6:
-			way = game.march.next(u) - u.position      # by way of the next turn, if the captains chose a way round
-			way.y = 0.0
-			u.marching = true
-		if not u.marching:
+		if way.length() < 0.6:
 			u.order = "hold"
 			u.lane = u.position.x
 			u.slide = Vector3.ZERO
 			u.state = "hold"
+			if far:
+				return
 		else:
-			u.slide = way
-			u.state = "form"
-		return
+			way = game.march.next(u) - u.position      # by way of the next turn, if the captains chose a way round
+			way.y = 0.0
+			# he was told to go, so he goes, his face to whoever is near; only a man standing in the way has to be fought
+			if far or way.normalized().dot((e.position - u.position) / maxf(d, 0.01)) < 0.3:
+				u.marching = true
+				u.slide = way
+				u.state = "form"
+				return
 	if u.shoots():
 		u.slide = Vector3.ZERO      # or he follows an old way round for ever
 		# shoot from the line, give ground to anyone who gets close

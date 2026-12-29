@@ -41,6 +41,7 @@ func _doing(names: Array) -> Array:
 	var n := 0
 	var count := {"running": 0, "fighting": 0, "walking": 0, "attacking": 0, "shooting": 0}
 	var left := 0.0
+	var pressed := 0
 	var fire := false
 	for name: String in names:
 		var c: Dictionary = reins.game.companies["%d:%s" % [reins.team, name]]
@@ -56,6 +57,8 @@ func _doing(names: Array) -> Array:
 			elif u.order == "move" and u.state == "form" and u.position.distance_to(u.goal) > 1.5:
 				count.walking += 1
 				left += u.position.distance_to(u.goal)
+				if u.target and u.target.alive() and u.position.distance_to(u.target.position) < 4.0:
+					pressed += 1
 			elif u.state == "shoot":
 				count.shooting += 1
 			elif u.order in ["charge", "advance"]:
@@ -63,6 +66,8 @@ func _doing(names: Array) -> Array:
 	var most := "standing"
 	for what: String in [["running", 2], ["fighting", 4], ["walking", 3], ["attacking", 3], ["shooting", 3]].filter(func(w: Array) -> bool: return count[w[0]] * w[1] > n).map(func(w: Array) -> String: return w[0]).slice(0, 1):
 		most = what
+	if most == "walking" and pressed * 3 > count.walking:
+		most = "breaking off"
 	return [most, left / maxf(1.0, count.walking), fire]
 
 func _fmt_when(w: Dictionary) -> String:
