@@ -2,6 +2,8 @@
 
 Every actionable finding from the audits in [audit/](audit/), sorted by what the player feels. [PLAN.md](../PLAN.md) says what is being worked on; this is where the next item comes from. Status is from **reading the code on 2026-12-27**, not from playing: "built" never means played. C = command, T = troops, W = weekend, P = polish, E = expansion. Sections 7 on are for after the polish stages.
 
+Use [why we play](VISION.md) to weigh future ideas against what players actually try again. The active queue stays in the plan.
+
 ## 1. Giving orders
 
 Built 2026-12-27, not yet played: nothing / selected / everyone are separate; newer waiting orders replace older ones for the same companies, "later" never pushes out "now", a fifth is refused; right-click moves or attacks (order wheel removed), with the targets outlined first; Hold, Charge, Fall back and More, the rest behind More; flags and paths for moves, "Order received", "Too late" or "Order lapsed" on arrival, the captains' latest report on the panel; formation, target, timing, guard, fake retreat, swap, pause and speed; runner wait in battle time; charge marks; the last three captains' reports; a suggested answer when a picked company is cut off or flanked; a line of what you see and what is killing you; their offer counts down with Accept and Refuse.

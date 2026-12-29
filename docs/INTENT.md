@@ -44,6 +44,12 @@ Still open: where the key decisions happen, and physics chaos versus gritty war.
 - From [the battle record](BATTLES.md): he does not like the keep winning on the clock when the defenders lost far more men.
 
 
+## 2026-12-28 · Why play?
+
+The owner wants playing Towers to feel as creative and rewarding as building it. Keep the original AI duel, the freedom to command or watch, and the ambition to pit a team of local minds against a stronger general. Speed and believable physical contact both matter. The right compromise is still open.
+
+[Why we play](VISION.md) preserves the longer vision and proposes ways to test it. The owner endorsed the direction. Individual features, target numbers and sequencing remain experiments.
+
 ## Proposed: early design notes
 
 Written early on, mostly as proposals. Not the owner's words, except where a line says it was decided. What is being done is in [the plan](../PLAN.md); ideas not chosen are listed [there](../PLAN.md#ideas-not-yet-chosen).
