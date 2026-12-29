@@ -52,7 +52,7 @@ func _ready() -> void:
 	add_child(_bar)
 	# the order panel has its own pause and speed buttons; these are for watching
 	_watch = [
-		_button("Pause", func() -> void: game.speed = 0.0 if game.speed > 0.0 else 1.0),
+		_button("Pause", func() -> void: game.pause()),
 		_button("Slow", func() -> void: game.speed = 0.3),
 		_button("1x", func() -> void: game.speed = 1.0),
 		_button("Fast", func() -> void: game.speed = 2.5),
@@ -194,6 +194,8 @@ func _input(event: InputEvent) -> void:
 					if idx != event.index:
 						prev = _down[idx]
 						break
+				if _mode == "right" and game and game.reins:
+					game.reins.call_off()      # and an order half given is not given
 				_let_go(prev)              # a second finger: stop whatever one finger began
 				_mode = "two"
 				_two_begin()

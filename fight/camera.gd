@@ -22,6 +22,11 @@ var lock_left_drag := false
 var lock_right_drag := false
 var pan_keys := false
 var lock_turn_keys := false
+var _held_until := 0         # real time: somebody is aiming, so no cut and no drift
+
+# keep the picture still for so many milliseconds
+func hold(ms: int) -> void:
+	_held_until = maxi(_held_until, Time.get_ticks_msec() + ms)
 
 func _ready() -> void:
 	fov = 40
@@ -50,7 +55,7 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 	if clock - _noticed >= 0.5:
 		_noticed = clock
 		_notice(men, _game(), clock)
-	if not manual and not guided:
+	if not manual and not guided and Time.get_ticks_msec() >= _held_until:
 		shot_left -= delta
 		_shot_age += delta
 		if star and (not is_instance_valid(star) or not star.alive()) and shot_left > 1.6:

@@ -154,6 +154,10 @@ func _led(team: int) -> String:
 		return "AI · " if game.armies[team].get("agent", false) else "Computer · "
 	return ["AI · " if game.led[team] else "Computer · ", "You · ", "Friend · ", "AI · ", "Sol · ", "Sonnet · ", "Opus · "][Lobby.leads[team]]
 
+# a player who leads one side must not read the other general's mind
+func _secret(team: int) -> bool:
+	return game.reins != null and team != game.reins.team
+
 func _is_ai_team(team: int) -> bool:
 	if not game or not game.war:
 		return false
@@ -730,7 +734,9 @@ func _refresh() -> void:
 		# hide side panels while nothing is happening (unless Full mode)
 		var show_panel := false
 		if not game.over:
-			if mind_mode == 2:
+			if game.reins != null:      # his own order panel says it already; M to Full for the list
+				show_panel = mind_mode == 2 and not _secret(team)
+			elif mind_mode == 2:
 				show_panel = true
 			elif any_trouble or game.clock < _active_until[team] or (mind_mode == 1 and game.clock < 7.5):
 				show_panel = true
@@ -746,8 +752,12 @@ func _draw_field() -> void:
 	var far := clampf((game.cam.dist - 9.0) / 4.0, 0.0, 1.0)
 	if far > 0.0:
 		for a in arrows:
+			if _secret(a[0]):
+				continue
 			_arrow(cam, a[0], a[1], minf(1.0, a[2]) * far)
 		for t in _tags:
+			if game.reins != null:
+				break      # his companies wear his own banners; theirs he must judge by eye
 			var at := _spot(game.centre(t[0].team, t[0].name), 2.9)
 			if cam.is_position_behind(at):
 				continue

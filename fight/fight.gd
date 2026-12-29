@@ -1385,7 +1385,7 @@ func shake(c: Dictionary, why: String) -> void:
 		if c.men.any(func(u: Unit) -> bool: return u.alive() and not command.rallied.has(u)):
 			answers.append("rally available")
 		var fate := base if answers.is_empty() else "%s (%s)" % [base, ", ".join(answers)]
-		hud.say(c.team, "", fate, "event")
+		hud.say(c.team, "", base if reins else fate, "event")      # a commander's own marks say what he can do
 		command.news(c.team, fate)
 		command.news(1 - c.team, base)
 
@@ -2002,21 +2002,35 @@ func _separate(delta: float) -> void:
 			u.position = pa
 
 # ---------------------------------------------------------------- loop
+var _run_speed := 1.0       # what a pause goes back to
+var _leave_asked := -10000
+
+func pause() -> void:
+	if speed > 0.0:
+		_run_speed = speed
+		speed = 0.0
+	else:
+		speed = _run_speed
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		var leading := reins != null and not over      # a slip of the hand should not end his battle
 		match event.physical_keycode:
 			KEY_R:
-				if not realm:
+				if not realm and not leading:
 					_after("again")
 			KEY_C: cam.manual = false
 			KEY_G: hud.say(0, "", "Picture quality: %s. G for the next." % Quality.turn(), "event")
 			KEY_TAB: intent.visible = started and not intent.visible
-			KEY_SPACE: speed = 0.0 if speed > 0.0 else 1.0
+			KEY_SPACE: pause()
 			KEY_1: speed = 0.3
 			KEY_2: speed = 1.0
 			KEY_3: speed = 2.5
 			KEY_ESCAPE:
-				if ((over or war != null) and not realm) or OS.has_feature("mobile"):
+				if leading and not OS.has_feature("mobile") and Time.get_ticks_msec() - _leave_asked > 3000:
+					_leave_asked = Time.get_ticks_msec()
+					hud.say(0, "", "Escape again to leave the battle.", "event")
+				elif ((over or war != null) and not realm) or OS.has_feature("mobile"):
 					_after("menu")      # a phone's back gesture should never close the game
 				else:
 					get_tree().quit()
