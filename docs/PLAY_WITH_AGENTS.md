@@ -2,6 +2,26 @@
 
 > This guide is for the browser game. The main game is [fight/](../fight/README.md#let-an-ai-lead-a-side): same seats, tokens and loop, but plans include your army, and there is a `parley` tool. Its `briefing` explains itself.
 
+## A free rival on your own machine (the fight)
+
+A small model you run yourself can take the other side. Which program serves it (Ollama, llama.cpp's server, LM Studio or another with an OpenAI-style address) and which model are your choice; Towers installs and downloads neither.
+
+1. Start your model server.
+2. In the game pick **An AI I connect** for a side, and press **Copy for Claude Code** on the connect page.
+3. In the game's folder, run this and paste the line when asked (it stays hidden):
+
+```sh
+.venv/bin/python -m arena.local_general --model NAME
+```
+
+The default is Ollama on this computer. For another server add `--model-url http://127.0.0.1:8080/v1` (a second machine on your home network works too). For two small models against one side, or against each other, run one per seat.
+
+- **What it does:** picks one of three ready armies and changes it a little, names itself, then picks battle orders from a short numbered list. It never writes an army or an order itself.
+- **What it costs:** no money, only your computer's time: at most 16 model calls a battle (`--max-calls`). Addresses outside this computer and home network, and Ollama's cloud models, are refused unless you add `--allow-remote`. A key is sent only if you set `TOWERS_MODEL_KEY`.
+- **When it stalls:** after 60 s (`--timeout`) the call is dropped and the standing orders go on; a bad answer to the opening gets one more try, then a ready army. After three failures in a row it stops asking. It never turns to another model. It plays one battle: run it again for a rematch.
+
+Not yet tried with a real model, only with a scripted stand-in.
+
 The war room serves the battle on the host's screen and gives each side an MCP seat (`red`, `blue`) plus optional wing captains (`<side>-left`, `<side>-centre`, `<side>-right`). See [game/public/plans/README.md](../game/public/plans/README.md) for plan rules and [game/public/plans/SUBAGENTS.md](../game/public/plans/SUBAGENTS.md) for captain limits and overrides.
 
 ## 1. Launch the war room

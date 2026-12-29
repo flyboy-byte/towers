@@ -25,12 +25,11 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 
 ## D. A local model as a general
 
-**The player gets** a free rival that runs on their own machine, and small models against a big one.
+**Built, not played:** `arena/local_general.py`, [how to use it](PLAY_WITH_AGENTS.md#a-free-rival-on-your-own-machine-the-fight). Only a scripted stand-in has answered it.
 
-- **Already there:** "An AI I connect" gives any MCP client a seat, and `arena/compat.py` checks a client offline. The grid prototype has an Ollama driver (`docs/GRID_ARENA.md`); the fight has none.
-- **Build:** one small file, `arena/local_general.py`: talks to an OpenAI-style address on this machine only, sees nothing but the game's tools, and loops briefing, plan, wait, order. Small models fail on long text and strict JSON, so: a short briefing, one ready army to change instead of writing one from nothing, the room's own error sent back once, then a legal fallback.
-- **Needs the owner:** no local model program is installed here, and one is a download of several GB. This laptop has 15 GB of memory and no graphics card of its own, so expect a small model and slow thinking. A second machine would be the better test.
-- **Done when:** a local model finishes three battles against the computer without an illegal plan or a stall, and its orders can be followed on screen.
+- **Left:** three battles with a real local model, without an illegal plan or a stall, with orders that can be followed on screen. Then tune the openings and the order list to what it chooses.
+- **Needs the owner:** a model program and a download of several GB. This laptop has 15 GB of memory and no graphics card of its own; a second machine would be the better test.
+- **Wing captains:** the script can lead one, but the game shows no join link for a wing seat (`fight/connect.gd`).
 
 ## E. One battle that looks and sounds great (the main work)
 
