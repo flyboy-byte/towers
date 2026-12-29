@@ -12,9 +12,9 @@ Called codex / claude ───┘        │
 
 | Part | Files |
 | --- | --- |
-| Start screens, lobby, army camp | `fight/front.gd`, `lobby.gd`, `camp.gd`, `plan_board.gd` (a company's opening plan), `connect.gd` (what to paste into an AI of your own; after the match is made, because a new match clears plans); `look.gd` holds the palettes, shields and page parts, `broadcast.gd` the two battle scrolls |
-| Player's orders, on screen | `reins.gd`, `company_card.gd`, `order_wheel.gd`, `order_sign.gd` (the pictures), `hud.gd`, `intent.gd`, `warbar.gd`, `camera.gd`, `touch.gd`; `chronicle.gd` (the end screen: notes facts as they happen, only reads the battle, absent in `--quick`) |
-| Battle | `fight.gd` (the step), `unit.gd`, `combat.gd`, `command.gd` (orders, runners, reports), `march.gd` (how men walk where they are sent), `care.gd`, `tricks.gd`, `form.gd`, `lull.gd`, `accord.gd` |
+| Start screens, lobby, army camp | `fight/front.gd`, `lobby.gd`, `camp.gd` (the army and the mouse; `camp_screen.gd` the panels, `camp_marks.gd` what is drawn on the field, `camp_sight.gd` where things lie, `camp_ready_made.gd` whole armies at a press), `plan_board.gd` (a company's opening plan), `connect.gd` (what to paste into an AI of your own; after the match is made, because a new match clears plans); `look.gd` holds the palettes, shields and page parts, `broadcast.gd` the two battle scrolls |
+| Player's orders, on screen | `reins.gd` (what is picked, the mouse, giving the order; `order_panel.gd` the panel, `order_field.gd` what is drawn on the field, `order_sight.gd` what lies under the pointer, `order_words.gd` the wording), `key_list.gd`, `company_card.gd`, `order_wheel.gd`, `order_sign.gd` (the pictures), `hud.gd`, `intent.gd`, `warbar.gd`, `camera.gd`, `touch.gd`; `chronicle.gd` (the end screen: notes facts as they happen, only reads the battle, absent in `--quick`) |
+| Battle | `fight.gd` (class `Fight`: setup, the step and the tables everyone reads; `fight_soldier.gd` how one man thinks, `fight_nerve.gd` companies and courage, `fight_verdict.gd` how it ends, `fight_evening.gd` the menus around a battle, `fight_campaign.gd` wars), `unit.gd` (a soldier; it stands on `unit_poses.gd`, how he holds himself), `combat.gd`, `command.gd` (orders, runners, reports), `march.gd` (how men walk where they are sent), `care.gd`, `tricks.gd`, `form.gd`, `lull.gd`, `accord.gd` |
 | Ground, works, sieges, scenarios | `land.gd`, `world.gd`, `works.gd`, `works_view.gd`, `raising.gd` (works going up in the opening, looks only), `siege.gd` (also rolls mantlets on open fields), `relief.gd`, `duel.gd`, `replay.gd`, `herald.gd` (lines for a watcher; only reads the battle) |
 | Host link / no-host play | `war.gd` / `local_war.gd`, `room.gd` |
 | War room | `arena/fightroom.py` (extends `warroom.py`), `hired.py` (starts `codex`/`claude`), `guide.py`, `warhost.py`, `accord.py`, `series.py`, `captains.py` (hired wing captains), `seat/` |
@@ -22,6 +22,10 @@ Called codex / claude ───┘        │
 | Records | `arena/journal.py`, `records.py` (each lasting competitor's record and shield), `record.py`, `challenge.py`, `compare.py`, `fairness.py`, `measure.py`, `compat.py` |
 
 `fight/run.sh` starts both; `fight/install.sh` installs it as `towers`. The rules of the seats exist twice, in `arena/fightroom.py` and `fight/room.gd`: change both.
+
+## Parts of a big file
+
+`Fight`, `Reins` and `Camp` keep the shared state. Each part is a small object holding a reference back to its owner (`game`, `reins`, `camp`), so a function is reached through the part it lives in: `game.nerve.shake(c, why)`, `reins.field`, `camp.sight`. `game` has no type in most files, so a wrong name there shows only when that line runs.
 
 ## Things that break easily
 
