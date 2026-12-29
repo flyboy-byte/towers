@@ -35,6 +35,7 @@ func _muster() -> void:
 				up += 1
 				sum += u.position.z
 		c.front = sum / maxi(up, 1)
+		_dress(c)
 		if not c.broken and not game.over and up <= c.men.size() * 0.35:
 			c.broken = true
 			c.broke_tick = game.ticks      # companies checked together broke together, whatever their order
@@ -63,6 +64,63 @@ func _spare(c: Dictionary) -> Dictionary:
 		if best.is_empty() or far < best.far:
 			best = {"name": o.name, "men": free.size(), "far": far}
 	return best
+
+# After a fight the ranks are dressed. A company told to hold knows where it stood before they came; once nobody has been
+# near it for three seconds its men go back there, the places in front first, so the dead leave no hole in the line.
+func _dress(c: Dictionary) -> void:
+	var men: Array[Unit] = []
+	for u: Unit in c.men:
+		if u.alive() and not u.safe and u.state not in ["flee", "laststand"] and not u.shoots():
+			men.append(u)
+	var posts: Array = c.get("posts", [])
+	for u in men:
+		if u.order != "hold" or not posts.is_empty() and u.heard > c.posts_no:
+			c.posts = []       # sent somewhere, or told something new: what was before does not count
+			c.met = false
+			return
+	if men.is_empty():
+		return
+	var near: bool = c.engaged > 0
+	for u in men:
+		near = near or game.grid.any_within(1 - c.team, u.position, 12.0)
+	if posts.is_empty():
+		c.posts = men.map(func(u: Unit) -> Array:
+			var at := u.goal if u.state == "form" and game.clock < u.form_until else u.position      # still taking his place
+			return [at, u.kind, at.dot(c.face)])
+		c.posts_no = men.reduce(func(no: int, u: Unit) -> int: return maxi(no, u.heard), 0)
+		c.posts_n = men.size()
+		c.met = near
+		c.calm = 0
+		return
+	if near:
+		c.met = true
+		c.calm = 0
+		return
+	if men.size() > c.posts_n:
+		c.met = true       # one who ran has come back
+	c.posts_n = men.size()
+	if not c.met:
+		return
+	c.calm += 1
+	if c.calm < 6:
+		return
+	c.met = false
+	posts.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
+	var left := men.duplicate()
+	for post: Array in posts:
+		var best: Unit = null
+		var least := INF
+		for u: Unit in left:
+			var far: float = u.position.distance_to(post[0]) + (0.0 if u.kind == post[1] else 100.0)
+			if far < least:
+				least = far
+				best = u
+		if best == null:
+			break
+		left.erase(best)
+		var way := best.position.distance_to(post[0])
+		if way > 0.7 and way < 30.0 and not Works.between(best.position, post[0]):
+			best.step = post[0]
 
 # The man behind steps into the gap, and the man behind him into his.
 func _step_up(c: Dictionary, gap: Vector3) -> void:

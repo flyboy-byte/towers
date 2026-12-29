@@ -181,7 +181,8 @@ func _decide(u: Unit) -> void:
 		if game.standing(1 - u.team) == 0:
 			u.state = "cheer"
 		elif u.order in ["hold", "guard", "skirmish", "fall_back"]:
-			u.state = "hold"
+			if not _to_place(u):
+				u.state = "hold"
 		else:
 			# nobody in sight: go and look for them
 			u.slide = Vector3(0, 0, 6.0 if u.team == 0 else -6.0)
@@ -314,14 +315,8 @@ func _decide(u: Unit) -> void:
 	if behind:
 		answer = minf(answer, u.reach() + 0.2)      # he built it to stand behind
 	if holding and d > answer:
-		if u.step != Vector3.INF:
-			var way := u.step - u.position
-			way.y = 0.0
-			if way.length() > 0.35:
-				u.slide = way
-				u.state = "form"
-				return
-			u.step = Vector3.INF
+		if _to_place(u):
+			return
 		u.state = "hold"
 	elif d < 8.0 and _blocked(u, e):
 		var way := _way_round(u, e)
@@ -332,6 +327,19 @@ func _decide(u: Unit) -> void:
 			u.state = "march"
 	else:
 		u.state = "march"
+
+# into the gap ahead of him, or back to where he stood before the fight
+func _to_place(u: Unit) -> bool:
+	if u.step == Vector3.INF:
+		return false
+	var way := u.step - u.position
+	way.y = 0.0
+	if way.length() <= 0.35:
+		u.step = Vector3.INF
+		return false
+	u.slide = way
+	u.state = "form"
+	return true
 
 # a friend already fills the space ahead: stand ready behind him
 func _blocked(u: Unit, e: Unit) -> bool:

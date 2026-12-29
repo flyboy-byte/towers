@@ -158,7 +158,7 @@ HUMAN = [
 ]
 
 NEW = [
-    "2026-12-29. Men told to move break off within about 3 s and go, facing the enemy as they step away; only an enemy standing in the way there is fought. Those who reach their place hold it. Men told to form a wall somewhere run there and close up at the end, unless arrows are falling.",
+    "2026-12-29. Men told to move break off within about 3 s and go, facing the enemy as they step away; only an enemy standing in the way there is fought. Those who reach their place hold it. After a fight, men told to hold dress their ranks: once no enemy has been within 12 m for 3 s they go back to where they stood, front places first. Men told to form a wall somewhere run there and close up at the end, unless arrows are falling.",
     "2026-12-28 23:00. Orders: a general may send one every 2 s (was 8), 60 in all (was 40). New order join: who go over to target, another group of yours, and are one company under its name from then on. Men told to move set off at once, at the double while the way is clear.",
     "2026-12-28 late. Rough moves: give side and ahead without turn and the captains pick the front, the order of the ranks and a safe way round. via (up to 4 places) sets the way yourself. Men on the march keep together, turn shields to the arrows, back away from a close enemy facing him, and run if they have no shield.",
     "2026-12-28 night. move takes then: \"charge\" (walk there, then charge: one order for going round a side). A wall or hedge has a front: packed men turn slowly and nobody can strike a man behind him, so come at its side. A spearman standing and facing a horse stops it in any shape. When a man in front falls, the man behind takes his place. Several companies share a width.",
