@@ -37,7 +37,7 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | 9 | A rival who remembers how you beat it, and says so | You change your army because of what it knows | review |
 | | **NEXT: polish the game we have** | | |
 | 8 | A reason to leave a good position | Needs your yes if it is something new on the meadow. Waiting is sometimes wrong | review |
-| 6 | Battles long enough for a second and third decision | You asked for long battles (26 December); they run about 90 s and the first company breaks 23 s after contact. A computer general who is losing now sounds the horn, both sides can rest and meet again. Play it | owner |
+| 6 | Battles long enough for a second and third decision | You asked for long battles (26 December); they run about 90 s and the first company breaks 23 s after contact. So a company held back mostly comes too late (spears excepted): find why lines break so soon. A computer general who is losing now sounds the horn, both sides can rest and meet again. Play it | owner |
 | 5 | Fifty men whose clash convinces: contact, turning, gore, sound somebody has listened to ([brief](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-the-main-work)) | Done today: blood, fallen men on the ground, shields, archers who stand differently, sound order. Left: polearms through friends in mid-swing, a listener. 50 men impress more than 500 do now | owner |
 | 4 | Placing as quick as ordering | Mouse, manuscript look, prediction, start screen, who beats whom on each card: built. You plan longer than you must | owner |
 | 3 | Moves and formations you trust | Built: break off, dress ranks, pass each other, round houses. You never fix a move by hand | owner |
@@ -46,7 +46,7 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 
 | Work | Where it stands | Done when |
 | --- | --- | --- |
-| Computer general: five characters (careful, bold, wide, stubborn, watchful). Offline | Built, being measured on the final rules. In the last test 12 to 13 wins of 24 each, against 13 with no general: not stronger yet | Each is believable and you can tell them apart |
+| Computer general: five characters (careful, bold, wide, stubborn, watchful). Offline | Built. Over 24 battles each, careful, wide, stubborn and watchful do as well as no general; bold loses about 3 men more. Believable, not stronger | Each is believable and you can tell them apart |
 | You and an AI get the same orders and sight ([audit](docs/audit/2026-12-29-order-parity.md)) | Orders agree in both rule checkers. Left: you see enemies beyond 50 m that an AI is not told of | Nothing hidden either way |
 | Bridge | 6 wins to 10 in 16 mirror battles: no clear favourite, not proven fair | 32 more battles |
 
@@ -75,7 +75,7 @@ Weigh, do not calculate. Leave the order for a bug or side-by-side work. Stop wh
 | 12-29 | Exact repeats (20 of 20). 400 men at 40 to 52 frames a second on automatic quality, measured before ranks | Measured, not played |
 | 12-29 evening | Causes found and fixed, nobody's strength or bonus touched: standing spears plant their feet (standing wins as often as charging, 10 of 16 each); wall archers stay on the wall and the gate stops arrows (prepared storm wins 8 of 12, was 7 of 8; it brings two thirds more money); courage spread in every company; nobody is knocked into the river and stuck. riders among bowmen stay and cut them down (17 horse against 35 archers lost, now win); Ranks cost about 1% at 400 men | Not yet |
 
-Tried and left out: men striking more slowly at whoever watches them (changed nothing); tired men stepping back one at a time (battles no longer); riders steering round their own foot when they leave a melee (no quicker: all get clear in about 5 s either way); a general with a reserve, wide horse or an all-in (lost far more often before ranks; came back as characters); weapons that break and are picked up (hardly visible).
+Tried and left out: men striking more slowly at whoever watches them (changed nothing); tired men stepping back one at a time (battles no longer); riders steering round their own foot when they leave a melee (no quicker: all get clear in about 5 s either way); a general who keeps a company back (3 to 5 men worse a battle, near, early or small: the line breaks 23 s after contact); weapons that break and are picked up (hardly visible).
 
 ## Keep this working
 

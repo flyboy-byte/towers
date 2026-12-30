@@ -4,7 +4,7 @@ extends RefCounted
 # is told (Command.report: its own companies, and the enemy it can see by kind and wing), sends the same orders by the same
 # riders, no oftener than anyone may, and no more of them. What it adds to an army's own plan: it sends idle men to those in
 # trouble, picks whom the horse goes for, stands when it shoots better, changes tired men for fresh, and doubts an early rout.
-# Five of them (WAYS), told apart by when they commit and what they keep back, never by stronger men.
+# Five of them (WAYS), told apart by when they commit and how they use their horse, never by stronger men.
 # A battle watched again takes its orders from the record, so nothing here is asked twice.
 
 const GAP := Room.ORDER_GAP
@@ -15,8 +15,9 @@ const SHOOTS := ["archer", "crossbow", "ballista"]
 const LIGHT := ["javelin", "firepot", "netman"]
 const NO_FIGHTERS := ["surgeon", "carpenter", "drummer"]
 const TROUBLE := ["wavering", "uneasy", "cut off", "taken in the flank", "charged in the flank"]
-# careful: keeps a company back until it is needed. bold: goes at once, all of them, horse too. wide: horse goes round to come in
-# from behind. stubborn: stands and lets them come, with a company behind the line. watchful: stands, and strikes whoever wavers.
+# careful: stands while it shoots better, strikes whoever wavers, sounds the horn when losing. bold: goes at once, all of them, horse
+# too. wide: horse goes round to come in from behind. stubborn: stands longest and lets them come. watchful: stands, and strikes.
+# None keeps a company back: in four versions (near, early, small) that lost 3 to 5 more men a battle than it won.
 const WAYS := ["careful", "bold", "wide", "stubborn", "watchful"]
 const TRICK := 0.12        # so few of them gone and already running: that smells
 
@@ -24,7 +25,6 @@ var game
 var team := 0
 var sent := 0
 var way := "careful"
-var kept := ""             # the company behind the line
 var met := -1.0            # when the foot first came to blows
 var last := -9.0
 var busy := {}             # company -> the second until which its order is left to work
@@ -118,7 +118,6 @@ func _think(r: Dictionary) -> Dictionary:
 		met = now
 	for what: Callable in [
 		func() -> Dictionary: return _end_it(own, up, running, first, now),
-		func() -> Dictionary: return _keep_back(foot, foes, now),
 		func() -> Dictionary: return _help(own, foot, foes, now),
 		func() -> Dictionary: return _cover(foot, bows, foes, now),
 		func() -> Dictionary: return _ride(horse, foot, foes, now),
@@ -152,7 +151,7 @@ func _end_it(own: Array, up: int, running: float, first: int, now: float) -> Dic
 	chasing = true
 	return {"who": ["all"], "do": "charge", "say": "They break! After them!", "why": "Their line is going. Now everyone counts."}
 
-# friends hard pressed: whoever stands idle, first of all the company kept back for this
+# friends hard pressed: whoever stands idle
 func _help(own: Array, foot: Array, foes: Array, now: float) -> Dictionary:
 	for c: Dictionary in own:
 		if c.mood not in TROUBLE or not c.fighting or c.men < 3:
@@ -161,11 +160,9 @@ func _help(own: Array, foot: Array, foes: Array, now: float) -> Dictionary:
 		if idle.is_empty():
 			return {}
 		idle.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return _at(a).distance_to(_at(c)) - (20.0 if a.name == kept else 0.0) < _at(b).distance_to(_at(c)) - (20.0 if b.name == kept else 0.0))
+			return _at(a).distance_to(_at(c)) < _at(b).distance_to(_at(c)))
 		var e := _near(_at(c), foes)
 		var who: String = idle[0].name
-		if who == kept:
-			kept = "spent"
 		return _told([who], now, 14.0, {"do": "charge", "target": e.kind, "wing": e.wing, "say": "%s, to the %s!" % [who.capitalize(), c.name], "why": "The %s are %s. You have nobody before you: go." % [c.name, c.mood]})
 	return {}
 
@@ -182,27 +179,6 @@ func _cover(foot: Array, bows: Array, foes: Array, now: float) -> Dictionary:
 			return _told([points[0].name], now, 25.0, {"do": "guard", "target": b.name, "say": "Points to the %s!" % b.name, "why": "Their horse is looking at my shooters."})
 	return {}
 
-# One company stays behind the line. It goes where a friend gives way (_help), where they give way (_strike), or when the fight has
-# gone on so long that waiting helps nobody.
-func _keep_back(foot: Array, foes: Array, now: float) -> Dictionary:
-	if way not in ["careful", "stubborn"] or kept == "spent":
-		return {}
-	if kept == "":
-		if foot.size() < 3 or met >= 0.0:
-			return {}
-		var back := foot.filter(func(c: Dictionary) -> bool: return c.men >= 4 and _free(c, now))
-		back.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.men < b.men)
-		if back.is_empty():
-			return {}
-		kept = back[0].name
-		return _told([kept], now, 6.0, {"do": "hold", "say": "%s, you stay with me." % kept.capitalize(), "why": "Somebody has to be left when the rest are tired."})
-	for c: Dictionary in foot:
-		if c.name == kept and met >= 0.0 and now - met > 40.0 and not c.fighting:
-			var e := _near(_at(c), foes)
-			kept = "spent"
-			return _told([c.name], now, 14.0, {"do": "charge", "target": e.kind, "wing": e.wing, "say": "Now, %s!" % c.name, "why": "They are tired and these are fresh."})
-	return {}
-
 # somebody of theirs wavers and one of ours stands idle near by
 func _strike(foot: Array, foes: Array, now: float) -> Dictionary:
 	if way not in ["watchful", "careful", "stubborn"]:
@@ -212,8 +188,6 @@ func _strike(foot: Array, foes: Array, now: float) -> Dictionary:
 			continue
 		for c: Dictionary in foot:
 			if not c.fighting and c.mood not in TROUBLE and _at(c).distance_to(_at(e)) < 20.0 and _free(c, now):
-				if c.name == kept:
-					kept = "spent"
 				return _told([c.name], now, 14.0, {"do": "charge", "target": e.kind, "wing": e.wing, "say": "%s, now! They waver!" % c.name.capitalize(), "why": "One push and that part of their line is gone."})
 	return {}
 
@@ -332,7 +306,7 @@ func _line(foot: Array, bows: Array, foes: Array, now: float) -> Dictionary:
 			ours += b.kinds[k] * Fight.price(k)
 	for e: Dictionary in foes:
 		theirs += e.men * Fight.price(e.kind) if e.kind in SHOOTS else 0
-	var idle := foot.filter(func(c: Dictionary) -> bool: return not c.fighting and c.name != kept and _free(c, now))
+	var idle := foot.filter(func(c: Dictionary) -> bool: return not c.fighting and _free(c, now))
 	if idle.is_empty():
 		return {}
 	var waits := now - fought
