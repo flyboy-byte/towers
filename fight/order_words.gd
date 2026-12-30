@@ -91,7 +91,7 @@ func _fmt_order(o: Dictionary) -> String:
 		"move": act = "go round, then attack" if o.get("then", "") != "" else ("take that line" if o.has("turn") else ("go there: %s" % shape if shape else "go there"))
 		"hold": act = "form up: %s" % shape if shape else "stand and hold"
 		"charge":
-			act = "attack " + ("whoever is nearest" if target == "" else "the %s%s" % [reins.game.PLURAL.get(target, target), " on the " + str(o.wing) if o.get("wing", "") in ["left", "right"] else ""])
+			act = ("go round and " if o.has("via") else "") + "attack " + ("whoever is nearest" if target == "" else "the %s%s" % [reins.game.PLURAL.get(target, target), " on the " + str(o.wing) if o.get("wing", "") in ["left", "right"] else ""])
 		"advance": act = "walk forward and fight"
 		"skirmish": act = "shoot and keep away"
 		"rally": act = "come back and stand"

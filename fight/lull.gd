@@ -56,6 +56,7 @@ func _home(team: int) -> void:
 		if u.team == team and u.alive() and not u.safe and u.state != "flee":
 			u.order = "hold"
 			u.hunt = ""
+			u.prey = ""
 			u.feign_until = 0.0
 			u.form_until = 0.0
 			game.tricks.shift[u] = [home[u], game.clock + 30.0]

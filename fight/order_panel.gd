@@ -23,7 +23,7 @@ const SPEEDS := [
 	["Fast", 2.5, "2.5× speed (] or Alt+3)."],
 ]
 const KEYS := [["R-click", "orders"], ["Shift", "view"], ["Space", "pause"], ["1-9", "pick"], ["0", "all"], ["F", "trouble"]]      # one word each: read in a glance
-const KEYS_MORE := "Click: go there or attack\nDrag from your men: lead them by that way\nDrag open ground: draw their line\nShift+click: add a company\nWheel: zoom\nV: back to your view\nTab: show or hide the arrows\nEsc: let go\n\nClick to fold this away."
+const KEYS_MORE := "Draw to an enemy: attack them\nDraw to open ground: go there\nBend it: they take that way\nDraw across their front: stand on that line\nThe words by the pointer say what you get\nCtrl: the ground, never an enemy\nShift+click: add a company\nWheel: zoom\nV: back to your view\nTab: show or hide the arrows\nEsc: let go\n\nClick to fold this away."
 
 var reins: Reins
 var _card: PanelContainer

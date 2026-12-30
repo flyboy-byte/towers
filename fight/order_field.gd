@@ -71,8 +71,9 @@ func _draw_over() -> void:
 			continue
 		var p := cam.unproject_position(r.mid + Vector3(0, 2.8, 0)) - Vector2(0, 22)
 		var receipt := reins._receipt(name) if is_sel else ""
-		p = _clear_of(p, tag, receipt)
-		var rect := _draw_banner(p, tag, r.morale, is_sel, is_hov, alpha)
+		var small := tag == str(reins._slot(name))
+		p = _clear_of(p, "0000" if small else tag, receipt)
+		var rect := _draw_mark(p, name, r.morale, alpha) if small else _draw_banner(p, tag, r.morale, is_sel, is_hov, alpha)
 		if trouble:
 			reins._over.draw_rect(rect.grow(2.0), Color(1.0, 0.4, 0.2, alpha), false, 2.0)
 		reins._banner_rects.append([name, rect])
@@ -82,6 +83,7 @@ func _draw_over() -> void:
 	if reins.man and reins.man.alive() and not cam.is_position_behind(reins.man.position):
 		reins._over.draw_circle(cam.unproject_position(reins.man.position), 9.0, Lobby.GOLD_BRIGHT, false, 2.2)
 
+	_draw_jobs()
 	# where they were told to go: hollow while waiting for the runner, solid while he rides
 	for o: Dictionary in reins._wait:
 		_draw_move(o, false)
@@ -98,14 +100,14 @@ func _draw_over() -> void:
 
 	# whom a right-click would attack
 	if is_instance_valid(reins._hov_foe) and reins._hov_foe.alive():
-		var side := Command.wing_of(Command.across(reins.team, reins._hov_foe.position.x))
 		var n := 0
-		for u: Unit in reins.game.men:
-			if u.team != reins.team and u.alive() and not u.hidden and u.kind == reins._hov_foe.kind and Command.wing_of(Command.across(reins.team, u.position.x)) == side and not cam.is_position_behind(u.position):
-				reins._over.draw_circle(cam.unproject_position(u.position), 6.0, Color(1.0, 0.3, 0.25, 0.9), false, 1.8)
+		for u: Unit in reins.game.companies["%d:%s" % [1 - reins.team, reins._hov_foe.group]].men:
+			if u.alive() and not u.hidden and not u.safe:
 				n += 1
-		if not cam.is_position_behind(reins._hov_foe.position):
-			_draw_banner(cam.unproject_position(reins._hov_foe.position) + Vector2(0, -44), "Attack %s %s (%d)" % [side, reins.game.PLURAL.get(reins._hov_foe.kind, reins._hov_foe.kind), n], 1.0, false, true, 1.0)
+				if not cam.is_position_behind(u.position):
+					reins._over.draw_circle(cam.unproject_position(u.position), 7.0, ATTACK, false, 2.4)
+		var bends := not reins.sight._turns_of(reins._path).is_empty() if reins._drag_mode in ["line", "lead"] else false
+		_say("%s: %sattack their %s (%d)" % [_who(), "go round and " if bends else "", reins.game.PLURAL.get(reins._hov_foe.kind, reins._hov_foe.kind), n], ATTACK)
 
 	# Box-select marquee
 	if reins._drag_mode == "box" and reins._box_start.distance_to(reins._box_cur) > 6.0:
@@ -131,15 +133,17 @@ func _draw_over() -> void:
 	# Right-drag line preview (shows exact midpoint + chosen formation)
 	if reins._drag_mode in ["line", "lead"] and reins._line_start != Vector3.INF and reins._line_cur != Vector3.INF:
 		var prev := reins.sight._line_order_preview()
+		var drawn: bool = reins._path.size() > 1 and prev.get("length", 0.0) > 1.5
 		if not reins.everyone and reins.picked.is_empty():
-			_draw_banner(reins.get_viewport().get_mouse_position() + Vector2(0, -50), "Pick a company first", 0.0, false, true, 1.0)
+			_say("Pick a company first", Lobby.INK)
 		elif not prev.is_empty() and prev.length <= 1.5 and reins._hov_foe == null:
-			_draw_banner(reins.get_viewport().get_mouse_position() + Vector2(0, -50), "Move here", 1.0, true, false, 1.0)
-		elif reins._drag_mode == "lead" and is_instance_valid(reins._hov_foe):
-			_draw_way(reins._path, Color(1.0, 0.35, 0.3, 0.9))
+			_say("%s: go here" % _who(), Lobby.GOLD_BRIGHT)
+		elif is_instance_valid(reins._hov_foe):
+			if drawn:
+				_draw_way(reins._path, ATTACK, 5.0)
 		elif prev.has("order"):
 			if prev.get("pulled", false):
-				_draw_way(reins._path, Color(Lobby.GOLD_BRIGHT, 0.8))
+				_draw_way(reins._path, Color(Lobby.GOLD_BRIGHT, 0.9), 5.0)
 			var feet: Array[Vector2] = []
 			for u: Unit in prev.spots:      # each man where he will stand
 				var at: Vector3 = reins.game.on_field(prev.spots[u][0])
@@ -168,26 +172,90 @@ func _draw_over() -> void:
 				reins._over.draw_line(marks[0], marks[1], Lobby.GOLD_BRIGHT, 4.0)
 				reins._over.draw_line(marks[2], marks[1], Lobby.GOLD_BRIGHT, 4.0)
 				reins._over.draw_line(marks[3], marks[1], Lobby.GOLD_BRIGHT, 4.0)
-			var words: String = Reins.FORM_INFO[prev.order.form][0] if prev.order.has("form") else "Together, as they stand"
-			if not prev.order.has("turn"):
-				var foe := _foe_ahead(prev.mid, prev.front)
-				words = ("Bring them here" if prev.get("pulled", false) else "Move here") + (", facing their %s" % foe if foe != "" else "")
-			_draw_banner(reins.get_viewport().get_mouse_position() + Vector2(0, -50), "%s · %d m wide" % [words, roundi(prev.length)] if prev.order.has("form") else words, 1.0, true, false, 1.0)
+			_say("%s: %s" % [_who(), "stand along this line" if prev.order.has("turn") else "go here"], Lobby.GOLD_BRIGHT)
 
-# whom a line at this place would look at: the nearest in front of it
-func _foe_ahead(at: Vector3, front: Vector3) -> String:
-	var near := 60.0
+# What letting go would do, by the pointer and big enough to read without looking for it. What it says is what is sent.
+const ATTACK := Color(1.0, 0.42, 0.34)
+func _say(words: String, col: Color) -> void:
+	var size := reins._font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
+	var room := reins._over.size
+	var p := (reins._pointer if reins._drag_mode != "" else reins.get_viewport().get_mouse_position()) + Vector2(-size.x / 2.0, -46)
+	p = Vector2(clampf(p.x, 14.0, maxf(14.0, room.x - size.x - 14.0)), maxf(p.y, 30.0))
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.06, 0.05, 0.04, 0.9)
+	box.border_color = col
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(4)
+	reins._over.draw_style_box(box, Rect2(p + Vector2(-10, -20), Vector2(size.x + 20, 28)))
+	reins._over.draw_string(reins._font, p, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, col)
+
+func _who() -> String:
+	if reins.everyone:
+		return "Everyone" if reins._own.is_empty() else "Main body"
+	return reins.wording._list(reins.picked.keys())
+
+# What his men are about, for as long as they are about it: gold footprints where they will stand, red to those they go for.
+# Without it he could not tell an order obeyed from an order lost, and gave it again.
+func _draw_jobs() -> void:
+	var cam: Camera3D = reins.game.cam
+	for name: String in reins._group_order:
+		if reins._state(name) != "up":
+			continue
+		var held := reins._told(name) or name == reins._hov_group
+		var prey := {}
+		var n := 0
+		for u: Unit in reins.game.companies["%d:%s" % [reins.team, name]].men:
+			if not u.alive() or u.safe or u.state == "flee":
+				continue
+			if u.order == "charge" and u.prey != "":
+				prey[u.prey] = prey.get(u.prey, 0) + 1
+			elif u.order == "move" and u.position.distance_to(u.goal) > 2.0:
+				var at := Vector3(u.goal.x, World.ground(u.goal.x, u.goal.z) + 0.05, u.goal.z)
+				if not cam.is_position_behind(at):
+					reins._over.draw_circle(cam.unproject_position(at), 3.5, Color(Lobby.GOLD_BRIGHT, 0.75 if held else 0.35))
+					n += 1
+		for whom: String in prey:
+			var c: Dictionary = reins.game.companies["%d:%s" % [1 - reins.team, whom]]
+			if c.men.any(func(e: Unit) -> bool: return e.alive() and not e.safe and not e.hidden and e.state != "flee"):
+				_draw_arrow(reins._roll[name].mid, c.mid, Color(ATTACK, 0.85 if held else 0.4))
+
+func _draw_arrow(from: Vector3, to: Vector3, col: Color) -> void:
+	var cam: Camera3D = reins.game.cam
+	var way := Vector3(to.x - from.x, 0, to.z - from.z)
+	if way.length() < 5.0:
+		return
+	var a := from + way.normalized() * 1.5
+	var z := to - way.normalized() * 1.5
+	a.y = World.ground(a.x, a.z) + 0.2
+	z.y = World.ground(z.x, z.z) + 0.2
+	if cam.is_position_behind(a) or cam.is_position_behind(z):
+		return
+	var tip := cam.unproject_position(z)
+	var tail := cam.unproject_position(a)
+	var back := (tail - tip).normalized() * 15.0
+	reins._over.draw_line(tail, tip + back * 0.8, col, 3.0, true)
+	reins._over.draw_colored_polygon(PackedVector2Array([tip, tip + back.rotated(0.45), tip + back.rotated(-0.45)]), col)
+
+# a company he does not hold: what they carry and the key that picks them
+func _draw_mark(p: Vector2, name: String, morale: float, alpha: float) -> Rect2:
+	var most := 0
 	var kind := ""
-	for u: Unit in reins.game.men:
-		if u.team != reins.team and u.alive() and not u.safe and u.state != "flee" and reins.game.command._seen(reins.team, u):
-			var to := u.position - at
-			if to.length() < near and to.normalized().dot(front) > 0.6:
-				near = to.length()
-				kind = u.kind
-	return str(reins.game.PLURAL.get(kind, kind))
+	for k: String in reins._roll[name].kinds:
+		if reins._roll[name].kinds[k] > most:
+			most = reins._roll[name].kinds[k]
+			kind = k
+	var rect := Rect2(p - Vector2(20, 13), Vector2(40, 22))
+	reins._over.draw_rect(rect, Color(0.06, 0.05, 0.04, 0.72 * alpha))
+	reins._over.draw_set_transform(rect.position + Vector2(12, 11), 0.0, Vector2(0.8, 0.8))
+	CompanyCard.badge(reins._over, kind, Vector2.ZERO, Color(Lobby.INK, alpha))
+	reins._over.draw_set_transform(Vector2.ZERO)
+	reins._over.draw_string(reins._font, rect.position + Vector2(26, 16), str(reins._slot(name)), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Lobby.INK, alpha))
+	var bar := Color(0.50, 0.85, 0.45) if morale > 0.6 else (Color(0.95, 0.72, 0.25) if morale > 0.42 else Color(1.0, 0.35, 0.3))
+	reins._over.draw_rect(Rect2(rect.position + Vector2(0, 22), Vector2(40.0 * clampf(morale, 0.0, 1.0), 2.5)), Color(bar, alpha))
+	return rect
 
 # a way over the ground
-func _draw_way(places: Array, col: Color) -> void:
+func _draw_way(places: Array, col: Color, thick := 3.0) -> void:
 	var line := PackedVector2Array()
 	for p: Vector3 in places:
 		var at := Vector3(p.x, World.ground(p.x, p.z) + 0.1, p.z)
@@ -195,14 +263,16 @@ func _draw_way(places: Array, col: Color) -> void:
 			return
 		line.append(reins.game.cam.unproject_position(at))
 	if line.size() > 1:
-		reins._over.draw_polyline(line, col, 3.0, true)
+		reins._over.draw_polyline(line, col, thick, true)
 
 # a flag where a company was told to move, and the way there
 func _draw_move(o: Dictionary, sent: bool) -> void:
 	var cam: Camera3D = reins.game.cam
 	var charge: bool = o.get("do") == "charge" and str(o.get("target", "")) != ""
 	var to := Vector3.ZERO
-	if charge:
+	if charge and o.has("side") and o.has("ahead"):
+		to = Vector3(Command.across(reins.team, float(o.side)), 0.0, Command.ahead(reins.team, float(o.ahead)))
+	elif charge:
 		var n := 0
 		for u: Unit in reins.game.men:
 			if u.team != reins.team and u.alive() and not u.hidden and u.kind == o.target and (str(o.get("wing", "")) == "" or Command.wing_of(Command.across(reins.team, u.position.x)) == o.wing):

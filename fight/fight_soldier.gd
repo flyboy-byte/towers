@@ -69,9 +69,33 @@ func _find_way(u: Unit) -> void:
 		return
 	var to := u.position + u.slide if u.state == "form" and u.slide != Vector3.ZERO else (u.target.position if u.target and u.target.alive() else u.position)
 	var way := Land.way(u.position, to, u.mounted)
+	if way != Vector3.ZERO and u.state == "march":
+		way = _together(u, way, to)
 	if way != Vector3.ZERO:
 		u.slide = way
 		u.state = "form"
+
+# Two crossings as near as each other would part a company: a man whose own way leads off from the others' goes with them. And a
+# company that has set out for one crossing goes over it, though the nearest enemy is by then at the other.
+const SETTLED := 25.0      # seconds, or until it is over
+
+func _together(u: Unit, way: Vector3, to: Vector3) -> Vector3:
+	var c: Dictionary = game.of.get(u, {})
+	if c.is_empty() or c.engaged > 0 or c.mid == Vector3.ZERO or u.position.distance_to(c.mid) > 25.0:
+		return way
+	if game.ticks - int(c.get("leg_at", -99)) >= 15:
+		c.leg_at = game.ticks
+		if game.clock - float(c.get("leg_since", -99.0)) > SETTLED or c.mid.distance_to(c.leg_to) < 5.0:
+			c.leg_since = game.clock
+			c.leg_to = to
+		c.leg = Land.way(c.mid, c.leg_to, u.mounted)
+		if c.leg == Vector3.ZERO:
+			c.leg = c.leg_to - c.mid
+	if way.normalized().dot(c.leg.normalized()) > 0.0:
+		return way
+	var turn: Vector3 = c.mid + c.leg
+	var with := Land.way(u.position, turn, u.mounted)
+	return with if with != Vector3.ZERO else turn - u.position
 
 # Does `by` come at him round the side or the back of his company? A ring has neither. Two companies face to face are not
 # flanking each other because a man of one has got in beside a man of the other: his company's own front must lie across theirs.
@@ -122,7 +146,7 @@ func _choose(u: Unit) -> Unit:
 			score = _worth(u, now, d)
 			best = now.number
 	# the most a man's worth can come out under his distance, and a hair for rounding
-	var favour := (12.0 if u.hunt != "" else 0.0) + game.tricks.favour(u) + 0.001
+	var favour := (20.0 if u.prey != "" else (12.0 if u.hunt != "" else 0.0)) + game.tricks.favour(u) + 0.001
 	var found := game.grid.blocks[1 - u.team]
 	var lo := game.grid.block_lo
 	var hi := game.grid.block_hi
@@ -168,7 +192,7 @@ func _choose(u: Unit) -> Unit:
 # how far off he seems: less is better
 func _worth(u: Unit, o: Unit, d: float) -> float:
 	# stick with the man already chosen unless another is clearly better
-	return d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == u.target else 0.0) - (12.0 if o.kind == u.hunt and (u.hunt_wing == "" or Command.wing_of(Command.across(u.team, o.position.x)) == u.hunt_wing) else 0.0) + game.tricks.taste(u, o)
+	return d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == u.target else 0.0) - (12.0 if o.kind == u.hunt and (u.hunt_wing == "" or Command.wing_of(Command.across(u.team, o.position.x)) == u.hunt_wing) else 0.0) - (20.0 if u.prey != "" and o.group == u.prey else 0.0) + game.tricks.taste(u, o)
 
 # running for his life takes a reason: badly hurt, caught alone, or the day is lost
 func _has_cause(u: Unit) -> bool:

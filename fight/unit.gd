@@ -209,6 +209,7 @@ var goal := Vector3.ZERO    # where a "move" order sends him
 var kills := 0
 var hunt_wing := ""      # and in which part of their line, as his own general sees it
 var hunt := ""          # the kind of enemy he was told to go for
+var prey := ""          # or the very company of theirs he was shown
 var runs := 0        # how often he has run for his life
 var safe := false         # out of the fight under the accord: a prisoner, or in a tent nobody may touch
 var cooldown := 0.0

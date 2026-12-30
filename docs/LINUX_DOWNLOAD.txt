@@ -1,0 +1,12 @@
+Towers
+
+Run ./towers in this folder. Nothing to install, no account, no internet.
+
+You need a 64-bit Linux desktop with a graphics card that has Vulkan (most made since 2015).
+
+This download is the battle by itself: fight the computer, or watch the computer lead both
+sides. AI generals, friends on your network and whole wars need the full version:
+https://github.com/flyboy-byte/towers#quickstart-linux
+
+Something broken? https://github.com/flyboy-byte/towers/issues
+Say which version (bottom of the first page) and what you did.

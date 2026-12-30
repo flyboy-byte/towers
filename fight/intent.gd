@@ -867,6 +867,8 @@ static func _along(places: Array, t: float) -> Vector3:
 	return places[-1]
 
 func _arrow(cam: Camera3D, team: int, o: Dictionary, seen: float) -> void:
+	if game.reins != null and game.reins.team == team:
+		return      # his own orders are drawn by order_field.gd, once and in one colour
 	var from := Vector3.ZERO
 	var n := 0
 	for u: Unit in game.men:

@@ -70,6 +70,7 @@ var _talk_row: HBoxContainer
 var _talk_box: LineEdit
 var _options: VBoxContainer      # everything behind Tactics
 var panel: Control               # the order panel; speech sits above it
+var _pointer := Vector2.ZERO      # where the hand is, finger or mouse
 var _hov_foe: Unit = null        # the enemy a right-click would attack
 var _riding := []                # orders whose runners are on the way
 var _arrived := {}               # group -> [when, what happened to his order]
@@ -476,7 +477,7 @@ func _from_wheel(what: String) -> void:
 		"attack":
 			var foe = _wheel_for.foe
 			if is_instance_valid(foe) and foe.alive():
-				_order({"do": "charge", "target": foe.kind, "wing": Command.wing_of(Command.across(team, foe.position.x))})
+				_order(sight.attack_on(foe))
 			else:
 				_order({"do": "charge"})
 		"left": _go_round(-1.0)
@@ -730,7 +731,7 @@ func _apply_extras(o: Dictionary) -> void:
 				var t := _selected_target()
 				if t != "":
 					o["target"] = t
-			if o.has("target") and not o.has("wing"):
+			if o.has("target") and not o.has("wing") and not o.has("side"):
 				var w := str(_wing_pick.get_item_metadata(_wing_pick.selected))
 				if w != "":
 					o["wing"] = w
@@ -830,6 +831,8 @@ func _process(delta: float) -> void:
 		game.cam.hold(400)
 	if _drag_mode not in ["line", "lead"]:
 		sight._aim(get_viewport().get_mouse_position())
+	elif _path.size() > 1:      # asked anew every frame, so that what is lit up is what letting go will attack
+		_hov_foe = sight._meant(_pointer, _path)
 	var left := 25 - int((Time.get_ticks_msec() - _offer_at) / 1000)      # OFFER_LIFE in the war room
 	_offer_row.visible = left > 0
 	_offer_lbl.text = "Their offer: “%s” · %d s" % [_offer_words, left]
@@ -884,20 +887,14 @@ func _watch_runners() -> void:
 # he lets go: on an enemy they go for him, by the way he drew; on the ground they go there
 func _let_go(at: Vector2) -> void:
 	var prev := sight._line_order_preview()
-	var foe := sight._unit_at(at, 1 - team)
+	var foe := sight._meant(at, _path)
 	var turns := sight._turns_of(_path)
 	call_off()
-	if foe and foe.alive() and not foe.hidden:
-		if turns:
-			var last: Vector3 = turns.pop_back()
-			var o := {"do": "move", "side": snappedf(clampf(Command.across(team, last.x), -World.half, World.half), 0.1),
-				"ahead": snappedf(clampf(Command.ahead(team, last.z), 2.0 - World.edge, World.edge - 2.0), 0.1), "then": "charge"}
-			if turns:
-				o.via = turns.map(func(p: Vector3) -> Array: return [snappedf(clampf(Command.across(team, p.x), -World.half, World.half), 0.1), snappedf(clampf(Command.ahead(team, p.z), 2.0 - World.edge, World.edge - 2.0), 0.1)])
-			_order(o)
-		else:
-			_order({"do": "charge", "target": foe.kind, "wing": Command.wing_of(Command.across(team, foe.position.x))})
+	if foe:
+		_order(sight.attack_on(foe, turns))
 	elif prev.has("order"):
+		if prev.order.has("form"):
+			_remember(prev.order.form)
 		_order(prev.order)
 
 # ---------------------------------------------------------------- input
@@ -908,6 +905,8 @@ func _looks() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if game.over:
 		return
+	if event is InputEventMouse:
+		_pointer = event.position
 	if event is InputEventKey and event.pressed and not event.echo:
 		var focus := get_viewport().gui_get_focus_owner()
 		if focus is LineEdit or focus is TextEdit:
@@ -1079,9 +1078,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not by_hand:
 					_armed = ""
 				_r_press = event.position
-				_r_foe = null if event.ctrl_pressed or _armed == "move" else sight._unit_at(event.position, 1 - team)
-				if _r_foe and _r_foe.hidden:
-					_r_foe = null
+				_r_foe = sight._meant(event.position)
 				if _armed == "attack" and _r_foe == null:
 					_r_foe = sight._foe_near(sight._ground(event.position))
 					if _r_foe == null:
@@ -1101,12 +1098,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				var dragged := _r_press.distance_to(event.position) > 18.0 and _armed != "attack"
 				_r_press = Vector2.INF
 				if dragged:
-					var prev := sight._line_order_preview()
-					call_off()
-					if prev.has("order"):
-						if prev.order.has("form"):
-							_remember(prev.order.form)
-						_order(prev.order)
+					_let_go(event.position)
 				elif not by_hand:
 					call_off()
 					_open_wheel(event.position)
@@ -1114,7 +1106,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					var foe := _r_foe      # whom he pressed on, though they have run on since
 					call_off()
 					if is_instance_valid(foe) and foe.alive() and not foe.hidden:
-						_order({"do": "charge", "target": foe.kind, "wing": Command.wing_of(Command.across(team, foe.position.x))})
+						_order(sight.attack_on(foe))
 					elif sight._ground(event.position) != Vector3.INF:
 						var to := sight._ground(event.position)
 						_order({

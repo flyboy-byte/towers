@@ -59,6 +59,7 @@ static func clean(r: Dictionary) -> Dictionary:
 	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "wing": str(r.get("wing", "")) if r.get("wing") in WINGS else "", "when": r.when if typeof(r.get("when")) == TYPE_DICTIONARY else {}, "say": str(r.get("say", "")).left(240), "why": str(r.get("why", "")).left(Room.WHY_LIMIT),
 		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "", "then": "charge" if r.get("then") == "charge" else "",
 		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)), "via": _places_told(r.get("via")),
+		"aimed": r.get("do") == "charge" and r.get("side") != null and r.get("ahead") != null, "prey": "",
 		# x is to the general's right, y is past the middle of the field
 		"spot": Vector2(clampf(float(r.get("side", 0.0)), -World.half - 2.0, World.half + 2.0), clampf(float(r.get("ahead", -8.0)), -World.edge + 2.0, World.edge - 2.0))}
 
@@ -145,6 +146,7 @@ func _relieve(team: int, o: Dictionary) -> void:
 		u.heard = o.no
 		u.order = work if coming else "hold"
 		u.hunt = ""
+		u.prey = ""
 		u.feign_until = 0.0
 		u.form_until = 0.0
 		var goal: Vector3 = game.on_field(u.position + (way if coming else -way))
@@ -207,6 +209,8 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 		game.lull.call_back(team)
 		arrived.emit(team, o, "ok", "")
 		return
+	# an attack on those who stand at a place: which company of theirs that is, is settled when the men hear it
+	var prey: String = _prey(team, o) if o.do == "charge" and o.get("aimed", false) and o.get("prey", "") == "" else str(o.get("prey", ""))
 	var stale := 0
 	var fleeing := 0
 	var told := {}          # company -> the men of it who are meant
@@ -219,7 +223,8 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 				continue
 			u.heard = o.no
 			u.order = o.do
-			u.hunt = o.target if o.do == "charge" else ""
+			u.hunt = o.target if o.do == "charge" and prey == "" else ""
+			u.prey = prey if o.do == "charge" else ""
 			u.hunt_wing = o.wing if o.do == "charge" else ""
 			u.charge_of = o.target if o.do == "guard" else ""
 			u.feign_until = 0.0
@@ -255,9 +260,12 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 	rules[team] = rules[team].filter(func(r: Dictionary) -> bool: return not r.get("after", false) or not r.who.any(func(w: Variant) -> bool: return w in o.who or "all" in o.who))
 	if o.do == "move" and o.then == "charge":
 		var next := clean({"who": o.who, "do": "charge", "when": {"arrived": true}})
+		next.prey = prey
 		keep(team, next)
 		next.after = true
 	all /= n
+	if o.do == "charge" and prey != "" and _way_to(team, o, prey, told, all):
+		return
 	o = March.sense(game, team, o, told, all)
 	if o.do == "move" and o.turn != INF:
 		var spots := places(team, o, told, all)
@@ -302,6 +310,39 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 					u.watch = facing(team, 0.0)
 				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
 				u.lane = u.goal.x
+
+# the company of theirs with a man nearest that place, of the kind he named if there is one about
+func _prey(team: int, o: Dictionary) -> String:
+	var at := Vector3(across(team, o.spot.x), 0, ahead(team, o.spot.y))
+	var best := 25.0
+	var out := ""
+	for u: Unit in game.men:
+		if u.team != team and u.alive() and not u.safe and u.state != "flee" and _seen(team, u):
+			var far := Vector2(u.position.x - at.x, u.position.z - at.z).length() + (10.0 if o.target != "" and u.kind != o.target else 0.0)
+			if far < best:
+				best = far
+				out = u.group
+	return out
+
+# How they get at them: by the way the general drew, or by one the captains choose if straight there is a bad idea. They walk
+# it as one body and charge at the end of it. False: there is nothing to go round, so they go straight at them.
+func _way_to(team: int, o: Dictionary, prey: String, told: Dictionary, all: Vector3) -> bool:
+	var places: Array = o.via.duplicate()
+	if places.is_empty():
+		var men := []
+		for g in told:
+			men.append_array(told[g])
+		places = game.march._route(team, all, game.companies["%d:%s" % [1 - team, prey]].mid, men).map(func(p: Vector3) -> Vector2: return Vector2(across(team, p.x), ahead(team, p.z)))
+		if places.is_empty():
+			return false
+		news(team, "%s: going round, %s" % [" and ".join(told.keys()) if told.size() < 3 else "%d companies" % told.size(), game.march.shuns])
+	var last: Vector2 = places.pop_back()
+	var go := clean({"who": o.who, "do": "move", "side": last.x, "ahead": last.y, "then": "charge"})
+	go.via = places
+	go.prey = prey
+	go.no = o.no
+	_arrive(team, go, true)
+	return true
 
 # the way a line looks when it is turned: 0 straight at the enemy's side, plus to the general's right
 static func facing(team: int, turn: float) -> Vector3:

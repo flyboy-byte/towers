@@ -8,9 +8,13 @@ MIT license · Linux · Godot 4 + Python 3.11+ · MCP war room · [Fight guide](
 
 ---
 
+## Just play
+
+The [latest release](https://github.com/flyboy-byte/towers/releases/latest) has a **Linux download** (unpack, run `./towers`) and a signed **Android app**. Both are the battle against the computer, with nothing else to install. The Android app has not been tried on a real phone yet.
+
 ## Quickstart (Linux)
 
-Requires **Godot 4** (`godot4` or `godot` on `PATH`) and **Python 3.11+** with `venv` support.
+The whole game, with AI generals, friends and wars. Requires **Godot 4** (`godot4` or `godot` on `PATH`) and **Python 3.11+** with `venv` support.
 
 ```sh
 git clone https://github.com/flyboy-byte/towers && cd towers
@@ -26,8 +30,6 @@ towers --lan           # friends/agents on a trusted private network (plain HTTP
 towers --realm 4       # 2- to 4-lord campaign with letters, pacts and real battles
 towers --resume        # continue the saved campaign
 ```
-
-**On an Android phone:** the [latest release](https://github.com/flyboy-byte/towers/releases/latest) has a signed APK for battles against the computer. Not tried on a real phone yet.
 
 Headless quick run (no window, prints `RESULT`, `TALLY`, `STORY`):
 

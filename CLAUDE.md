@@ -26,13 +26,15 @@ godot --headless --path fight --quit-after 5   # load check: no ERROR lines
 godot --headless --path fight --fixed-fps 30 -- --quick --seed=7 res://armies/wall.json res://armies/hammer.json
 ```
 
-Reference battles at seed 7, to run after touching `fight/` (they can run side by side):
+Reference battles at seed 7, to run after touching `fight/`: `scripts/reference.sh` fights all three and compares them with this table (the release build reads it too).
 
 | Extra flag | Must print |
 | --- | --- |
 | none | `Lady Ysolde wins how=field left=12 dead=[33, 37] t=124` |
-| `--map=keep` | `Baron Roderic wins how=keep left=24 dead=[31, 19] t=80` |
-| `--first-crossing`, no army files | `Warden Edric wins how=field left=88 dead=[51, 92] t=142` |
+| `--map=keep` | `Lady Ysolde wins how=time left=3 dead=[36, 31] t=244` |
+| `--first-crossing`, no army files | `Warden Edric wins how=field left=79 dead=[59, 90] t=143` |
+
+To release: write "## New in X.Y.Z" in `docs/RELEASE_NOTES.md`, then `scripts/release.sh X.Y.Z` (`--check` stops before the commit, tag and push). Only when the owner asks.
 
 In `--quick` nobody commands an army unless you add `--general=red`, `blue` or `both`, which puts the game's own general (`fight/general.gd`) in charge, as in a played battle.
 

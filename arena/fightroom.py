@@ -172,7 +172,7 @@ TURNING = {"turn": (-180, 180), "width": (2, 60)}       # what a move may also s
 ORDERS = {
     "advance": "go forward in formation and fight; bowmen push a mantlet standing beside them ahead of them",
     "hold": "stand; still answers anyone who comes within 5 m; under arrows men get down behind shields, and shooters step up to 10 m to shoot back",
-    "charge": "go at them, foot running the last 14 m; target may name an enemy soldier type to go for",
+    "charge": "go at them, foot running the last 14 m; target may name an enemy soldier type to go for, side and ahead the very company standing there",
     "fall_back": "give ground facing them, then hold",
     "move": "walk to side/ahead in formation, then hold, breaking off a fight unless the enemy stands in the way; turn sets which way the line faces, width how wide it stands (several companies share it)",
     "guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
@@ -267,7 +267,7 @@ do is one of the orders listed under `orders`; form (optional, any order) is one
 move needs side and ahead, in metres, `land` gives the size of the field. It may take turn (degrees the line faces: 0 straight ahead, 45 half right, -90 to your left) and with it width (metres end to end, 2 to 60). A turned line keeps facing that way until they are on it, so its front is strong and its sides are open. then: "charge" makes them charge when they get there, in the same order. Leave turn out and the captains choose: they face the nearest danger, put shields in front and bows behind, and go round enemies in the way if that is clearly safer. via: up to 4 places [side, ahead] they must pass on the way. On the march a company keeps together and turns its shields to the arrows.
 when: time (seconds), enemy_within (metres), enemy_wavering (true), losses (0 to 1, of your whole army), arrived (true: they have
 finished their last move), way_open (true; the keep only: the gate is down, a siege tower is at the wall, or no engine is left to wait for). No when = at the start. During the battle an order may carry when too: the men keep it until its moment.
-A charge at a target may name a wing (left, centre, right): which part of their line, as you see it.
+A charge at a target may name a wing (left, centre, right): which part of their line, as you see it. Better, give a charge side and ahead, a place where enemies stand: the company there is the one they go for, wherever it moves, and the captains go round what is in the way if that is clearly safer; add via to choose the way yourself.
 Give every group a rule, or it advances by itself at once.
 predict (optional): one condition the game checks for the audience: {{"kind", "text"?}} and what that kind needs. The audience
 is told what is checked in the game's words, made from the condition; your text is shown only as your remark.
@@ -1012,8 +1012,9 @@ class FightRoom(Captains, Room):
         out = base_rule({k: v for k, v in raw.items() if k not in ("side", "ahead", "turn", "width", "via", "then", "form", "why", "target", "wing")},
                         who_names=names or self._names(side), do_names=ORDERS, moments=MOMENTS)
         do = out["do"]
-        if (do == "move") != ("side" in extra and "ahead" in extra) or (do != "move" and {"side", "ahead"} & set(extra)):
-            raise ValueError("move needs both side and ahead; nothing else takes them")
+        placed = "side" in extra and "ahead" in extra
+        if (do == "move" and not placed) or (not placed and {"side", "ahead"} & set(extra)) or (placed and do not in ("move", "charge")):
+            raise ValueError("move needs both side and ahead; a charge may have both; nothing else takes them")
         for key, most in zip(("side", "ahead"), self._reach()):
             if key in extra and not (_finite_num(extra[key]) and abs(extra[key]) <= most):
                 raise ValueError(f"{key} must be a number from -{most} to {most}")
@@ -1024,9 +1025,9 @@ class FightRoom(Captains, Room):
             raise ValueError("width needs turn (0 is straight ahead)")
         if "via" in extra:
             most = self._reach()
-            if do != "move" or not isinstance(extra["via"], list) or not 1 <= len(extra["via"]) <= 4 or not all(
+            if not placed or not isinstance(extra["via"], list) or not 1 <= len(extra["via"]) <= 4 or not all(
                     isinstance(p, list) and len(p) == 2 and all(_finite_num(v) and abs(v) <= m for v, m in zip(p, most)) for p in extra["via"]):
-                raise ValueError("via goes with move: up to 4 places [side, ahead] to pass on the way")
+                raise ValueError("via goes with move, or a charge with side and ahead: up to 4 places [side, ahead] to pass on the way")
         if "then" in extra and (do != "move" or extra["then"] != "charge"):
             raise ValueError("then goes with move and is charge or absent")
         if "form" in extra and extra["form"] not in list(FORMS):

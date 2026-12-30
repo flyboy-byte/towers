@@ -235,7 +235,7 @@ func _ready() -> void:
 	cam = StoryCamera.new()
 	add_child(cam)
 	# no war room beside the game (a phone): the game keeps the seats itself
-	var local := not url and not (shot_dir or quick or n > 0) and (OS.has_feature("mobile") or "--local" in OS.get_cmdline_user_args())
+	var local := not url and not (shot_dir or quick or n > 0) and (OS.has_feature("mobile") or OS.has_feature("alone") or "--local" in OS.get_cmdline_user_args())
 	# a second try keeps its own seats: the war room is not told, and nobody is asked to plan
 	if url or local or WhatIf.on:
 		war = LocalWar.new() if local or WhatIf.on else War.new()

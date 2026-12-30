@@ -236,6 +236,7 @@ func home() -> void:
 	much.clip_text = false
 	_row([where, much, Look.button("Quit", func() -> void: get_tree().quit(), "back", 70)])
 	_box.add_child(_note)
+	_words(_box, "Version " + str(ProjectSettings.get_setting("application/config/version")))
 	Look.enter(_box.get_children())
 
 func _back(to: VBoxContainer = null) -> void:

@@ -90,7 +90,7 @@ const FORMS := {
 const ORDERS := {
 	"advance": "go forward in formation and fight",
 	"hold": "stand; still answers anyone who comes within 5 m",
-	"charge": "go at them, foot running the last 14 m; target may name an enemy soldier type to go for",
+	"charge": "go at them, foot running the last 14 m; target may name an enemy soldier type to go for, side and ahead the very company standing there",
 	"fall_back": "give ground facing them, then hold",
 	"move": "walk to side/ahead in formation, then hold, breaking off a fight unless the enemy stands in the way; turn sets which way the line faces, width how wide it stands (several companies share it)",
 	"guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
@@ -508,8 +508,9 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 			if not _num(value) or float(value) < 0 or float(value) > top:
 				return _no("%s must be a number from 0 to %d" % [key, top])
 	out["when"] = when
-	if (action == "move") != (extra.has("side") and extra.has("ahead")) or (action != "move" and (extra.has("side") or extra.has("ahead"))):
-		return _no("move needs both side and ahead; nothing else takes them")
+	var placed := extra.has("side") and extra.has("ahead")
+	if action == "move" and not placed or not placed and (extra.has("side") or extra.has("ahead")) or placed and action not in ["move", "charge"]:
+		return _no("move needs both side and ahead; a charge may have both; nothing else takes them")
 	var reach := _reach()
 	for i in 2:
 		var key: String = ["side", "ahead"][i]
@@ -523,9 +524,9 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 	if extra.has("width") and not extra.has("turn"):
 		return _no("width needs turn (0 is straight ahead)")
 	if extra.has("via"):
-		if action != "move" or typeof(extra.via) != TYPE_ARRAY or extra.via.is_empty() or extra.via.size() > 4 or not extra.via.all(func(p: Variant) -> bool:
+		if not placed or typeof(extra.via) != TYPE_ARRAY or extra.via.is_empty() or extra.via.size() > 4 or not extra.via.all(func(p: Variant) -> bool:
 				return typeof(p) == TYPE_ARRAY and p.size() == 2 and _num(p[0]) and _num(p[1]) and absf(float(p[0])) <= reach[0] and absf(float(p[1])) <= reach[1]):
-			return _no("via goes with move: up to 4 places [side, ahead] to pass on the way")
+			return _no("via goes with move, or a charge with side and ahead: up to 4 places [side, ahead] to pass on the way")
 	if extra.has("then") and (action != "move" or typeof(extra.then) != TYPE_STRING or extra.then != "charge"):
 		return _no("then goes with move and is charge or absent")
 	if extra.has("form") and not FORMS.has(extra.form):
