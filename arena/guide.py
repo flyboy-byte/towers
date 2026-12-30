@@ -149,7 +149,7 @@ TIMING = {
 }
 
 HUMAN = [
-    "A human can order ONE man instantly (no 2 s company gap, 1.5 s per-man cooldown), while companies wait on the same 2 s runner gap as you.",
+    "A human commands by company on the same road as you (same 2 s runner gap and 60-order limit; clicking a soldier only opens a read-only card). While paused or waiting on the runner, a human can stage up to 4 orders that fire when play resumes.",
     "If briefing includes your_enemy_before or past_battles, counter their favorite units, works, and flank bias directly (e.g. halberd/crossbow vs knights, firepot vs roof/wall/works, pike/stakes vs horse).",
     "Do not repeat your last opener, wing, or works layout: humans can read your earlier battles too. Vary strong wing, depth, and tempo.",
     "Use kept `when` rules (arrived, enemy_within, enemy_wavering) so flanks and reserves fire with zero delay and without spending an order.",

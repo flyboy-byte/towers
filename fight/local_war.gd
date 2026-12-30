@@ -29,6 +29,8 @@ func report(red: Dictionary, blue: Dictionary, clock = null, exchange = null, sp
 		data["clock"] = float(clock)
 	if exchange != null:
 		data["exchange"] = _wire(exchange)
+	if speed != null:
+		data["speed"] = float(speed)
 	_answer_with(room.report(data))
 
 func tell(path: String, data: Dictionary) -> void:

@@ -85,10 +85,13 @@ func setup(files: Array, chosen: Array) -> void:
 	sky.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(sky)
-	var row := HBoxContainer.new()
+	var row := BoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 14)
 	page.add_child(row)
+	var fit := func() -> void: row.vertical = root.size.x < 720.0      # a phone held upright: one above the other
+	root.resized.connect(fit)
+	fit.call_deferred()
 	_build_side_panel(row, 0, files, chosen)
 	_build_fight_button(row)
 	_build_side_panel(row, 1, files, chosen)

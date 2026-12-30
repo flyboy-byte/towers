@@ -551,7 +551,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 	var name := str(army.get("commander", "Unnamed")).left(40)
 	if armies[1 - team].get("name", "") == name:      # two of one name: the chronicle must tell them apart
 		name += " (%s)" % War.SIDE[team]
-	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(160), "men": count, "cost": cost, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0, "raw": army}
+	armies[team] = {"name": name, "says": str(army.get("says", "")).left(160), "expects": str(army.get("expects", "")).left(Room.EXPECTS_LIMIT), "men": count, "cost": cost, "advance": clampf(float(army.get("advance_after", 2.0)), 0.0, 40.0), "path": "", "stamp": 0, "raw": army}
 	command.learn(team, army.get("rules"))
 	if accord:
 		accord.planned(team, army.get("tent"))

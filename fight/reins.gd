@@ -787,7 +787,7 @@ func _veil(on: bool) -> void:
 	_veiled = on
 	for u: Unit in game.men:
 		if u.team != team:
-			u.visible = not on or not u.hidden or not u.alive() or game.command._seen(team, u)
+			u.visible = u.state != "gone" and (not on or not u.hidden or not u.alive() or game.command._seen(team, u))
 
 func _process(delta: float) -> void:
 	visible = not game.over
@@ -847,7 +847,7 @@ func _process(delta: float) -> void:
 				_said = wording._fmt_order(o)
 			else:
 				var err := str(data.get("error", "no connection"))
-				if "still out" in err:
+				if "still out" in err or "is paused" in err:      # the room hears a moment late that he plays on
 					_wait.push_front(o)
 					_free_at = game.battle_time() + 0.6
 				else:

@@ -232,9 +232,9 @@ def clean_predict(raw):
         out["group"] = raw["group"]
     if "at_least" in raw and raw["at_least"] is not None:
         v = raw["at_least"]
-        if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 200:
+        if not _whole(v) or not 1 <= v <= 200:
             raise ValueError("predict.at_least must be a whole number from 1 to 200")
-        out["at_least"] = v
+        out["at_least"] = int(v)
     if "pct" in raw and raw["pct"] is not None:
         v = raw["pct"]
         if not _finite_num(v) or not 1 <= v <= 100:
@@ -252,7 +252,7 @@ def clean_predict(raw):
 
 HOW = f"""You command one side of a medieval battle that people are watching. `your_army` says what men you may bring.
 
-HOW BATTLES ARE WON: A company taken in flank or rear, or cut off from friends, is shaken for a while: it guards worse, strikes slower and may break once half are gone (knights and other sworn men never). A charge into a flank hits far harder and ignores the shield wall; a charge into the front of steady foot costs the riders. A holding company helps a hard-pressed friend beside it. Foot keep ranks: those behind wait and step into gaps, so men beyond the width of the fight are better sent round a side or kept as a reserve close behind. Attack from two sides together.
+HOW BATTLES ARE WON: A company taken in flank or rear, or cut off (enemies at its back), is shaken for a while: it guards worse, strikes slower and may break once half are gone (knights and other sworn men never). A charge into a flank hits far harder and ignores the shield wall; a charge into the front of steady foot costs the riders. A holding company helps a hard-pressed friend beside it. Foot keep ranks: those behind wait and step into gaps, so men beyond the width of the fight are better sent round a side or kept as a reserve close behind. Attack from two sides together.
 
 PLAN (submit_plan, before the fight): {{"general", "says", "expects", "army", "works"?, "rules", "predict"?, "tent"?}}.
 army: list of {{"type", "group", "x", "z", "count", "gap", "turn"?}}. x runs along your line, negative is
@@ -348,6 +348,10 @@ RELIEF_RULES = {
 }
 
 
+def _whole(v):
+    return _finite_num(v) and (isinstance(v, int) or v.is_integer())
+
+
 def army(raw, allowed=None, half=30, credits=CREDITS, credits_all=None, siege=False, allow_reserve=False):
     if not isinstance(raw, list) or not 1 <= len(raw) <= MOST_ENTRIES:
         raise ValueError(f"army needs 1-{MOST_ENTRIES} entries")
@@ -380,8 +384,9 @@ def army(raw, allowed=None, half=30, credits=CREDITS, credits_all=None, siege=Fa
                 raise ValueError("reserve must be true or false")
             clean["reserve"] = entry["reserve"]
         count = entry.get("count", 1)
-        if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 40:
+        if not _whole(count) or not 1 <= count <= 40:
             raise ValueError("count must be a whole number from 1 to 40")
+        count = int(count)
         clean["count"] = count
         by_kind[kind] = by_kind.get(kind, 0) + count
         out.append(clean)
@@ -1036,7 +1041,7 @@ class FightRoom(Captains, Room):
             if not isinstance(target, str) or target not in own:
                 raise ValueError(f"{do} needs target: one of your groups {sorted(own)}")
         elif target is not None and (do != "charge" or not isinstance(target, str) or target not in KINDS):
-            raise ValueError(f"target goes with charge (an enemy type from {sorted(KINDS)}), or guard or relieve (your own group)")
+            raise ValueError(f"target goes with charge (an enemy type from {sorted(KINDS)}), or guard, relieve or join (your own group)")
         if "wing" in extra and (extra["wing"] not in WINGS or do != "charge" or target is None):
             raise ValueError("wing (left, centre, right) goes with a charge at a target")
         if not raw.get("say"):

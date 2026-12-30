@@ -56,7 +56,7 @@ func listens(u: Unit, who: Array) -> bool:
 
 # one order as the men will hear it, from a rule, an agent or a file
 static func clean(r: Dictionary) -> Dictionary:
-	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "wing": str(r.get("wing", "")) if r.get("wing") in WINGS else "", "when": r.when if typeof(r.get("when")) == TYPE_DICTIONARY else {}, "say": str(r.get("say", "")).left(160), "why": str(r.get("why", "")).left(160),
+	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "wing": str(r.get("wing", "")) if r.get("wing") in WINGS else "", "when": r.when if typeof(r.get("when")) == TYPE_DICTIONARY else {}, "say": str(r.get("say", "")).left(240), "why": str(r.get("why", "")).left(Room.WHY_LIMIT),
 		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "", "then": "charge" if r.get("then") == "charge" else "",
 		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)), "via": _places_told(r.get("via")),
 		# x is to the general's right, y is past the middle of the field

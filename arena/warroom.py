@@ -141,13 +141,15 @@ def rule(raw, who_names=WHO, targets=("archers", "horse"), do_names=DO, moments=
         if key in ("enemy_wavering", "arrived", "way_open"):
             if value is not True:
                 raise ValueError(f"{key} is true or absent")
-        elif (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-            or not 0 <= value <= 3600
-        ):
-            raise ValueError(f"{key} must be a number from 0 to 3600")
+        else:
+            top = 1 if key == "losses" else 3600
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or not 0 <= value <= top
+            ):
+                raise ValueError(f"{key} must be a number from 0 to {top}")
     out["when"] = when
     return out
 
