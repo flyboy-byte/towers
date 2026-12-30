@@ -15,14 +15,16 @@ const RIDERS := ["horse", "lancer", "knight"]
 # what a company does by itself; the player can still order it about later
 const OPENINGS := [
 	["Hold, attack when enemy is close", [{"do": "hold"}, {"do": "charge", "when": {"enemy_within": 12}}]],
-	["Hold ground here", [{"do": "hold"}]],
+	["Hold ground here", [{"do": "hold", "stand": true}]],
 	["March forward", [{"do": "advance"}]],
 	["Attack at once", [{"do": "charge"}]],
 	["Shoot and keep away", [{"do": "skirmish"}]],
 	["Hold, attack when enemy wavers", [{"do": "hold"}, {"do": "charge", "when": {"enemy_wavering": true}}]],
 	["Flank left, then hit archers", [{"do": "move", "side": -1, "ahead": 4}, {"do": "charge", "target": "archer", "when": {"arrived": true}}]],
 	["Flank right, then hit archers", [{"do": "move", "side": 1, "ahead": 4}, {"do": "charge", "target": "archer", "when": {"arrived": true}}]],
+	["Wait here, then their captain decides", [{"do": "hold"}]],
 ]
+const WAIT := 8            # the last of them: a place and no promise
 
 const FORM_LABELS := {
 	"line": "Line",
@@ -306,7 +308,7 @@ func _usual(kind: String) -> int:
 	if kind in ["archer", "crossbow", "javelin", "firepot"]:
 		return 4
 	if kind in ["ballista", "standard", "drummer", "sergeant", "surgeon", "carpenter"]:
-		return 1
+		return WAIT
 	return 7 if kind in RIDERS else 0
 
 # every part of the company this one belongs to
@@ -597,7 +599,7 @@ func _opening_of(group: String) -> int:
 			continue
 		var same := true
 		for j in want.size():
-			same = same and mine[j].do == want[j].do and mine[j].get("target") == want[j].get("target") and str(mine[j].get("when", {}).keys()) == str(want[j].get("when", {}).keys())
+			same = same and mine[j].do == want[j].do and (mine[j].get("stand") == true) == want[j].get("stand", false) and mine[j].get("target") == want[j].get("target") and str(mine[j].get("when", {}).keys()) == str(want[j].get("when", {}).keys())
 			if want[j].has("side"):
 				same = same and signf(mine[j].get("side", 0)) == signf(want[j].side)
 		if same:

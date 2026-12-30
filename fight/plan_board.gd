@@ -158,11 +158,14 @@ func _row(i: int, r: Dictionary, group: String) -> Control:
 	low.add_child(sign)
 	var shared := "" if r.who == [group] else ("everyone: " if "all" in r.who else "with others: ")
 	if r.do == "move":
-		low.add_child(Page.words(shared + ("go there, then" if r.get("then") else "go there"), 15))
-		low.add_child(_pick(["hold", "charge"], 1 if r.get("then") else 0, func(m: int) -> void:
+		low.add_child(Page.words(shared + "go there, then", 15))
+		low.add_child(_pick(["captain decides", "hold there", "charge"], 2 if r.get("then") else (1 if r.get("stand") or r.get("width") else 0), func(m: int) -> void:
 			_change(r, func(x: Dictionary) -> void:
-				if m == 1: x.then = "charge"
-				else: x.erase("then")), 72))
+				x.erase("then")
+				x.erase("stand")
+				if m == 2: x.then = "charge"
+				elif m == 1: x.stand = true
+				else: x.erase("width")), 112))      # a line of that width is ground to hold
 		for t: Array in [["⟲", -15.0], ["⟳", 15.0]]:
 			var b := Page.button(t[0], func() -> void:
 				_change(r, func(x: Dictionary) -> void:
@@ -182,6 +185,11 @@ func _row(i: int, r: Dictionary, group: String) -> Control:
 					else: x.erase("width")), 80))
 	else:
 		low.add_child(Page.words(shared + str(WORDS.get(r.do, r.do)) + (" " + _nice(str(r.target)) if r.do in ["guard", "relieve", "join"] else ""), 15))
+	if r.do == "hold" and at_start(r):
+		low.add_child(_pick(["then captain decides", "until told otherwise"], 1 if r.get("stand") else 0, func(m: int) -> void:
+			_change(r, func(x: Dictionary) -> void:
+				if m: x.stand = true
+				else: x.erase("stand")), 140))
 	if r.do == "charge":
 		var foes: Array = [""] + Reins.TARGET_KINDS
 		low.add_child(_pick(foes.map(func(k: String) -> String: return camp.plural(k) if k else "the nearest"), maxi(0, foes.find(str(r.get("target", "") if r.get("target") != null else ""))), func(m: int) -> void:
@@ -272,6 +280,8 @@ func _chose(what: String) -> void:
 				r.then = "charge"
 			elif what != "go":
 				r.form = what.trim_prefix("shape:")
+		elif what == "hold":      # he said so himself; a shape alone promises nothing
+			r.stand = true
 		elif what in ["guard", "relieve"]:
 			r.target = _spot.other
 		if at_start(r) and what != "withdraw":      # they can do only one thing at the start: this instead of that

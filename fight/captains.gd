@@ -14,14 +14,18 @@ func _init(of, whose: int) -> void:
 	way = "watchful"
 	game.command.sent.connect(_on_sent)
 
+# sent somewhere, got there, and free to act: nobody told him to stay
+func has_choice(name: String) -> bool:
+	return bound.get(name, "") == "move" and _free({"name": name, "fighting": false, "order": "hold", "kinds": {}}, game.battle_time())
+
 func _on_sent(t: int, o: Dictionary) -> void:
-	if t != team or o.do == "rally" or o.get("by", "") == "captain":
+	if t != team or o.do in ["rally", "relieve", "join", "withdraw"] or o.get("by", "") == "captain":
 		return
 	for c: Dictionary in game.companies.values():
 		if c.team == team and c.men.any(func(u: Unit) -> bool: return game.command.listens(u, o.who)):
 			# how they stand at the start is where they wait for the battle, not an order to watch it
 			var does: String = "place" if Command.opening(o) and o.do in ["hold", "skirmish"] else o.do
-			if o.do == "move" and o.width > 0.0 and o.then == "":
+			if o.do == "move" and (o.width > 0.0 or o.get("stand", false)) and o.then == "":
 				does = "line"      # he drew the very line they are to stand on: they hold it
 			bound[c.name] = does
 			busy.erase(c.name)
@@ -52,7 +56,7 @@ func _free(c: Dictionary, now: float) -> bool:
 		"", "place": return true
 		"move": return c.order != "move"          # they are there
 		"charge": return c.order != "charge" or _lost(c)
-		"relieve", "join", "advance", "feign": return c.order not in ["advance", "feign"]
+		"advance", "feign": return c.order not in ["advance", "feign"]
 	return false
 
 # those he was sent after are dead or gone
