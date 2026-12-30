@@ -642,7 +642,7 @@ func _word_on_way(name: String) -> String:
 		return mark[1]
 	if picked.has(name):
 		for o: Dictionary in game.command.rules[team]:
-			if not o.done and o.get("kept", false) and name in o.who:
+			if not o.done and not o.when.is_empty() and (name in o.who or "all" in o.who):      # armed: this will send them by itself
 				return "%s %s" % [str(o.do).replace("_", " ").capitalize(), wording._fmt_when(o.when)]
 	return ""
 

@@ -99,16 +99,21 @@ func keep(team: int, o: Dictionary) -> void:
 	o.kept = true
 	rules[team].append(o)
 
-# What he says now comes before how the plan was to open: a Hold given while the armies still stood there was overtaken a moment
-# later by the plan's own "attack". What the plan keeps for a later moment stays.
-func _overrule(team: int, who: Array) -> void:
+# What he says now comes before what the plan had for them, at the start or later: spearmen told to hold at 3 seconds left the
+# line at 20 because the plan still said "attack when they are within 12 m". Only what he told them to keep during the battle stays.
+func _overrule(team: int, o: Dictionary) -> void:
 	for r: Dictionary in rules[team]:
-		if r.done or r.get("kept", false) or not r.when.is_empty():
+		if r.done or r.get("kept", false) or not r.when.is_empty() and o.do in ["join", "withdraw"]:
 			continue
 		var left := []
+		var freed := []
 		for c: Dictionary in game.companies.values():
-			if c.team == team and c.men.any(func(u: Unit) -> bool: return listens(u, r.who)) and not c.men.any(func(u: Unit) -> bool: return listens(u, who)):
-				left.append(c.name)
+			if c.team == team and c.men.any(func(u: Unit) -> bool: return listens(u, r.who)):
+				(freed if c.men.any(func(u: Unit) -> bool: return listens(u, o.who)) else left).append(c.name)
+		if freed.is_empty() and not left.is_empty():
+			continue      # nobody it was for has a new order: it stands as it was written
+		if not r.when.is_empty():
+			news(team, "%s: your order replaces what the plan had for later (%s)" % [", ".join(freed), str(r.do).replace("_", " ")])
 		if left.is_empty():
 			r.done = true
 		else:
@@ -118,7 +123,7 @@ func send(team: int, o: Dictionary) -> void:
 	if o.do not in DO:
 		return
 	if not o.has("done") and o.do not in ["rally", "relieve"]:
-		_overrule(team, o.who)
+		_overrule(team, o)
 	sent_count += 1
 	o = o.duplicate()
 	o.no = sent_count
