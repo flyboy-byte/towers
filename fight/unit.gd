@@ -631,11 +631,17 @@ func _ground(delta: float) -> void:
 	_aside = lerpf(_aside, real.dot(basis.x.normalized()), w)
 	var v := sqrt(_ahead * _ahead + _aside * _aside)
 	_gait = v / (2.2 if mounted else 1.5)
+	var turning := angle_difference(_yaw_was, rotation.y) / delta if _yaw_was != INF and alive() and state != "down" else 0.0
+	_yaw_was = rotation.y
+	_yawing = lerpf(_yawing, clampf(turning, -9.0, 9.0), w)
 	if mounted:
 		walk += _gait * delta * 3.2 * (1.0 if _ahead > -0.1 else -1.0)
-	elif v > 0.01:
-		# one full cycle covers exactly the ground his legs can span
-		walk += v * delta * TAU / (3.6 * sin(_span())) * (0.9 + _quirk * 0.2)
+	elif v > 0.033:
+		# one full cycle covers exactly the ground his feet bear him over
+		walk += v * delta * TAU / _cycle() * (1.0 if _ahead > -0.1 else -1.0)
+	elif absf(_yawing) > 0.7:
+		# turning on the spot, he steps round
+		walk += minf(absf(_yawing), 5.0) * delta * 2.4
 
 # the part of his body that the battle depends on, once a tick
 func carry(delta: float) -> void:
@@ -703,6 +709,9 @@ func _pose(delta: float) -> void:
 		_die_on(delta)
 		return
 	var p := _stance()
+	_no_stride()
+	var free := move == "" and guard == "" and state not in ["down", "yield"] and not mounted
+	_strides = move_toward(_strides, 1.0 if free else 0.0, delta * 7.0)
 	_walking(p)
 	_mood(p)
 	if state == "flee":
@@ -735,6 +744,8 @@ func _pose(delta: float) -> void:
 	if move != "":
 		_attack_pose(p)
 		rate = 28.0
+		if not mounted:
+			hip_twist = _now[TWIST] * 0.35
 	if guard != "":
 		_guard_pose(p, delta)
 		rate = 24.0
@@ -765,6 +776,7 @@ func _charge_sound() -> void:
 
 # ---------------------------------------------------------------- dying
 func _die_on(delta: float) -> void:
+	_no_stride()
 	var p := _from.duplicate()
 	if stumble > 0.0:
 		# hit, not yet fallen: reels about clutching at it
@@ -1024,15 +1036,18 @@ func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
 			legs[i].rotation = Vector3(-0.77, (i * 2 - 1) * 0.647, 0)
 			knees[i].rotation = Vector3(0.554, 0, 0)
 	else:
-		legs[0].rotation = Vector3(q[HIP0], 0, step_out if alive() else 0.0)
-		legs[1].rotation = Vector3(q[HIP1], 0, -step_out if alive() else 0.0)
-		knees[0].rotation = Vector3(q[KNEE0], 0, 0)
-		knees[1].rotation = Vector3(q[KNEE1], 0, 0)
+		var step := _stride_on * _strides * (1.0 - _braking) if alive() else 0.0
+		for i in 2:
+			legs[i].rotation = Vector3(lerpf(q[HIP0 + i * 2], hip_at[i], step), 0, out_at[i] * step)
+			knees[i].rotation = Vector3(lerpf(q[KNEE0 + i * 2], knee_at[i], step), 0, 0)
+			heel[i] *= step
+			toe_down[i] *= step
+		hop *= step
 	var turn := Basis.from_euler(Vector3(q[BPITCH], 0, q[BROLL]))
 	# a horse rears about its hind feet
 	var pivot := Vector3(0, 0, -0.55) if mounted else Vector3.ZERO
 	body.basis = turn
-	body.position = Vector3(0, q[DROP], q[LUNGE]) + pivot - turn * pivot
+	body.position = Vector3(sway if alive() else 0.0, q[DROP], q[LUNGE]) + pivot - turn * pivot
 	_ride_the_blow(delta)
 	if _aim_w > 0.0:
 		_strike_home()

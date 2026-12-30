@@ -46,7 +46,25 @@ var down_len := 2.0
 var _gait := 0.0
 var _ahead := 0.0          # ground speed forward and to his left, m/s
 var _aside := 0.0
-var step_out := 0.0
+# the stride, worked out afresh each frame and laid over the pose without the joints' lag. Looks only.
+var hip_at := [0.0, 0.0]     # thigh and knee of each leg while he steps
+var knee_at := [0.0, 0.0]
+var out_at := [0.0, 0.0]     # and how far the leg is out to the side
+var heel := [0.0, 0.0]       # how far the heel is off the ground, m
+var toe_down := [0.0, 0.0]   # tip of the foot: + is toes down
+var hop := 0.0               # off the ground between two running steps
+var hip_twist := 0.0         # his hips turn against his shoulders
+var sway := 0.0              # weight over the foot that bears him
+var _strides := 0.0          # how much of his legs the stride has
+var _stride_on := 0.0
+var _braking := 0.0          # pulling up: the braced pose takes the legs back
+var _yaw_was := INF
+var _yawing := 0.0           # how fast he is turning, rad/s
+const THIGH := 0.431
+const SHIN := 0.438
+const REACH_LEG := 0.868
+const PACE := 0.82           # ground a walking foot covers while it bears him, m
+const BOUND := 0.86          # and a running one
 const NONE := {}
 var _clock := 0.0
 var mass := 1.0
@@ -490,22 +508,85 @@ func _formation_pose(p: PackedFloat32Array) -> void:
 				p[RB] = 0.92
 				p[WP] = 0.04 if rk == 0 else -0.38
 
+# how much of the cycle each foot is on the ground: most of it at a walk, little of it at a run
+func _duty(run: float) -> float:
+	return lerpf(0.62, 0.36, run)
+
+# ground covered in one whole cycle, so that a bearing foot stays where it was put
+func _cycle() -> float:
+	var run := clampf((_gait - 1.0) / 0.45, 0.0, 1.0)
+	var bear := lerpf(PACE, BOUND, run) * clampf(0.45 + 0.55 * _gait, 0.5, 1.0)
+	return bear / _duty(run) * scale.y * (0.95 + _quirk * 0.1)
+
+# thigh and knee that put the ankle so far ahead of the hip and so far under it
+func _leg_to(i: int, ahead: float, under: float) -> void:
+	var far := clampf(Vector2(ahead, under).length(), 0.3, REACH_LEG)
+	var fold := PI - acos(clampf((THIGH * THIGH + SHIN * SHIN - far * far) / (2.0 * THIGH * SHIN), -1.0, 1.0))
+	var lift := acos(clampf((THIGH * THIGH + far * far - SHIN * SHIN) / (2.0 * THIGH * far), -1.0, 1.0))
+	hip_at[i] = -(atan2(ahead, under) + lift)
+	knee_at[i] = fold
+
+# Where each foot is: set down in front, left where it is while he passes over it,
+# rolled off the toe and swung through. The knees follow from that.
+func _stride(limp: float) -> void:
+	var run := clampf((_gait - 1.0) / 0.45, 0.0, 1.0)
+	var go := smoothstep(0.03, 0.22, _gait)
+	var spin_step := smoothstep(0.7, 2.2, absf(_yawing)) * (1.0 - go)
+	_stride_on = maxf(go, spin_step)
+	if _stride_on <= 0.0:
+		return
+	var duty := _duty(run)
+	var bear := _cycle() * duty / scale.y * go
+	var v := maxf(sqrt(_ahead * _ahead + _aside * _aside), 0.001)
+	var way := -1.0 if _ahead < -0.1 else 1.0
+	var fore := _ahead / v * way
+	var across := _aside / v * way
+	var ahead := [0.0, 0.0]
+	var up := [0.0, 0.0]
+	var reach := [1.0, 1.0]        # the lowest the hips must be for this foot
+	for i in 2:
+		var c := fposmod(walk / TAU - 0.25 + 0.5 * i, 1.0)
+		var z := 0.0
+		if c < duty:
+			var t := c / duty
+			z = bear * (0.5 - t)
+			# the heel comes down first and leaves first
+			var off := smoothstep(0.62, 1.0, t)
+			heel[i] = off * lerpf(0.09, 0.12, run) * go
+			toe_down[i] = (off * 0.75 - (1.0 - smoothstep(0.0, 0.22, t)) * 0.28 * (1.0 - run)) * go
+			up[i] = heel[i]
+			reach[i] = up[i] + sqrt(maxf(REACH_LEG * REACH_LEG - pow(z * fore, 2.0), 0.09))
+		else:
+			var t := (c - duty) / (1.0 - duty)
+			var e := t * t * (3.0 - 2.0 * t)
+			z = bear * (e - 0.5)
+			var high := lerpf(0.11, 0.38, run) * (limp if i == 1 else 1.0) * (1.0 - spin_step * 0.4)
+			up[i] = sin(PI * pow(t, lerpf(0.9, 0.7, run))) * high * maxf(go, spin_step) + 0.09 * (1.0 - smoothstep(0.0, 0.3, t)) * go
+			heel[i] = 0.0
+			toe_down[i] = lerpf(0.75, -0.28 * (1.0 - run), smoothstep(0.0, 0.85, t)) * go
+		ahead[i] = z
+	# a running man sinks into each step; a walking one is highest passing over his foot
+	var hips := minf(REACH_LEG - lerpf(0.012, 0.075, run) * go, minf(reach[0], reach[1]))
+	for i in 2:
+		_leg_to(i, ahead[i] * fore, hips - up[i])
+		out_at[i] = atan2(ahead[i] * across, hips)
+	var c0 := fposmod(walk / TAU - 0.25, 1.0)
+	# off the ground between the steps of a run
+	var half := fposmod(c0, 0.5)
+	hop = sin(PI * clampf((half - duty) / maxf(0.5 - duty, 0.01), 0.0, 1.0)) * 0.07 * run * go
+	var bearing := sin(TAU * (c0 - duty * 0.5 + 0.25))
+	sway = -bearing * 0.028 * go * (1.0 - run)
+	hip_twist = cos(TAU * c0) * (0.11 + 0.07 * run) * go * fore
+
 func _walking(p: PackedFloat32Array) -> void:
 	var limp := 1.0 - 0.5 * clampf(1.0 - hp / (k.hp * 0.5), 0.0, 1.0)
 	var run := clampf(_gait - 1.0, 0.0, 1.0) * (1.0 if _ahead > 0.0 else 0.0)
 	var on := smoothstep(0.03, 0.3, _gait)
-	var span := _span() * on
 	var v := maxf(_gait * (2.2 if mounted else 1.5), 0.01)
 	var fore := _ahead / v
-	var shift := 1.0 - clampf(_gait, 0.0, 1.0)
 	var s := sin(walk)
-	p[HIP0] = p[HIP0] * shift - s * span * fore
-	p[HIP1] = p[HIP1] * shift + s * span * fore * limp
-	step_out = s * span * _aside / v * 0.8
-	# the foot is off the ground while its leg swings the way he is going
-	p[KNEE0] = p[KNEE0] * shift + maxf(0.0, cos(walk + 0.5)) * span * (1.5 + run * 0.6) + 0.05
-	p[KNEE1] = p[KNEE1] * shift + maxf(0.0, -cos(walk + 0.5)) * span * (1.5 + run * 0.6) * limp + 0.05
-	p[LEAN] += run * 0.25
+	var swing_of := _span() * on
+	p[LEAN] += run * 0.25 + on * 0.04
 	# weight: pitches into a start, rocks back off a stop
 	if mounted:
 		p[BPITCH] -= clampf(_accel * 0.012, -0.12, 0.12)
@@ -518,9 +599,10 @@ func _walking(p: PackedFloat32Array) -> void:
 			p[KNEE1] += 0.3 * stop
 			p[KNEE0] += 0.55 * stop
 			p[DROP] -= 0.1 * stop
+			_braking = stop
 		# no two men carry themselves alike on the march: a roll of the shoulders, a heavier step
-		p[BROLL] += sin(walk + _quirk * TAU) * span * (0.03 + fposmod(_quirk * 5.7, 1.0) * 0.07)
-		p[LEAN] += sin(walk * 2.0 + _quirk * 9.0) * span * 0.05
+		p[BROLL] += sin(walk + _quirk * TAU) * swing_of * (0.03 + fposmod(_quirk * 5.7, 1.0) * 0.07)
+		p[LEAN] += sin(walk * 2.0 + _quirk * 9.0) * swing_of * 0.05
 		p[HEADY] += sin(walk * 0.31 + _quirk * 17.0) * 0.18 * on
 		# badly hurt: stooped, and every so often he nearly goes down
 		var bad := clampf(1.0 - hp / (k.hp * 0.45), 0.0, 1.0)
@@ -529,13 +611,42 @@ func _walking(p: PackedFloat32Array) -> void:
 			p[LEAN] += bad * 0.25 + trip * 0.4
 			p[HEADX] += bad * 0.3
 			p[DROP] -= bad * 0.05 + trip * 0.16
+		# and leans in to a turn
+		p[BROLL] -= clampf(_yawing * v * 0.022, -0.13, 0.13)
+		_stride(limp)
 	p[RB] += run * 0.6
 	p[LB] += run * 0.6
-	p[TWIST] -= s * span * fore * 0.16
-	if not mounted:         # how a horse goes up and down is for Steed to say
-		p[DROP] += (absf(cos(walk)) - 0.7) * span * 0.1
-	if like in ["sword", "horse", "knight"] and state == "march":
-		p[RX] += s * span * 0.35
+	p[TWIST] -= s * swing_of * fore * (0.2 + run * 0.1)
+	# a free arm swings against the leg; one with a weapon or a shield hardly does
+	if like in ["sword", "horse", "knight", "archer"] and state in ["march", "flee", "hold", "form"] and not mounted:
+		p[RX] += s * swing_of * fore * (0.55 + run * 0.5)
+		p[RB] += maxf(0.0, -s) * swing_of * (0.5 + run)
+	if not shield_node and like not in ["pike", "halberd"] and not mounted:
+		p[LX] -= s * swing_of * fore * (0.6 + run * 0.5)
+		p[LB] += maxf(0.0, s) * swing_of * (0.5 + run)
+	# standing, he shifts his weight from one leg to the other
+	if not mounted and on < 1.0 and state in ["hold", "wait", "form"] and foes == 0:
+		var rest := (1.0 - on) * (1.0 - _strides)
+		var lean_on := sin(_clock * (0.33 + _quirk * 0.2) + _quirk * TAU)
+		lean_on = lean_on * lean_on * lean_on
+		sway = lean_on * 0.032 * rest
+		p[KNEE0] += maxf(0.0, lean_on) * 0.16 * rest
+		p[HIP0] -= maxf(0.0, lean_on) * 0.07 * rest
+		p[KNEE1] += maxf(0.0, -lean_on) * 0.16 * rest
+		p[HIP1] -= maxf(0.0, -lean_on) * 0.07 * rest
+		p[HEADY] += sin(_clock * (0.21 + _quirk * 0.1) + _quirk * 11.0) * 0.28 * rest
+
+# nothing of the last stride left over
+func _no_stride() -> void:
+	_stride_on = 0.0
+	_braking = 0.0
+	hop = 0.0
+	hip_twist = 0.0
+	sway = 0.0
+	for i in 2:
+		heel[i] = 0.0
+		toe_down[i] = 0.0
+		out_at[i] = 0.0
 
 func _mood(p: PackedFloat32Array) -> void:
 	# spent: bent, guard sagging, heaving for breath
