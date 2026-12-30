@@ -8,7 +8,6 @@ class_name Captains extends General
 const NEAR := 24.0      # as far as a company on foot leaves the ground it was sent to
 
 var bound := {}         # company -> the general's last order to it, which comes first
-var _asked := 0
 
 func _init(of, whose: int) -> void:
 	super(of, whose)
@@ -24,6 +23,7 @@ func _on_sent(t: int, o: Dictionary) -> void:
 			var does: String = "place" if game.battle_time() < 1.0 and o.do in ["hold", "skirmish"] else o.do
 			if o.do == "move" and o.width > 0.0 and o.then == "":
 				does = "line"      # he drew the very line they are to stand on: they hold it
+			bound[c.name] = does
 			busy.erase(c.name)
 
 func tick() -> void:
