@@ -1,6 +1,6 @@
 # Towers · the timeline
 
-**2026-12-28.** One page: where we are going at the top, what we are doing at the bottom. The bottom is where most of the effort goes. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
+**2026-12-29, evening.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
 
 ## The goal
 
@@ -8,87 +8,86 @@
 
 Medieval, AI against AI or you against either, light, free, on your own computer. Skill and not luck. Why: [intent](docs/INTENT.md), [vision](docs/VISION.md), [direction D6](docs/DIRECTIONS.md#d6--a-general-who-plans-watches-and-corrects).
 
+## The directions
+
+| We are improving | So that, toward the goal | Rows |
+| --- | --- | --- |
+| Command: placing, orders, movement, the same for you and an AI | Your correction does what you meant | 3, 4, in hand |
+| Clever plans pay: ranks, balance, a computer general with a character | The enemy surprises you, and the forgotten company matters | 6-8, in hand |
+| Worth watching: clash, gore, sound | "Your men nearly break" is something you see | 5 |
+| Again: rivals, experiments, challenges, forty men you keep | You want the same enemy at once | 9-12 |
+| Minds and friends: local models, two players, wars | The first question: can small minds together beat a big one | 13-19 |
+
 ## The timeline
 
-Read it from the bottom up. The numbers are our best guess at a good order today. *From* says who asked: **owner**, **review** ([28 December](docs/audit/2026-12-28-direction-review.md), trusted by the owner), or **proposed** (nobody has chosen it yet).
+Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/audit/2026-12-28-direction-review.md), trusted by the owner).
 
-| # | Area | What the player gets | Serves the goal by | Done when | From |
-| --- | --- | --- | --- | --- | --- |
-| | | **FAR: another kind of play.** Comes well after the polish below | | | |
-| 19 | campaign | Independent kingdoms, longer wars, a real siege of a great castle | More powers with their own aims | Not defined | owner |
-| 18 | minds | Soldiers with motives, generals who keep a war diary ([feelings](docs/FEELINGS.md), [learning](docs/LEARNING.md)) | Minds worth arguing about | Not defined | owner |
-| 17 | maps | Any map, your own included; rain, night, winter | New ground, new plans | A field you made can be fought on | owner |
-| 16 | local AI | Small local models together against one big one, with the same total budget, compared strictly | The first question the project asked | One fair match, and what working together saved or lost | owner |
-| 15 | two players | Two people commanding one army. Waits for the owner to raise it | "Hold on, my horse is halfway round" | Two people save each other once | review |
-| 14 | local AI | A captain for one wing, by a local model. Needs the owner's choice of download. Results say: picks from a list, writes its own plan, or leads and adapts ([brief](docs/BRIEFS.md#d-a-local-model-as-a-general)) | You correct, they carry it out | You leave a wing alone and it holds | owner |
-| 13 | phone | Phone and the friend's page: a real try, then v0.1.1 | Anyone can join | A battle on a real phone | owner |
-| | | **LATER: reasons to come back** | | | |
-| 12 | campaign | Forty men you would hate to lose: 3 or 4 battles with one army, its wounded, prisoners and dead, almost nothing to manage | "Your men nearly break" matters | A retreat to save men feels right | review |
-| 11 | sharing | Send a friend a challenge; go from a turning point straight to placing ([brief](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend)) | Argue about it, then prove it | A friend opens your file and fights it | owner |
-| 10 | experiments | Experiments in seconds: 20 swordsmen against 60 levies, how narrow a crossing lets 50 beat 200 | Another idea at once | From the idea to the fight in under a minute | review |
-| 9 | rivals | A rival who remembers how you beat it, and says so | "The same enemy again" | You change your army because of what it knows | review |
-| | | **SOON: polish the game we have.** Moving, formations, placing, commanding | | | |
-| 8 | balance | A reason to leave a good position: something worth holding on the ordinary meadow, and an enemy who can refuse a trap (the computer now has a general who doubts a rout that comes too early) | "Something you did not expect" | Waiting is sometimes wrong | review |
-| 7 | balance | **Clever plans pay.** The cause was found on 12-29: nobody kept rank. Three seconds after contact every man of 32 was fighting, those behind having run round the ends, so the bigger crowd in one place won every time; and a line facing more men than itself took fright as "cut off" 0.4 s after contact, unhurt. Now a man waits behind the friend before him, and cut off means enemies at your back. No bonus, no change to health or blows. Equal armies, plan against plan, 140 battles: everyone attacking wins 63% with swords and 50% with spears (it was 17 of 18), a reserve 53 and 58, round the side 50 and 29, charge 47 and 71, standing 38 and 42. Left: the owner's eye on how ranks look and feel (`--brawl` plays the old way); at the bridge a reserve now wins 1 in 3 (was none of 24); the ready-made storming army takes the castle 8 times in 8, with or without ranks | A good plan beats a bad one | A company sent round the side can win you a battle | review |
-| 5 | combat look | Fifty men whose clash convinces: contact, turning, gore, a sound mix somebody has listened to ([brief](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-the-main-work)) | It is worth watching | 50 impress more than 500 do now | owner |
-| 4 | placing | Placing as quick as ordering, in the manuscript look. Built 12-29: the mouse works as in battle; picture tiles, a smaller card, a view centred on the open field, checked at five window sizes. Left: a prediction to pick, which soldier beats which, and the by-hand start screen ([brief](docs/BRIEFS.md#a-placing-your-army-and-the-by-hand-start-screen)) | The three minutes of planning are a pleasure | You plan longer than you must | owner |
-| 3 | movement | Moves and formations you trust: men keep their shape while they walk, turn and meet the enemy, get past houses and each other, and re-form afterwards. Built 12-29: they leave a fight when told to go, dress their ranks after one, and run to where a wall will stand. Two companies changing sides pass each other without a jam. On a course through village, ford, wood and hillfort nobody gets stuck, and men pushed off their place return to it (gaps after a march: 10 of 80, was 49). Left: horse in a deep melee. Called back early 11 of 12 get out; after 4 s they are surrounded and stay, which may be right | A correction does what you meant | You send a company through a village and never fix it by hand | owner |
-| 2 | play | What the owner's next battles show. Read [the logs](docs/BATTLES.md) and put each finding in its place here | Play decides | Every finding has a row or a reason | owner |
-| | | **NOW: the bottom** | | | |
-| **1** | play | **Play it.** The command screen, moving out of a fight, re-forming and placing all changed on the night of 28 December and nobody has played them. What feels wrong goes here first | Play decides | A battle with no wondering who will move or why | review, owner |
+| # | What the player gets | Where it stands, and done when | From |
+| --- | --- | --- | --- |
+| | **FAR: after the polish** | | |
+| 17-19 | Independent kingdoms, a great castle; soldiers with motives and generals with war diaries ([feelings](docs/FEELINGS.md), [learning](docs/LEARNING.md)); any map, rain, night, winter | Loose dreams. A field you made can be fought on | owner |
+| 16 | Small local models together against one big one, same total budget | One fair match, and what working together saved or lost | owner |
+| 15 | Two people command one army | Waits for you to raise it | review |
+| 14 | A local model leads one wing ([brief](docs/BRIEFS.md#d-a-local-model-as-a-general)) | Built, only a scripted stand-in has answered. Needs your choice of download | owner |
+| 13 | Phone and friend's page, then v0.1.1 | A battle on a real phone | owner |
+| | **LATER: reasons to come back** | | |
+| 12 | Forty men you would hate to lose, over 3 or 4 battles | A retreat to save men feels right | review |
+| 11 | Send a friend a challenge ([brief](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend)) | Command line only. A friend opens your file and fights it | owner |
+| 10 | Try an idea in seconds: 20 swords against 60 levies | What if exists. From idea to fight in under a minute | review |
+| 9 | A rival who remembers how you beat it, and says so | You change your army because of what it knows | review |
+| | **NEXT: polish the game we have** | | |
+| 8 | A reason to leave a good position | Needs your yes if it is something new on the meadow. Waiting is sometimes wrong | review |
+| 6 | Battles long enough for a second and third decision | You asked for long battles (26 December); they run about 100 s. In hand (gem-long) | owner |
+| 5 | Fifty men whose clash convinces: contact, turning, gore, sound somebody has listened to ([brief](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-the-main-work)) | In hand (gem-clash). 50 men impress more than 500 do now | owner |
+| 4 | Placing as quick as ordering | Mouse, manuscript look, prediction, start screen: built. Left: which soldier beats which. You plan longer than you must | owner |
+| 3 | Moves and formations you trust | Built: break off, dress ranks, pass each other, round houses. Left: horse in a deep melee. You never fix a move by hand | owner |
 
-"Done when" says what we hope to see. If a better sign turns up, use that.
+### In hand now (the bottom). Find causes, never force balance by numbers. Free to take: rows 10, 4, 3
+
+| Work | Who | Done when |
+| --- | --- | --- |
+| Computer general: retry the rejected tactics now that ranks exist, as cautious, aggressive, manoeuvring, defensive, opportunistic. Offline | main session | Each is believable and you can tell them apart |
+| Why charging spears win 71% and standing only 42%. Bridge: in mirror battles one hand's crossing wins about 2 in 3, a reserve 1 in 3 (was 0 of 24) | gem-spear | The causes are known |
+| The two rule checkers agree (`arena/fightroom.py`, `fight/room.gd`) | gem-rooms | Same orders pass and fail in both |
+| You and an AI get the same orders and sight ([audit](docs/audit/2026-12-29-order-parity.md)). Network AIs can now turn, widen, route and charge on arrival like you (`arena/warroom.py`, 716a07a) | main session | Nothing hidden either way |
+| Ranks under strain: friends blocking, reserves passing through, neighbours facing apart, re-forming, relief in contact, narrow places, withdrawing, horse leaving | gem-ranks | Jams found, with causes |
+| Siege: the ready-made storming army takes the castle 8 of 8 | gem-siege | The cause is known |
+| New rank code: speed at 80, 200, 400 men; exact repeats in field, siege, waiting orders, surrender, rescue, shape changes | gem-speed | Numbers and repeats |
+| Row 5 (clash, gore, sound) and row 6 (long battles) | gem-clash, gem-long | As those rows say |
+| Review of today's commits | gem-review | Faults found, with where |
+
+### Waiting for your play (rows 1 and 2)
+
+Nobody has played anything built since your village win on 28 December. After you play, each finding gets a row ([battles](docs/BATTLES.md)).
+**Look for:** do the ranks look right (`--brawl` is the old way)? In a bad moment, did you find the company, and did it do what you meant? Was placing quick? Can you see your men in the wood? Does the computer's general react like someone? After losing, what did you want to try next?
 
 ## How it moves
 
-**What the owner asked for (2026-12-28):** work at the bottom; audits and requests land here and are ranked by intent; a request in the area we are working on goes first; an audit of the whole project makes us look at every row again; two players, local AI and wars come well after moving, formations, placing and commanding.
-
-**How to use that with judgment:**
-
-- **Read an audit or idea for its direction first.** Then say where it fits, what it changes, or why it does not. An idea may change a row, replace it, or show that the order was wrong.
-- **Weigh, do not calculate.** What helps to decide: is it in the area in hand, does it spoil play, did the owner ask or feel it, does it bring the goal closer, does something else need it first, is it small. No factor wins by itself. When the ranking and good sense disagree, follow good sense and say so in a line.
-- **Leave the order when there is a reason:** a bug, a small thing while you are in that file, two rows that belong together, independent work side by side, a quick experiment that could change what we build. No permission is needed for work that can be undone.
-- **Stop when a row stops paying.** Good enough can be done. Split it, move it, or drop it with the reason. Nothing here has to be finished because it is written here.
-- **Far rows are dreams, not specifications.** Keep them loose. Learning something cheap about one early is fine; building it early needs the owner.
-- **Ask the owner** only when a change would alter what the game is.
-
-If this page ever makes a good idea harder to try, the page is wrong: change it.
+A map, not a law (owner, 28 December): your words, play and evidence come before the order here. Read an audit or idea for its direction, then say where it fits, what it changes, or why not.
+The area in hand goes first; an audit of the whole project means every row is looked at again; two players, local AI and wars come well after moving, formations, placing and commanding.
+Weigh, do not calculate. Leave the order for a bug or side-by-side work. Stop when a row stops paying and say why. Ask the owner when a change would alter what the game is.
 
 ## Behind us
 
-Newest at the bottom. "Played" means by a person. [The state of every part](docs/archive/PLAN-2026-12-28.md#where-it-stands-2026-12-27), [battles](docs/BATTLES.md).
+[The state of every part on 27 December](docs/archive/PLAN-2026-12-28.md#where-it-stands-2026-12-27), [battles](docs/BATTLES.md). The rest is in git.
 
-| When | What | Played |
+| When | What | Played by a person |
 | --- | --- | --- |
-| 12-26 | The fight in Godot, AI generals over MCP, field works, talk and terms | Yes, on old versions |
-| 12-27 | Siege, short wars, surrender and rescue, First Crossing, three-battle rivalry, phone app, manuscript menus, the chronicle | Siege only, on old rules |
-| 12-28 | Look and sound pass, story camera, Watch again and What if, records, any AI can connect | Spearwork and building scene: liked |
-| 12-28 | Drag to lead, captains choose front and way, 2 s between orders, men set off at once, Shift for the view | Yes: won, 29 of 42 standing, "it was fun" |
-| 12-28 | Order wheel, company cards, Restart, joining, battle logs with movement | In that same battle |
-| 12-28 | Opening plans by pointing, joining on the bottom row, end page keeps its buttons, two bugs from that battle | Not yet |
-| 12-29 | Command screen: six buttons, Main body, sent off and Call them back, captains say why they go round. Told to go, men break off in 3 s; after a fight they re-form. Placing by the same mouse as battle, ready-made armies fit the purse. The four big files split into 20 | Not yet |
-| 12-29 | Speed: 400 men keep full pace on this laptop at the automatic picture quality, 40 to 52 frames a second (meadow, village). High quality is too much for its graphics chip: 14 frames, 0.7 pace | Measured, not played |
-| 12-29 | The computer has a general: it helps companies in trouble, picks whom its horse goes for, stands when it shoots better, and says why. As strong as the same army without it (11 of 24 against 12), not stronger. Frontal fights no longer count as flank attacks: battles are closer and about a fifth longer | Not yet |
-| 12-29 | Placing in the manuscript look; ranks fill their gaps after a march. Watch again repeated 7 of 7 battles exactly, orders and the computer's general included, and a new try opens in under a second | Not yet |
-| 12-29 | You can see your men in a wood (owner: "if my troops go in the forest, I can't even see them"): from above the crowns of trees on the battlefield open and trunks, bushes and shade stay; from low down the wood is whole. Enemies lying in wait there stay unseen until one of yours is within 12 m, as for an AI. 50 frames a second there, was 29 | Not yet |
-| 12-29 | The meadow is fair: it sloped up toward blue, and of 32 battles between equal armies blue won 23. Now 25 to 19 over 44. Both sides also have the same luck in men, new with every seed, and find their way round houses alike. Left: at the bridge, the army with the crossing on one particular hand wins about 2 in 3 of exact mirror battles | Not yet |
-| 12-29 | The enemy general no longer stands for ten minutes because one engine is still shooting: with nobody at blows for up to a minute it comes on. Two such battles went from 13 minutes to under 3 | Not yet |
-| 12-29 | Men keep their ranks, and a frightened line must really be cut off; foot told to charge run only the last stretch. Ordinary battles last 100 s, were 87 | Not yet |
-| 12-29 | Watch again and What if repeat exactly: men stepped into the gap where a dying man had crawled to, and how far he crawls is chance. 20 of 20 battles repeat; 2 of 7 did not | Not yet |
+| 12-26, 12-27 | The fight in Godot, AI generals, works, siege, wars, surrender and rescue, First Crossing, rivalry, phone app, chronicle | Old versions only; siege on old rules |
+| 12-28 | Look and sound, story camera, Watch again and What if, records, drag to lead, order wheel, company cards, battle logs | Yes: won, 29 of 42 standing, "it was fun". Liked spearwork and the building scene |
+| 12-28 night, 12-29 | Six-button command screen, sent off and Call them back, placing look and prediction, start screen, break off and re-form, see into the wood, fair meadow | Not yet |
+| 12-29 | Computer general (11 wins of 24 against 12 without: not stronger). Flank means a company across yours | Not yet |
+| 12-29 | Ranks: a man waits behind the friend before him; cut off means enemies at your back. Equal armies, 140 battles: everyone attacking wins 63% with swords, 50% with spears (was 17 of 18); reserve 53 and 58, round the side 50 and 29, charge 47 and 71, standing 38 and 42 | Not yet |
+| 12-29 | Exact repeats (20 of 20). 400 men at 40 to 52 frames a second on automatic quality, measured before ranks | Measured, not played |
 
-Tried and left out: men striking more slowly at whoever watches them (it changed nothing); a general who keeps a reserve, sends horse wide or throws everyone at one end (it lost far more often); weapons that break and are picked up (hardly visible, and it changed who wins).
+Tried and left out: men striking more slowly at whoever watches them (changed nothing); a general with a reserve, wide horse or an all-in (lost far more often, before ranks: being retried); weapons that break and are picked up (hardly visible).
 
 ## Keep this working
 
-- A quick local duel is complete: no account, campaign or AI model needed, and quick to rematch.
-- The same seed, armies and build give the same battle. Looks, sound and cameras never change who wins ([how](docs/ARCHITECTURE.md#things-that-break-easily)).
-- People and AI give orders through the same door with the same limits. Plans stay secret until locked.
-- Men act sensibly on their own. The owner called this idea perfect.
-- Enemy words reach an agent only as enemy words. Agents are woken by events and scripted rivals cost nothing.
-- Four quality levels; a manual camera beats the story camera. Light, Linux-first, free software, no Steam, no public server.
+- A quick local duel needs no account, campaign or AI model, and is quick to rematch. Light, Linux-first, free software, no Steam, no public server.
+- Same seed, armies and build give the same battle; looks, sound and cameras never change who wins ([how](docs/ARCHITECTURE.md#things-that-break-easily)). A manual camera beats the story camera.
+- People and AI give orders through the same door with the same limits (not yet true: see in hand). Plans stay secret until locked.
+- Men act sensibly on their own (the owner: perfect). Enemy words reach an agent only as enemy words. Scripted rivals cost nothing.
+- For a new thing ask: what does someone decide, what does a watcher see, what does it cost, can I still start a quick duel without it?
 
-For a new thing ask: what does someone decide, what does a watcher see, what does it cost, and can I still start a quick duel without it?
-
-## Where things are
-
-[Play](fight/README.md) · [how the code fits](docs/ARCHITECTURE.md) · [briefs for coming rows](docs/BRIEFS.md) · [older audit findings](docs/BACKLOG.md), the detail behind rows · [lasting decisions](docs/DIRECTIONS.md) · [archive](docs/archive/)
+[Play](fight/README.md) · [how the code fits](docs/ARCHITECTURE.md) · [briefs](docs/BRIEFS.md) · [older findings](docs/BACKLOG.md) · [lasting decisions](docs/DIRECTIONS.md) · [archive](docs/archive/)

@@ -114,7 +114,7 @@ Godot leaves `art/` out when it exports a game, so [addons/pictures/](addons/pic
 fight/run.sh --realm 4          # 2 to 4 lords
 ```
 
-Today you watch the battles of a war; hand controls there, and shorter wars, are being built.
+For each battle of a war you choose to command a side or to watch.
 
 Lords fight over 14 places for 10 seasons. Each season they write letters, swear or break pacts, move armies and raise men, all at once. Where armies meet, that battle is fought in full, with the men each lord really has, and the survivors go home. A lord can be sworn to only one other, and only one lord wins: nine places, or the most places after ten seasons, then the most men. Exactly level is a draw. A lord fighting on their own land can add field works. A truce leaves a place with whoever held it, or with nobody. Everyone watching sees every letter.
 
@@ -128,9 +128,9 @@ Each side on the start screen has a **Led by** choice: the computer (a ready-mad
 
 1. Press **Place my army**. Buy men on the left, drag them on the field, and pick below what each company does at the start. Your last army comes back by itself, or start from a ready-made one.
 2. Press **READY**, then **FIGHT**.
-3. In the battle, click a man or a banner to pick his company; a man's card shows health, breath, courage and feelings. Right-click ground to move there or an enemy to attack, or press **Hold**, **Charge**, **Fall back** or **More** (advance, formations, targets, timing, guard, fake retreat, swap, heralds). **Rally** appears when it can help. **Everyone** (key 0) orders the whole army; with nothing picked no order goes out. Orders wait for a runner, as an AI's do (one dispatch every 2 seconds of battle, plus 0.7–2.5 s travel, faster near a drummer). A newer waiting order replaces the older one for the same companies.
+3. In the battle, click a man or a banner to pick his company; a man's card shows health, breath, courage and feelings. Click ground to move there or an enemy to attack, right-click for the order wheel, or press **Attack**, **Hold**, the company's best shape, **Fall back** or **All orders** (advance, formations, targets, timing, guard, fake retreat, swap, heralds). **Rally** appears when it can help. **Everyone** (key 0) orders the whole army; with nothing picked no order goes out. Orders wait for a runner, as an AI's do (one dispatch every 2 seconds of battle, plus 0.7–2.5 s travel, faster near a drummer). A newer waiting order replaces the older one for the same companies.
 
-   **When it goes wrong:** a company keeps its number all battle. Press **1-9** to pick one, twice to look at it, **F** for whoever is in trouble, **V** to go back to the view you left. Marks at the screen's edge point to picked or troubled companies out of sight. A company that is running can still be picked, and only **Rally** reaches it. **Ctrl** and right-click always moves, even beside an enemy. **Escape**, or the other mouse button, calls off an order you are drawing. **Space** pauses, and orders given then are staged until you go on. The enemy general's plan is hidden while you lead.
+   **When it goes wrong:** a company keeps its number all battle. Press **1-9** to pick one, twice to look at it, **F** for whoever is in trouble, **V** to go back to the view you left. Marks at the screen's edge point to picked or troubled companies out of sight. A company that is running can still be picked, and only **Rally** reaches it. **Ctrl** and click always moves, even beside an enemy. **Escape**, or the other mouse button, calls off an order you are drawing. **Space** pauses, and orders given then are staged until you go on. The enemy general's plan is hidden while you lead.
 
 ### Your battles are written down
 
@@ -152,7 +152,7 @@ While the game is paused no order is accepted from anyone and AI generals are no
 
 ## When it is over
 
-The battle ends on an open book, the chronicle: an ink map of the field, the turning points with their times and why the line broke, both predictions, the losses, and the winner's own words if an AI wrote them. **The full tally** has the rest. From there: **Watch again** (the same battle with the orders given in it), **Change one decision** (your army, or the loser's if you only watched, against the same enemy army on the same field and seed; the two results are shown side by side), **Rematch**, **Swap sides**, or **Make it a three-battle rivalry** (open fields only). Watch again and Change one decision ask no AI: the other side keeps its opening plan and its orders during the battle are not repeated. In the rivalry, round 2 is the same plans from the other side, round 3 both plan again. All three are always fought.
+The battle ends on an open book, the chronicle: an ink map of the field, the turning points with their times and why the line broke, both predictions, the losses, and the winner's own words if an AI wrote them. **The full tally** has the rest. From there: **Watch again** (the same battle with the orders given in it), **Change one decision** (your army, or the loser's if you only watched, against the same enemy army on the same field and seed; the two results are shown side by side), **Rematch**, **Swap sides**, or **Make it a three-battle rivalry** (open fields only). Neither asks an AI. In Change one decision the other side keeps its opening plan and its orders during the battle are not repeated. In the rivalry, round 2 is the same plans from the other side, round 3 both plan again. All three are always fought.
 
 ## Challenges and replays
 
@@ -183,7 +183,7 @@ Ask any AI: "Read fight/README.md and write me an army that beats hammer.json." 
 
 Optional `rules` act by themselves: `{"who": "riders", "do": "charge", "target": "archer", "when": {"time": 20}}`. `when` can hold `time`, `enemy_within`, `enemy_wavering`, `losses` and `arrived` (they finished their last move). A charge at a target can name a `wing` of the enemy line: left, centre or right, as you see it.
 
-The samples cost up to 1000 credits (`big_*.json` and `horde.json` more). In the war room an army must fit its credits, with at most 80 men per 1000 credits and 2 standards per 1000 credits; a file of your own is only held to 300 men (past about 100 a side a slow machine plays it in slow motion), and the start screen shows what it costs. `x` runs along the line (-30 to 30 on a small field; wider on medium/large), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
+The samples cost up to 1000 credits (`big_*.json` and `horde.json` more). In the war room an army must fit its credits, with at most 80 men per 1000 credits and 2 standards per 1000 credits; a file of your own is only held to 300 men (a slow machine plays very large ones in slow motion), and the start screen shows what it costs. `x` runs along the line (-30 to 30 on a small field; wider on medium/large), `z` is how far back from the middle (3 to 28). `advance_after` is how long you hold before marching, in seconds from the start (the fight opens at 4).
 
 | type | what it is |
 |---|---|

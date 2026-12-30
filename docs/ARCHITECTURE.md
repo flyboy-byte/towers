@@ -55,7 +55,7 @@ Called codex / claude ───┘        │
 - **`Grid.about` and `Grid.just`** are only right while men make up their minds, before anyone moves.
 - **Godot 4.8:** never name a static variable `changed` (from another script `Works.changed` is the script's own signal).
 - **Wars** are saved only at a council, so no battle is half saved. Nothing in `realm.py` depends on whose orders arrive first. `STARTS` were chosen by playing computer lords with coin-flip battles; still rotate seats when comparing.
-- **Scale.** `grid.gd` finds neighbours, `lod.gd` draws far men as one mesh. Past about 100 a side a slow machine plays in slow motion.
+- **Scale.** `grid.gd` finds neighbours, `lod.gd` draws far men as one mesh. On the owner's laptop 400 men kept full pace at the automatic picture quality and not at high (2026-12-29, measured before ranks).
 
 ## Older browser game (`game/` + `arena/warroom.py`)
 

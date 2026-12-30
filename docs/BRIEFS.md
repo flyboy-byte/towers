@@ -6,12 +6,12 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 
 ## A. Placing your army, and the by-hand start screen
 
-**The player gets** one book from the first page to the last. Placing is done (2026-12-29): small pieces for panels over the field are in `fight/page.gd`. The by-hand start screen (`lobby.gd`), the battle panel and the rules-of-war button still have the old brown look; the battle panel waits for the owner's eye.
+**The player gets** one book from the first page to the last. Placing is done (2026-12-29): small pieces for panels over the field are in `fight/page.gd`. The by-hand start screen wears the common look too (2026-12-29). The battle panel and the rules-of-war button still have the old brown look; the battle panel waits for the owner's eye.
 
-- **Start here:** the old look comes from one place. `Lobby.INK`, `GOLD`, `GOLD_BRIGHT`, `INK_MUTED` and `Camp.text`, `button`, `choice`, `dress` (`fight/camp.gd:1094` on) are used by `reins.gd`, `duel.gd`, `accord_panel.gd`, `warbar.gd`, `touch.gd` and `hud.gd` too. Make those helpers take their colours and boxes from `look.gd` first: most of the change is then done, everywhere at once.
-- **Then the layout:** `camp.gd` `_build` (line 1133), `_fill_shop`, `_draw_over`; `lobby.gd` `_build_side_panel`, `_build_field_bar` and the `_style_*` functions, which should mostly disappear.
-- **Placing:** the field stays the biggest thing. Shop as a narrow page on the left (picture, price, one line on what beats it), the picked company's card at the bottom, money left at the top. Put in the two things a by-hand plan lacks: **a prediction** picked from a short list (`fight/camp.gd` always says "We win."; the kinds are in `duel.gd` `_eval_prediction`) and which soldier beats which.
-- **Careful:** `camp.gd` mixes look and rules in 1,700 lines. Change what is drawn, not `_hire`, `_fits`, `_take`, `_send`. Panels over the field must not swallow drags. The touch layout uses the same code.
+- **Start here:** the old look comes from one place. `Lobby.INK`, `GOLD`, `GOLD_BRIGHT`, `INK_MUTED` and `Camp.text`, `button`, `choice`, `dress` (`fight/camp.gd:1085` on) are used by `reins.gd`, `duel.gd`, `accord_panel.gd`, `warbar.gd`, `touch.gd` and `hud.gd` too. Make those helpers take their colours and boxes from `look.gd` first: most of the change is then done, everywhere at once.
+- **Layout, if placing changes:** `camp_screen.gd` `_build`, `_fill_shop`; `camp_marks.gd` `_draw_over`.
+- **Placing:** the field stays the biggest thing. Shop as a narrow page on the left (picture, price, one line on what beats it), the picked company's card at the bottom, money left at the top. The prediction list is in (`CLAIMS` in `fight/camp.gd`). Still lacking: which soldier beats which.
+- **Careful:** `camp.gd` and `camp_screen.gd` hold look and rules. Change what is drawn, not `_hire`, `_fits`, `_take`, `_send`. Panels over the field must not swallow drags. The touch layout uses the same code.
 - **Done when:** buy, place, set openings, undo, presets, READY and coming back with the last army all work by button in both layouts, and pictures at 1600x900 and 720x800 are not crowded.
 
 ## C. Watch it again, and challenge a friend

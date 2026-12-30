@@ -38,15 +38,15 @@ godot --headless --path fight --fixed-fps 30 -- \
 
 ---
 
-## Where it stands (2026-12-27)
+## Where it stands (2026-12-29)
 
-It runs, and much of it is new. The newest work has been run by scripts and looked at in pictures; nobody has played it. Full table: [the plan](PLAN.md#behind-us).
+It runs, and much of it is new. Work since the evening of 28 December has been run by scripts and looked at in pictures; nobody has played it. Full table: [the plan](PLAN.md#behind-us).
 
 | | |
 | --- | --- |
 | **Built** | 23 soldier kinds, 9 formations, 9 battlefields with a keep siege, field and siege works, repeatable fixed-step battles; hand controls, surrender and exchange, the First Crossing duel with secret plans; AI generals over MCP, with optional AI wing captains; three-round rivalries; short wars of 2 to 4 lords where you command or watch each battle |
 | **Command line only** | Challenge files, match records and headless replay, comparison report |
-| **Next** | The by-hand start screen and army placing in the new manuscript look; challenges and replays inside the game |
+| **Next** | Clever plans that pay, a more convincing clash, longer battles; challenges inside the game |
 | **Not proven** | Balance, sound, large armies on screen (size undecided), a real phone or second computer, several real AI models at once |
 
 ---
