@@ -6,6 +6,14 @@ Every actionable finding from the audits in [audit/](audit/), sorted by what the
 
 Use [why we play](VISION.md) to weigh future ideas against what players actually try again. The active queue stays in the plan.
 
+
+## Are bowmen too strong? (29 December, measured, nothing changed)
+
+- Against foot alone at equal cost, yes: 6-0 over spearmen, swordsmen, pikes, halberds and axes. Horse and knights beat them 6-0, and an army one third bows lost 2-4 to one with none (6 seeds, meadow, computer generals).
+- **Where they stand already decides a fight.** 10 bowmen and 14 shields against 20 spearmen: bows behind the shields lose, bows at the side win, no bows lose badly (2 seeds). Nobody dies on the way in; it is settled in the melee, where the side volley breaks a third of the spears at about 50 s, not 70.
+- Tried and left out: cover from the shield carried (`1bbbccc`, branch `worktree-agent-af49dd6f7b24d646b`) sinks mixed armies to 0-6. A shield that covers less from the side makes bows win from both places, so it is a boost for bows and position matters less.
+- Still true: a shooter backs away at 1.65 m/s and spearmen walk 1.3. The 0.65 pace in that branch misses men told to fall back. Alone it does not change who wins.
+
 ## 1. Giving orders
 
 [D2 · attention under pressure](DIRECTIONS.md#d2--watching-must-leave-room-to-command): shifting numbers, stale selection, off-screen reserves and staging without losing the shot were built on 2026-12-28 and are unplayed ([what and why](ASSESSMENT.md)). Open from it: say before a match that slow motion gives an AI more time to think; the friend's page; one alarm sound. [Other component candidates](COMPONENT_AUDIT.md) are proposals, not a second work queue.
