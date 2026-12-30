@@ -124,6 +124,8 @@ func _finish(won: int, how: String) -> void:
 	print("RESULT ", title, " how=", how, " left=", game.standing(won) if won >= 0 else 0, " dead=", dead, " t=", int(game.clock))
 	if game.measure_s > 0.0:
 		game._emit_measure()
+	if game.drill:
+		game.drill.report()
 	if game.quick:
 		print("TALLY ", game.combat.tally)
 		print("SUPPORT ", sup)

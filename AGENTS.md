@@ -28,6 +28,8 @@ For movement complaints, distinguish input, execution and continued obedience us
 
 ## Working here
 
+- After touching commands, marching or captains, run `scripts/drill.py` and read what changed ([the loop](docs/PIPELINE.md)).
+- A broad review is taken whole, for what it is after; it can change how we work, not only what we build.
 - Small commits. Maintainers and their agents push straight to `main`; use your own git worktree when another session holds the main checkout. Outside contributors open a PR.
 - [The timeline](PLAN.md) shows where most effort goes now. It is a map, [moved with judgment](PLAN.md#how-it-moves), not a gate. New ideas and findings go there, not into another list. When something is finished, say so under "Behind us" and update any [older finding](docs/BACKLOG.md) it settles. No diaries.
 - Run the checks in [CLAUDE.md](CLAUDE.md) when you change code. A change to looks must leave the reference battles exactly the same.

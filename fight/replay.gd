@@ -51,6 +51,8 @@ func step(game) -> void:
 			continue
 		if e.kind == "order":
 			var clean := Command.clean(e.data)
+			if e.data.get("by", "") != "":
+				clean.by = e.data.by      # whose word it was changes how the men take it
 			if clean.when.is_empty():
 				game.command.send(team, clean)
 			else:

@@ -68,6 +68,7 @@ var measure_s := 0.0
 var _measure_start_usec := 0
 var _measure_frames_ms: Array[float] = []
 var _measure_contact_s := -1.0
+var drill: RefCounted       # optional --drill=<file.json>: written orders, and what the men did with them
 var replay: RefCounted      # optional --replay=<inputs.json> for headless deterministic rerun (preload avoids needing class cache rebuild)
 const ReplayScript := preload("res://replay.gd")
 var generals := [null, null]      # a General for each side the computer leads, once the battle opens
@@ -133,6 +134,8 @@ func _ready() -> void:
 			general_for = a.trim_prefix("--general").trim_prefix("=") if "=" in a else "both"
 		elif a.begins_with("--replay="):
 			replay = ReplayScript.load_file(a.trim_prefix("--replay="))
+		elif a.begins_with("--drill="):
+			drill = preload("res://drill.gd").new(self, a.trim_prefix("--drill="))
 		elif a.ends_with(".json") and n < 2:
 			files[n] = a
 			n += 1
@@ -644,6 +647,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var leading := reins != null and not over      # a slip of the hand should not end his battle
 		match event.physical_keycode:
+			KEY_F9:
+				if started:
+					preload("res://capture.gd").grab(self)
+					hud.say(0, "", "Noted. That moment is kept.", "event")
 			KEY_R:
 				if not realm and not leading:
 					evening._after("again")
@@ -807,6 +814,8 @@ func _tick() -> void:
 				who.tick()
 	if replay and replay.active and fighting and not over:
 		replay.step(self)
+	if drill and fighting and not over:
+		drill.step()
 
 func _emit_measure() -> void:
 	var wall_s := maxf(0.001, (Time.get_ticks_usec() - _measure_start_usec) / 1000000.0)
