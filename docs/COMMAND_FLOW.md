@@ -2,6 +2,31 @@
 
 [D2](DIRECTIONS.md#d2--watching-must-leave-room-to-command) · Design brief and source audit at [99e7a869](https://github.com/flyboy-byte/towers/tree/99e7a869). No game run. The owner reports that watching the fight delays their reaction, and by the time they recognize trouble it can be hard to find and direct the intended troops. Bigger menus have made this worse. The code establishes possible mechanisms, not the sole cause.
 
+## Formation cases
+
+**29 December · proposed comparisons for rows 3 and 3F.** The original analysis below predates the F2 alternative. Start with [reins](../fight/reins.gd), [order sight](../fight/order_sight.gd), [command](../fight/command.gd) and [march](../fight/march.gd). Follow a single order across them before changing a panel.
+
+Use the same deployment, camera and opponent orders. Try one stroke and F2 separately. First reproduce at leisure, then under pressure. Preserve the seed, build and intended order. Record the first divergence in the existing handoff, even if the final position looks fine.
+
+| Situation | What to look for | If it fails |
+| --- | --- | --- |
+| Put spears just short of an enemy | The preview distinguishes ground from an attack and shows facing. A moving target cannot silently convert the committed order. | Compare the preview, submitted target and receipt. |
+| Span a gap with two companies | They retain useful left/right order. Preview shows the whole frontage. A reversed drag makes facing intelligible. | Inspect slot assignment and crossing routes before changing spacing. |
+| Pass a narrow opening, then defend | Ranks may compress while moving. Leave space to unfold on the far side. Recover the requested line when feasible. | Separate travel shape from destination shape. Show why impossible ground forced a compromise. |
+| Redirect one company before arrival | Its old destination stops pulling it back. Its neighbor keeps the original assignment. | Inspect selection, queued legs and superseded runners separately. |
+| Draw defenders away with a passing enemy | A defender can fight nearby without abandoning the ground in pursuit. | Check whether the assignment survives incidental contact. Compare an explicit attack. |
+| Intervene during a collapse | Keep the fight visible. Distinguish sent, received, moving and unable to comply. | Find where the available time went before adding a shortcut. |
+
+**A captain's discretion is a design question.** Try locking the objective, explicit facing and pursuit boundary while allowing local avoidance and temporary compression. If blocked, explain the compromise briefly over the company. Compare with stricter obedience when the player deliberately wants a risky stand. Preserve the ability to cancel. Do not silently take command away.
+
+### Did the correction still matter?
+
+Choose a threatened flank and a plausible success condition such as keeping the crossing until relief arrives. Replay fixed opposition with no relief, immediate relief and progressively later relief. Record the visible warning, order issue, receipt, first useful contact and loss of the position in simulation time. Keep human search time separately in wall time, including slowdown.
+
+If immediate relief fails, reconsider the chosen maneuver or starting position. If early relief works but the warning comes too late, investigate sight and signaling. If the warning is clear and the order arrives but the march stalls, study routing. If success varies nonlinearly, report the successful intervals. Repeat on different ground before generalizing.
+
+A scripted run can expose missed assignments. It cannot establish that a person noticed the warning, enjoyed the urgency or preferred F2.
+
 ## The ten seconds to design around
 
 You are watching a charge. Your center starts to run. You know the reserve should cover the ford. You have to find it, make sure the riders are selected, send them and get back to the charge. The enemy keeps moving. You should be able to lose because you committed too late. You should understand whether you lost because the order was late, the runner was late, the reserve broke or you accidentally sent the archers.

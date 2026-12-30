@@ -65,6 +65,18 @@ A contributor may replace a technique within the authorized scope while preservi
 
 The review's percentages and scores are its opinion. The order of work is in [the plan](../PLAN.md#the-timeline). Revisit when the owner's play shows a different weak point. The owner changes the direction; contributors choose the technique.
 
+### D7 · Where alpha effort goes
+
+**Owner, 29 December 2026.** Prioritize the experience of directing and watching a battle. Defer publishing, installer work and extensive setup guides. Give local AI much less attention. Keep the owner informed without requiring attendance. This refines D6 for this phase.
+
+**Default when choosing work.** Take a live problem in [PLAN](../PLAN.md). For command work distinguish what was requested, what happened and what persisted. Alongside fixes, leave room for a reversible experiment that makes the same battle worth watching or changing. Keep a quick no-account duel, agent competition and fair comparison available.
+
+**Exceptions and expiry.** Fix a broken development launch or a regression in an existing adapter when needed. Reconsider setup when someone actually invited to play cannot join. Reconsider local inference when a requested matchup depends on it. Owner requests take precedence. A trigger opens a decision, never permission to publish, spend credits or download a model.
+
+**Trial review convention.** For work that changes direction or the player's options, update the affected plan row and replace the brief when its facts change. In the handoff give the displaced choice, evidence and a condition for revisiting it. A reviewer should flag silent changes of priority or unsupported claims of play. A reasoned exception belongs in that same handoff. Routine fixes need no ceremony.
+
+Reassess this convention at the next broad owner review. If the brief duplicates the rows or goes stale, shorten or replace the format and retain the ability to catch up quickly. No CI gate, quota, waiting for play or new approval step.
+
 ## How to open the next substantial PR
 
 Give it a player-facing title. Cite the owner request in your own words, the relevant decision and source revision. Separate what the PR changes now from what it recommends. Explain a serious alternative, what would change your mind and any idea left behind. Name the affected experience, not just the files. State what was read, observed, inferred and left unverified. Use the optional section of the PR template. No transcript, credentials or private match data.
