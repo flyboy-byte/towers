@@ -94,7 +94,9 @@ static func _one(path: String, how: String, out: Array) -> void:
 		out.append(Image.create_from_data(im.get_width(), im.get_height(), false, Image.FORMAT_RGBA8, raw))
 	else:
 		out.append(im)
-	if not RenderingServer.has_os_feature("s3tc"):      # a phone: they come small (addons/pictures) and stay as they are
+	# a phone cannot read squeezed ones, and a built game cannot squeeze: only the editor's Godot has the code for it. They
+	# come smaller there (addons/pictures) and stay as they are, and nothing is kept for a checkout to trip over.
+	if not RenderingServer.has_os_feature("s3tc") or not OS.has_feature("editor"):
 		for x: Image in out:
 			x.generate_mipmaps()
 		return

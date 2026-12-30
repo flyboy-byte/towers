@@ -711,7 +711,7 @@ func _show_panel(bt: float, paused: bool) -> void:
 	elif not some:
 		_note.text = "Tap your men, or their card" if Look.touch() else "Click your men or their card, or drag over several"
 	else:
-		_note.text = "Click where they should go, or an enemy to attack. Right-click: every other order" if reins._given < 3 else ""
+		_note.text = "Draw from them to an enemy to attack, or to where they should go. Right-click: other orders" if reins._given < 3 else ""
 	_note.tooltip_text = _note.text
 
 	for i in SPEEDS.size():
