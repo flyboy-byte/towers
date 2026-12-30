@@ -9,6 +9,11 @@ What changed:
 - Alternative, evidence that would reopen this choice and any temporary limit's end condition
 - Parent PR if stacked, and any decision replaced
 
+## When the player’s options or priorities changed (otherwise omit)
+- What can a player do differently, and what remains unplayed?
+- Which PLAN row changed? Is the opening brief still accurate?
+- If departing from D7, what warrants it and when should we reconsider?
+
 ## Evidence
 - RAN:
 - READ:

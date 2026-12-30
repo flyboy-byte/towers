@@ -2,6 +2,20 @@
 
 **2026-12-29, evening.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
 
+## Logan’s two-minute brief
+
+**29 December, 21:05 · one battle played on e14cd89 (20:36, lost), changes since then unplayed**
+
+**What changed?** F2 switches between drawing one stroke and using right-click for move/attack, right-drag for a line. Both need a human verdict. Your 20:36 battle showed what failed after the click: bowmen told to attack walked up to knights, "everyone attack" pulled men out of a fight to walk round, and a company did nothing once its order was done. Now a captain takes over then, and orders leave faster.
+
+**Where effort goes.** First, make a correction land as intended (3 and 3F). Beside that, make the result worth watching and retrying (5, 6, 10). Put public distribution aside. Local-model work has low priority. Keep the existing offline generals and agent matches useful.
+
+**What surprised us?** Keeping a reserve cost men in the reported trials. We still don't know whether a commander could recognize trouble and get help there in time. Compare early and late relief before changing balance.
+
+**When you feel like playing.** Draw two companies across a gap. Redirect just one as the enemy arrives. Did you fight the mouse, the march, or a captain changing the plan? If you lost, what would you try differently? No work waits on this.
+
+**Open choice.** How far can a captain bend your order? Now: a line you drew and a Hold are kept; sent roughly somewhere, he may act once there. Revisit if it needs babysitting.
+
 ## The goal
 
 > You spend three minutes placing an army and telling your captains what to do. The enemy shows something you did not expect. You send one desperate correction, your men nearly break, a company you forgot saves the battle, and you want the same enemy again at once.
@@ -16,7 +30,7 @@ Medieval, AI against AI or you against either, light, free, on your own computer
 | Clever plans pay: ranks, balance, a computer general with a character | The enemy surprises you, and the forgotten company matters | 6-8, in hand |
 | Worth watching: clash, gore, sound | "Your men nearly break" is something you see | 5 |
 | Again: rivals, experiments, challenges, forty men you keep | You want the same enemy at once | 9-12 |
-| Minds and friends: local models, two players, wars | The first question: can small minds together beat a big one | 13-19 |
+| Shared command, friends and wars (local models deferred) | The first question: can small minds together beat a big one | 13-19 |
 
 ## The timeline
 
@@ -26,10 +40,10 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | --- | --- | --- | --- |
 | | **FAR: after the polish** | | |
 | 17-19 | Independent kingdoms, a great castle; soldiers with motives and generals with war diaries ([feelings](docs/FEELINGS.md), [learning](docs/LEARNING.md)); any map, rain, night, winter | Loose dreams. A field you made can be fought on | owner |
-| 16 | Small local models together against one big one, same total budget | One fair match, and what working together saved or lost | owner |
+| 16 | Small local models together against one big one, same total budget | Low priority. Revisit when the owner wants the comparison again | owner |
 | 15 | Two people command one army | Waits for you to raise it | review |
-| 14 | A local model leads one wing ([brief](docs/BRIEFS.md#d-a-local-model-as-a-general)) | Built, only a scripted stand-in has answered. Needs your choice of download | owner |
-| 13 | Phone and friend's page | 0.1.1 is out, 0.2.0 follows with a Linux download. A battle on a real phone | owner |
+| 14 | A local model leads one wing ([brief](docs/BRIEFS.md#d-a-local-model-as-a-general)) | Built, only a scripted stand-in has answered. Parked. No download or model selection needed now | owner |
+| 13 | Phone and friend's page | Distribution and setup work parked. Reopen for a concrete play blocker or owner request | owner |
 | | **LATER: reasons to come back** | | |
 | 12 | Forty men you would hate to lose, over 3 or 4 battles | A retreat to save men feels right | review |
 | 11 | Send a friend a challenge ([brief](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend)) | Command line only. A friend opens your file and fights it | owner |
@@ -40,22 +54,28 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | 6 | Battles long enough for a second and third decision | You asked for long battles (26 December); they run about 90 s and the first company breaks 23 s after contact. So a company held back mostly comes too late (spears excepted): find why lines break so soon. A computer general who is losing now sounds the horn, both sides can rest and meet again. Play it | owner |
 | 5 | Fifty men whose clash convinces: contact, turning, gore, sound somebody has listened to ([brief](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-the-main-work)) | Done today: blood, fallen men on the ground, shields, archers who stand differently, sound order. Left: polearms through friends in mid-swing, a listener. 50 men impress more than 500 do now | owner |
 | 4 | Placing as quick as ordering | Mouse, manuscript look, prediction, start screen, who beats whom on each card: built. You plan longer than you must | owner |
-| 3 | **Telling men what to do is easy** (your top worry, 29 December: "it just don't work to command troops") | One stroke, and where it ends decides: attack that very company, or only go there. Built, unplayed. Beside it, on F2, a strategy-game mouse that guesses nothing (29 December, unplayed): play both, keep the better. After your play that evening: every company has a captain who acts by himself once your order is done, bowmen told to attack shoot from where their bows carry, riders do not sit under arrows, nobody leaves a fight to walk round, orders leave at once (unplayed). Next: judge the bottom panel as a whole. You never fix an order by hand | owner |
+| 3F | **Move a formation without rebuilding it** | Two companies cross a pinch point, reform facing the threat and accept a change mid-march. Separate route, spacing, final frontage and pursuit. [Field cases](docs/COMMAND_FLOW.md#formation-cases). | owner concern, proposed checks |
+| 3 | **Telling men what to do is easy** (your top worry, 29 December: "it just don't work to command troops") | One stroke, and where it ends decides: attack that very company, or only go there. Built, unplayed. Beside it, on F2, right-click and right-drag (unplayed). Since your 20:36 battle: orders leave at once, bowmen told to attack shoot from where their bows carry, and every company has a captain who acts once your order is done (unplayed). Compare the same correction, including ground beside an enemy. Check the whole panel before growing it. A correct preview followed by a bad march belongs to 3F | owner |
 
-### In hand now (the bottom). Find causes, never force balance by numbers. Free to take: rows 10, 4, 3
+### In hand now (the bottom). Find causes, never force balance by numbers. Open alongside existing work — 3, 3F, 4, 10
 
 | Work | Where it stands | Done when |
 | --- | --- | --- |
+| Correct a failing flank (3, 3F) | Trace selection → preview → receipt → route → arrival → held assignment. Compare F2 modes on the same start. | A second order changes only the intended company. Report separately what a human still needs to judge. |
+| Time to intervene (6) | Compare immediate relief, delayed relief and no relief on one seed. Then vary distance or ground. | Locate the last effective correction and distinguish delay from an already lost fight. |
+| Retry (10) | Use an existing matchup. Change one deployment choice and preserve the rest. | The player can tell what stayed fixed, what changed and where the results diverged. |
 | Computer general: five characters (careful, bold, wide, stubborn, watchful). Offline | Built. Over 24 battles each, careful, wide, stubborn and watchful do as well as no general; bold loses about 3 men more. Believable, not stronger | Each is believable and you can tell them apart |
 | You and an AI get the same orders and sight ([audit](docs/audit/2026-12-29-order-parity.md)) | Orders agree in both rule checkers. Left: you see enemies beyond 50 m that an AI is not told of | Nothing hidden either way |
 | Bridge | 6 wins to 10 in 16 mirror battles: no clear favourite, not proven fair | 32 more battles |
 
 ### Waiting for your play (rows 1 and 2)
 
-Nobody has played anything built since your village win on 28 December. After you play, each finding gets a row ([battles](docs/BATTLES.md)).
+The owner played e14cd89 at 20:36 and found it frustrating, mostly drawing strokes; riders sent somewhere stood there under arrows. Record concrete play findings in the existing log ([battles](docs/BATTLES.md)).
 **Look for:** do the ranks look right (`--brawl` is the old way)? In a bad moment, did you find the company, and did it do what you meant? Was placing quick? Can you see your men in the wood? Does the computer's general react like someone? After losing, what did you want to try next?
 
 ## How it moves
+
+Replace the brief above after a meaningful change in what Logan can do or what we believe. Keep it phone-sized. Include the build reviewed, evidence, one useful thing to try and any actual choice. Do not accumulate entries. For active tradeoffs and reasons to reopen parked work see [D7](docs/DIRECTIONS.md#d7--where-alpha-effort-goes). For the reasoning behind the rows see the [December synthesis](docs/audit/2026-12-29-command-and-purpose.md).
 
 A map, not a law (owner, 28 December): your words, play and evidence come before the order here. Read an audit or idea for its direction, then say where it fits, what it changes, or why not.
 The area in hand goes first; an audit of the whole project means every row is looked at again; two players, local AI and wars come well after moving, formations, placing and commanding.

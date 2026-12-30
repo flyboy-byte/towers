@@ -8,6 +8,12 @@ MIT license · Linux · Godot 4 + Python 3.11+ · MCP war room · [Fight guide](
 
 ---
 
+## Current focus
+
+[Catch up in two minutes](PLAN.md) · [Why this battle matters](docs/VISION.md) · [What contributors can change](docs/DIRECTIONS.md)
+
+Plan an army, watch another mind surprise you and make a correction that matters. Right now we are working on command and formation movement. Distribution polish and new local-model experiments can wait.
+
 ## Just play
 
 The [latest release](https://github.com/flyboy-byte/towers/releases/latest) has a **Linux download** (unpack, run `./towers`) and a signed **Android app**. Both are the battle against the computer, with nothing else to install. The Android app has not been tried on a real phone yet.

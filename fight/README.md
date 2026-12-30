@@ -32,7 +32,7 @@ The war room tries port 8020 and picks a free port if it is busy. Set `TOWERS_PO
 
 Every key that does something is in the list at the left of each screen; click it to fold it away.
 
-**Your captains.** Give a few orders; the men do the fighting. A company carries out what you told it, and when that is done its captain acts by himself: to a neighbour in trouble, between horse and your bowmen, at shooters nobody guards. Press **Hold** and they hold. The news above the panel says what they do on their own.
+**Your captains.** Give a few orders; the men do the fighting. A company carries out what you told it, and when that is done its captain acts by himself: to a neighbour in trouble, between horse and your bowmen, at shooters nobody guards. Press **Hold**, or draw the line they are to stand on, and they hold it. The news above the panel says what they do on their own.
 
 **Two ways to command; F2 (or Restart… → Other mouse controls) changes between them, and the choice is remembered.**
 

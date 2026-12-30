@@ -2,6 +2,10 @@
 
 28 December 2026 · [Source snapshot 99e7a869](https://github.com/flyboy-byte/towers/tree/99e7a869) · Companion to [the vision](VISION.md) and [development strategy](DEVELOPMENT_STRATEGY.md). No gameplay, builds, benchmarks, screenshots or provider calls were requested or performed. This is a component and product review. It proposes development choices, not an order to implement them all.
 
+## Current reading · 29 December
+
+Start with [the updated synthesis](audit/2026-12-29-command-and-purpose.md) and [field cases](COMMAND_FLOW.md#formation-cases). The component analysis below preserves the earlier reasoning. The live plan now separates expressing an order (3) from moving and remaining in formation (3F). F2 is available for comparison. Packaging and local inference are outside the main effort under [D7](DIRECTIONS.md#d7--where-alpha-effort-goes).
+
 ## The central tension
 
 The more compelling the battle becomes, the more attention it takes from the person trying to win it. A better camera can actually make commanding worse. An AI receives a report without having to look away from a cavalry charge, find a banner in a crowd and remember which key now selects it. A human does all three. Equal army budgets do not resolve that asymmetry.

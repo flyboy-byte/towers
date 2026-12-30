@@ -1,5 +1,7 @@
 # Towers · Why we play
 
+**The same battle should reward three kinds of curiosity.** As a general, can I save the flank? As a king, can I trust someone else to hold it? As an observer, what would another mind do with the same army? Keep their rules shared and the quick duel independent. These are ways to enjoy a battle, not three new menu entries. [How the idea grows](audit/2026-12-29-command-and-purpose.md) · [What comes first](../PLAN.md)
+
 **Make playing Towers as creative and surprising as building it.**
 
 Design direction, 28 December 2026. Read [the owner's intent](INTENT.md) for what matters and [the plan](../PLAN.md) for what to work on now. This document explains how to choose what comes next. The experiments below are proposals. Their order should change when someone plays.

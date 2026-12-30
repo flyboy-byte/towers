@@ -6,6 +6,8 @@ The main game is **`fight/`** (Godot 4) with its war room in **`arena/fightroom.
 
 ## Start here
 
+Read the opening of [PLAN](PLAN.md) for the current emphasis. An older brief describes how to approach a job if chosen. Check [D7](docs/DIRECTIONS.md#d7--where-alpha-effort-goes) before picking one. A useful contribution can isolate why a company ignored a correction or where a replay became hard to follow. Include the starting situation, intended action, actual result and what you could verify.
+
 1. **Fork** the repo and clone your fork. **`main` moves fast**—pull/rebase often so your PR stays clean.
 2. **Keep PRs small and scoped** to one thing. Open them against `main`.
 3. **Run the game:** requires Godot 4 and Python 3.11+ with `venv`.

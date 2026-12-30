@@ -4,6 +4,8 @@ One brief for each coming step of [the plan](../PLAN.md#the-timeline), written s
 
 Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the three reference battles stay the same, Look only (no colours of its own), pictures looked at before it goes in.
 
+**Read the live plan before selecting a brief.** For the leading movement problem start with [formation cases](COMMAND_FLOW.md#formation-cases). Brief D is parked. The spectacle brief can run alongside command work.
+
 ## A. Placing your army, and the by-hand start screen
 
 **The player gets** one book from the first page to the last. Placing is done (2026-12-29): small pieces for panels over the field are in `fight/page.gd`. The by-hand start screen wears the common look too (2026-12-29). The battle panel and the rules-of-war button still have the old brown look; the battle panel waits for the owner's eye.
@@ -25,10 +27,12 @@ Every brief obeys [AGENTS.md](../AGENTS.md): looks never change who wins, the th
 
 ## D. A local model as a general
 
+**Deferred under D7.** This is preserved context. No model selection is pending.
+
 **Built, not played:** `arena/local_general.py`, [how to use it](PLAY_WITH_AGENTS.md#a-free-rival-on-your-own-machine-the-fight). Only a scripted stand-in has answered it.
 
 - **Left:** three battles with a real local model, without an illegal plan or a stall, with orders that can be followed on screen. Then tune the openings and the order list to what it chooses.
-- **Needs the owner:** a model program and a download of several GB. This laptop has 15 GB of memory and no graphics card of its own; a second machine would be the better test.
+- **Only if reactivated:** a model program and a download of several GB. This laptop has 15 GB of memory and no graphics card of its own; a second machine would be the better test.
 - **Wing captains:** the script can lead one, but the game shows no join link for a wing seat (`fight/connect.gd`).
 
 ## E. One battle that looks and sounds great (the main work)
@@ -44,4 +48,4 @@ The order is now [the plan's timeline](../PLAN.md#the-timeline); the notes below
 
 ## What only the owner can do
 
-These decide more than any brief: one quick battle played to the end, one short war as a lord, the frame rate on their screen, and the app on a real phone.
+These decide more than any brief: one quick battle played to the end, one short war as a lord, the frame rate on their screen, and, only if phone work resumes, the app on a real phone.

@@ -2,7 +2,7 @@ class_name Captains extends General
 # Every company has a captain. The general, a person or an AI, gives a few orders; the captain carries each one out, and when it
 # is done he does not wait to be told again: he goes to a neighbour in trouble, puts his points between horse and the bowmen,
 # rides at shooters nobody guards, hits whoever wavers, brings his bows within reach. What he never does is decide the battle:
-# he does not send the line forward, sound the horn, or touch a company that was told to hold, guard, fall back or keep away.
+# he does not send the line forward, sound the horn, or touch a company that was given a line to stand on or told to hold, guard, fall back or keep away.
 # Both sides have them. The computer's own general does this work itself.
 
 const NEAR := 24.0      # as far as a company on foot leaves the ground it was sent to
@@ -21,7 +21,9 @@ func _on_sent(t: int, o: Dictionary) -> void:
 	for c: Dictionary in game.companies.values():
 		if c.team == team and c.men.any(func(u: Unit) -> bool: return game.command.listens(u, o.who)):
 			# how they stand at the start is where they wait for the battle, not an order to watch it
-			bound[c.name] = "place" if game.battle_time() < 1.0 and o.do in ["hold", "skirmish"] else o.do
+			var does: String = "place" if game.battle_time() < 1.0 and o.do in ["hold", "skirmish"] else o.do
+			if o.do == "move" and o.width > 0.0 and o.then == "":
+				does = "line"      # he drew the very line they are to stand on: they hold it
 			busy.erase(c.name)
 
 func tick() -> void:

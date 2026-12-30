@@ -16,6 +16,8 @@ Work in coherent batches. Continue independent authorized work while waiting for
 
 [PLAN.md](PLAN.md) is a map from the goal (top) to the work in hand (bottom). When the owner brings an audit, a request or an idea, read it as direction, fit it into the map and tell the owner what changed. Use judgment: the owner's current words, play and evidence come before the order written there ([how it moves](PLAN.md#how-it-moves)).
 
+Before closing a substantial batch, compare the opening brief in PLAN.md with what actually changed. Apply D7 even on direct pushes. Mention the most useful next observation in ordinary language. Release instructions below are reference only. Leave distribution and local model trials out of automatic follow-up work.
+
 ## Commands
 
 ```sh

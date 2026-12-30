@@ -1,5 +1,11 @@
 # What we want to find out
 
+## Owner priorities · 29 December 2026
+
+The owner wants to stay in the loop as agents work for long stretches. Keep the important changes and unresolved judgments readable at the top of [the plan](../PLAN.md). Recent play exposed a problem with formations and movement. Investigate what happens after the click as seriously as the click itself.
+
+The owner considers publishing and setup polish a poor use of early alpha time. Local AI gets much less attention for now. The original contest between people and different minds remains a reason to build Towers. See [D7](DIRECTIONS.md#d7--where-alpha-effort-goes) for how to apply this and what can change. The proposed controls, budgets, captain behavior and future modes in the reviews remain experiments.
+
 ## Owner clarification · 28 December 2026
 
 Watching the battle can leave too little time to find and command the right troops against an AI. Bigger menus can make this worse. Preserve attention, orientation and the ability to act. Keep consequential design decisions visible and revisable, including the engine choice. See [live decisions](DIRECTIONS.md) for scope and reconsideration.

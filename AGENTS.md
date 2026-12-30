@@ -12,6 +12,12 @@ Read [the owner-endorsed development strategy](docs/DEVELOPMENT_STRATEGY.md) for
 
 Several tasks can advance together. Coordinate shared files, run relevant checks and keep moving on authorized work without waiting for an owner playthrough after each change. Play informs design judgment. It has no fixed cadence.
 
+## Keeping the owner in the loop
+
+Start broad work at the brief in [PLAN](PLAN.md). Follow [D7](docs/DIRECTIONS.md#d7--where-alpha-effort-goes) when choosing work. For a meaningful batch, correct the affected row and refresh the brief if the player experience or evidence changed. State what remains uncertain. Use the same standard on direct pushes and PRs. Keep new findings there, not in parallel queues.
+
+For movement complaints, distinguish input, execution and continued obedience using [the field cases](docs/COMMAND_FLOW.md#formation-cases). A working gesture alone cannot settle a formation complaint. Leave publishing and setup polish parked. Give local inference little attention unless specifically requested.
+
 ## What matters
 
 - People should enjoy watching it and playing it with friends. For design work, say what the player decides and what a watcher sees.
