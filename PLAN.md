@@ -23,6 +23,8 @@
 
 **When you feel like playing.** Draw two companies across a gap. Redirect just one as the enemy arrives. Did you fight the mouse, the march, or a captain changing the plan? If you lost, what would you try differently? No work waits on this.
 
+**New: the game can be tried without you** ([the loop](docs/PIPELINE.md), from [Codex's audit](docs/audit/2026-12-29-codex-proving-ground.md)): 15 drills with the captains on, a commander who fumbles, pictures of a drill, F9 to keep a bad moment (press it the moment they do something stupid), and `scripts/favorite.sh keep` for a build you liked. An order to a kind of man or a wing now keeps the captains' hands off too. Drills give orders past the mouse, so a click that goes wrong does not show; under Hold, riders still rode 20 to 30 m; none of it says the game is fun.
+
 **Open choice.** How far can a captain bend your order? Now: a line you drew and a Hold are kept; sent roughly somewhere, he may act once there. Revisit if it needs babysitting.
 
 ## The goal

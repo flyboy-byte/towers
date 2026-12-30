@@ -784,41 +784,42 @@
   "companies": {
    "0:archers": {
     "captain": 0,
-    "fought_s": 14,
+    "fought_s": 15,
     "heard_s": 1.0,
     "idle_s": 0,
     "loose_m": 0,
     "men": "10>0",
-    "moved_s": 3.5,
-    "net_m": 29,
+    "moved_s": 6.0,
+    "net_m": 1,
     "order": "move",
-    "short_m": 25,
-    "walked_m": 33
+    "short_m": 13,
+    "walked_m": 16
    },
    "0:left foot": {
     "captain": 0,
-    "fought_s": 17,
-    "heard_s": 1.5,
+    "fought_s": 2,
+    "heard_s": -1.0,
     "idle_s": 0,
     "loose_m": 0,
     "men": "4>0",
-    "moved_s": 1.5,
-    "net_m": 3,
+    "moved_s": -1.0,
+    "net_m": 1,
     "order": "hold",
-    "walked_m": 9
+    "walked_m": 1
    },
    "0:riders": {
-    "captain": 0,
+    "captain": 1,
     "fought_s": 8,
     "heard_s": 1.5,
     "idle_s": 0,
-    "loose_m": 6,
+    "loose_m": 4,
     "men": "6>6",
-    "moved_s": 2.5,
-    "net_m": 28,
+    "moved_s": 3.5,
+    "net_m": 31,
     "order": "move",
-    "short_m": 2,
-    "walked_m": 29
+    "short_m": 1,
+    "took_over": "charge@15.4s",
+    "walked_m": 33
    },
    "0:right foot": {
     "captain": 0,
@@ -839,40 +840,40 @@
     "heard_s": 1.0,
     "idle_s": 0,
     "loose_m": 0,
-    "men": "23>1",
+    "men": "23>12",
     "moved_s": 3.0,
-    "net_m": 3,
+    "net_m": 13,
     "order": "move",
-    "short_m": 22,
-    "walked_m": 22
+    "short_m": 19,
+    "walked_m": 15
    },
    "1:archers": {
-    "drift_m": 10,
+    "drift_m": 13,
     "foe_m": 31,
     "men": "8>8"
    },
    "1:knights": {
-    "drift_m": 42,
+    "drift_m": 45,
     "men": "10>10"
    },
    "1:left foot": {
-    "drift_m": 36,
-    "men": "9>9"
+    "drift_m": 43,
+    "men": "9>7"
    },
    "1:riders": {
-    "drift_m": 35,
-    "men": "6>2"
+    "drift_m": 40,
+    "men": "6>3"
    },
    "1:right foot": {
-    "drift_m": 42,
-    "men": "10>9"
+    "drift_m": 50,
+    "men": "10>10"
    }
   },
   "t": 60,
   "tally": {
-   "arrived": 45,
-   "captain": 2,
-   "lapsed": 6,
+   "arrived": 43,
+   "captain": 1,
+   "lapsed": 8,
    "orders": 53,
    "stale": 2
   }

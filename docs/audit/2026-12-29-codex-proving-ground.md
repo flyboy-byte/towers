@@ -12,7 +12,7 @@ Getting frustrated with the controls is healthy: the owner now judges Towers as 
 | --- | --- |
 | Do the reference battles use the path a player uses? (They run `--quick`, without captains.) | Right: they did not. Drills run with the captains on; the references stay as they were |
 | Captains may miss orders to wings, kinds or men still with a runner | Confirmed by reading, fixed |
-| A Hold in the first second may be taken for placing | Confirmed by a drill, fixed |
+| A Hold in the first second may be taken for placing | Confirmed by a drill; fixed in b26b8d1 by the main session |
 | A proving ground of repeatable situations, measuring the way there and not only the end | `drills/drills.json`: time to hear and to move, walked against straight, how strung out, standing idle, captain takeovers, what the others did |
 | No invented pass marks: record how it behaves, then improve | A baseline; only what changed is printed |
 | A scripted commander who plays badly | "fumbling" drills: changes their mind, wrong companies, impossible places, orders at once |
