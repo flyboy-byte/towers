@@ -788,6 +788,9 @@ func score(team: int, name: String, men: int, of: int) -> void:
 
 # kind: "order" (a general to his own men), "parley" (one general to the other), "event" (something happened)
 func say(team: int, who: String, words: String, kind: String) -> void:
+	var on_way: Node = get_parent()
+	if not WhatIf.clip.is_empty() or on_way and on_way.replay and on_way.replay.seeking(on_way):      # one moment has its own captions; what is run past is not heard
+		return
 	if kind == "parley":
 		if _parley_queue.size() >= MAX_PARLEY_QUEUE:
 			_parley_queue.pop_front()

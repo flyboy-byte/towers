@@ -5,6 +5,7 @@ extends Node3D
 # where a guard has to be to meet each blow (the attacker's right is your left)
 const GUARD := {"slash_r": "left", "slash_l": "right", "sweep": "left", "overhead": "high", "chop": "high", "mslash": "high", "thrust": "front", "pike": "front", "bash": "front", "trample": "high"}
 
+signal shot(by: Unit, v: Unit, from: Vector3)      # an arrow or a javelin went home
 signal banner_down(bearer: Unit)
 # what a watcher should notice, said the moment it happens; nothing here waits for an answer
 signal turned(at: Vector3, back: Vector3, hard: bool)      # a blow or a missile met iron
@@ -547,4 +548,5 @@ func _arrive(node: MeshInstance3D, v: Unit, from: Vector3, to: Vector3, damage: 
 	else:
 		node.queue_free()
 	thud.emit(v.position + Vector3(0, 1.2, 0))
+	shot.emit(by, v, from)
 	_wound(v, damage, to - from, by, "arrow")

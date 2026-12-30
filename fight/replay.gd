@@ -53,6 +53,10 @@ func up_to(nth: int, tick: int) -> void:
 	until = tick
 	inputs = inputs.filter(func(e: Dictionary) -> bool: return e.at < nth and e.data.get("by", "") not in ["general", "captain"] and e.data.get("end") == null)
 
+# run on without showing it: up to the moment, or to the end once it has been seen
+func seeking(game) -> bool:
+	return active and game.ticks < until and not game.over
+
 # called when a tick is done: an order was recorded with the last tick finished before it arrived
 func step(game) -> void:
 	while _cursor < inputs.size() and int(inputs[_cursor].tick) <= game.ticks:

@@ -7,6 +7,7 @@ class_name WhatIf extends RefCounted
 static var on := false          # the battle being set up or fought is a second try
 static var watching := false    # that try is the first battle over again, orders and all, to look at
 static var back := {}           # this try goes back to one moment of the first battle: {tick, nth, t, words}
+static var clip := {}           # this watching is of one moment only (Moments.best)
 static var side := 0            # the side whose army may be changed
 static var kept := {}           # the first battle as it began
 static var before := {}         # how it came out, for both sides
@@ -89,6 +90,7 @@ static func start(game: Node, team := -1) -> void:
 	on = true
 	watching = false
 	back = {}
+	clip = {}
 	pick = "original"
 	loaded = ""
 	tried = {}
@@ -101,6 +103,7 @@ static func watch(game: Node) -> void:
 	on = true
 	watching = true
 	back = {}
+	clip = {}
 
 # The last order that committed his men: sent them at the enemy or across the field, and at least a quarter of those he had left.
 # Only against the computer's own general: an AI that led the other side cannot be put back to what it was thinking.
@@ -125,12 +128,17 @@ static func go_back(game: Node, to: Dictionary) -> void:
 	side = kept.player
 	back = to
 
+static func show(game: Node) -> void:
+	watch(game)
+	clip = kept.clip.duplicate(true)
+
 static func stop() -> void:
 	if on:
 		Lobby.leads.assign(leads)
 	on = false
 	watching = false
 	back = {}
+	clip = {}
 	_forget()
 
 static func _forget() -> void:
@@ -181,6 +189,7 @@ static func record(game: Node, won: int, dead: Array) -> void:
 		before = now
 		kept.inputs = game.input_log.duplicate(true)
 		kept.checks = game.replay_checks.duplicate(true)
+		kept.clip = game.moments.best()
 		kept.end = [won, game.ticks, dead.duplicate()]
 
 # the other armies there are to take, as [words, side]

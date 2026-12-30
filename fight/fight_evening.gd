@@ -148,7 +148,7 @@ func _ask_series(what: Dictionary) -> bool:
 	return false
 
 func _after(what: String) -> void:
-	var again_if := what == "tweak" or what in ["watch", "back"] or what.begins_with("take:")
+	var again_if := what == "tweak" or what in ["watch", "back", "moment"] or what.begins_with("take:")
 	if not again_if:
 		WhatIf.stop()
 	if what == "rivalry":
@@ -167,6 +167,8 @@ func _after(what: String) -> void:
 	if again_if:
 		if what == "watch":
 			WhatIf.watch(game)
+		elif what == "moment":
+			WhatIf.show(game)
 		elif what == "back":
 			WhatIf.go_back(game, WhatIf.commitment())
 		else:

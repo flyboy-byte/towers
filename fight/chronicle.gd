@@ -579,8 +579,11 @@ func _make_footer(page: VBoxContainer) -> void:
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.add_theme_font_size_override("font_size", Look.SIZES.small)
 		_choices.add_child(button)
-	for action: Array in [["Swap sides", "swap"], ["Watch again", "watch"]]:
-		if action[1] == "watch" and not _result.can_watch:
+	var small := [["Swap sides", "swap"], ["Watch again", "watch"]]
+	if WhatIf.kept.get("clip"):
+		small.push_front([WhatIf.kept.clip.label, "moment"])
+	for action: Array in small:
+		if action[1] in ["watch", "moment"] and not _result.can_watch:
 			continue
 		var button := Look.button(action[0], after.emit.bind(action[1]))
 		button.add_theme_font_size_override("font_size", Look.SIZES.small)

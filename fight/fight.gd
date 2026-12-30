@@ -19,6 +19,7 @@ var lobby: Lobby
 var command: Command
 var intent: Intent
 var duel: Duel
+var moments: Moments          # what could be seen before a company wavered, to show again afterwards
 var herald: RefCounted      # what a watcher is told is coming (preload, as with replay)
 var war: War
 var started := false
@@ -172,6 +173,7 @@ func _ready() -> void:
 	fx = Fx.new()
 	add_child(fx)
 	combat = Combat.new()
+	moments = Moments.new(self)
 	combat.men = men
 	combat.fx = fx
 	blows = CombatShow.new(combat, fx)
@@ -329,6 +331,8 @@ func _try_again(mine: Variant) -> void:
 		replay.take(WhatIf.kept.inputs)
 		if not WhatIf.back.is_empty():
 			replay.up_to(int(WhatIf.back.nth), int(WhatIf.back.tick))
+		elif not WhatIf.clip.is_empty():
+			replay.until = int(WhatIf.clip.from)
 		evening._go()
 	elif typeof(mine) == TYPE_DICTIONARY:
 		mine.advance_after = 0.0
@@ -690,14 +694,22 @@ func _process(delta: float) -> void:
 	if shot_dir:
 		step = 1.0 / 30.0
 	if started:
-		if replay and replay.active and replay.live:      # on the way back to the moment he chose
+		if replay and replay.seeking(self):      # on the way to the moment he chose
 			var until := Time.get_ticks_msec() + 60
-			while replay.active and not over and Time.get_ticks_msec() < until:
+			while replay.seeking(self) and Time.get_ticks_msec() < until:
 				_advance(TICK * 5.0 if ticks + 5 < replay.until else TICK)
-			if replay.active:
-				hud.hint("Going back to %s…  %d s" % [WhatIf._at(WhatIf.back.get("t", 0.0)), battle_time()])
+			if not replay.seeking(self):
+				hud.hint("")
+				if not replay.live and not over:
+					moments.show(WhatIf.clip)
+			elif moments.clip.is_empty():
+				hud.hint("Going to %s…  %d s" % [WhatIf._at(replay.until / 30.0 - 4.0), battle_time()])
+			else:
+				hud.hint("Back to the chronicle…")
 		elif (duel == null or not duel.is_revealing()) and not building:
 			_advance(step)
+			if moments.play():      # seen: on to the end, where the chronicle opens again
+				replay.until = 1 << 30
 	else:
 		orders_timer -= delta
 		if orders_timer <= 0.0:
@@ -771,6 +783,7 @@ func _tick() -> void:
 				relief.tick(0.5)
 		elif ticks % 15 == 3:
 			herald.tick(self)      # only looks on, so it can have a tick with less to do
+			moments.tick()
 		elif war and ticks % 15 == 7:
 			# on a tick of its own: the half-second's work is felt when it all lands on one frame
 			war.report(command.report(0), command.report(1), battle_time(), accord.exchange_wire(), speed)
