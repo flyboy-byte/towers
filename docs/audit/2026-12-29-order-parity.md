@@ -2,6 +2,8 @@
 
 Read-only audit. Owner rule: in a person-vs-AI match, the AI must not have controls the person cannot find.
 
+**Read this as it was that afternoon.** Since then the gap between orders is 0.5 s and the most is 120 (item 12), and line numbers have moved. What is still open stands in [the plan](../../PLAN.md).
+
 ## 1. Real differences (exact evidence)
 
 1. **AI MCP `order` tool omits `turn`, `width`, `via`, `then` (and hides `join` from its description)** — `arena/fightroom.py:1006` accepts them in `_rule()`, and `POST /api/seat/order` forwards raw JSON (`arena/seat.py:34`), but the MCP `order` signature in `arena/warroom.py:801-805` drops them (`submit_plan` passes `plan: dict` so it keeps all 4):

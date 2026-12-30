@@ -4,13 +4,14 @@
 
 ## Logan’s two-minute brief
 
-**29 December, 21:20 · one battle played on e14cd89 (20:36, lost), changes since then unplayed**
+**29 December, 21:45 · played on e0345c6 (21:28, 30 riders, lost 27 to 23): "they were better"**
 
 **What changed?** F2 switches between drawing one stroke and using right-click for move/attack, right-drag for a line. Both need a human verdict. Your 20:36 battle showed what failed after the click: bowmen told to attack walked up to knights, "everyone attack" pulled men out of a fight to walk round, and a company did nothing once its order was done. Now a captain takes over then, and orders leave faster.
 
 **Tonight, in this order.** The rule from Codex's review: for every "they don't listen", ask which broke: the click, the march, or staying with it.
 
 1. Redirect one company, the rest carry on. **Fixed:** the others lost their attack and could walk to a wrong spot and wait there.
+   From the 21:28 battle, **fixed, unplayed:** a Hold before the start was overruled by the plan's own attack; riders ran onto stakes they could see (10 dead); a captain sent riders at halberds.
 2. When men cannot do what you said, they say why, over the company.
 3. Is there time to save a failing line? Same battle with help at once, late and never (row 6).
 4. Lost? Change one thing and fight the same battle again (row 10).
@@ -72,7 +73,7 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | Time to intervene (6) | Compare immediate relief, delayed relief and no relief on one seed. Then vary distance or ground. | Locate the last effective correction and distinguish delay from an already lost fight. |
 | Retry (10) | Use an existing matchup. Change one deployment choice and preserve the rest. | The player can tell what stayed fixed, what changed and where the results diverged. |
 | Computer general: five characters (careful, bold, wide, stubborn, watchful). Offline | Built. Over 24 battles each, careful, wide, stubborn and watchful do as well as no general; bold loses about 3 men more. Believable, not stronger | Each is believable and you can tell them apart |
-| You and an AI get the same orders and sight ([audit](docs/audit/2026-12-29-order-parity.md)) | Orders agree in both rule checkers. Left: you see enemies beyond 50 m that an AI is not told of | Nothing hidden either way |
+| You and an AI get the same orders and sight ([audit](docs/audit/2026-12-29-order-parity.md)) | Orders agree in both rule checkers. Left: you see enemies beyond 50 m that an AI is not told of; an AI may set any number in a condition and name a wing, you pick from a list | Nothing hidden either way |
 | Bridge | 6 wins to 10 in 16 mirror battles: no clear favourite, not proven fair | 32 more battles |
 
 ### Waiting for your play (rows 1 and 2)

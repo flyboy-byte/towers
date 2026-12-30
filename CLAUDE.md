@@ -34,7 +34,7 @@ Reference battles at seed 7, to run after touching `fight/`: `scripts/reference.
 | --- | --- |
 | none | `Lady Ysolde wins how=field left=12 dead=[33, 37] t=124` |
 | `--map=keep` | `Lady Ysolde wins how=time left=3 dead=[36, 31] t=244` |
-| `--first-crossing`, no army files | `Warden Edric wins how=field left=73 dead=[61, 87] t=174` |
+| `--first-crossing`, no army files | `Warden Edric wins how=field left=79 dead=[51, 92] t=172` |
 
 To release: write "## New in X.Y.Z" in `docs/RELEASE_NOTES.md`, then `scripts/release.sh X.Y.Z` (`--check` stops before the commit, tag and push). Only when the owner asks.
 

@@ -628,6 +628,13 @@ func _act(u: Unit, delta: float) -> void:
 		u.run_up = maxf(0.0, u.run_up - delta * 1.5)      # no gallop, no charge
 	go = game.tricks.steer(u, go) * (game.care.pace(u) if u.state == "form" else 1.0)
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
+	if u.mounted and Works.pieces and u.state != "ride" and u.vel.length() > 2.5:
+		# he sees the stakes and reins in; only a man in the middle of his charge cannot
+		var on := u.position + u.vel.normalized() * (u.vel.length_squared() / 18.0 + 1.0)
+		var before = Works.bar(on.x, on.z, true, 0.0, u.team)
+		if before != null and before.found and before.type in ["stakes", "ditch"]:
+			go = go.limit_length(1.5)
+			pull = 11.0
 	if (Land.rough or Land.woods) and go != Vector3.ZERO:
 		go *= Land.pace(u.position, u.mounted, u.team)
 	var v := u.vel.move_toward(go, pull * delta)

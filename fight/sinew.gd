@@ -127,8 +127,8 @@ func follow(u: Unit) -> void:
 		var level := Basis(Vector3.UP, atan2(hold.basis.z.x, hold.basis.z.z))
 		if u.mounted:
 			ground = INF
-		foot_r = foot_r.slerp(level, upright * clampf(0.94 - (ankle_r.y - SOLE - ground) * 2.6, 0.12, 0.94))
-		foot_l = foot_l.slerp(level, upright * clampf(0.94 - (ankle_l.y - SOLE - ground) * 2.6, 0.12, 0.94))
+		foot_r = foot_r.orthonormalized().slerp(level, upright * clampf(0.94 - (ankle_r.y - SOLE - ground) * 2.6, 0.12, 0.94))
+		foot_l = foot_l.orthonormalized().slerp(level, upright * clampf(0.94 - (ankle_l.y - SOLE - ground) * 2.6, 0.12, 0.94))
 	foot_r = foot_r * Basis(Vector3.RIGHT, u.toe_down[0])
 	foot_l = foot_l * Basis(Vector3.RIGHT, u.toe_down[1])
 	RenderingServer.skeleton_bone_set_transform(b, FOOT_R, Transform3D(foot_r, ankle_r) * un[FOOT_R])

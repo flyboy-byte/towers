@@ -10,6 +10,7 @@ extends RefCounted
 const GAP := Room.ORDER_GAP
 const MOST := Room.ORDER_MAX
 const POINTS := ["pike", "spearman", "heavy_spear"]
+const DREAD := ["pike", "spearman", "heavy_spear", "halberd"]      # what a horse does not come away from
 const HORSE := ["horse", "lancer"]
 const SHOOTS := ["archer", "crossbow", "ballista"]
 const LIGHT := ["javelin", "firepot", "netman"]
@@ -240,7 +241,7 @@ func _prey(h: Dictionary, foot: Array, foes: Array) -> Dictionary:
 		var held := foot.any(func(c: Dictionary) -> bool: return c.fighting and _at(c).distance_to(_at(e)) < 8.0)
 		var points := 0
 		for o: Dictionary in foes:
-			if o.kind in POINTS and o.mood == "fighting on" and _at(o).distance_to(_at(e)) < 7.0:
+			if o.kind in DREAD and o.mood != "running" and _at(o).distance_to(_at(e)) < 7.0:
 				points += o.men
 		var worth := 1.0 - _at(h).distance_to(_at(e)) * 0.02
 		var why := "They stand open."
