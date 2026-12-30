@@ -13,6 +13,7 @@
 1. Redirect one company, the rest carry on. **Fixed:** the others lost their attack and could walk to a wrong spot and wait there.
    From the 21:28 battle, **fixed, unplayed:** an early Hold now survives the opening attack, captain initiative and Rally (30 riders still assigned to Hold at 8 s in an isolated check); riders ran onto stakes they could see (10 dead); a captain sent riders at halberds.
    From the 23:16 loss to Ines, **fixed, unplayed:** his Hold on the spearmen was undone by the plan's own "attack when they are within 12 m". An order now replaces what the plan had waiting; the picked company shows any trigger still armed.
+   **You see what the computer is told** (built, unplayed): a small blue tag over every enemy company in sight, what and how many, and whether it wavers. In the Ines battle her 10 riders came round under our own list of keys; tags stand clear of it.
    **A reserve you can trust** (built, unplayed): "hold this ground" in the plan is kept, "wait here" is not a promise. The company you picked shows "Holding · Rally on way".
 2. When men cannot do what you said, they say why, over the company.
 3. Is there time to save a failing line? Same battle with help at once, late and never (row 6).

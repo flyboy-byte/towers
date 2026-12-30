@@ -80,6 +80,7 @@ func _draw_over() -> void:
 		if receipt != "":
 			reins._banner_rects.append([name, _draw_banner(p + Vector2(0, -22), receipt, 1.0, true, false, 1.0)])
 
+	_draw_foes()
 	if reins.man and reins.man.alive() and not cam.is_position_behind(reins.man.position):
 		reins._over.draw_circle(cam.unproject_position(reins.man.position), 9.0, Lobby.GOLD_BRIGHT, false, 2.2)
 
@@ -265,6 +266,67 @@ func _draw_arrow(from: Vector3, to: Vector3, col: Color) -> void:
 	reins._over.draw_colored_polygon(PackedVector2Array([tip, tip + back.rotated(0.45), tip + back.rotated(-0.45)]), col)
 
 # a company he does not hold: what they carry and the key that picks them
+# What an AI general is told of the enemy, on the field: every company in sight of his men, what they are, how many, and
+# whether they waver. Counted twice a second by the same rule (Command._seen); those out of the picture wait at its edge.
+var _foes: Array = []        # [kind, men, mood, the men]
+var _counted := -1
+
+func _count_foes() -> void:
+	_counted = reins.game.ticks
+	_foes = []
+	for c: Dictionary in reins.game.companies.values():
+		if c.team == reins.team:
+			continue
+		var kinds := {}      # pikes among the shields are a word of their own, as they are to an AI
+		for u: Unit in c.men:
+			if u.alive() and not u.safe and reins.game.command._seen(reins.team, u):
+				kinds.get_or_add(u.kind, []).append(u)
+		for kind: String in kinds:
+			var men: Array = kinds[kind]
+			var shy := men.filter(func(u: Unit) -> bool: return u.state in ["flee", "waver"]).size()
+			_foes.append([kind, men.size(), "running" if shy > men.size() * 0.6 else ("wavering" if shy > men.size() * 0.25 else ""), men])
+
+func _draw_foes() -> void:
+	if _counted < 0 or absi(reins.game.ticks - _counted) >= 15:
+		_count_foes()
+	var cam: Camera3D = reins.game.cam
+	var taken: Array = reins._banner_rects.map(func(b: Array) -> Rect2: return b[1])
+	var font: Font = reins._font
+	for f: Array in _foes:
+		var mid := Vector3.ZERO
+		for u: Unit in f[3]:
+			mid += u.position / f[3].size()
+		var edge := _edge_of(mid)
+		var out := edge != Vector2.INF
+		if not out and cam.is_position_behind(mid + Vector3(0, 2.8, 0)):
+			continue
+		var words: String = str(f[1]) + ("" if f[2] == "" else " " + f[2])
+		var wide := 30.0 + font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var p := edge if out else cam.unproject_position(mid + Vector3(0, 2.8, 0)) - Vector2(0, 18)
+		var rect := Rect2(p - Vector2(wide / 2.0, 9), Vector2(wide, 18))
+		var list: KeyList = reins.board._keys
+		if is_instance_valid(list) and list.get_global_rect().grow(4.0).intersects(rect):      # never behind the list of keys: beside it, pointing in
+			rect.position.x = list.get_global_rect().end.x + 18.0
+			edge = Vector2(0.0, rect.get_center().y)
+			out = true
+		rect.position.y = maxf(rect.position.y, 50.0)      # nor under what is written along the top
+		for tries in 12:
+			var hit := taken.filter(func(o: Rect2) -> bool: return o.intersects(rect))
+			if hit.is_empty():
+				break
+			rect.position.y = hit[0].end.y + 3.0 if out or hit[0].position.y < 72.0 else hit[0].position.y - 21.0
+		taken.append(rect)
+		reins._over.draw_rect(rect, Color(0.09, 0.14, 0.27, 0.8))
+		if out:      # which way to look
+			var way := Vector2.LEFT if edge.x == 0.0 else (edge - reins._over.size / 2.0).normalized()
+			var side := way.orthogonal() * 6.0
+			var tip := rect.get_center() + way * (absf(way.x) * wide / 2.0 + absf(way.y) * 9.0)
+			reins._over.draw_colored_polygon(PackedVector2Array([tip + way * 13.0, tip + way * 3.0 + side, tip + way * 3.0 - side]), Color(0.55, 0.7, 1.0, 0.9))
+		reins._over.draw_set_transform(rect.position + Vector2(12, 9), 0.0, Vector2(0.7, 0.7))
+		CompanyCard.badge(reins._over, f[0], Vector2.ZERO, Color(0.8, 0.88, 1.0))
+		reins._over.draw_set_transform(Vector2.ZERO)
+		reins._over.draw_string(font, rect.position + Vector2(24, 13.5), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.75, 0.35) if f[2] else Color(0.88, 0.93, 1.0))
+
 func _draw_mark(p: Vector2, name: String, morale: float, alpha: float) -> Rect2:
 	var most := 0
 	var kind := ""
