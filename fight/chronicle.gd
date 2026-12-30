@@ -565,6 +565,9 @@ func _make_footer(page: VBoxContainer) -> void:
 	var actions := []
 	if _result.what_if and not _result.choosing:
 		actions.append(["Change one decision", "tweak"])
+	var turn := WhatIf.commitment()
+	if not turn.is_empty() and not _war_end:
+		actions.append(["Back to %s, before the last big order" % WhatIf._at(turn.t), "back"])
 	if _result.what_if:
 		for take: Array in _result.takes:
 			actions.append([take[0], "take:%d" % take[1]])

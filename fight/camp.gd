@@ -132,6 +132,7 @@ func _ready() -> void:
 			_take(data.your_plan)
 		elif typeof(kept) == TYPE_DICTIONARY and _fits(kept):
 			_take(kept)
+			_say_who_waits.call_deferred()
 		elif _fixed():
 			_everyone()
 		else:
@@ -590,6 +591,15 @@ func _set_opening(group: String, which: int) -> void:
 		rules.append(r)
 	if form:
 		_set_form(group, form)
+
+# an army from before says "hold" without saying whether it is a promise
+func _say_who_waits() -> void:
+	var fighting := {}
+	for u: Dictionary in units:
+		if u.type not in ONES and _opening_of(u.group) == WAIT:
+			fighting[u.group] = true
+	if fighting:
+		_say("%s: wait here, then the captain decides. To keep them there, choose “Hold ground here”." % ", ".join(fighting.keys().slice(0, 3).map(plan_board._nice) + (["and %d more" % (fighting.size() - 3)] if fighting.size() > 3 else [])))
 
 func _opening_of(group: String) -> int:
 	var mine := _rules_of(group)

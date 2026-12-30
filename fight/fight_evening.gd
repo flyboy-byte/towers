@@ -148,7 +148,7 @@ func _ask_series(what: Dictionary) -> bool:
 	return false
 
 func _after(what: String) -> void:
-	var again_if := what == "tweak" or what == "watch" or what.begins_with("take:")
+	var again_if := what == "tweak" or what in ["watch", "back"] or what.begins_with("take:")
 	if not again_if:
 		WhatIf.stop()
 	if what == "rivalry":
@@ -167,6 +167,8 @@ func _after(what: String) -> void:
 	if again_if:
 		if what == "watch":
 			WhatIf.watch(game)
+		elif what == "back":
+			WhatIf.go_back(game, WhatIf.commitment())
 		else:
 			WhatIf.start(game, int(what.get_slice(":", 1)) if what.begins_with("take:") else -1)
 		Front.seen = true
@@ -382,8 +384,32 @@ func _appoint() -> void:
 		var computer: bool = not game.led[team] and not (WhatIf.on and WhatIf.leads[team] != 0)      # a second try: an AI's army keeps its plan
 		if asked and computer and not Duel.deploy_only and not Siege.on and not Relief.on and not (game.war and game.war.deployment_only):
 			game.generals[team] = General.new(game, team)
-		elif not game.quick and not WhatIf.watching and not Duel.deploy_only and not Siege.on and not Relief.on and not (game.war and game.war.deployment_only) or "--captains" in OS.get_cmdline_user_args():
+		elif not game.quick and (not WhatIf.watching or not WhatIf.back.is_empty()) and not Duel.deploy_only and not Siege.on and not Relief.on and not (game.war and game.war.deployment_only) or "--captains" in OS.get_cmdline_user_args():
 			game.generals[team] = Captains.new(game, team)      # a person or an AI leads: the captains do the rest
+
+func _seat_player() -> void:
+	for team in 2:
+		if Lobby.leads[team] == 1 and game.led[team] and not game.reins:
+			game.reins = Reins.new()
+			game.reins.game = game
+			game.reins.team = team
+			game.add_child(game.reins)
+
+# back at the moment he chose: the field stands still and the army is his again
+func _handed_over() -> void:
+	if not WhatIf.on:
+		return
+	var same := WhatIf.parted(game) < 0
+	WhatIf.watching = false
+	# no plan was handed in this time, so his war room has yet to hear what his companies are called
+	for c: Dictionary in game.companies.values():
+		if c.team == WhatIf.side:
+			game.war.room.groups[War.SIDE[c.team]][c.name] = {Command.wing_of(Command.across(c.team, game.centre(c.team, c.name).x)): true}
+	game.hud.hint("")
+	_seat_player()
+	if game.speed > 0.0:
+		game.pause()
+	game.hud.say(0, "", "%s, just before “%s”. Give another order, then press Space.%s" % [WhatIf._at(WhatIf.back.t), WhatIf.back.words, "" if same else " It did not come out exactly as it was fought."], "event")
 
 func _open_battle() -> void:
 	_appoint()
@@ -403,12 +429,7 @@ func _open_battle() -> void:
 		if WhatIf.watching:
 			pass        # nobody commands a battle that has been fought
 		elif not Fight.realm and not (Duel.deploy_only or game.war.deployment_only):
-			for team in 2:
-				if Lobby.leads[team] == 1 and game.led[team] and not game.reins:
-					game.reins = Reins.new()
-					game.reins.game = game
-					game.reins.team = team
-					game.add_child(game.reins)
+			_seat_player()
 		else:
 			var cmd_team := int(Fight.fight.get("command_team", -1))
 			if cmd_team in [0, 1] and not game.reins:

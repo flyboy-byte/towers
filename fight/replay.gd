@@ -6,6 +6,10 @@ extends RefCounted
 var inputs: Array = []
 var active := false
 var _cursor := 0
+# Back to one moment of a battle: only what the players ordered is taken from the record. The captains and the computer's general
+# think for themselves from the first second, so at that moment they know and intend what they did then, and go on from there.
+var live := false
+var until := -1
 
 static func load_file(path: String) -> RefCounted:
 	var r := new()
@@ -22,7 +26,8 @@ static func load_file(path: String) -> RefCounted:
 
 # orders given on the same tick keep the order they were recorded in: sort_custom alone does not promise that
 func take(raw: Array) -> void:
-	for item in raw:
+	for at in raw.size():
+		var item: Variant = raw[at]
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
 		var kind := str(item.get("kind", ""))
@@ -36,10 +41,17 @@ func take(raw: Array) -> void:
 			"side": side,
 			"kind": kind,
 			"data": data,
+			"at": at,
 		})
 	inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.nth < b.nth if a.tick == b.tick else a.tick < b.tick)
 	active = true
+
+# everything the players ordered before the one at this place in the record
+func up_to(nth: int, tick: int) -> void:
+	live = true
+	until = tick
+	inputs = inputs.filter(func(e: Dictionary) -> bool: return e.at < nth and e.data.get("by", "") not in ["general", "captain"] and e.data.get("end") == null)
 
 # called when a tick is done: an order was recorded with the last tick finished before it arrived
 func step(game) -> void:
@@ -51,14 +63,19 @@ func step(game) -> void:
 			continue
 		if e.kind == "order":
 			var clean := Command.clean(e.data)
-			if e.data.get("by", "") != "":
-				clean.by = e.data.by      # whose word it was changes how the men take it
+			if e.data.get("by", "") == "captain":      # his word binds nobody as the general's does
+				clean.by = "captain"
 			if clean.when.is_empty():
 				game.command.send(team, clean)
 			else:
 				game.command.keep(team, clean)
+			if live:
+				game.input_log.append({"tick": game.ticks, "side": e.side, "kind": "order", "order_no": game.command.sent_count if clean.when.is_empty() else 0, "data": e.data})
 		elif e.kind == "parley":
 			var end = e.data.get("end")
 			if typeof(end) == TYPE_DICTIONARY:
 				game.verdict._finish(War.SIDE.find(str(end.winner)) if end.get("winner") else -1, str(end.get("how", "surrender")))
 				return
+	if live and game.ticks >= until:
+		active = false
+		game.evening._handed_over()

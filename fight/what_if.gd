@@ -6,6 +6,7 @@ class_name WhatIf extends RefCounted
 
 static var on := false          # the battle being set up or fought is a second try
 static var watching := false    # that try is the first battle over again, orders and all, to look at
+static var back := {}           # this try goes back to one moment of the first battle: {tick, nth, t, words}
 static var side := 0            # the side whose army may be changed
 static var kept := {}           # the first battle as it began
 static var before := {}         # how it came out, for both sides
@@ -87,6 +88,7 @@ static func start(game: Node, team := -1) -> void:
 	Lobby.leads[side] = 1
 	on = true
 	watching = false
+	back = {}
 	pick = "original"
 	loaded = ""
 	tried = {}
@@ -98,12 +100,37 @@ static func watch(game: Node) -> void:
 	Lobby.leads.assign(kept.leads)
 	on = true
 	watching = true
+	back = {}
+
+# The last order that committed his men: sent them at the enemy or across the field, and at least a quarter of those he had left.
+# Only against the computer's own general: an AI that led the other side cannot be put back to what it was thinking.
+static func commitment() -> Dictionary:
+	if kept.is_empty() or kept.player < 0 or kept.led[1 - kept.player] or not kept.has("inputs") or Siege.on or Relief.on or Duel.active or Duel.deploy_only or Fight.realm:
+		return {}
+	var best := {}
+	for nth: int in kept.inputs.size():
+		var i: Dictionary = kept.inputs[nth]
+		if i.kind != "order" or i.side != War.SIDE[kept.player] or i.data.get("by", "") in ["captain", "general"] or i.data.do not in ["charge", "advance", "move", "feign"] or i.tick < 150 or float(i.get("share", 0.0)) < 0.25:
+			continue
+		best = {"tick": int(i.tick), "nth": nth, "t": i.tick / 30.0 - 4.0, "words": _order_words(i.data)}
+	return best
+
+static func _order_words(o: Dictionary) -> String:
+	var who: Array = Command._list(o.get("who", "all"))
+	var to := "attack" if o.do == "charge" or o.get("then") else ("advance" if o.do == "advance" else ("fake a retreat" if o.do == "feign" else "move"))
+	return "%s: %s" % ["everyone" if "all" in who else ", ".join(who.slice(0, 2)) + (" and more" if who.size() > 2 else ""), to]
+
+static func go_back(game: Node, to: Dictionary) -> void:
+	watch(game)
+	side = kept.player
+	back = to
 
 static func stop() -> void:
 	if on:
 		Lobby.leads.assign(leads)
 	on = false
 	watching = false
+	back = {}
 	_forget()
 
 static func _forget() -> void:
@@ -142,10 +169,12 @@ static func record(game: Node, won: int, dead: Array) -> void:
 		return
 	var now := {
 		"won": won, "standing": [game.standing(0), game.standing(1)], "dead": dead.duplicate(),
-		"t": int(game.battle_time()), "ordered": game.input_log.any(func(i: Dictionary) -> bool: return i.get("data", {}).get("by", "") != "general"),
+		"t": int(game.battle_time()), "ordered": game.input_log.any(func(i: Dictionary) -> bool: return i.kind == "order" and i.get("data", {}).get("by", "") not in ["general", "captain"]),
 		"answered": game.generals.any(func(g: Variant) -> bool: return g != null),
 	}
-	if on:
+	if on and not back.is_empty():
+		tries.append({"side": side, "changed": "from %s, other orders" % _at(back.t), "how": now, "back": true})
+	elif on:
 		last[side] = {"camp": tried, "raw": fielded}
 		tries.append({"side": side, "changed": changes(shown.get(side, {}), tried, game.PLURAL), "how": now})
 	else:
@@ -310,6 +339,8 @@ static func heading(game: Node) -> String:
 static func note(game: Node) -> String:
 	if tries.is_empty():
 		return ""
+	if tries[-1].get("back", false):
+		return "Up to that moment the battle ran as it was fought, your orders and all. From there the computer's general answered what it saw, so it may have done something else. This was practice: the first battle's result stands."
 	var said: Array[String] = []
 	var ordered: bool = before.get("ordered", false) or tries.any(func(t: Dictionary) -> bool: return t.how.ordered)
 	if tries[-1].changed != "nothing changed":
