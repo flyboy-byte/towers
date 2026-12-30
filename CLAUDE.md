@@ -32,7 +32,7 @@ Reference battles at seed 7, to run after touching `fight/` (they can run side b
 | --- | --- |
 | none | `Lady Ysolde wins how=field left=12 dead=[33, 37] t=124` |
 | `--map=keep` | `Baron Roderic wins how=keep left=24 dead=[31, 19] t=80` |
-| `--first-crossing`, no army files | `Warden Edric wins how=field left=83 dead=[56, 97] t=150` |
+| `--first-crossing`, no army files | `Warden Edric wins how=field left=88 dead=[51, 92] t=142` |
 
 In `--quick` nobody commands an army unless you add `--general=red`, `blue` or `both`, which puts the game's own general (`fight/general.gd`) in charge, as in a played battle.
 

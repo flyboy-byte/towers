@@ -457,6 +457,20 @@ func _fill_shop() -> void:
 		_form_pick.set_item_metadata(idx, f)
 		_form_pick.set_item_tooltip(idx, str(camp.offer.forms[f]))
 
+# a hint does not wrap by itself
+static func _lines(text: String, wide := 64) -> String:
+	var out := PackedStringArray()
+	for line in text.split("\n"):
+		var now := ""
+		for word in line.split(" "):
+			if now.length() + word.length() >= wide:
+				out.append(now)
+				now = word
+			else:
+				now += ("" if now == "" else " ") + word
+		out.append(now)
+	return "\n".join(out)
+
 func _add_shop_btn(kind: String, into: Container) -> void:
 	var b := Page.button("", func() -> void:
 		camp._buying = ""           # a plain click: nothing left to drop
@@ -523,7 +537,7 @@ func _refresh() -> void:
 		_tiles[kind] = {"name": SHORT.get(kind, label.capitalize()), "price": price, "have": have}
 		b.queue_redraw()
 		b.disabled = room < 1 or camp.units.size() >= Camp.ENTRIES
-		var tip := str(camp.offer.types.get(kind, ""))
+		var tip := _lines(str(camp.offer.types.get(kind, "")).replace(". Alone, same money, open field: b", "\n\nAlone, same money, open field:\nB").replace(". Alone, same money, open field: l", "\n\nAlone, same money, open field:\nL").replace("; loses to", "\nLoses to"))
 		if not camp._fixed() and camp.offer.get("most_of_a_kind", {}).has(kind):
 			tip += "\nLimit: %d / %d allowed." % [have, int(camp.offer.most_of_a_kind[kind])]
 		elif not camp._fixed():
