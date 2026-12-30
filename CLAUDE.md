@@ -25,6 +25,7 @@ fight/run.sh                                   # play from the checkout (towers,
 .venv/bin/python -m unittest discover -s tests # Python tests, a few seconds
 godot --headless --path fight --import         # after adding a class_name
 godot --headless --path fight --quit-after 5   # load check: no ERROR lines
+scripts/drill.py                               # drills: what the men did with a commander's orders ([how](docs/PIPELINE.md))
 godot --headless --path fight --fixed-fps 30 -- --quick --seed=7 res://armies/wall.json res://armies/hammer.json
 ```
 

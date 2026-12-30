@@ -47,10 +47,10 @@ func _free(c: Dictionary, now: float) -> bool:
 	if busy.get(c.name, -1.0) > now or c.fighting:
 		return false
 	for r: Array in game.command.runners:      # a word from the general is on its way to them
-		if r[1] == team and ("all" in r[2].who or c.name in r[2].who):
+		if r[1] == team and _meant(c, r[2].who):
 			return false
 	for r: Dictionary in game.command.rules[team]:
-		if not r.done and (c.name in r.who or "all" in r.who or c.kinds.keys().any(func(k: String) -> bool: return k in r.who)):
+		if not r.done and _meant(c, r.who):
 			return false
 	match bound.get(c.name, ""):
 		"", "place": return true
@@ -58,6 +58,10 @@ func _free(c: Dictionary, now: float) -> bool:
 		"charge": return c.order != "charge" or _lost(c)
 		"advance", "feign": return c.order not in ["advance", "feign"]
 	return false
+
+# is any man of this company named, by the company's name, his kind, his wing or his number?
+func _meant(c: Dictionary, who: Array) -> bool:
+	return game.companies["%d:%s" % [team, c.name]].men.any(func(u: Unit) -> bool: return u.alive() and game.command.listens(u, who))
 
 # those he was sent after are dead or gone
 func _lost(c: Dictionary) -> bool:

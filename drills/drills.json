@@ -1,0 +1,287 @@
+{
+ "hold-ground": {
+  "what": "Hold: they stay where they were told",
+  "seconds": 45,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "all"
+    ],
+    "do": "hold"
+   }
+  ],
+  "general": "blue",
+  "where": true
+ },
+ "redirect-one": {
+  "what": "One company sent elsewhere, the rest keep their attack",
+  "seconds": 30,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "all"
+    ],
+    "do": "charge"
+   },
+   {
+    "t": 9,
+    "who": [
+     "right foot"
+    ],
+    "do": "move",
+    "side": 30,
+    "ahead": -5
+   }
+  ],
+  "general": "blue",
+  "where": true
+ },
+ "archers-vs-knights": {
+  "what": "Bowmen told to attack keep shooting distance",
+  "seconds": 35,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "archers"
+    ],
+    "do": "charge",
+    "target": "knight"
+   }
+  ],
+  "general": "blue"
+ },
+ "crossing": {
+  "what": "Two companies swap sides through each other's way",
+  "seconds": 25,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "left foot"
+    ],
+    "do": "move",
+    "side": 12,
+    "ahead": -10
+   },
+   {
+    "t": 2,
+    "who": [
+     "right foot"
+    ],
+    "do": "move",
+    "side": -12,
+    "ahead": -10
+   }
+  ],
+  "where": true
+ },
+ "bridge": {
+  "what": "The whole army through a narrow way",
+  "seconds": 50,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "all"
+    ],
+    "do": "move",
+    "side": 0,
+    "ahead": 10,
+    "width": 24
+   }
+  ],
+  "map": "bridge",
+  "where": true
+ },
+ "retreat": {
+  "what": "Break off once at blows",
+  "seconds": 35,
+  "orders": [
+   {
+    "t": 1,
+    "who": [
+     "all"
+    ],
+    "do": "charge"
+   },
+   {
+    "t": 16,
+    "who": [
+     "all"
+    ],
+    "do": "fall_back"
+   }
+  ],
+  "general": "blue",
+  "where": true
+ },
+ "reinforce": {
+  "what": "A reserve sent to a flank arrives there",
+  "seconds": 35,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "riders"
+    ],
+    "do": "hold"
+   },
+   {
+    "t": 2,
+    "who": [
+     "left foot"
+    ],
+    "do": "charge"
+   },
+   {
+    "t": 14,
+    "who": [
+     "riders"
+    ],
+    "do": "move",
+    "side": -14,
+    "ahead": -6
+   }
+  ],
+  "general": "blue",
+  "where": true
+ },
+ "cancel": {
+  "what": "A cancelled attack stays cancelled",
+  "seconds": 30,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "wall"
+    ],
+    "do": "charge"
+   },
+   {
+    "t": 5,
+    "who": [
+     "wall"
+    ],
+    "do": "hold"
+   }
+  ],
+  "where": true
+ },
+ "protect-archers": {
+  "what": "A guard meets what comes for the bowmen",
+  "seconds": 35,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "left foot"
+    ],
+    "do": "guard",
+    "target": "archers"
+   },
+   {
+    "t": 2,
+    "who": [
+     "archers"
+    ],
+    "do": "hold"
+   }
+  ],
+  "general": "blue",
+  "where": true
+ },
+ "attack-everyone": {
+  "what": "Told twice: men at blows do not walk off to go round",
+  "seconds": 35,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "all"
+    ],
+    "do": "charge"
+   },
+   {
+    "t": 18,
+    "who": [
+     "all"
+    ],
+    "do": "charge"
+   }
+  ],
+  "general": "blue"
+ },
+ "by-kind": {
+  "what": "An order to a kind of man survives the captains",
+  "seconds": 15,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "sword"
+    ],
+    "do": "move",
+    "side": 20,
+    "ahead": -28
+   }
+  ],
+  "where": true
+ },
+ "by-number": {
+  "what": "An order to one man's company part survives the captains",
+  "seconds": 15,
+  "orders": [
+   {
+    "t": 2,
+    "who": [
+     "left"
+    ],
+    "do": "move",
+    "side": -20,
+    "ahead": -30
+   }
+  ],
+  "where": true
+ },
+ "early-hold": {
+  "what": "A Hold in the first second is a real Hold",
+  "seconds": 45,
+  "orders": [
+   {
+    "t": 0.3,
+    "who": [
+     "all"
+    ],
+    "do": "hold"
+   }
+  ],
+  "general": "blue",
+  "where": true
+ },
+ "fumbling": {
+  "what": "The badly-behaved commander: changes their mind, wrong men, impossible places",
+  "seconds": 60,
+  "orders": [],
+  "general": "blue",
+  "chaos": {
+   "seed": 1,
+   "every": 1.5,
+   "till": 45
+  }
+ },
+ "fumbling-ford": {
+  "what": "The same on the ford",
+  "seconds": 60,
+  "orders": [],
+  "general": "blue",
+  "map": "ford",
+  "chaos": {
+   "seed": 2,
+   "every": 1.0,
+   "till": 45
+  }
+ }
+}
