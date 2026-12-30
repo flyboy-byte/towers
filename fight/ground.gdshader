@@ -175,9 +175,9 @@ void fragment() {
 		color *= mix(1.0, 0.62, wet * smoothstep(0.3, 0.7, pool + 0.15));
 		color = mix(color, vec3(0.075, 0.058, 0.036), water * 0.85);
 		rough = mix(rough, 0.60, wet * smoothstep(0.35, 0.7, pool + 0.1) * (1.0 - high));
-		rough = mix(rough, 0.07, water);
-		shine = mix(shine, 0.26, water);
-		slope *= 1.0 - water;
+		rough = mix(rough, 0.22, water);
+		shine = mix(shine, 0.18, water);
+		slope *= 1.0 - water * 0.65;
 		// a stream wets its bed and as much of the bank as it splashes
 		float soaked = smoothstep(3.5, 1.5, abs(at.z - stream_z(at.x)) - river.z) * smoothstep(0.24, 0.05, over_stream + (pool - 0.5) * 0.35 + (high - 0.5) * 0.12);
 		color *= mix(1.0, 0.50, soaked);
@@ -192,12 +192,12 @@ void fragment() {
 		float b = spilt.r + ((rag.r - 0.5) * 0.55 + (fleck.g - 0.5) * 0.45) * smoothstep(0.0, 0.25, spilt.r);
 		float soak = smoothstep(0.20, 0.52, b - (high - 0.5) * 0.15) * (1.0 - water * 0.7);
 		float lies_wet = smoothstep(0.60, 0.74, b - (high - 0.5) * 0.55) * (1.0 - water);
-		color = mix(color, color * vec3(0.27, 0.040, 0.030) + vec3(0.010, 0.0004, 0.0003), soak * 0.94);
+		color = mix(color, color * vec3(0.24, 0.032, 0.016) + vec3(0.014, 0.0008, 0.0003), soak * 0.94);
 		color = mix(color, WET, lies_wet);
-		rough = mix(rough, 0.46, soak);
-		rough = mix(rough, 0.18, lies_wet);
-		shine = mix(mix(shine, 0.30, soak), 0.24, lies_wet);
-		slope *= 1.0 - 0.88 * lies_wet;
+		rough = mix(rough, 0.74, soak);
+		rough = mix(rough, 0.40, lies_wet);
+		shine = mix(mix(shine, 0.13, soak), 0.15, lies_wet);
+		slope *= 1.0 - 0.45 * lies_wet;
 		float burnt = smoothstep(0.28, 0.62, spilt.g + ((rag.g - 0.5) * 0.7 + (fleck.r - 0.5) * 0.35) * smoothstep(0.0, 0.3, spilt.g));
 		color = mix(color, CHAR + vec3(0.085, 0.080, 0.074) * smoothstep(0.62, 0.86, fleck.b * 0.6 + rag.b * 0.5) * high, burnt * 0.93);
 		rough = mix(rough, 0.96, burnt);

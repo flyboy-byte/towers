@@ -12,7 +12,7 @@ func _init(combat: Combat, effects: Fx) -> void:
 	fx = effects
 	combat.turned.connect(_turned)
 	combat.thud.connect(func(at: Vector3) -> void: fx.sound("hit", at))
-	combat.rode_into.connect(func(v: Unit) -> void: fx.sound("charge", v.position))
+	combat.rode_into.connect(func(v: Unit) -> void: fx.sound("hit", v.position))
 	combat.wounded.connect(func(at: Vector3, away: Vector3, damage: float) -> void: fx.burst(at, away, 8 + int(damage * 0.15), BLOOD, 3.5, 0.03))
 	combat.scraped.connect(func(at: Vector3, away: Vector3) -> void: fx.burst(at, away, 6, BLOOD, 2.5, 0.03))
 	combat.bled.connect(func(at: Vector3, size: float) -> void: fx.stain(at, size))

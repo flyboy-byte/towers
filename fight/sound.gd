@@ -46,6 +46,7 @@ var _voice_start: Array[float] = []
 var _event_pool: Array[AudioStreamPlayer] = []
 var _event_start: Array[float] = []
 var _last_play: Dictionary = {}    # kind -> float (time in s)
+var _last_dist: Dictionary = {}    # kind -> float (distance from camera in m)
 var _clock := 0.0
 var _poll_timer := 0.0
 var _men_poll_timer := 0.0
@@ -163,17 +164,26 @@ func play(kind: String, at: Vector3) -> void:
 	if kind == "charge" and _is_near_fresh_breach(at):
 		kind = "breach"
 	var cfg: Dictionary = CFG[kind]
-	var last_t: float = _last_play.get(kind, -99.0)
-	if _clock - last_t < float(cfg["cd"]):
-		return
 	var is_global: bool = bool(cfg["global"])
 	if is_global:
+		var last_g: float = _last_play.get(kind, -99.0)
+		if _clock - last_g < float(cfg["cd"]):
+			return
 		_play_event(kind, cfg)
 		return
 	if not at.is_finite():
 		return
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam != null and cam.global_position.distance_to(at) > float(cfg["dist"]):
+	var dist := cam.global_position.distance_to(at) if cam != null else 0.0
+	if cam != null and dist > float(cfg["dist"]):
+		return
+	var last_t: float = _last_play.get(kind, -99.0)
+	var last_d: float = _last_dist.get(kind, 999.0)
+	var cd := float(cfg["cd"])
+	# let a close blow cut through a cooldown set by a distant one
+	if dist < 14.0 and last_d > dist + 6.0:
+		cd *= 0.35
+	if _clock - last_t < cd:
 		return
 	var active_of_kind := 0
 	var free_idx := -1
@@ -218,6 +228,7 @@ func play(kind: String, at: Vector3) -> void:
 	_voice_prio[idx] = want_prio
 	_voice_start[idx] = _clock
 	_last_play[kind] = _clock
+	_last_dist[kind] = dist
 	if want_prio >= 5:
 		_duck = maxf(_duck, 0.7)
 
@@ -467,7 +478,6 @@ func _find_battle_root() -> Node:
 const RECORDED := {
 	"clang": ["metal_1", "metal_2", "metal_3", "blade_1", "blade_2", "blade_3"],
 	"knock": ["wood_1", "wood_2", "wood_3"],
-	"hit": ["wood_1", "wood_2", "wood_3"],
 	"swing": ["swish_1", "swish_2", "swish_3"],
 	"arrow": ["bow_1"],
 	"ram": ["ram_1", "ram_2"],

@@ -9,5 +9,5 @@ vec2 spilt_at(vec2 p) {
 	return textureLod(gore, at, 0.0).rg * step(max(abs(at.x - 0.5), abs(at.y - 0.5)), 0.499);
 }
 
-const vec3 WET = vec3(0.050, 0.0022, 0.0016);         // blood lying deep
+const vec3 WET = vec3(0.056, 0.0042, 0.0018);         // blood lying deep
 const vec3 CHAR = vec3(0.011, 0.0098, 0.0088);

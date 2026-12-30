@@ -91,8 +91,21 @@ func follow(u: Unit) -> void:
 	var ankle_r := shin_r.origin - shin_r.basis.y * ANKLE
 	var ankle_l := shin_l.origin - shin_l.basis.y * ANKLE
 	var ground := u.footing()
+	var up := 0.0
+	var do_ground := false
 	if u.on_his_feet():
-		var up := ground - minf(minf(ankle_r.y, ankle_l.y) - SOLE, minf(shin_r.origin.y, shin_l.origin.y) - 0.055)
+		up = ground - minf(minf(ankle_r.y, ankle_l.y) - SOLE, minf(shin_r.origin.y, shin_l.origin.y) - 0.055)
+		do_ground = true
+	elif not u.mounted and u._air <= 0.0 and u.state in ["down", "dead"]:
+		# rest fallen and knocked-down bodies onto the ground instead of hovering on DROP
+		var p_chest := hold * u.torso.transform
+		var p_skull := p_chest * u.head.transform
+		var p_mid := (p_chest * Vector3(0.0, 0.36, 0.0)).y
+		var low := minf(minf(ankle_r.y - SOLE, ankle_l.y - SOLE), minf(shin_r.origin.y - 0.055, shin_l.origin.y - 0.055))
+		low = minf(low, minf(p_chest.origin.y - 0.09, minf(p_mid - 0.10, p_skull.origin.y - 0.09)))
+		up = ground - low
+		do_ground = true
+	if do_ground:
 		u.body.position.y += up
 		hold.origin.y += up
 		thigh_r.origin.y += up
