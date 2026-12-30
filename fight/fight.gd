@@ -327,6 +327,8 @@ func _try_again(mine: Variant) -> void:
 	if WhatIf.watching:
 		replay = ReplayScript.new()
 		replay.take(WhatIf.kept.inputs)
+		if not WhatIf.back.is_empty():
+			replay.up_to(int(WhatIf.back.nth), int(WhatIf.back.tick))
 		evening._go()
 	elif typeof(mine) == TYPE_DICTIONARY:
 		mine.advance_after = 0.0
@@ -346,10 +348,9 @@ func _answer(orders: Dictionary, parley: Array) -> void:
 			if clean.when.is_empty():
 				command.send(team, clean)
 				_tracked_orders[command.sent_count] = true
-				input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "order", "order_no": command.sent_count, "data": o})
+				input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "order", "order_no": command.sent_count, "data": o, "share": _share(team, clean.who)})
 			else:
 				command.keep(team, clean)
-				input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "order", "order_no": 0, "data": o})
 				input_log.append({"tick": ticks, "side": War.SIDE[team], "kind": "order", "order_no": 0, "data": o})
 			print("ORDER t=%d %s: %s %s \"%s\"" % [battle_time(), armies[team].name, o.who, o.do, o.say])
 	for p in parley:
@@ -364,6 +365,11 @@ func _answer(orders: Dictionary, parley: Array) -> void:
 		if typeof(p.end) == TYPE_DICTIONARY:
 			verdict._finish(War.SIDE.find(p.end.winner) if p.end.winner else -1, str(p.end.how))
 			return
+
+# how much of what he has left this order is for
+func _share(team: int, who: Array) -> float:
+	var up_now := men.filter(func(u: Unit) -> bool: return u.team == team and u.alive() and not u.safe and u.state != "flee")
+	return snappedf(up_now.filter(func(u: Unit) -> bool: return command.listens(u, who)).size() / maxf(up_now.size(), 1.0), 0.01)
 
 # the middle of a company still on its feet
 func centre(team: int, group: String) -> Vector3:
@@ -684,7 +690,13 @@ func _process(delta: float) -> void:
 	if shot_dir:
 		step = 1.0 / 30.0
 	if started:
-		if (duel == null or not duel.is_revealing()) and not building:
+		if replay and replay.active and replay.live:      # on the way back to the moment he chose
+			var until := Time.get_ticks_msec() + 60
+			while replay.active and not over and Time.get_ticks_msec() < until:
+				_advance(TICK * 5.0 if ticks + 5 < replay.until else TICK)
+			if replay.active:
+				hud.hint("Going back to %s…  %d s" % [WhatIf._at(WhatIf.back.get("t", 0.0)), battle_time()])
+		elif (duel == null or not duel.is_revealing()) and not building:
 			_advance(step)
 	else:
 		orders_timer -= delta
@@ -801,7 +813,7 @@ func _tick() -> void:
 			return
 		if up[0] == 0 or up[1] == 0:
 			verdict._finish(-1 if up[0] == up[1] else (0 if up[0] > 0 else 1), "field" if up[0] != up[1] else "draw")
-	if fighting and not over and ticks % 30 == 11 and not (replay and replay.active):
+	if fighting and not over and ticks % 30 == 11 and not (replay and replay.active and not replay.live):
 		for who in generals:
 			if who:
 				who.tick()

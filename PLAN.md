@@ -16,6 +16,7 @@
 2. When men cannot do what you said, they say why, over the company.
 3. Is there time to save a failing line? Same battle with help at once, late and never (row 6).
 4. Lost? Change one thing and fight the same battle again (row 10).
+   **First cut built, unplayed:** the end screen offers "Back to 0:42, before the last big order". Your orders are given again, the captains and the computer's general think afresh from the first second, and it hands you the army, paused. With no new order it went on exactly as the uninterrupted battle in three checks (20, 25 and 33 s; a runner on the road, an unfired trigger). Only against the computer's general, outside sieges. It is practice: the first result stands.
 
 **Where effort goes.** First, make a correction land as intended (3 and 3F). Beside that, make the result worth watching and retrying (5, 6, 10). Put public distribution aside. Local-model work has low priority. Keep the existing offline generals and agent matches useful.
 
