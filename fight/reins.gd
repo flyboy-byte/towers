@@ -619,17 +619,27 @@ func _watch_trouble() -> void:
 			_said = "%s has the order but is locked in the fight." % wording._title(name)
 		_marching.erase(name)
 
-# where an order to this company has got to
+# what stands for this company, and where a newer word to it has got to: "Holding · Rally on way"
 func _receipt(name: String) -> String:
-	var mark: Array = _arrived.get(name, [-10000, ""])
-	if Time.get_ticks_msec() - int(mark[0]) < 2000:
-		return mark[1]
+	var word := _word_on_way(name)
+	var c: Dictionary = game.companies["%d:%s" % [team, name]]
+	var men: Array = c.men.filter(func(u: Unit) -> bool: return u.alive() and not u.safe and u.state != "flee")
+	var stay := men.filter(func(u: Unit) -> bool: return u.order == "hold" and u.told_ground != Vector3.INF).size() * 2 > men.size()
+	var stands := "Holding" if stay else ""
+	if not stay and word == "" and c.engaged == 0 and game.generals[team] is Captains and game.generals[team].has_choice(name) and men.all(func(u: Unit) -> bool: return u.order != "move"):
+		stands = "There. Their captain decides"
+	return stands + (" · " if stands and word else "") + word
+
+func _word_on_way(name: String) -> String:
 	for i in _wait.size():
 		if name in _wait[i].who:
 			return "Order staged" if game.speed <= 0.0 else "Runner leaves in %d s" % ceili(maxf(0.0, _free_at - game.battle_time()) + ORDER_GAP * i)
 	for o: Dictionary in _riding:
-		if name in o.who:
-			return "Runner on the way"
+		if name in o.who or "all" in o.who:
+			return "Rally on way" if o.do == "rally" else "Runner on the way"
+	var mark: Array = _arrived.get(name, [-10000, ""])
+	if Time.get_ticks_msec() - int(mark[0]) < 2000:
+		return mark[1]
 	if picked.has(name):
 		for o: Dictionary in game.command.rules[team]:
 			if not o.done and o.get("kept", false) and name in o.who:
@@ -882,6 +892,8 @@ func _on_arrived(t: int, o: Dictionary, status: String, detail: String) -> void:
 	var words := "Order received" if status == "ok" else ("Too late" if status == "stale" else "Not done")
 	if status != "ok":
 		_said = "%s: %s (%s)" % [words, wording._fmt_order(o), detail]
+	if o.do == "rally":
+		words = "%s returned" % detail.get_slice(" ", 0) if status == "ok" and not detail.begins_with("0 ") else "nobody was running"
 	for name: String in _group_order:
 		if "all" in o.who or name in o.who:
 			_arrived[name] = [Time.get_ticks_msec(), words]

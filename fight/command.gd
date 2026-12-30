@@ -58,7 +58,7 @@ func listens(u: Unit, who: Array) -> bool:
 static func clean(r: Dictionary) -> Dictionary:
 	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "wing": str(r.get("wing", "")) if r.get("wing") in WINGS else "", "when": r.when if typeof(r.get("when")) == TYPE_DICTIONARY else {}, "say": str(r.get("say", "")).left(240), "why": str(r.get("why", "")).left(Room.WHY_LIMIT),
 		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "", "then": "charge" if r.get("then") == "charge" else "",
-		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)), "via": _places_told(r.get("via")), "keep": r.get("keep") == true,
+		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)), "via": _places_told(r.get("via")), "keep": r.get("keep") == true, "stand": r.get("stand") == true,
 		"aimed": r.get("do") == "charge" and r.get("side") != null and r.get("ahead") != null, "prey": "",
 		# x is to the general's right, y is past the middle of the field
 		"spot": Vector2(clampf(float(r.get("side", 0.0)), -World.half - 2.0, World.half + 2.0), clampf(float(r.get("ahead", -8.0)), -World.edge + 2.0, World.edge - 2.0))}
@@ -340,10 +340,17 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
 				u.lane = u.goal.x
 
+# Only the unconditional deployment rule is placement, unless it says to stand there. A live order can arrive during the countdown.
+static func opening(o: Dictionary) -> bool:
+	return o.has("done") and not o.get("kept", false) and o.when.is_empty() and not o.get("stand", false)
+
 # Does he mean this very ground? A Hold given in the battle, or a line drawn for them to stand on. How they stand before it
 # begins only says where they wait.
 func _firm(o: Dictionary) -> bool:
-	return game.battle_time() > 1.0 and o.get("by", "") != "captain" and (o.do == "hold" or o.do == "move" and o.width > 0.0 and o.then == "")
+	# Preserve existing deployment anchors. Live orders never depend on runner time.
+	if opening(o) and game.battle_time() <= 1.0:
+		return false
+	return o.get("by", "") != "captain" and (o.do == "hold" or o.do == "move" and (o.width > 0.0 or o.get("stand", false)) and o.then == "")
 
 static func _front_of(men: Array[Unit], team: int) -> Vector3:
 	return men[0].watch if men[0].watch != Vector3.ZERO else facing(team, 0.0)

@@ -268,6 +268,7 @@ move needs side and ahead, in metres, `land` gives the size of the field. It may
 when: time (seconds), enemy_within (metres), enemy_wavering (true), losses (0 to 1, of your whole army), arrived (true: they have
 finished their last move), way_open (true; the keep only: the gate is down, a siege tower is at the wall, or no engine is left to wait for). No when = at the start. During the battle an order may carry when too: the men keep it until its moment.
 A charge at a target may name a wing (left, centre, right): which part of their line, as you see it. Better, give a charge side and ahead, a place where enemies stand: the company there is the one they go for, wherever it moves, and the captains go round what is in the way if that is clearly safer; add via to choose the way yourself.
+stand: true with hold, or with a move without then: they keep that very ground, whatever goes on beside them, until you order otherwise or another of your rules comes due. Without it a hold at the start only says where they wait, and their captain may act for them.
 Give every group a rule, or it advances by itself at once.
 predict (optional): one condition the game checks for the audience: {{"kind", "text"?}} and what that kind needs. The audience
 is told what is checked in the game's words, made from the condition; your text is shown only as your remark.
@@ -1008,8 +1009,8 @@ class FightRoom(Captains, Room):
     def _rule(self, side, raw, names=None):
         if not isinstance(raw, dict):
             raise ValueError("a rule is an object")
-        extra = {k: raw[k] for k in ("side", "ahead", "turn", "width", "via", "then", "keep", "form", "why", "target", "wing") if raw.get(k) is not None}
-        out = base_rule({k: v for k, v in raw.items() if k not in ("side", "ahead", "turn", "width", "via", "then", "keep", "form", "why", "target", "wing")},
+        extra = {k: raw[k] for k in ("side", "ahead", "turn", "width", "via", "then", "keep", "stand", "form", "why", "target", "wing") if raw.get(k) is not None}
+        out = base_rule({k: v for k, v in raw.items() if k not in ("side", "ahead", "turn", "width", "via", "then", "keep", "stand", "form", "why", "target", "wing")},
                         who_names=names or self._names(side), do_names=ORDERS, moments=MOMENTS)
         do = out["do"]
         placed = "side" in extra and "ahead" in extra
@@ -1032,6 +1033,8 @@ class FightRoom(Captains, Room):
             raise ValueError("then goes with move and is charge or absent")
         if "keep" in extra and (do != "move" or not isinstance(extra["keep"], bool)):
             raise ValueError("keep goes with move and is true or absent")
+        if "stand" in extra and (do not in ("hold", "move") or "then" in extra or not isinstance(extra["stand"], bool)):
+            raise ValueError("stand goes with hold, or a move without then, and is true or absent")
         if "form" in extra and extra["form"] not in list(FORMS):
             raise ValueError(f"form must be from {sorted(FORMS)}")
         if "why" in extra:

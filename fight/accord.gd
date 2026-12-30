@@ -79,6 +79,11 @@ func pitch(team: int) -> void:
 		if tents[team]:
 			tents[team].queue_free()
 			tents[team] = null
+			# Refusing terms can remove a tent while wounded men are still on the way.
+			for u: Unit in walking.keys():
+				if u.team == team:
+					_drop(u)
+					_safe(u, false)
 		return
 	var at := _spot(team)
 	at.y = World.ground(at.x, at.z)

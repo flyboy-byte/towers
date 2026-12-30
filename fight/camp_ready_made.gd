@@ -6,8 +6,8 @@ const SHOOTERS := ["archer", "crossbow", "javelin", "firepot", "ballista"]
 # what stands where, for a purse of about 1000: kind, how many, how far to the right, how far back, gap, what they open with, shape
 const ARMIES := {
 	"shield_wall": [
-		["standard", 1, 0.0, 9.5, 1.3, 1],
-		["drummer", 1, -4.0, 10.5, 1.3, 1],
+		["standard", 1, 0.0, 9.5, 1.3, Camp.WAIT],
+		["drummer", 1, -4.0, 10.5, 1.3, Camp.WAIT],
 		["shield", 14, 0.0, 7.0, 1.05, 0, "wall"],
 		["pike", 10, 0.0, 9.0, 1.1, 0, "wall"],
 		["archer", 14, 0.0, 15.0, 1.5, 4],
@@ -15,8 +15,8 @@ const ARMIES := {
 		["sword", 6, -14.0, 8.5, 1.25, 0],
 	],
 	"hammer": [
-		["standard", 1, 0.0, 10.0, 1.3, 1],
-		["shield", 12, 0.0, 7.0, 1.05, 1, "wall"],
+		["standard", 1, 0.0, 10.0, 1.3, Camp.WAIT],
+		["shield", 12, 0.0, 7.0, 1.05, Camp.WAIT, "wall"],
 		["halberd", 8, 0.0, 9.2, 1.2, 0],
 		["archer", 8, 0.0, 15.0, 1.5, 4],
 		["horse", 6, -18.0, 11.0, 1.9, 6],
@@ -24,12 +24,12 @@ const ARMIES := {
 		["knight", 2, 0.0, 11.5, 2.0, 2],
 	],
 	"arrows": [
-		["standard", 1, 0.0, 12.5, 1.3, 1],
+		["standard", 1, 0.0, 12.5, 1.3, Camp.WAIT],
 		["crossbow", 12, 0.0, 14.0, 1.45, 4],
 		["archer", 18, 0.0, 17.0, 1.55, 4],
-		["pike", 12, 0.0, 9.0, 1.05, 1, "wall"],
-		["shield", 10, -14.0, 9.5, 1.1, 1, "wall"],
-		["shield", 10, 14.0, 9.5, 1.1, 1, "wall"],
+		["pike", 12, 0.0, 9.0, 1.05, Camp.WAIT, "wall"],
+		["shield", 10, -14.0, 9.5, 1.1, Camp.WAIT, "wall"],
+		["shield", 10, 14.0, 9.5, 1.1, Camp.WAIT, "wall"],
 	],
 	"charge": [
 		["standard", 1, 0.0, 12.0, 1.3, 2],
@@ -141,9 +141,9 @@ func _preset_fixed(preset_id: String) -> void:
 			flank_sign *= -1.0
 			_place_bulk(kind, n, side_x, 8.0 if preset_id == "charge" else mid_z, 1.9, 3 if preset_id == "charge" else (6 if side_x < 0 else 7), "wedge" if preset_id == "charge" else "")
 		elif kind in Camp.OFFICERS:
-			_place_bulk(kind, n, 0.0, front_z + 2.0, 1.3, 1)
+			_place_bulk(kind, n, 0.0, front_z + 2.0, 1.3, Camp.WAIT)
 		else:
-			_place_bulk(kind, n, 0.0, front_z if preset_id != "arrows" else 9.0, 1.05 if preset_id == "shield_wall" else 1.25, 3 if preset_id == "charge" else (1 if preset_id == "arrows" else 0), "wall" if preset_id == "shield_wall" and kind in ["shield", "pike", "spearman", "heavy_spear"] else "")
+			_place_bulk(kind, n, 0.0, front_z if preset_id != "arrows" else 9.0, 1.05 if preset_id == "shield_wall" else 1.25, 3 if preset_id == "charge" else (Camp.WAIT if preset_id == "arrows" else 0), "wall" if preset_id == "shield_wall" and kind in ["shield", "pike", "spearman", "heavy_spear"] else "")
 
 func _add_preset_stakes() -> void:
 	if not camp.offer.has("works_limits") or not camp.offer.works_price_per_metre.has("stakes"):
