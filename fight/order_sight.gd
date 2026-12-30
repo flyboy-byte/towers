@@ -46,6 +46,8 @@ func _foe_near(at: Vector3, within := 8.0) -> Unit:
 # move, and a hand is not a needle. On open ground it is nobody, and then no order ever names an enemy. Ctrl: the ground, not them.
 const BY_THEM := 4.5
 func _meant(mouse: Vector2, path: Array[Vector3] = []) -> Unit:
+	if OrderHand.on():
+		return reins.hand.foe_at(mouse)
 	if reins._armed == "move" or Input.is_key_pressed(KEY_CTRL):
 		return null
 	var foe := _unit_at(mouse, 1 - reins.team)

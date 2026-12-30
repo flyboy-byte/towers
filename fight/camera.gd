@@ -517,7 +517,14 @@ func slide(by: Vector2) -> void:
 	want.z = clampf(want.z, -World.edge * 1.15, World.edge * 1.15)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
+	if event is InputEventMouseMotion and lock_right_drag and OrderHand.on():      # he commands with a strategy game's mouse
+		if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE and not event.alt_pressed:
+			slide(event.relative)
+		elif event.alt_pressed and event.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_LEFT):
+			manual = true
+			yaw -= event.relative.x * 0.006
+			pitch = clampf(pitch + event.relative.y * 0.004, 0.08, 1.45)
+	elif event is InputEventMouseMotion:
 		var orbit: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 \
 			or ((event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (not lock_left_drag or event.alt_pressed)) \
 			or ((event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and lock_right_drag and event.shift_pressed)

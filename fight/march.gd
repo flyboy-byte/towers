@@ -17,6 +17,10 @@ static func sense(fight, team: int, o: Dictionary, told: Dictionary, all: Vector
 	if o.do != "move" or o.turn != INF or told.is_empty():
 		return o
 	var out := o.duplicate()
+	if o.keep:      # he arranged them: nobody arranges them again
+		out.own_front = true
+		out.turn = 0.0
+		return out
 	var to := Vector3(Command.across(team, o.spot.x), 0, Command.ahead(team, o.spot.y))
 	var look := threat(fight, team, to)
 	out.turn = atan2(look.dot(Command.facing(team, PI / 2)), look.dot(Command.facing(team, 0.0)))

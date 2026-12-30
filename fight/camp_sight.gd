@@ -138,7 +138,7 @@ func _line_preview() -> Dictionary:
 		return out
 	var front := run.normalized().rotated(Vector3.UP, PI / 2.0)
 	var to_foe := Command.facing(camp.team, 0.0)
-	if front.dot(to_foe) < 0.0:
+	if front.dot(to_foe) < 0.0 and not OrderHand.on():      # there the hand alone says which way
 		front = -front
 	var turn_deg := rad_to_deg(atan2(front.dot(Command.facing(camp.team, PI / 2.0)), front.dot(Command.facing(camp.team, 0.0))))
 	var turn_rad := deg_to_rad(turn_deg)

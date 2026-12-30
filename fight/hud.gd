@@ -29,6 +29,7 @@ const CAPTION_BASE_BOTTOM := -42.0
 
 var _scrolls: Broadcast
 var _threat_over: Control
+var _watch_keys: KeyList
 var _threat := {}
 var _turn_words := ""
 var _turn_until := -1.0
@@ -900,7 +901,23 @@ func _draw_threat() -> void:
 	_threat_over.draw_arc(src, 14.0 + sin(now * 4.0) * 2.0, 0.0, TAU, 24, shadow, 4.0, true)
 	_threat_over.draw_arc(src, 14.0 + sin(now * 4.0) * 2.0, 0.0, TAU, 24, col, 2.0, true)
 
+# every key and button that does something for one who only watches
+func keys() -> void:
+	if _watch_keys:
+		return
+	_watch_keys = KeyList.new([["Drag", "turn the view"], ["R-drag", "move it"], ["W A S D", "move it, or arrows"], ["Q  E", "turn it"], ["Wheel", "zoom"], ["C", "story camera"],
+		[], ["Space", "pause"], ["1  2  3", "slow, normal, fast"], ["R", "fight again"], ["Esc", "leave"],
+		[], ["Tab", "plans"], ["M", "more on plans"], ["G", "picture quality"]], "Click to fold this away.")
+	_watch_keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_watch_keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_watch_keys.offset_bottom = -14
+	_watch_keys.offset_left = 8
+	add_child(_watch_keys)
+
 func hint(words: String) -> void:
+	if words == "" and _watch_keys:
+		_watch_keys.queue_free()
+		_watch_keys = null
 	_hint_label.text = words
 	_hint_panel.visible = words.strip_edges() != ""
 

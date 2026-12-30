@@ -883,13 +883,13 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					return
 				var open_at := sight._ground(event.position)
-				if not event.shift_pressed and not Look.touch() and not _sel_units.is_empty() and open_at != Vector3.INF:      # as in battle: with men picked, a drag draws their line
+				if not OrderHand.on() and not event.shift_pressed and not Look.touch() and not _sel_units.is_empty() and open_at != Vector3.INF:      # as in battle: with men picked, a drag draws their line
 					_drag_mode = "line"
 					_line_start = open_at
 					_line_cur = open_at
 					get_viewport().set_input_as_handled()
 					return
-				_drag_mode = "pan" if event.shift_pressed or Look.touch() else "box"      # as in battle: Shift moves the view
+				_drag_mode = "pan" if event.shift_pressed and not OrderHand.on() or Look.touch() else "box"      # as in battle: Shift moves the view
 				_box_start = event.position
 				_box_cur = event.position
 				get_viewport().set_input_as_handled()
@@ -967,8 +967,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					_line_cur = at
 					get_viewport().set_input_as_handled()
 			elif not event.pressed and _drag_mode == "line":
+				var where := _line_start
 				if not _finish_line() and _r_press.distance_to(event.position) < 18.0:
-					plan_board.open(event.position)
+					if OrderHand.on():
+						_stand_at(where)
+					else:
+						plan_board.open(event.position)
 				get_viewport().set_input_as_handled()
 			elif event.pressed:
 				plan_board.open(event.position)
@@ -976,6 +980,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var focus := get_viewport().gui_get_focus_owner()
 		if focus is LineEdit or focus is TextEdit:
+			return
+		if event.keycode == KEY_F2 or event.keycode == KEY_T:
+			if event.keycode == KEY_T:
+				plan_board.open(get_viewport().get_mouse_position())
+			else:
+				OrderHand.swap()
+				screen._build_keys()
+			get_viewport().set_input_as_handled()
 			return
 		if event.ctrl_pressed:
 			match event.keycode:
@@ -1024,6 +1036,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			_:
 				return
 		get_viewport().set_input_as_handled()
+
+# those he holds, set down round this place as they stand
+func _stand_at(where: Vector3) -> void:
+	if where == Vector3.INF or _sel_units.is_empty():
+		return
+	var mid := Vector2.ZERO
+	for i in _sel_units:
+		mid += Vector2(units[i].x, units[i].z) / _sel_units.size()
+	_held.clear()
+	for i in _sel_units:
+		_held[i] = Vector2(units[i].x, units[i].z)
+	var by := sight._clamp_block_delta(Vector2(where.x * side() - mid.x, where.z * side() - Land.gap() - mid.y))
+	_snap()
+	for i in _sel_units:
+		units[i].x = snappedf(clampf(_held[i].x + by.x, -World.half, World.half), 0.1)
+		units[i].z = snappedf(clampf(_held[i].y + by.y, 3.0, 28.0), 0.1)
+	_show()
 
 # the line he drew is where they stand; false when it was too short to be one
 func _finish_line() -> bool:

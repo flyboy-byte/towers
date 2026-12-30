@@ -58,7 +58,7 @@ func listens(u: Unit, who: Array) -> bool:
 static func clean(r: Dictionary) -> Dictionary:
 	return {"who": _list(r.get("who", "all")), "do": str(r.get("do", "")), "target": str(r.get("target", "")), "wing": str(r.get("wing", "")) if r.get("wing") in WINGS else "", "when": r.when if typeof(r.get("when")) == TYPE_DICTIONARY else {}, "say": str(r.get("say", "")).left(240), "why": str(r.get("why", "")).left(Room.WHY_LIMIT),
 		"form": str(r.get("form", "")) if r.get("form") in Form.NAMES else "", "then": "charge" if r.get("then") == "charge" else "",
-		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)), "via": _places_told(r.get("via")),
+		"turn": deg_to_rad(float(r.turn)) if r.get("turn") != null else INF, "width": float(r.get("width", 0.0)), "via": _places_told(r.get("via")), "keep": r.get("keep") == true,
 		"aimed": r.get("do") == "charge" and r.get("side") != null and r.get("ahead") != null, "prey": "",
 		# x is to the general's right, y is past the middle of the field
 		"spot": Vector2(clampf(float(r.get("side", 0.0)), -World.half - 2.0, World.half + 2.0), clampf(float(r.get("ahead", -8.0)), -World.edge + 2.0, World.edge - 2.0))}
@@ -230,7 +230,7 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			u.feign_until = 0.0
 			u.step = Vector3.INF
 			u.post = Vector3.INF
-			if o.do != "move" or o.turn == INF:
+			if not o.keep and (o.do != "move" or o.turn == INF):
 				u.watch = Vector3.ZERO
 			if u.state == "flee":
 				fleeing += 1
@@ -275,7 +275,8 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			u.goal = game.on_field(spots[u][0])
 			u.form_until = 0.0
 			u.lane = u.goal.x
-			u.watch = facing(team, o.turn)
+			u.watch = spots[u][4] if spots[u].size() > 4 else facing(team, o.turn)
+			u.wide = spots[u][3] if spots[u].size() > 3 else 0.0
 		game.march.start(team, o.no, spots.keys(), o.via.map(func(p: Vector2) -> Vector3: return Vector3(across(team, p.x), 0, ahead(team, p.y))))
 		return
 	var right := across(team, 1.0)      # +1 or -1: which way his right is
@@ -310,6 +311,21 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 					u.watch = facing(team, 0.0)
 				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
 				u.lane = u.goal.x
+
+static func _front_of(men: Array[Unit], team: int) -> Vector3:
+	return men[0].watch if men[0].watch != Vector3.ZERO else facing(team, 0.0)
+
+# how wide they stand now, from one end to the other; 0 when they are at blows and stand anyhow
+static func _breadth(men: Array[Unit], look: Vector3) -> float:
+	var side := look.rotated(Vector3.UP, -PI / 2)
+	var lo := INF
+	var hi := -INF
+	for u in men:
+		if u.foes > 0:
+			return 0.0
+		lo = minf(lo, u.position.dot(side))
+		hi = maxf(hi, u.position.dot(side))
+	return maxf(2.0, hi - lo) if men.size() > 1 else 0.0
 
 # the company of theirs with a man nearest that place, of the kind he named if there is one about
 func _prey(team: int, o: Dictionary) -> String:
@@ -400,7 +416,7 @@ static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> 
 				for u in men:
 					var p: Vector2 = spots[u]
 					deepest = maxf(deepest, p.y - near)
-					out[u] = [to + along * (left + share / 2.0 + p.x) - front * (back + p.y - near), back + p.y - near, form]
+					out[u] = [to + along * (left + share / 2.0 + p.x) - front * (back + p.y - near), back + p.y - near, form, share]
 				left += share
 			back += deepest + 1.3
 		# the middle of them all stands on the line that was drawn
@@ -416,17 +432,28 @@ static func places(team: int, o: Dictionary, told: Dictionary, all: Vector3) -> 
 		for u in men:
 			middle += u.position / men.size()
 		var at := to
-		if told.size() > 1:
+		var look := front
+		var run := along
+		var wide: float = o.width
+		if o.keep:      # as they stand: the width they have, and their own front unless he names one
+			if o.get("own_front", false):
+				look = _front_of(men, team)
+				run = look.rotated(Vector3.UP, -PI / 2)
+			if wide <= 0.0:
+				wide = men[0].wide if men[0].wide > 0.0 else _breadth(men, _front_of(men, team))
+		if o.get("own_front", false):
+			at += Vector3(middle.x - all.x, 0, middle.z - all.z)
+		elif told.size() > 1:
 			var stood: Vector3 = men[0].watch if men[0].watch != Vector3.ZERO else facing(team, 0.0)
 			at += Vector3(middle.x - all.x, 0, middle.z - all.z).rotated(Vector3.UP, stood.signed_angle_to(front, Vector3.UP))
 		var form: String = o.form if o.form else (men[0].form if men[0].form else "line")
-		var spots := Form.assign(men, form, across(team, 1.0), o.width, along)
+		var spots := Form.assign(men, form, across(team, 1.0), wide, run)
 		var mean := 0.0
 		for u in men:
 			mean += spots[u].y / men.size()
 		for u in men:
 			var p: Vector2 = spots[u]
-			out[u] = [at + along * p.x - front * (p.y - mean), p.y - mean, form]
+			out[u] = [at + run * p.x - look * (p.y - mean), p.y - mean, form, wide, look]
 	return out
 
 # companies told together, front row first and left to right, by how they stand now: two that cover the

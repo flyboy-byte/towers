@@ -84,6 +84,7 @@ func _draw_over() -> void:
 		reins._over.draw_circle(cam.unproject_position(reins.man.position), 9.0, Lobby.GOLD_BRIGHT, false, 2.2)
 
 	_draw_jobs()
+	reins.hand.draw()
 	# where they were told to go: hollow while waiting for the runner, solid while he rides
 	for o: Dictionary in reins._wait:
 		_draw_move(o, false)
@@ -106,7 +107,7 @@ func _draw_over() -> void:
 				n += 1
 				if not cam.is_position_behind(u.position):
 					reins._over.draw_circle(cam.unproject_position(u.position), 7.0, ATTACK, false, 2.4)
-		var bends := not reins.sight._turns_of(reins._path).is_empty() if reins._drag_mode in ["line", "lead"] else false
+		var bends := not reins.sight._turns_of(reins._path).is_empty() if reins._drag_mode in ["line", "lead"] else false      # a stroke that bends
 		_say("%s: %sattack their %s (%d)" % [_who(), "go round and " if bends else "", reins.game.PLURAL.get(reins._hov_foe.kind, reins._hov_foe.kind), n], ATTACK)
 
 	# Box-select marquee
@@ -180,7 +181,11 @@ func _say(words: String, col: Color) -> void:
 	var size := reins._font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
 	var room := reins._over.size
 	var p := (reins._pointer if reins._drag_mode != "" else reins.get_viewport().get_mouse_position()) + Vector2(-size.x / 2.0, -46)
-	p = Vector2(clampf(p.x, 14.0, maxf(14.0, room.x - size.x - 14.0)), maxf(p.y, 30.0))
+	var left := 14.0
+	var keys: KeyList = reins.board._keys
+	if keys and Rect2(keys.position, keys.size).grow(30.0).has_point(Vector2(minf(p.x, keys.size.x), p.y)):
+		left = keys.position.x + keys.size.x + 18.0      # not under the list of keys
+	p = Vector2(clampf(p.x, left, maxf(left, room.x - size.x - 14.0)), maxf(p.y, 30.0))
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.06, 0.05, 0.04, 0.9)
 	box.border_color = col

@@ -479,11 +479,11 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 	if names.is_empty():
 		names = _names(side)
 	var extra := {}
-	for k in ["side", "ahead", "turn", "width", "via", "then", "form", "why", "target", "wing"]:
+	for k in ["side", "ahead", "turn", "width", "via", "then", "keep", "form", "why", "target", "wing"]:
 		if raw.get(k) != null:
 			extra[k] = raw[k]
-	if not _only(raw, ["who", "do", "target", "when", "say", "side", "ahead", "turn", "width", "via", "then", "form", "why", "wing"]):
-		return _no("a rule has only who, do, target, when, say, side, ahead, turn, width, via, then, form, why, wing")
+	if not _only(raw, ["who", "do", "target", "when", "say", "side", "ahead", "turn", "width", "via", "then", "keep", "form", "why", "wing"]):
+		return _no("a rule has only who, do, target, when, say, side, ahead, turn, width, via, then, keep, form, why, wing")
 	var who = raw.get("who", "all")
 	who = who if typeof(who) == TYPE_ARRAY else [who]
 	if who.is_empty() or who.size() > 24 or not who.all(func(w: Variant) -> bool: return typeof(w) == TYPE_STRING and names.has(w)):
@@ -529,6 +529,8 @@ func _rule(side: String, raw: Variant, names: Dictionary = {}) -> Dictionary:
 			return _no("via goes with move, or a charge with side and ahead: up to 4 places [side, ahead] to pass on the way")
 	if extra.has("then") and (action != "move" or typeof(extra.then) != TYPE_STRING or extra.then != "charge"):
 		return _no("then goes with move and is charge or absent")
+	if extra.has("keep") and (action != "move" or typeof(extra.keep) != TYPE_BOOL):
+		return _no("keep goes with move and is true or absent")
 	if extra.has("form") and not FORMS.has(extra.form):
 		return _no("form must be from %s" % str(FORMS.keys()))
 	if extra.has("why"):

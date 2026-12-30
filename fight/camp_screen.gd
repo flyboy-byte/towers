@@ -125,14 +125,7 @@ func _build() -> void:
 
 	# the same small list as in battle, beside the shop
 	if not Look.touch():
-		var list := KeyList.new([["Drag", "men, or a line"], ["R-click", "plan"], ["Shift", "view"], ["Ctrl Z", "undo"]],
-			"Click a company to pick it; Shift+click adds another\nDrag men: move them\nDrag open ground: draw the line the picked men stand on\nDrag with nobody picked: sweep up several\nRight-click: what they do when the battle starts\nWheel: zoom\nEsc: let go\n\nClick to fold this away.")
-		list.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-		list.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		list.offset_left = SHOP_WIDE + 8
-		list.offset_bottom = -14
-		camp.add_child(list)
-		_keys = list
+		_build_keys()
 	else:
 		var hint := Page.words("Two fingers: move, zoom, turn", 11, "soft")
 		hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -610,3 +603,22 @@ func _refresh() -> void:
 		for b: Button in _work_len_btns:
 			b.visible = not fixed_len
 	_card.reset_size()
+
+func _build_keys() -> void:
+	if _keys:
+		_keys.queue_free()
+	var hand := OrderHand.on()
+	var keys := [["Click", "pick, or drag a box"], ["Drag men", "move them"], ["R-click", "stand here"], ["R-drag", "draw their line"], ["Shift", "add to the pick"], ["T", "plan"]] if hand \
+		else [["Drag men", "move them"], ["Drag", "draw their line"], ["R-click", "plan, also T"], ["Shift", "click adds, drag moves view"]]
+	keys += [["Ctrl A", "pick all"], ["Ctrl D", "copy"], ["Ctrl Z", "undo"], ["Del", "remove"], ["Esc", "let go"], []]
+	if hand:
+		keys.append(["Middle", "drag the view, Alt turns"])
+	keys += [["W A S D", "move the view, or arrows"], ["Q  E", "turn view or a wall"], ["Wheel", "zoom"], ["F2", "other mouse"]]
+	var list := KeyList.new(keys, ("Right-drag from the left end of the line to the right: they look away from you" if hand
+		else "Drag open ground with men picked: the line they stand on\nWith nobody picked: sweep up several") + "\n\nClick to fold this away.")
+	list.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	list.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	list.offset_left = SHOP_WIDE + 8
+	list.offset_bottom = -14
+	camp.add_child(list)
+	_keys = list

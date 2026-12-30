@@ -127,6 +127,7 @@ var board := OrderPanel.new(self)
 var field := OrderField.new(self)
 var sight := OrderSight.new(self)
 var wording := OrderWords.new(self)
+var hand := OrderHand.new(self)      # the mouse as strategy games have it, when he has chosen that
 
 func _ready() -> void:
 	layer = 6
@@ -645,6 +646,15 @@ func call_off() -> void:
 	_r_press = Vector2.INF
 	_r_foe = null
 	_hov_foe = null
+	hand.let_go()
+
+func swap_controls() -> void:
+	call_off()
+	OrderHand.swap()
+	_own.clear()
+	hand._chain.clear()
+	board._build_keys()
+	_said = "Mouse: strategy-game style. Right-click goes, right-drag draws the line." if OrderHand.on() else "Mouse: one stroke. Draw to an enemy, or to where they should go."
 
 func _who() -> Array:
 	return ["all"] if everyone else picked.keys()
@@ -659,6 +669,9 @@ func _riders(name: String) -> bool:
 # Men sent off by themselves have a job of their own: horse always, foot when they go round, attack, or go far
 # from the others. It ends with their next plain order, or when he calls everyone to hold or attack.
 func _note_job(o: Dictionary) -> void:
+	if OrderHand.on():      # there, everyone is everyone
+		_own.clear()
+		return
 	if everyone:
 		if o.do not in ["move", "rally"] and not (o.do == "hold" and o.has("form")):
 			_own.clear()
@@ -777,6 +790,7 @@ func _order(o: Dictionary) -> void:
 		_said = "Four orders are already waiting. Cancel one first."
 		return
 	_wait = kept
+	hand.forget(o.who)
 	_wait.append(o)
 	_given += 1
 	_said = wording._fmt_order(o)
@@ -802,6 +816,8 @@ func _process(delta: float) -> void:
 		return
 	# time runs slowly while he draws a line, and goes back to what it was
 	var draws := _drag_mode in ["line", "lead"] and _line_start != Vector3.INF and _line_cur != Vector3.INF and _line_start.distance_to(_line_cur) > 1.5
+	draws = draws or _drag_mode == "form" and hand.dragging()
+	hand.tick()
 	draws = draws or _wheel.visible      # and while he looks at the wheel
 	if draws and _pace < 0.0 and game.speed > 0.3:
 		_pace = game.speed
@@ -900,13 +916,17 @@ func _let_go(at: Vector2) -> void:
 # ---------------------------------------------------------------- input
 # is the mouse moving the view just now? Then it orders nobody
 func _looks() -> bool:
-	return _drag_mode == "pan" or (_drag_mode == "" and Input.is_key_pressed(KEY_SHIFT) and get_viewport().gui_get_hovered_control() == null)
+	return _drag_mode == "pan" or not OrderHand.on() and (_drag_mode == "" and Input.is_key_pressed(KEY_SHIFT) and get_viewport().gui_get_hovered_control() == null)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if game.over:
 		return
 	if event is InputEventMouse:
 		_pointer = event.position
+		if OrderHand.on():
+			if hand.mouse(event):
+				get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var focus := get_viewport().gui_get_focus_owner()
 		if focus is LineEdit or focus is TextEdit:
@@ -934,6 +954,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if kc >= KEY_1 and kc <= KEY_9:
 			_pick_slot(kc - KEY_1 + 1, event.shift_pressed)
 			game.cam.hold(2500)
+			get_viewport().set_input_as_handled()
+			return
+		if kc == KEY_F2:
+			swap_controls()
+			get_viewport().set_input_as_handled()
+			return
+		if kc == KEY_T:      # every order that makes sense for what he points at
+			call_off()
+			_open_wheel(_pointer)
 			get_viewport().set_input_as_handled()
 			return
 		match kc:

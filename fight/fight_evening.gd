@@ -418,4 +418,8 @@ func _open_battle() -> void:
 		if game.armies[team].says:
 			game.hud.say(team, game.armies[team].name, game.armies[team].says, "order")
 	if not game.reins:
-		game.hud.hint("drag: turn · wheel: zoom · C: story camera · 1 slow  2 normal  3 fast · Space: pause · Tab: plans · G: picture quality")
+		if Look.touch():
+			game.hud.hint("Drag to turn, two fingers to move and zoom")
+		else:
+			game.hud.keys()
+			game.cam.pan_keys = true

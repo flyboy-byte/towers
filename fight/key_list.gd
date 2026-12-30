@@ -29,6 +29,12 @@ func _init(keys: Array, more: String) -> void:
 			reset_size()
 			accept_event())
 	for k: Array in keys:
+		if k.is_empty():      # a little air between one kind and the next
+			for i in 2:
+				var gap := Control.new()
+				gap.custom_minimum_size.y = 6
+				grid.add_child(gap)
+			continue
 		var cap := Camp.text(k[0], 12, Lobby.GOLD_BRIGHT)
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(cap)

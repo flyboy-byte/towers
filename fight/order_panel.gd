@@ -22,9 +22,20 @@ const SPEEDS := [
 	["Normal", 1.0, "Normal speed (= or Alt+2)."],
 	["Fast", 2.5, "2.5× speed (] or Alt+3)."],
 ]
-const KEYS := [["R-click", "orders"], ["Shift", "view"], ["Space", "pause"], ["1-9", "pick"], ["0", "all"], ["F", "trouble"]]      # one word each: read in a glance
-const KEYS_MORE := "Draw to an enemy: attack them\nDraw to open ground: go there\nBend it: they take that way\nDraw across their front: stand on that line\nThe words by the pointer say what you get\nCtrl: the ground, never an enemy\nShift+click: add a company\nWheel: zoom\nV: back to your view\nTab: show or hide the arrows\nEsc: let go\n\nClick to fold this away."
+# Every key and button that does something while he commands. A new one goes here too: he should never have to find one by accident.
+const KEYS := [["Draw", "attack, or go there"], ["R-click", "all orders, also T"], ["Shift", "click adds, drag moves view"], ["Ctrl", "the ground, not a foe"],
+	[], ["1-9", "pick a company, Shift adds"], ["0  `", "everyone"], ["F", "who is in trouble"], ["V", "back to my view"], ["Esc", "let go"],
+	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn the view"], ["Wheel", "zoom"],
+	[], ["Tab", "plans"], ["M", "more on plans"], ["G", "picture quality"], ["F2", "other mouse"]]
+const KEYS_MORE := "Draw to an enemy: attack them\nDraw to open ground: go there\nBend it: they take that way\nDraw across their front: stand on that line\nThe words by the pointer say what you get\nCtrl: the ground, never an enemy\nShift+click: add a company\nDrag over men with nobody picked: pick them\n\nClick to fold this away."
 
+const KEYS_HAND := [["Click", "pick, or drag a box"], ["Click x2", "all of that kind"], ["R-click", "go there, or attack"], ["R-click x2", "go quickly, any way"], ["R-drag", "draw their line"], ["Shift", "add, or do it next"], ["Ctrl", "the ground, not a foe"], ["T", "all orders"],
+	[], ["1-9", "pick a company, Shift adds"], ["0  `", "everyone"], ["F", "who is in trouble"], ["V", "back to my view"], ["Esc", "let go"],
+	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["Middle", "drag the view, Alt turns"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn the view"], ["Wheel", "zoom"],
+	[], ["Tab", "plans"], ["M", "more on plans"], ["G", "picture quality"], ["F2", "other mouse"]]
+const KEYS_HAND_MORE := "Right-drag from the left end of the line to the right; the arrow shows their front\nRight-click: they go as they stand\nRight-click twice: quickly, the captains arrange it\nShift+right-click: after the last order\nCtrl+right-click: the ground, never an enemy\nDouble-click a man: all of his kind\n\nClick to fold this away."
+
+var _keys: KeyList
 var reins: Reins
 var _card: PanelContainer
 var _who_is: Label
@@ -323,7 +334,10 @@ func _act_button(row: Container, words: String, then: Callable, tip: String) -> 
 	return b
 
 func _build_keys() -> void:
-	var list := KeyList.new(KEYS, KEYS_MORE)
+	if _keys:
+		_keys.queue_free()
+	var list := KeyList.new(KEYS_HAND, KEYS_HAND_MORE) if OrderHand.on() else KeyList.new(KEYS, KEYS_MORE)
+	_keys = list
 	list.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	list.grow_vertical = Control.GROW_DIRECTION_BOTH
 	list.offset_left = 8
@@ -366,6 +380,10 @@ func _build_corner() -> void:
 		fresh.tooltip_text = "Leave this one and set up another. If an AI leads the enemy, it is asked for a new plan."
 		reins._corner_menu.add_child(fresh)
 		reins._corner_menu.add_child(Camp.button("Leave to the menu", func() -> void: reins.game.evening._after("menu")))
+	if not Look.touch():
+		var other := Camp.button("Other mouse controls", reins.swap_controls)
+		other.tooltip_text = "F2. One stroke: draw to an enemy or a place. Strategy-game style: right-click goes, right-drag draws the line."
+		reins._corner_menu.add_child(other)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 4)
 	rows.add_child(line)
@@ -711,7 +729,7 @@ func _show_panel(bt: float, paused: bool) -> void:
 	elif not some:
 		_note.text = "Tap your men, or their card" if Look.touch() else "Click your men or their card, or drag over several"
 	else:
-		_note.text = "Draw from them to an enemy to attack, or to where they should go. Right-click: other orders" if reins._given < 3 else ""
+		_note.text = ("Right-click where they should go, or an enemy. Right-drag draws their line" if OrderHand.on() else "Draw from them to an enemy to attack, or to where they should go. Right-click: other orders") if reins._given < 3 else ""
 	_note.tooltip_text = _note.text
 
 	for i in SPEEDS.size():
