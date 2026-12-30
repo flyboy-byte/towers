@@ -56,13 +56,18 @@ static func threat(fight, team: int, at: Vector3) -> Vector3:
 
 # ---------------------------------------------------------------- the way there
 func start(team: int, no: int, men: Array, via := []) -> void:
-	var b := {"team": team, "men": men, "left": 0.0, "mid": Vector3.ZERO, "goal": Vector3.ZERO, "way": via, "told": not via.is_empty(), "asked": game.clock, "stood": {}, "near": false}
-	for u: Unit in men:
-		b.goal += u.goal / men.size()
+	var b := {"team": team, "men": men, "left": 0.0, "mid": Vector3.ZERO, "goal": Vector3.ZERO, "way": via, "told": not via.is_empty(), "asked": game.clock, "stood": {}, "near": false, "parts": {}, "side": {}}
+	_goals(b, men)
 	for u: Unit in men:
 		b.mid += u.position / men.size()
 	for u: Unit in men:
-		b.stood[u] = Vector3(u.position.x - b.mid.x, 0, u.position.z - b.mid.z).limit_length(14.0)
+		b.side[u] = u.group
+		var part: Dictionary = b.parts[u.group]
+		part.mid += u.position / part.men
+	for u: Unit in men:      # each man keeps his place in his own company, and each company its place beside the others
+		var part: Dictionary = b.parts[u.group]
+		b.stood[u] = Vector3(u.position.x - part.mid.x, 0, u.position.z - part.mid.z).limit_length(14.0)
+		part.off = Vector3(part.mid.x - b.mid.x, 0, part.mid.z - b.mid.z)
 	bodies[no] = b
 	if not b.told:
 		b.way = _route(team, b.mid, b.goal, men)
@@ -80,6 +85,21 @@ func _tell(b: Dictionary) -> void:
 		if u.group not in names:
 			names.append(u.group)
 	game.command.news(b.team, "%s: going round, %s" % [" and ".join(names) if names.size() < 3 else "%d companies" % names.size(), b.why])
+
+# Where they are all going, and where each company is: of those who still are. One company sent elsewhere on the way, or half of
+# it dead, must not leave the rest walking to the middle of a line that is no longer theirs.
+func _goals(b: Dictionary, men: Array) -> void:
+	b.goal = Vector3.ZERO
+	for part: Dictionary in b.parts.values():
+		part.goal = Vector3.ZERO
+		part.men = 0
+	for u: Unit in men:
+		var part: Dictionary = b.parts.get_or_add(b.side.get(u, u.group), {"goal": Vector3.ZERO, "men": 0, "mid": Vector3.ZERO, "off": Vector3.ZERO})
+		part.goal += u.goal
+		part.men += 1
+		b.goal += u.goal / men.size()
+	for part: Dictionary in b.parts.values():
+		part.goal /= maxi(1, part.men)
 
 # what the straight way would lead them into
 var shuns := ""
@@ -107,15 +127,23 @@ func next(u: Unit) -> Vector3:
 	var b = bodies.get(u.heard)
 	if b == null or b.near or not b.stood.has(u):
 		return u.goal
-	return game.on_field((b.way[0] if b.way else b.goal) + b.stood[u])
+	var part: Dictionary = b.parts[b.side[u]]
+	if b.way:      # past a bend, or through a gap, they draw together
+		return game.on_field(b.way[0] + (part.off + b.stood[u]).limit_length(14.0))
+	return game.on_field(part.goal + b.stood[u])
 
 func _count(b: Dictionary, no: int) -> void:
 	var left := []
 	var sum := Vector3.ZERO
+	var going := []
 	for u: Unit in b.men:
 		if u.alive() and u.heard == no and u.order == "move" and u.state != "flee" and not game.care.rest.has(u) and not game.care.helps.has(u):
-			sum += u.position
-			left.append(u.position.distance_to(next(u)))
+			going.append(u)
+	if going:
+		_goals(b, going)
+	for u: Unit in going:
+		sum += u.position
+		left.append(u.position.distance_to(next(u)))
 	if left.is_empty():
 		b.men = []
 		return

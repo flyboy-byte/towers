@@ -17,6 +17,8 @@ Use the same deployment, camera and opponent orders. Try one stroke and F2 separ
 | Draw defenders away with a passing enemy | A defender can fight nearby without abandoning the ground in pursuit. | Check whether the assignment survives incidental contact. Compare an explicit attack. |
 | Intervene during a collapse | Keep the fight visible. Distinguish sent, received, moving and unable to comply. | Find where the available time went before adding a shortcut. |
 
+**Results, 29 December (scripts, nobody has played it).** *Redirect:* failed after the click. The order that attacks at the end of a march was dropped for the whole group when one of them got a new order (`command.gd`), and the rest walked to the middle of a line that included the company sent away (`march.gd`). Both fixed: the neighbour attacked after 9 s, where it had stood for 30 s. *Narrow opening:* two companies formed up beyond the bridge before and after the change. *Defenders drawn away:* nobody left the ground he was told to hold in the one battle tried, except prisoners; men on such ground no longer go to help a neighbour and turn back after 6 m (read from the code, not seen to matter yet). *Ground beside an enemy:* the preview and the order agreed in both mouse schemes. *Intervening in a collapse:* open.
+
 **A captain's discretion is a design question.** Try locking the objective, explicit facing and pursuit boundary while allowing local avoidance and temporary compression. If blocked, explain the compromise briefly over the company. Compare with stricter obedience when the player deliberately wants a risky stand. Preserve the ability to cancel. Do not silently take command away.
 
 ### Did the correction still matter?

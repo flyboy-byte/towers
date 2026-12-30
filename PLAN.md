@@ -4,9 +4,16 @@
 
 ## Logan’s two-minute brief
 
-**29 December, 21:05 · one battle played on e14cd89 (20:36, lost), changes since then unplayed**
+**29 December, 21:20 · one battle played on e14cd89 (20:36, lost), changes since then unplayed**
 
 **What changed?** F2 switches between drawing one stroke and using right-click for move/attack, right-drag for a line. Both need a human verdict. Your 20:36 battle showed what failed after the click: bowmen told to attack walked up to knights, "everyone attack" pulled men out of a fight to walk round, and a company did nothing once its order was done. Now a captain takes over then, and orders leave faster.
+
+**Tonight, in this order.** The rule from Codex's review: for every "they don't listen", ask which broke: the click, the march, or staying with it.
+
+1. Redirect one company, the rest carry on. **Fixed:** the others lost their attack and could walk to a wrong spot and wait there.
+2. When men cannot do what you said, they say why, over the company.
+3. Is there time to save a failing line? Same battle with help at once, late and never (row 6).
+4. Lost? Change one thing and fight the same battle again (row 10).
 
 **Where effort goes.** First, make a correction land as intended (3 and 3F). Beside that, make the result worth watching and retrying (5, 6, 10). Put public distribution aside. Local-model work has low priority. Keep the existing offline generals and agent matches useful.
 
@@ -54,7 +61,7 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | 6 | Battles long enough for a second and third decision | You asked for long battles (26 December); they run about 90 s and the first company breaks 23 s after contact. So a company held back mostly comes too late (spears excepted): find why lines break so soon. A computer general who is losing now sounds the horn, both sides can rest and meet again. Play it | owner |
 | 5 | Fifty men whose clash convinces: contact, turning, gore, sound somebody has listened to ([brief](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-the-main-work)) | Shelby's stride and gaits are in (#13): feet stay planted, men lean into turns, horses canter and gallop. Done today: blood, fallen men on the ground, shields, archers who stand differently, sound order. Left: polearms through friends in mid-swing, a listener. 50 men impress more than 500 do now | owner |
 | 4 | Placing as quick as ordering | Mouse, manuscript look, prediction, start screen, who beats whom on each card: built. You plan longer than you must | owner |
-| 3F | **Move a formation without rebuilding it** | Two companies cross a pinch point, reform facing the threat and accept a change mid-march. Separate route, spacing, final frontage and pursuit. [Field cases](docs/COMMAND_FLOW.md#formation-cases). | owner concern, proposed checks |
+| 3F | **Move a formation without rebuilding it** | Two companies cross a pinch point, reform facing the threat and accept a change mid-march. Checked by script, unplayed: a redirected neighbour no longer cancels the others, two companies form up beyond the bridge, a Hold is kept. Separate route, spacing, final frontage and pursuit. [Field cases](docs/COMMAND_FLOW.md#formation-cases). | owner concern, proposed checks |
 | 3 | **Telling men what to do is easy** (your top worry, 29 December: "it just don't work to command troops") | One stroke, and where it ends decides: attack that very company, or only go there. Built, unplayed. Beside it, on F2, right-click and right-drag (unplayed). Since your 20:36 battle: orders leave at once, bowmen told to attack shoot from where their bows carry, and every company has a captain who acts once your order is done (unplayed). Compare the same correction, including ground beside an enemy. Check the whole panel before growing it. A correct preview followed by a bad march belongs to 3F | owner |
 
 ### In hand now (the bottom). Find causes, never force balance by numbers. Open alongside existing work — 3, 3F, 4, 10

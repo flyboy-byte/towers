@@ -367,7 +367,7 @@ func _decide(u: Unit) -> void:
 	# a wall or a ring lets them come; step out and there is no wall
 	var behind := Works.between(u.position, e.position)
 	# men standing by while friends are hard pressed go toward the friend in trouble, not an unrelated target
-	if holding and not behind and game.of.has(u) and game.of[u].aid and game.of[u].aid_at != Vector3.INF and u.order != "guard" and u.form not in Form.STAYS:
+	if holding and not behind and game.of.has(u) and game.of[u].aid and game.of[u].aid_at != Vector3.INF and u.order != "guard" and u.told_ground == Vector3.INF and u.form not in Form.STAYS:
 		var aid_at: Vector3 = game.of[u].aid_at
 		if e.position.distance_to(aid_at) < 9.0 and d < 16.0:
 			holding = false
@@ -378,6 +378,15 @@ func _decide(u: Unit) -> void:
 			u.state = "form"
 			return
 	var answer := (u.reach() + 0.2 if holding and behind else 18.0) if u.mounted else (u.reach() + (0.15 if u.k.reach > 2.2 else 0.9) if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)      # the longer weapon lets them come
+	if holding and u.told_ground != Vector3.INF:
+		if u.mounted:
+			answer = minf(answer, 9.0)
+		var home := u.told_ground - u.position
+		home.y = 0.0
+		if home.length() > 6.0 and (d > u.reach() + 0.9 or e.state == "flee"):      # drawn far enough: back to the ground he was told to hold
+			u.slide = home
+			u.state = "form"
+			return
 	if behind:
 		answer = minf(answer, u.reach() + 0.2)      # he built it to stand behind
 	if holding and d > answer:

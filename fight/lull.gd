@@ -55,6 +55,7 @@ func _home(team: int) -> void:
 	for u: Unit in game.men:
 		if u.team == team and u.alive() and not u.safe and u.state != "flee":
 			u.order = "hold"
+			u.told_ground = Vector3.INF
 			u.hunt = ""
 			u.prey = ""
 			u.feign_until = 0.0

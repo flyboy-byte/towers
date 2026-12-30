@@ -149,6 +149,7 @@ func _relieve(team: int, o: Dictionary) -> void:
 		u.prey = ""
 		u.feign_until = 0.0
 		u.form_until = 0.0
+		u.told_ground = Vector3.INF
 		var goal: Vector3 = game.on_field(u.position + (way if coming else -way))
 		game.tricks.shift[u] = [goal, game.clock + way.length() / u.k.speed * 1.6 + 2.0]
 		u.lane = goal.x
@@ -230,6 +231,7 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			u.feign_until = 0.0
 			u.step = Vector3.INF
 			u.post = Vector3.INF
+			u.told_ground = u.position if _firm(o) else Vector3.INF
 			if not o.keep and (o.do != "move" or o.turn == INF):
 				u.watch = Vector3.ZERO
 			if u.state == "flee":
@@ -257,9 +259,14 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 	if not quietly:
 		arrived.emit(team, o, "ok", "")
 	# a newer word ends what they were to do at the end of their walk
-	rules[team] = rules[team].filter(func(r: Dictionary) -> bool: return not r.get("after", false) or not r.who.any(func(w: Variant) -> bool: return w in o.who or "all" in o.who))
+	# for these companies: the others keep theirs
+	if not o.who.all(func(w: Variant) -> bool: return str(w).begins_with("#")):
+		for r: Dictionary in rules[team]:
+			if r.get("after", false):
+				r.who = r.who.filter(func(w: Variant) -> bool: return not told.has(w))
+		rules[team] = rules[team].filter(func(r: Dictionary) -> bool: return not r.who.is_empty())
 	if o.do == "move" and o.then == "charge":
-		var next := clean({"who": o.who, "do": "charge", "target": o.target, "wing": o.wing, "when": {"arrived": true}})
+		var next := clean({"who": told.keys(), "do": "charge", "target": o.target, "wing": o.wing, "when": {"arrived": true}})
 		next.prey = prey
 		keep(team, next)
 		next.after = true
@@ -273,6 +280,8 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			u.form = spots[u][2]
 			u.depth = spots[u][1]
 			u.goal = game.on_field(spots[u][0])
+			if u.told_ground != Vector3.INF:
+				u.told_ground = u.goal
 			u.form_until = 0.0
 			u.lane = u.goal.x
 			u.watch = spots[u][4] if spots[u].size() > 4 else facing(team, o.turn)
@@ -305,12 +314,19 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 				u.form = o.form
 				u.depth = p.y - mean
 				u.goal = game.on_field(middle + Vector3(p.x * right, 0, ahead(team, -u.depth)))
+				if u.told_ground != Vector3.INF:
+					u.told_ground = u.goal
 				far = maxf(far, u.position.distance_to(u.goal) / u.k.speed)
 			for u in men:
 				if o.form in Form.CLOSED:      # a closed line has a front
 					u.watch = facing(team, 0.0)
 				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
 				u.lane = u.goal.x
+
+# Does he mean this very ground? A Hold given in the battle, or a line drawn for them to stand on. How they stand before it
+# begins only says where they wait.
+func _firm(o: Dictionary) -> bool:
+	return game.battle_time() > 1.0 and o.get("by", "") != "captain" and (o.do == "hold" or o.do == "move" and o.width > 0.0 and o.then == "")
 
 static func _front_of(men: Array[Unit], team: int) -> Vector3:
 	return men[0].watch if men[0].watch != Vector3.ZERO else facing(team, 0.0)
@@ -556,7 +572,7 @@ func _now(team: int, rule: Dictionary) -> bool:
 			if u.team == team and u.alive() and u.state != "flee" and u.order == "move" and not game.care.rest.has(u) and not game.care.helps.has(u) and listens(u, rule.who):      # one hurt man at rest does not keep the others waiting
 				return false
 		for r in runners:
-			if r[1] == team and r[2].do == "move":
+			if r[1] == team and r[2].do == "move" and game.men.any(func(u: Unit) -> bool: return u.team == team and u.alive() and listens(u, r[2].who) and listens(u, rule.who)):
 				return false
 	if when.has("losses"):
 		var up: int = game.standing(team)

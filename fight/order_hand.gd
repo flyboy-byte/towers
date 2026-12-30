@@ -204,7 +204,11 @@ func then(o: Dictionary) -> void:
 # a plain new order to a company ends what it had lined up
 func forget(who: Array) -> void:
 	var names := _names(who)
-	_chain = _chain.filter(func(c: Dictionary) -> bool: return not _names(c.who).any(func(n: String) -> bool: return n in names))
+	for c: Dictionary in _chain:      # the others of a group keep theirs
+		var had := _names(c.who)
+		if had.any(func(n: String) -> bool: return n in names):
+			c.who = had.filter(func(n: String) -> bool: return n not in names)
+	_chain = _chain.filter(func(c: Dictionary) -> bool: return not c.who.is_empty())
 	for n: String in names:
 		_wait_till[n] = reins.game.battle_time() + 2.0      # the runner has yet to set out
 
