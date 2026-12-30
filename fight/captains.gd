@@ -15,12 +15,12 @@ func _init(of, whose: int) -> void:
 	game.command.sent.connect(_on_sent)
 
 func _on_sent(t: int, o: Dictionary) -> void:
-	if t != team or o.get("by", "") == "captain":
+	if t != team or o.do == "rally" or o.get("by", "") == "captain":
 		return
 	for c: Dictionary in game.companies.values():
 		if c.team == team and c.men.any(func(u: Unit) -> bool: return game.command.listens(u, o.who)):
 			# how they stand at the start is where they wait for the battle, not an order to watch it
-			var does: String = "place" if game.battle_time() < 1.0 and o.do in ["hold", "skirmish"] else o.do
+			var does: String = "place" if Command.opening(o) and o.do in ["hold", "skirmish"] else o.do
 			if o.do == "move" and o.width > 0.0 and o.then == "":
 				does = "line"      # he drew the very line they are to stand on: they hold it
 			bound[c.name] = does
@@ -52,7 +52,7 @@ func _free(c: Dictionary, now: float) -> bool:
 		"", "place": return true
 		"move": return c.order != "move"          # they are there
 		"charge": return c.order != "charge" or _lost(c)
-		"rally", "relieve", "join", "advance", "feign": return c.order not in ["advance", "feign"]
+		"relieve", "join", "advance", "feign": return c.order not in ["advance", "feign"]
 	return false
 
 # those he was sent after are dead or gone

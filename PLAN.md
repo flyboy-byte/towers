@@ -11,7 +11,7 @@
 **Tonight, in this order.** The rule from Codex's review: for every "they don't listen", ask which broke: the click, the march, or staying with it.
 
 1. Redirect one company, the rest carry on. **Fixed:** the others lost their attack and could walk to a wrong spot and wait there.
-   From the 21:28 battle, **fixed, unplayed:** a Hold before the start was overruled by the plan's own attack; riders ran onto stakes they could see (10 dead); a captain sent riders at halberds.
+   From the 21:28 battle, **fixed, unplayed:** an early Hold now survives the opening attack, captain initiative and Rally (30 riders still assigned to Hold at 8 s in an isolated check); riders ran onto stakes they could see (10 dead); a captain sent riders at halberds.
 2. When men cannot do what you said, they say why, over the company.
 3. Is there time to save a failing line? Same battle with help at once, late and never (row 6).
 4. Lost? Change one thing and fight the same battle again (row 10).

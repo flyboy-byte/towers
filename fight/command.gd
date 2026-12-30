@@ -340,10 +340,14 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
 				u.lane = u.goal.x
 
+# Only the unconditional deployment rule is placement. A live order can arrive during the countdown.
+static func opening(o: Dictionary) -> bool:
+	return o.has("done") and not o.get("kept", false) and o.when.is_empty()
+
 # Does he mean this very ground? A Hold given in the battle, or a line drawn for them to stand on. How they stand before it
 # begins only says where they wait.
 func _firm(o: Dictionary) -> bool:
-	return game.battle_time() > 1.0 and o.get("by", "") != "captain" and (o.do == "hold" or o.do == "move" and o.width > 0.0 and o.then == "")
+	return o.get("by", "") != "captain" and (o.do == "hold" and not opening(o) or o.do == "move" and o.width > 0.0 and o.then == "")
 
 static func _front_of(men: Array[Unit], team: int) -> Vector3:
 	return men[0].watch if men[0].watch != Vector3.ZERO else facing(team, 0.0)
