@@ -347,7 +347,10 @@ static func opening(o: Dictionary) -> bool:
 # Does he mean this very ground? A Hold given in the battle, or a line drawn for them to stand on. How they stand before it
 # begins only says where they wait.
 func _firm(o: Dictionary) -> bool:
-	return o.get("by", "") != "captain" and (o.do == "hold" and not opening(o) or o.do == "move" and o.width > 0.0 and o.then == "")
+	# Preserve existing deployment anchors. Live orders never depend on runner time.
+	if opening(o) and game.battle_time() <= 1.0:
+		return false
+	return o.get("by", "") != "captain" and (o.do == "hold" or o.do == "move" and o.width > 0.0 and o.then == "")
 
 static func _front_of(men: Array[Unit], team: int) -> Vector3:
 	return men[0].watch if men[0].watch != Vector3.ZERO else facing(team, 0.0)
