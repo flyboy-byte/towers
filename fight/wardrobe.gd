@@ -196,7 +196,8 @@ static func pieces(kind: String, look: int, shape: String) -> Array:
 	p.append(hat)
 	if hat != "greathelm" and hat != "bascinet_visor":
 		var chin := _beard(kind, look)
-		if chin and not (chin == "beard_long" and ("coif" in p or "bascinet" in p)):
+		# beard_short reads as a floating black chinstrap without a helmet framing the jaw
+		if chin and not (chin == "beard_long" and ("coif" in p or "bascinet" in p)) and not (chin == "beard_short" and hat not in STEEL_HATS):
 			p.append(chin)
 	p.append("bandage")
 	if ARMS.has(kind):

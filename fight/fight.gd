@@ -501,10 +501,11 @@ func _deploy(team: int, army: Dictionary) -> void:
 				break
 			count += 1
 			cost += price(e.type)
-			had[e.type] = had.get(e.type, 0) + 1
+			var lot := "%s %s" % [e.type, e.get("group", "main")]      # counted in his company, or the first company named is the bravest
+			had[lot] = had.get(lot, 0) + 1
 			var u := Unit.new()
 			add_child(u)
-			u.build(team, e.type, had[e.type])
+			u.build(team, e.type, had[lot])
 			u.group = str(e.get("group", "main")).left(16)
 			var rank := i / cols
 			var x: float

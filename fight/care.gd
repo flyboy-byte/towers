@@ -282,6 +282,8 @@ func _shelter(u: Unit, e: Unit) -> Vector3:
 	for p in Works.pieces:
 		if p.team != u.team or p.broken or Works.KINDS[p.type].cover < 0.3:
 			continue
+		if p.type in ["wall", "tower"] and Works.height(u.position.x, u.position.z) > 0.5:
+			continue
 		var off: float = (Vector2(u.position.x - p.x, u.position.z - p.z)).dot(p.along)
 		var spot: Vector2 = Vector2(p.x, p.z) + p.along * clampf(off, -p.half + 0.4, p.half - 0.4) + p.across * (p.deep + 0.7)
 		var far: float = spot.distance_to(Vector2(u.position.x, u.position.z))

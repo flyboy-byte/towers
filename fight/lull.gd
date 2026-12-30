@@ -126,6 +126,6 @@ func _captains() -> void:
 	if game.battle_time() < 25.0:
 		return
 	for team in 2:
-		if not game.led[team] and not blown[team] and game.began[team] >= 60 and game.up[team] < game.began[team] * 0.75 and game.up[team] > game.began[team] * 0.25 and game.up[1 - team] > game.up[team] * 1.1:
+		if not game.led[team] and game.generals[team] == null and not blown[team] and game.began[team] >= 60 and game.up[team] < game.began[team] * 0.75 and game.up[team] > game.began[team] * 0.25 and game.up[1 - team] > game.up[team] * 1.1:
 			call_back(team)
 			return

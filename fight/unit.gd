@@ -246,6 +246,7 @@ var _dropped := false
 var _rider: Node3D
 var _from := PackedFloat32Array()   # how he stood when the blow that killed him came
 var _shield_at := Vector3.ZERO
+var _shield_rot := Vector3.ZERO
 var _grip := 0.0         # how firmly the left hand holds the shaft
 # all below is looks only
 var hit_how := ""          # what last landed on him, and how high (combat says)
@@ -314,6 +315,7 @@ func build(t: int, what: String, nth := 0) -> void:
 	dress(t, like, what)
 	if shield_node:
 		_shield_at = shield_node.position
+		_shield_rot = shield_node.rotation
 	_clock = randf() * 10.0
 	_quirk = fposmod(_clock * 7.13, 1.0)
 	mass = MASS.get(kind, 1.0)
@@ -591,7 +593,7 @@ func _strike_home() -> void:
 	var ext := _now[EXT]
 	var short := 0.0
 	if tip > 1.3:
-		var min_ext := -1.25 if like == "halberd" else -(tip - 0.48)
+		var min_ext := -(tip - 0.55) if like == "halberd" else -(tip - 0.48)
 		var max_ext := 0.55 if like == "halberd" else 0.70
 		var want_ext := clampf(want_dist / size - tip, min_ext, max_ext)
 		ext = lerpf(_now[EXT], want_ext, w)
@@ -639,7 +641,9 @@ func carry(delta: float) -> void:
 	if move != "" and swing / move_hit >= MOVES[move].end:
 		move = ""
 	if alive() and knock.length_squared() > 0.01:
-		position += knock * delta
+		var next := position + knock * delta
+		if not Land.rough or not Land.shut(next.x, next.z, mounted, team):
+			position = next
 		knock *= exp(-7.0 * delta)
 
 # only how he looks
@@ -991,8 +995,16 @@ func _apply(p: PackedFloat32Array, delta: float, rate: float) -> void:
 				m = m.get_parent()
 		var undo := held.orthonormalized().inverse()
 		var kick := Basis.from_euler(_shove_tilt)
-		shield_node.basis = undo * Basis.from_euler(Vector3(minf(0.0, q[LX] + 1.25), 0, 0)) * kick
-		shield_node.position = Vector3(_shield_at.x, _shield_at.y, 0) + undo * Vector3(0, 0, _shield_at.z - _shove * 0.18)
+		var guard_b := undo * Basis.from_euler(Vector3(minf(0.0, q[LX] + 1.25), 0, 0)) * kick
+		var guard_p := Vector3(_shield_at.x, _shield_at.y, 0) + undo * Vector3(0, 0, _shield_at.z - _shove * 0.18)
+		if state == "down":
+			# keep the shield strapped naturally along the forearm instead of flipping flat over his chest
+			var down_w := smoothstep(0.0, 0.22, down_t) * (1.0 - smoothstep(maxf(down_len - 0.55, 0.9), down_len, down_t))
+			shield_node.basis = guard_b.orthonormalized().slerp(Basis.from_euler(_shield_rot), down_w)
+			shield_node.position = guard_p.lerp(_shield_at, down_w)
+		else:
+			shield_node.basis = guard_b
+			shield_node.position = guard_p
 	if mounted:
 		var gallop := clampf(_gait, 0.0, 2.0) * 0.45
 		var rear := clampf(-q[BPITCH] / 0.5, 0.0, 1.0)

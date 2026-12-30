@@ -101,6 +101,26 @@ func _stance() -> PackedFloat32Array:
 			p[WP] = -0.95 if not fighting else -0.45
 		"archer":
 			p[WP] = 0.1
+			if not mounted and state not in ["flee", "cheer", "yield", "down"]:
+				var q1 := fposmod(_quirk * 5.3, 1.0)
+				var q2 := fposmod(_quirk * 11.7, 1.0)
+				var q3 := fposmod(_quirk * 17.9, 1.0)
+				var breath := sin(_clock * (1.2 + q1 * 0.9) + _quirk * TAU)
+				var stance := 0.12 + q2 * 0.16
+				p[HIP1] = -stance
+				p[HIP0] = stance * 0.85
+				p[KNEE1] = 0.10 + q1 * 0.14
+				p[KNEE0] = 0.08 + q3 * 0.12
+				p[DROP] = -0.02 - q2 * 0.03
+				p[LEAN] = 0.03 + q1 * 0.07 + breath * 0.015
+				p[TWIST] = (q3 - 0.5) * 0.34 - (0.14 if state == "shoot" else 0.0)
+				p[HEADX] = (q2 - 0.5) * 0.10 + breath * 0.015
+				if state != "shoot":
+					p[HEADY] = sin(_clock * (0.45 + q1 * 0.4) + _quirk * TAU) * 0.28 + (q3 - 0.5) * 0.22
+					p[RX] = -0.22 - q1 * 0.22
+					p[RB] = 0.48 + q2 * 0.35
+					p[LX] = -0.28 - q3 * 0.26
+					p[LB] = 0.46 + q1 * 0.34
 		_:
 			if fighting:
 				p[RX] = -0.6
@@ -176,13 +196,65 @@ func _stance() -> PackedFloat32Array:
 			p[LB] = 0.68
 	elif not mounted and form != "" and state not in ["flee", "cheer", "yield", "down"]:
 		_formation_pose(p)
+	if not mounted and not fighting and like != "archer" and state in ["hold", "form", "march"]:
+		# small per-man variation and a loose ready posture when beside a clash (own dice only)
+		var q1 := fposmod(_quirk * 6.7, 1.0)
+		var q2 := fposmod(_quirk * 12.9, 1.0)
+		var q3 := fposmod(_quirk * 19.3, 1.0)
+		var sway := sin(_clock * (1.1 + q1 * 0.8) + _quirk * TAU)
+		if state == "hold" or state == "form":
+			var wide := 0.08 + q2 * 0.16
+			p[HIP1] -= wide
+			p[HIP0] += wide * 0.8
+			p[KNEE1] += 0.08 + q1 * 0.12
+			p[KNEE0] += 0.06 + q3 * 0.10
+			p[DROP] -= 0.01 + q2 * 0.03
+			p[TWIST] += (q3 - 0.5) * 0.26 + sway * 0.04
+			p[LEAN] += (q1 - 0.3) * 0.08 + sway * 0.018
+			p[HEADY] += sin(_clock * (0.4 + q2 * 0.35) + _quirk * TAU) * 0.26
+		var near_foe := target != null and target.alive() and position.distance_squared_to(target.position) < 64.0
+		if near_foe and kind not in SPEARS and like not in ["pike", "halberd"]:
+			p[RX] = minf(p[RX], -0.45 - q1 * 0.25)
+			p[RB] = maxf(p[RB], 0.95 + q2 * 0.28)
+			p[WP] = lerpf(p[WP], -0.82 - q3 * 0.28, 0.7)
+			if shield_node:
+				p[LX] = minf(p[LX], -0.92 - q2 * 0.18)
+				p[LB] = maxf(p[LB], 0.85)
+			else:
+				p[LX] = minf(p[LX], -0.48 - q3 * 0.20)
+				p[LB] = maxf(p[LB], 0.72 + q1 * 0.22)
 	if ducks():
 		_duck_pose(p)
 	elif not mounted and state in ["march", "form", "hold", "wait"]:
 		_brace_pose(p)
 		if _near and state in ["form", "wait"]:
 			_press_pose(p)
+	if _near and not mounted and form not in Form.TIGHT and (like == "pike" or like == "halberd") and move == "" and state not in ["flee", "cheer", "yield", "down", "dead"]:
+		_clear_shaft(p)
 	return p
+
+# Looks only. Raise or choke back long shafts when a friend or foe is too close to level them.
+func _clear_shaft(p: PackedFloat32Array) -> void:
+	var game := get_parent()
+	if game == null or not "grid" in game or game.grid == null:
+		return
+	var ahead := basis.z.normalized()
+	for i in game.grid.near(position, 2.0, team):
+		var o: Unit = game.men[i]
+		if o == self or not o.alive() or o.state == "down":
+			continue
+		var to := o.position - position
+		to.y = 0.0
+		var along := to.dot(ahead)
+		if along > 0.30 and along < 2.05 and absf(to.x * ahead.z - to.z * ahead.x) < 0.78:
+			p[WP] = minf(p[WP], -1.24 if like == "pike" else -1.18)
+			p[EXT] = minf(p[EXT], -0.45 if like == "pike" else -0.35)
+			return
+	if target != null and target.alive():
+		var close_d := 2.1 if like == "pike" else 1.8
+		if position.distance_squared_to(target.position) < close_d * close_d:
+			p[WP] = minf(p[WP], -0.45 if like == "pike" else -0.78)
+			p[EXT] = minf(p[EXT], -0.55 if like == "pike" else -0.40)
 
 # Looks only. Behind a man who is fighting, he sets his shoulder to the back in front.
 func _press_pose(p: PackedFloat32Array) -> void:
@@ -656,7 +728,7 @@ func _seek(p: PackedFloat32Array, t: float, low: bool, other: float) -> void:
 	back.y = 0.0
 	back = back.normalized()
 	if expect_block and v.state != "down":
-		_aim_deep = -0.02
+		_aim_deep = -0.06 if tip > 1.3 else -0.02
 		if v.shield_node:
 			var n := v._shield_normal(back)
 			var thick := 0.06 if "s_pavise" in v.wears else 0.025

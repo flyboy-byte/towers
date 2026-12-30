@@ -18,7 +18,7 @@ const KINDS := {
 	"caltrops": {"deep": 3.0, "tough": 0.0, "cover": 0.0, "foot": 0.6, "horse": 0.45},
 	"wall": {"deep": 3.2, "tough": 900.0, "cover": 0.65, "foot": 0.0, "horse": 0.0, "height": 3.0, "ramp": 3.8, "breach_h": 0.65},
 	"tower": {"deep": 5.0, "tough": 1600.0, "cover": 0.72, "foot": 0.0, "horse": 0.0, "height": 3.4, "ramp": 4.2, "breach_h": 0.75},
-	"gate": {"deep": 2.8, "tough": 380.0, "cover": 0.0, "foot": 0.0, "horse": 0.0},
+	"gate": {"deep": 2.8, "tough": 380.0, "cover": 0.8, "foot": 0.0, "horse": 0.0},
 	"ladder": {"deep": 4.0, "tough": 160.0, "cover": 0.0, "foot": 0.62, "horse": 0.0, "height": 3.0},
 	# siege engines: pushed by the men, roofed against arrows, and nobody is stopped by them
 	"ram": {"deep": 4.6, "tough": 2400.0, "cover": 0.8, "foot": 1.0, "horse": 1.0},

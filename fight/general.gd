@@ -4,8 +4,7 @@ extends RefCounted
 # is told (Command.report: its own companies, and the enemy it can see by kind and wing), sends the same orders by the same
 # riders, no oftener than anyone may, and no more of them. What it adds to an army's own plan: it sends idle men to those in
 # trouble, picks whom the horse goes for, stands when it shoots better, changes tired men for fresh, and doubts an early rout.
-# It keeps the army together on purpose. Tried and dropped, 24 battles each, because they lost far more than they won: a company
-# held in reserve, horse or foot sent wide by themselves, horse called out again, everyone thrown at one end.
+# Five of them (WAYS), told apart by when they commit and what they keep back, never by stronger men.
 # A battle watched again takes its orders from the record, so nothing here is asked twice.
 
 const GAP := Room.ORDER_GAP
@@ -16,12 +15,17 @@ const SHOOTS := ["archer", "crossbow", "ballista"]
 const LIGHT := ["javelin", "firepot", "netman"]
 const NO_FIGHTERS := ["surgeon", "carpenter", "drummer"]
 const TROUBLE := ["wavering", "uneasy", "cut off", "taken in the flank", "charged in the flank"]
+# careful: keeps a company back until it is needed. bold: goes at once, all of them, horse too. wide: horse goes round to come in
+# from behind. stubborn: stands and lets them come, with a company behind the line. watchful: stands, and strikes whoever wavers.
+const WAYS := ["careful", "bold", "wide", "stubborn", "watchful"]
 const TRICK := 0.12        # so few of them gone and already running: that smells
 
 var game
 var team := 0
 var sent := 0
-var bold := 0.5            # 0 waits for them, 1 goes at once
+var way := "careful"
+var kept := ""             # the company behind the line
+var met := -1.0            # when the foot first came to blows
 var last := -9.0
 var busy := {}             # company -> the second until which its order is left to work
 var ride := {}             # horse company -> {since, whom} it was last sent
@@ -36,7 +40,10 @@ func _init(of, whose: int) -> void:
 	game = of
 	team = whose
 	# one general is not another: the same battle always has the same one
-	bold = float(hash([of.luck_seed, whose, "general"]) % 100) / 100.0
+	way = WAYS[hash([of.luck_seed, whose, "general"]) % WAYS.size()]
+	for a: String in OS.get_cmdline_user_args():      # --way=wide,bold: red's and blue's, to try them
+		if a.begins_with("--way="):
+			way = (a.trim_prefix("--way=") + "," + way).split(",")[mini(whose, a.count(","))]
 
 # once a second
 func tick() -> void:
@@ -107,11 +114,16 @@ func _think(r: Dictionary) -> Dictionary:
 	# at blows, not at arrows: one engine that shot all day once kept a whole army standing for ten minutes
 	if (foot + horse).any(func(c: Dictionary) -> bool: return c.fighting):
 		fought = now
+	if met < 0.0 and foot.any(func(c: Dictionary) -> bool: return c.fighting):
+		met = now
 	for what: Callable in [
 		func() -> Dictionary: return _end_it(own, up, running, first, now),
+		func() -> Dictionary: return _keep_back(foot, foes, now),
 		func() -> Dictionary: return _help(own, foot, foes, now),
 		func() -> Dictionary: return _cover(foot, bows, foes, now),
 		func() -> Dictionary: return _ride(horse, foot, foes, now),
+		func() -> Dictionary: return _strike(foot, foes, now),
+		func() -> Dictionary: return _draw_off(own, up, now),
 		func() -> Dictionary: return _call_back(r.own, foes, now),
 		func() -> Dictionary: return _change(foot, now),
 		func() -> Dictionary: return _line(foot, bows, foes, now)]:
@@ -129,9 +141,9 @@ func _told(names: Array, now: float, for_s: float, o: Dictionary) -> Dictionary:
 # ---------------------------------------------------------------- what it does about it
 # they are breaking: everyone after them. But men who run before anyone has died may only be leading you on.
 func _end_it(own: Array, up: int, running: float, first: int, now: float) -> Dictionary:
-	if chasing or running < maxf(4.0, up * 0.4) and up - running > first * 0.3:
+	if chasing or running < maxf(4.0, up * (0.3 if way == "bold" else 0.4)) and up - running > first * 0.3:
 		return {}
-	if 1.0 - float(up) / maxf(first, 1.0) < TRICK:
+	if way != "bold" and 1.0 - float(up) / maxf(first, 1.0) < TRICK:
 		if smelt:
 			return {}
 		smelt = true
@@ -149,9 +161,11 @@ func _help(own: Array, foot: Array, foes: Array, now: float) -> Dictionary:
 		if idle.is_empty():
 			return {}
 		idle.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return _at(a).distance_to(_at(c)) < _at(b).distance_to(_at(c)))
+			return _at(a).distance_to(_at(c)) - (20.0 if a.name == kept else 0.0) < _at(b).distance_to(_at(c)) - (20.0 if b.name == kept else 0.0))
 		var e := _near(_at(c), foes)
 		var who: String = idle[0].name
+		if who == kept:
+			kept = "spent"
 		return _told([who], now, 14.0, {"do": "charge", "target": e.kind, "wing": e.wing, "say": "%s, to the %s!" % [who.capitalize(), c.name], "why": "The %s are %s. You have nobody before you: go." % [c.name, c.mood]})
 	return {}
 
@@ -168,8 +182,42 @@ func _cover(foot: Array, bows: Array, foes: Array, now: float) -> Dictionary:
 			return _told([points[0].name], now, 25.0, {"do": "guard", "target": b.name, "say": "Points to the %s!" % b.name, "why": "Their horse is looking at my shooters."})
 	return {}
 
-# Horse goes in when the line does, not before and not after: whoever comes alone is eaten alone, and whoever waits is late
-# (tried both ways). What the general adds is whom they go for.
+# One company stays behind the line. It goes where a friend gives way (_help), where they give way (_strike), or when the fight has
+# gone on so long that waiting helps nobody.
+func _keep_back(foot: Array, foes: Array, now: float) -> Dictionary:
+	if way not in ["careful", "stubborn"] or kept == "spent":
+		return {}
+	if kept == "":
+		if foot.size() < 3 or met >= 0.0:
+			return {}
+		var back := foot.filter(func(c: Dictionary) -> bool: return c.men >= 4 and _free(c, now))
+		back.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.men < b.men)
+		if back.is_empty():
+			return {}
+		kept = back[0].name
+		return _told([kept], now, 6.0, {"do": "hold", "say": "%s, you stay with me." % kept.capitalize(), "why": "Somebody has to be left when the rest are tired."})
+	for c: Dictionary in foot:
+		if c.name == kept and met >= 0.0 and now - met > 40.0 and not c.fighting:
+			var e := _near(_at(c), foes)
+			kept = "spent"
+			return _told([c.name], now, 14.0, {"do": "charge", "target": e.kind, "wing": e.wing, "say": "Now, %s!" % c.name, "why": "They are tired and these are fresh."})
+	return {}
+
+# somebody of theirs wavers and one of ours stands idle near by
+func _strike(foot: Array, foes: Array, now: float) -> Dictionary:
+	if way not in ["watchful", "careful", "stubborn"]:
+		return {}
+	for e: Dictionary in foes:
+		if e.mood != "wavering" or e.men < 3:
+			continue
+		for c: Dictionary in foot:
+			if not c.fighting and c.mood not in TROUBLE and _at(c).distance_to(_at(e)) < 20.0 and _free(c, now):
+				if c.name == kept:
+					kept = "spent"
+				return _told([c.name], now, 14.0, {"do": "charge", "target": e.kind, "wing": e.wing, "say": "%s, now! They waver!" % c.name.capitalize(), "why": "One push and that part of their line is gone."})
+	return {}
+
+# Horse goes in when the foot is at blows, not before: alone it is caught and eaten. What the general adds is whom they go for.
 func _ride(horse: Array, foot: Array, foes: Array, now: float) -> Dictionary:
 	var gap := INF
 	for c: Dictionary in foot:
@@ -178,7 +226,12 @@ func _ride(horse: Array, foot: Array, foes: Array, now: float) -> Dictionary:
 		if not _free(h, now) or h.fighting:
 			continue
 		var s: Dictionary = ride.get_or_add(h.name, {"since": -99.0, "whom": ""})
-		if s.since < 0.0 and gap > 30.0 and not foot.is_empty():
+		if way == "wide" and s.since < 0.0 and not foot.is_empty():
+			if met < 0.0:
+				continue      # nobody looks away before the foot has them by the front
+			s.merge({"since": now, "whom": "round"}, true)
+			return _round(h, foes, now)
+		if met < 0.0 and not foot.is_empty() and not (way == "bold" and gap < 14.0):
 			continue
 		var prey := _prey(h, foot, foes)
 		if prey.is_empty() or prey.at.kind + prey.at.wing == s.whom and now - s.since < 25.0:
@@ -186,6 +239,22 @@ func _ride(horse: Array, foot: Array, foes: Array, now: float) -> Dictionary:
 		s.merge({"since": now, "whom": prey.at.kind + prey.at.wing}, true)
 		return _told([h.name], now, 8.0, {"do": "charge", "target": prey.at.kind, "wing": prey.at.wing, "say": "%s, the %s! Ride!" % [h.name.capitalize(), game.PLURAL.get(prey.at.kind, prey.at.kind)], "why": prey.why})
 	return {}
+
+# round the end of their line and in from behind, by the side the riders already stand on
+func _round(h: Dictionary, foes: Array, now: float) -> Dictionary:
+	var mid := Vector2.ZERO
+	var men := 0
+	for e: Dictionary in foes:
+		mid += _at(e) * e.men
+		men += e.men
+	mid /= maxf(men, 1.0)
+	var by := 1.0 if h.side >= mid.x else -1.0
+	var edge := 0.0
+	for e: Dictionary in foes:
+		edge = maxf(edge, (e.side - mid.x) * by)
+	var wide := clampf(mid.x + by * (edge + 14.0), -40.0, 40.0)
+	return _told([h.name], now, 16.0, {"do": "move", "side": roundi(wide), "ahead": roundi(mid.y + 5.0), "via": [[roundi(wide), roundi((h.ahead + mid.y) / 2.0)]], "then": "charge",
+		"say": "%s, round them!" % h.name.capitalize(), "why": "Our foot will hold their eyes. We come from behind."})
 
 # what horse should go for now, or nothing
 func _prey(h: Dictionary, foot: Array, foes: Array) -> Dictionary:
@@ -218,6 +287,17 @@ func _prey(h: Dictionary, foot: Array, foes: Array) -> Dictionary:
 			score = worth
 			best = {"at": e, "why": why}
 	return best
+
+# It goes badly but not yet hopelessly: back to where we began, rest, and meet them again. They may follow, or be glad of it too.
+func _draw_off(own: Array, up: int, now: float) -> Dictionary:
+	if way not in ["careful", "stubborn", "wide"] or chasing or game.lull.blown[team] or game.lull.by >= 0 or Siege.on or met < 0.0 or now - met < 12.0:
+		return {}
+	var ours := 0
+	for c: Dictionary in own:
+		ours += c.men
+	if ours > game.began[team] * 0.75 or ours < game.began[team] * 0.35 or up < ours * 1.1:
+		return {}
+	return {"who": ["all"], "do": "withdraw", "say": "Sound the horn! Back to our ground!", "why": "We are losing this one. Rested, we can win the next."}
 
 func _call_back(all: Array, foes: Array, now: float) -> Dictionary:
 	if now - rallied < 25.0:
@@ -252,11 +332,12 @@ func _line(foot: Array, bows: Array, foes: Array, now: float) -> Dictionary:
 			ours += b.kinds[k] * Fight.price(k)
 	for e: Dictionary in foes:
 		theirs += e.men * Fight.price(e.kind) if e.kind in SHOOTS else 0
-	var idle := foot.filter(func(c: Dictionary) -> bool: return not c.fighting and _free(c, now))
+	var idle := foot.filter(func(c: Dictionary) -> bool: return not c.fighting and c.name != kept and _free(c, now))
 	if idle.is_empty():
 		return {}
 	var waits := now - fought
-	var stand: bool = ours > theirs * 1.15 and waits < 30.0 + 30.0 * (1.0 - bold) or theirs < ours + 1.0 and bold < 0.35 and now < 25.0
+	var patience: float = {"careful": 45.0, "bold": 0.0, "wide": 30.0, "stubborn": 60.0, "watchful": 45.0}[way]
+	var stand: bool = met < 0.0 and waits < patience and (ours > theirs * 1.15 or way in ["stubborn", "watchful"] and theirs <= ours)
 	if stand:
 		if told_foot != "stand":
 			told_foot = "stand"

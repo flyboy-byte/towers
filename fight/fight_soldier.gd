@@ -50,8 +50,12 @@ func _stare(passed: float) -> void:
 		if game.led[team] and not game.led[1 - team] and not Siege.on:      # the stronger side has a general who waits: the others must come
 			team = 1 - team
 			why = "They will stand there all day."
-		if not game.led[team]:
-			game.command.send(team, Command.clean({"who": "all", "do": "advance", "say": "They will not come. Then we go to them.", "why": why}))
+		var idle := {}      # who is already on the way keeps the order he has
+		for u in game.men:
+			if u.team == team and u.alive() and u.order not in ["advance", "charge", "move"]:
+				idle[u.group] = true
+		if not game.led[team] and not idle.is_empty():
+			game.command.send(team, Command.clean({"who": idle.keys(), "do": "advance", "say": "They will not come. Then we go to them.", "why": why}))
 	if game.combat.quiet == 40.0:
 		game.hud.say(0, "", "Neither side will come on", "event")
 		for team in 2:
@@ -174,24 +178,25 @@ func _has_cause(u: Unit) -> bool:
 # when it is empty. Without this every man of the rear ranks ran round into the fight within three seconds of contact: there was
 # no line, only a crowd, and the bigger crowd in one place beat every plan. `--brawl` plays it the old way, to compare.
 static var ranks := "--brawl" not in OS.get_cmdline_user_args()
+const LANE := 0.65         # half as wide again as a body: whoever stands more to the side is in the next file, and no reason to wait
 
 func _ranked(u: Unit, e: Unit, d: float) -> bool:
 	if not ranks or u.mounted or u.form in Form.NO_RANKS or d <= u.reach() + 0.3:
 		return false
-	var face := (e.position - u.position).normalized()
-	var near := 9.0
-	for c: Dictionary in game.companies.values():
-		if c.team == u.team and c.engaged >= 2 and c.mid.distance_to(u.position) < near:
-			near = c.mid.distance_to(u.position)
-			face = c.face
+	var face := e.position - u.position
+	face.y = 0.0
+	face = face.normalized()
+	var c: Dictionary = game.of.get(u, {})
+	if not c.is_empty() and c.engaged >= 2 and c.face.dot(face) > 0.5:
+		face = c.face      # his own company's front, unless the enemy he goes for is off to the side of it
 	for i in game.grid.just(u.position, 2.2, u.team):
 		var o := game.men[i]
-		if o == u or not o.alive() or o.safe or o.state in ["flee", "waver", "down"]:
-			continue
+		if o == u or not o.alive() or o.safe or o.mounted or o.like == "archer" or o.state in ["flee", "waver", "down", "back"]:
+			continue      # horse and archers are no front rank
 		var to := o.position - u.position
 		to.y = 0.0
 		var deep := to.dot(face)
-		if deep > 0.45 and (to - face * deep).length() < 1.0:
+		if deep > 0.45 and (to - face * deep).length() < LANE:
 			return true
 	return false
 
@@ -342,7 +347,7 @@ func _decide(u: Unit) -> void:
 			u.slide = way
 			u.state = "form"
 			return
-	var answer := (u.reach() + 0.2 if holding and behind else 18.0) if u.mounted else (u.reach() + 0.9 if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)
+	var answer := (u.reach() + 0.2 if holding and behind else 18.0) if u.mounted else (u.reach() + (0.15 if u.k.reach > 2.2 else 0.9) if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)      # the longer weapon lets them come
 	if behind:
 		answer = minf(answer, u.reach() + 0.2)      # he built it to stand behind
 	if holding and d > answer:

@@ -37,24 +37,20 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | 9 | A rival who remembers how you beat it, and says so | You change your army because of what it knows | review |
 | | **NEXT: polish the game we have** | | |
 | 8 | A reason to leave a good position | Needs your yes if it is something new on the meadow. Waiting is sometimes wrong | review |
-| 6 | Battles long enough for a second and third decision | You asked for long battles (26 December); they run about 100 s. In hand (gem-long) | owner |
-| 5 | Fifty men whose clash convinces: contact, turning, gore, sound somebody has listened to ([brief](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-the-main-work)) | In hand (gem-clash). 50 men impress more than 500 do now | owner |
+| 6 | Battles long enough for a second and third decision | You asked for long battles (26 December); they run about 90 s and the first company breaks 23 s after contact. A computer general who is losing now sounds the horn, both sides can rest and meet again. Play it | owner |
+| 5 | Fifty men whose clash convinces: contact, turning, gore, sound somebody has listened to ([brief](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-the-main-work)) | Done today: blood, fallen men on the ground, shields, archers who stand differently, sound order. Left: polearms through friends in mid-swing, a listener. 50 men impress more than 500 do now | owner |
 | 4 | Placing as quick as ordering | Mouse, manuscript look, prediction, start screen: built. Left: which soldier beats which. You plan longer than you must | owner |
 | 3 | Moves and formations you trust | Built: break off, dress ranks, pass each other, round houses. Left: horse in a deep melee. You never fix a move by hand | owner |
 
 ### In hand now (the bottom). Find causes, never force balance by numbers. Free to take: rows 10, 4, 3
 
-| Work | Who | Done when |
+| Work | Where it stands | Done when |
 | --- | --- | --- |
-| Computer general: retry the rejected tactics now that ranks exist, as cautious, aggressive, manoeuvring, defensive, opportunistic. Offline | main session | Each is believable and you can tell them apart |
-| Why charging spears win 71% and standing only 42%. Bridge: in mirror battles one hand's crossing wins about 2 in 3, a reserve 1 in 3 (was 0 of 24) | gem-spear | The causes are known |
-| The two rule checkers agree (`arena/fightroom.py`, `fight/room.gd`) | gem-rooms | Same orders pass and fail in both |
-| You and an AI get the same orders and sight ([audit](docs/audit/2026-12-29-order-parity.md)). Network AIs can now turn, widen, route and charge on arrival like you (`arena/warroom.py`, 716a07a) | main session | Nothing hidden either way |
-| Ranks under strain: friends blocking, reserves passing through, neighbours facing apart, re-forming, relief in contact, narrow places, withdrawing, horse leaving | gem-ranks | Jams found, with causes |
-| Siege: the ready-made storming army takes the castle 8 of 8 | gem-siege | The cause is known |
-| New rank code: speed at 80, 200, 400 men; exact repeats in field, siege, waiting orders, surrender, rescue, shape changes | gem-speed | Numbers and repeats |
-| Row 5 (clash, gore, sound) and row 6 (long battles) | gem-clash, gem-long | As those rows say |
-| Review of today's commits | gem-review | Faults found, with where |
+| Computer general: five characters (careful, bold, wide, stubborn, watchful). Offline | Built, being measured on the final rules. In the last test 12 to 13 wins of 24 each, against 13 with no general: not stronger yet | Each is believable and you can tell them apart |
+| You and an AI get the same orders and sight ([audit](docs/audit/2026-12-29-order-parity.md)) | Orders agree in both rule checkers. Left: you see enemies beyond 50 m that an AI is not told of | Nothing hidden either way |
+| Horse shut in behind waiting friends (`fight/tricks.gd`, `_wheel_out` looks only at enemies) | Found, not fixed | Riders get out of a deep melee |
+| Bridge | 6 wins to 10 in 16 mirror battles: no clear favourite, not proven fair | 32 more battles |
+| Which soldier beats which, in one line while placing | To be measured now the rules have settled | A line on each card |
 
 ### Waiting for your play (rows 1 and 2)
 
@@ -79,8 +75,9 @@ Weigh, do not calculate. Leave the order for a bug or side-by-side work. Stop wh
 | 12-29 | Computer general (11 wins of 24 against 12 without: not stronger). Flank means a company across yours | Not yet |
 | 12-29 | Ranks: a man waits behind the friend before him; cut off means enemies at your back. Equal armies, 140 battles: everyone attacking wins 63% with swords, 50% with spears (was 17 of 18); reserve 53 and 58, round the side 50 and 29, charge 47 and 71, standing 38 and 42 | Not yet |
 | 12-29 | Exact repeats (20 of 20). 400 men at 40 to 52 frames a second on automatic quality, measured before ranks | Measured, not played |
+| 12-29 evening | Causes found and fixed, nobody's strength or bonus touched: standing spears plant their feet (standing wins as often as charging, 10 of 16 each); wall archers stay on the wall and the gate stops arrows (prepared storm wins 8 of 12, was 7 of 8; it brings two thirds more money); courage spread in every company; nobody is knocked into the river and stuck. Ranks cost about 1% at 400 men | Not yet |
 
-Tried and left out: men striking more slowly at whoever watches them (changed nothing); a general with a reserve, wide horse or an all-in (lost far more often, before ranks: being retried); weapons that break and are picked up (hardly visible).
+Tried and left out: men striking more slowly at whoever watches them (changed nothing); tired men stepping back one at a time (battles no longer); a general with a reserve, wide horse or an all-in (lost far more often before ranks; came back as characters); weapons that break and are picked up (hardly visible).
 
 ## Keep this working
 
