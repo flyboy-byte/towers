@@ -108,7 +108,7 @@ func _draw_over() -> void:
 				if not cam.is_position_behind(u.position):
 					reins._over.draw_circle(cam.unproject_position(u.position), 7.0, ATTACK, false, 2.4)
 		var bends := not reins.sight._turns_of(reins._path).is_empty() if reins._drag_mode in ["line", "lead"] else false      # a stroke that bends
-		_say("%s: %sattack their %s (%d)" % [_who(), "go round and " if bends else "", reins.game.PLURAL.get(reins._hov_foe.kind, reins._hov_foe.kind), n], ATTACK)
+		_say("%s: %s%s their %s (%d)%s" % [_who(), "go round and " if bends else "", "shoot" if _all_shoot() else "attack", reins.game.PLURAL.get(reins._hov_foe.kind, reins._hov_foe.kind), n, _odds()], ATTACK)
 
 	# Box-select marquee
 	if reins._drag_mode == "box" and reins._box_start.distance_to(reins._box_cur) > 6.0:
@@ -173,7 +173,7 @@ func _draw_over() -> void:
 				reins._over.draw_line(marks[0], marks[1], Lobby.GOLD_BRIGHT, 4.0)
 				reins._over.draw_line(marks[2], marks[1], Lobby.GOLD_BRIGHT, 4.0)
 				reins._over.draw_line(marks[3], marks[1], Lobby.GOLD_BRIGHT, 4.0)
-			_say("%s: %s" % [_who(), "stand along this line" if prev.order.has("turn") else "go here"], Lobby.GOLD_BRIGHT)
+			_say("%s: %s" % [_who(), "stand along this line" if prev.order.has("turn") else ("go here, then %s their %s" % ["shoot" if _all_shoot() else "attack", reins.game.PLURAL.get(prev.after, prev.after)] if prev.has("after") else "go here")], ATTACK if prev.has("after") else Lobby.GOLD_BRIGHT)
 
 # What letting go would do, by the pointer and big enough to read without looking for it. What it says is what is sent.
 const ATTACK := Color(1.0, 0.42, 0.34)
@@ -193,6 +193,29 @@ func _say(words: String, col: Color) -> void:
 	box.set_corner_radius_all(4)
 	reins._over.draw_style_box(box, Rect2(p + Vector2(-10, -20), Vector2(size.x + 20, 28)))
 	reins._over.draw_string(reins._font, p, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, col)
+
+func _all_shoot() -> bool:
+	var any := false
+	for name: String in reins._group_order:
+		if reins._told(name):
+			for u: Unit in reins.game.companies["%d:%s" % [reins.team, name]].men:
+				if u.alive() and u.state != "flee":
+					if not u.shoots():
+						return false
+					any = true
+	return any
+
+# A captain sent at men far stronger than his own would say so before he goes. Strength is what they cost, less their wounds.
+func _odds() -> String:
+	if _all_shoot():
+		return ""
+	var sides := [0.0, 0.0]
+	for u: Unit in reins.game.men:
+		if u.alive() and not u.safe and not u.hidden and u.state != "flee" and (reins._told(u.group) if u.team == reins.team else u.group == reins._hov_foe.group):
+			sides[0 if u.team == reins.team else 1] += Fight.price(u.kind) * u.hp / u.k.hp
+	if sides[0] <= 0.0 or sides[1] < sides[0] * 1.6:
+		return ""
+	return ": %s as strong as you" % ("twice" if sides[1] < sides[0] * 2.5 else "%d times" % roundi(sides[1] / sides[0]))
 
 func _who() -> String:
 	if reins.everyone:

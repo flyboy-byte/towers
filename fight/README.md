@@ -32,6 +32,8 @@ The war room tries port 8020 and picks a free port if it is busy. Set `TOWERS_PO
 
 Every key that does something is in the list at the left of each screen; click it to fold it away.
 
+**Your captains.** Give a few orders; the men do the fighting. A company carries out what you told it, and when that is done its captain acts by himself: to a neighbour in trouble, between horse and your bowmen, at shooters nobody guards. Press **Hold** and they hold. The news above the panel says what they do on their own.
+
 **Two ways to command; F2 (or Restart… → Other mouse controls) changes between them, and the choice is remembered.**
 
 *Strategy-game mouse:* left click picks, left drag sweeps a box, Shift adds. Right-click the ground: they go there as they stand, same width, same front. Right-click a man of the enemy: they attack that company. Right-drag: the line they will stand on, drawn from its left end to its right; the arrow shows their front, and drawing it the other way turns them about. Shift with the right button: after the last order. Right-click twice: go quickly, and the captains arrange it. Middle drag moves the view, Alt turns it. **T** opens the order wheel. Nothing depends on how long a stroke is, how many men there are or who stands near. The placement screen follows the same rules.

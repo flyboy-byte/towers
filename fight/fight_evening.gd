@@ -382,6 +382,8 @@ func _appoint() -> void:
 		var computer: bool = not game.led[team] and not (WhatIf.on and WhatIf.leads[team] != 0)      # a second try: an AI's army keeps its plan
 		if asked and computer and not Duel.deploy_only and not Siege.on and not Relief.on and not (game.war and game.war.deployment_only):
 			game.generals[team] = General.new(game, team)
+		elif not game.quick and not WhatIf.watching and not Duel.deploy_only and not Siege.on and not Relief.on and not (game.war and game.war.deployment_only) or "--captains" in OS.get_cmdline_user_args():
+			game.generals[team] = Captains.new(game, team)      # a person or an AI leads: the captains do the rest
 
 func _open_battle() -> void:
 	_appoint()

@@ -170,7 +170,7 @@ class WarroomUnitTests(unittest.TestCase):
             room.order("red-right", {"who": ["right"], "do": "hold", "say": "Hold right!"})
             # General orders crossbows (centre only) -> must not drop left or right.
             room.order("red", {"who": ["crossbows"], "do": "charge", "say": "Loose!"})
-            clock[0] += ORDER_GAP
+            clock[0] += max(ORDER_GAP, 2.5)
             # General orders left -> drops red-left's queued order, leaves red-right intact.
             room.order("red", {"who": ["left"], "do": "fall_back", "say": "Back left!"})
             self.assertIn("overridden", room.observe("red-left"))

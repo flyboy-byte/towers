@@ -24,6 +24,7 @@ var tended_by := {}         # man -> surgeon who tended him
 var returned := {}        # man -> true: went back to the fight mended. Only the chronicle reads it.
 var hid := {}               # man -> not before then again
 var post := {}              # shooter -> [the order he had, where he held]
+var sat := {}               # riders' company -> since when it has stood in the arrows
 var stepped := {}           # companies whose shooters have been seen to step up
 
 static func back(team: int) -> float:
@@ -157,6 +158,7 @@ func resting(team: int, group: String) -> int:
 # twice a second
 func tick(passed: float) -> void:
 	_under_fire()
+	_riders()
 	for u: Unit in rest.keys():
 		if not u.alive():
 			rest.erase(u)
@@ -258,6 +260,72 @@ func _under_fire() -> void:
 		for u: Unit in c.men:
 			u.duck = c.fire > game.clock - FIRE and u.order in ["hold", "guard"] and u.state in ["hold", "wait"] and u.foes == 0 and u.form != "roof" \
 					and not u.mounted and not u.safe and (u.shield_node != null or screen(u) != null)
+
+# Riders who were sent somewhere, got there and are shot at: a captain of horse does not sit in it. He rides the bowmen down if
+# nobody stands between, else he takes them back out of range. Told to hold, they hold.
+func _riders() -> void:
+	for c: Dictionary in game.companies.values():
+		var men: Array = c.men.filter(func(u: Unit) -> bool: return u.alive() and not u.safe and u.state not in ["flee", "waver"])
+		var key := "%d:%s" % [c.team, c.name]
+		if men.is_empty() or game.clock - c.fire > 1.5 or not men.all(func(u: Unit) -> bool: return u.mounted and u.order == "hold" and u.post != Vector3.INF and u.foes == 0):
+			sat.erase(key)
+			continue
+		if game.clock - float(sat.get_or_add(key, game.clock)) < 2.0:
+			continue
+		sat.erase(key)
+		var mid := Vector3.ZERO
+		var from := Vector3.ZERO
+		var shot := 0
+		for u: Unit in men:
+			mid += u.position / men.size()
+			if shot_at.get(u, -99.0) > game.clock - 4.0 and shot_from.has(u):
+				from += shot_from[u]
+				shot += 1
+		if shot == 0:
+			continue
+		from /= shot
+		var best := {}
+		var near := 14.0
+		for e: Dictionary in game.companies.values():
+			if e.team != c.team and game.nerve._up(e) > 0:
+				var far := INF
+				for u: Unit in e.men:
+					if u.alive() and u.shoots() and not u.safe:
+						far = minf(far, u.position.distance_to(from))
+				if far < near:
+					near = far
+					best = e
+		var o := {}
+		if not best.is_empty() and _open(c.team, mid, from, best):
+			o = Command.clean({"who": [c.name], "do": "charge"})
+			o.prey = best.name
+		else:
+			var off := mid - from
+			off.y = 0.0
+			var to: Vector3 = game.on_field(from + off.normalized() * maxf(off.length() + 8.0, 44.0))
+			if to.distance_to(mid) < 5.0:
+				continue
+			o = Command.clean({"who": [c.name], "do": "move", "side": Command.across(c.team, to.x), "ahead": Command.ahead(c.team, to.z)})
+		o.no = men[0].heard      # as if it were the end of the order they had: a word on its way from the general still counts more
+		game.command.news(c.team, "%s: under arrows here, %s" % [c.name, "riding the bowmen down" if o.do == "charge" else "going back out of range"])
+		game.command._arrive(c.team, o, true)
+
+# nobody on foot with a blade or a point near the straight way there, nor beside the bowmen, nor water nor a wall
+func _open(team: int, a: Vector3, z: Vector3, them: Dictionary) -> bool:
+	var line := [Vector2(a.x, a.z), Vector2(z.x, z.z)]
+	var guards := 0
+	for u: Unit in game.men:
+		if u.team != team and u.alive() and u.state != "flee" and not u.shoots() and u.group != them.name:
+			var p := Vector2(u.position.x, u.position.z)
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[0], line[1])) < 6.0:
+				guards += 1
+	if guards >= 3:
+		return false
+	for i in 12:
+		var at := a.lerp(z, i / 12.0)
+		if Land.shut(at.x, at.z, true, team):
+			return false
+	return true
 
 # the friend whose shield is between him and the enemy he faces
 func screen(u: Unit) -> Unit:

@@ -27,7 +27,7 @@ WINGS = ("left", "centre", "right")
 WHO = {"all", "knights", "squires", "horse", "infantry", "crossbows", "reserve", "left", "right", "centre",
        "knights_left", "knights_centre", "knights_right", "squires_left", "squires_right", "infantry_left", "infantry_right"}
 DO = {"hold", "advance", "charge", "fall_back"}
-ORDER_GAP, ORDER_MAX = 2.0, 60
+ORDER_GAP, ORDER_MAX = 0.5, 120
 CAPTAIN_ORDER_GAP, CAPTAIN_ORDER_MAX = 10.0, 12
 OVERRIDE_LOCK = 8.0
 TIMEOUT_POLICY = "standing orders continue; soldiers use local judgement"
@@ -659,7 +659,7 @@ class Room(Bell):
             raise ValueError(f"general overrode {wing}; wait {math.ceil(lock_wait)}s")
         if gap_wait > 0:
             raise ValueError(f"your runner is still out; this order was NOT sent. Resend in {math.ceil(gap_wait)}s")
-        result = {"accepted": True, "orders_left": max_orders - (self.sent[seat] + 1), "next_order_in_seconds": math.ceil(gap)}
+        result = {"accepted": True, "orders_left": max_orders - (self.sent[seat] + 1), "next_order_in_seconds": gap if gap < 1 else math.ceil(gap)}
         if wing is not None:
             if not new["say"].startswith(f"[{wing}]"):
                 new["say"] = text(f"[{wing}] {new['say']}", "say")

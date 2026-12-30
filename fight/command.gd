@@ -259,7 +259,7 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 	# a newer word ends what they were to do at the end of their walk
 	rules[team] = rules[team].filter(func(r: Dictionary) -> bool: return not r.get("after", false) or not r.who.any(func(w: Variant) -> bool: return w in o.who or "all" in o.who))
 	if o.do == "move" and o.then == "charge":
-		var next := clean({"who": o.who, "do": "charge", "when": {"arrived": true}})
+		var next := clean({"who": o.who, "do": "charge", "target": o.target, "wing": o.wing, "when": {"arrived": true}})
 		next.prey = prey
 		keep(team, next)
 		next.after = true
@@ -344,16 +344,33 @@ func _prey(team: int, o: Dictionary) -> String:
 # it as one body and charge at the end of it. False: there is nothing to go round, so they go straight at them.
 func _way_to(team: int, o: Dictionary, prey: String, told: Dictionary, all: Vector3) -> bool:
 	var places: Array = o.via.duplicate()
+	var who: Array = o.who
 	if places.is_empty():
+		# only those with ground to cover and nobody at their throats: men in a fight who turn away to walk round are cut down
+		# from behind, and a bowman shoots over what is in the way
 		var men := []
+		who = []
+		var there: Vector3 = game.companies["%d:%s" % [1 - team, prey]].mid
+		all = Vector3.ZERO
 		for g in told:
-			men.append_array(told[g])
+			var c: Array = told[g]
+			var mid := Vector3.ZERO
+			for u: Unit in c:
+				mid += u.position / c.size()
+			if c.any(func(u: Unit) -> bool: return u.shoots() or u.foes > 0 or u.target != null and u.target.alive() and u.position.distance_to(u.target.position) < 9.0) or mid.distance_to(there) < 15.0:
+				continue
+			who.append(g)
+			men.append_array(c)
+		if men.is_empty():
+			return false
+		for u: Unit in men:
+			all += u.position / men.size()
 		places = game.march._route(team, all, game.companies["%d:%s" % [1 - team, prey]].mid, men).map(func(p: Vector3) -> Vector2: return Vector2(across(team, p.x), ahead(team, p.z)))
 		if places.is_empty():
 			return false
-		news(team, "%s: going round, %s" % [" and ".join(told.keys()) if told.size() < 3 else "%d companies" % told.size(), game.march.shuns])
+		news(team, "%s: going round, %s" % [" and ".join(who) if who.size() < 3 else "%d companies" % who.size(), game.march.shuns])
 	var last: Vector2 = places.pop_back()
-	var go := clean({"who": o.who, "do": "move", "side": last.x, "ahead": last.y, "then": "charge"})
+	var go := clean({"who": who, "do": "move", "side": last.x, "ahead": last.y, "then": "charge"})
 	go.via = places
 	go.prey = prey
 	go.no = o.no

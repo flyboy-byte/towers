@@ -49,8 +49,8 @@ const WHEN_OPTS := [
 	["After 35% lost", {"losses": 0.35}, "Wait until 35% of your army is lost."],
 	["After 50% lost", {"losses": 0.5}, "Wait until 50% of your army is lost."],
 ]
-const MAX_ORDERS := 60
-const ORDER_GAP := 2.0            # battle seconds between runners, as in the war room
+const MAX_ORDERS := 120
+const ORDER_GAP := 0.5            # battle seconds between runners, as in the war room
 const SHAPES := ["line", "wall", "hedge", "ring", "wedge", "loose", "column", "roof", "checker"]      # one press each; under Tactics
 
 var game
@@ -864,6 +864,8 @@ func _process(delta: float) -> void:
 					_orders_left = int(data.orders_left)
 				_free_at = game.battle_time() + float(data.get("next_order_in_seconds", ORDER_GAP))
 				_said = wording._fmt_order(o)
+				# the runner sets off now, not when the game next happens to ask the room
+				game.war.report(game.command.report(0), game.command.report(1), game.battle_time(), game.accord.exchange_wire(), game.speed)
 			else:
 				var err := str(data.get("error", "no connection"))
 				if "still out" in err or "is paused" in err:      # the room hears a moment late that he plays on

@@ -172,7 +172,7 @@ TURNING = {"turn": (-180, 180), "width": (2, 60)}       # what a move may also s
 ORDERS = {
     "advance": "go forward in formation and fight; bowmen push a mantlet standing beside them ahead of them",
     "hold": "stand; still answers anyone who comes within 5 m; under arrows men get down behind shields, and shooters step up to 10 m to shoot back",
-    "charge": "go at them, foot running the last 14 m; target may name an enemy soldier type to go for, side and ahead the very company standing there",
+    "charge": "go at them, foot running the last 14 m, bowmen shooting from where their bows carry well; target may name an enemy soldier type to go for, side and ahead the very company standing there",
     "fall_back": "give ground facing them, then hold",
     "move": "walk to side/ahead in formation, then hold, breaking off a fight unless the enemy stands in the way; turn sets which way the line faces, width how wide it stands (several companies share it)",
     "guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
@@ -1043,9 +1043,9 @@ class FightRoom(Captains, Room):
             own = set(names or self._names(side)) - {"all", *WINGS, *KINDS}
             if not isinstance(target, str) or target not in own:
                 raise ValueError(f"{do} needs target: one of your groups {sorted(own)}")
-        elif target is not None and (do != "charge" or not isinstance(target, str) or target not in KINDS):
-            raise ValueError(f"target goes with charge (an enemy type from {sorted(KINDS)}), or guard, relieve or join (your own group)")
-        if "wing" in extra and (extra["wing"] not in WINGS or do != "charge" or target is None):
+        elif target is not None and ((do != "charge" and "then" not in extra) or not isinstance(target, str) or target not in KINDS):
+            raise ValueError(f"target goes with charge, or a move with then (an enemy type from {sorted(KINDS)}), or guard, relieve or join (your own group)")
+        if "wing" in extra and (extra["wing"] not in WINGS or (do != "charge" and "then" not in extra) or target is None):
             raise ValueError("wing (left, centre, right) goes with a charge at a target")
         if not raw.get("say"):
             out["say"] = ""         # a silent order

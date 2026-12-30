@@ -189,10 +189,10 @@ func _choose(u: Unit) -> Unit:
 						far = score + favour
 	return game.men[best] if best >= 0 else null
 
-# how far off he seems: less is better
+# how far off he seems: less is better. Sent after one company, he still deals first with whoever is at arm's length.
 func _worth(u: Unit, o: Unit, d: float) -> float:
 	# stick with the man already chosen unless another is clearly better
-	return d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == u.target else 0.0) - (12.0 if o.kind == u.hunt and (u.hunt_wing == "" or Command.wing_of(Command.across(u.team, o.position.x)) == u.hunt_wing) else 0.0) - (20.0 if u.prey != "" and o.group == u.prey else 0.0) + game.tricks.taste(u, o)
+	return d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == u.target else 0.0) - (12.0 if o.kind == u.hunt and (u.hunt_wing == "" or Command.wing_of(Command.across(u.team, o.position.x)) == u.hunt_wing) else 0.0) - (20.0 if u.prey != "" and (o.group == u.prey or d < 2.5) else 0.0) + game.tricks.taste(u, o)
 
 # running for his life takes a reason: badly hurt, caught alone, or the day is lost
 func _has_cause(u: Unit) -> bool:
@@ -340,7 +340,13 @@ func _decide(u: Unit) -> void:
 	if u.shoots():
 		u.slide = Vector3.ZERO      # or he follows an old way round for ever
 		# shoot from the line, give ground to anyone who gets close
-		var near := minf(14.0, u.reach()) if u.order in ["advance", "charge"] else u.reach()
+		# told to attack, he shoots them from where his bow carries well: nobody with a bow walks up to a knight. Something
+		# in the way of the shot, or an order to go forward with the others, takes him nearer.
+		var near := u.reach()
+		if u.order == "advance" or u.order == "charge" and Works.between(u.position, e.position):
+			near = minf(14.0, near)
+		elif u.order == "charge":
+			near *= 0.85
 		var shy := 11.0 if u.order == "skirmish" else (4.0 if u.k.has("shots") else 6.0)
 		var room := absf(u.position.z) < World.edge - 3.0
 		u.state = "back" if d < shy and room else ("shoot" if d < near else ("hold" if u.order == "hold" else "march"))

@@ -135,7 +135,7 @@ WORKS_GUIDE = {
 }
 
 TIMING = {
-    "order_limits": "General: 60 orders max, 2 s gap. Wing captain: 12 orders max, 10 s gap (a general's order takes that wing for 8 s; from a captain hired by the game for 20 s, and then he carries your order on as his goal).",
+    "order_limits": "General: 120 orders max, half a second between them. Wing captain: 12 orders max, 10 s gap (a general's order takes that wing for 8 s; from a captain hired by the game for 20 s, and then he carries your order on as his goal).",
     "runner": "Ride time = clamp(0.7 + 0.06 * distance_from_army_centre, 0.7, 2.5) s. Drummer within 14 m cuts it to 0.55x.",
     "when_rules": "time, enemy_within (m), enemy_wavering (>=3 men or 12%), losses (0..1), arrived (move finished), way_open (the keep: gate down, tower at the wall, or no engine left). Stored silently with no runner gap when triggered; a new kept order for the same who replaces the old.",
     "special_orders": {
@@ -149,7 +149,7 @@ TIMING = {
 }
 
 HUMAN = [
-    "A human commands by company on the same road as you (same 2 s runner gap and 60-order limit; clicking a soldier only opens a read-only card). While paused or waiting on the runner, a human can stage up to 4 orders that fire when play resumes.",
+    "A human commands by company on the same road as you (same half second between orders and 120-order limit; clicking a soldier only opens a read-only card). While paused or waiting on the runner, a human can stage up to 4 orders that fire when play resumes.",
     "If briefing includes your_enemy_before or past_battles, counter their favorite units, works, and flank bias directly (e.g. halberd/crossbow vs knights, firepot vs roof/wall/works, pike/stakes vs horse).",
     "Do not repeat your last opener, wing, or works layout: humans can read your earlier battles too. Vary strong wing, depth, and tempo.",
     "Use kept `when` rules (arrived, enemy_within, enemy_wavering) so flanks and reserves fire with zero delay and without spending an order.",
@@ -158,6 +158,7 @@ HUMAN = [
 ]
 
 NEW = [
+    "2026-12-29 21:00. Every company has a captain, on both sides. He carries out your last order; once it is done (arrived, or those he was sent after are gone) he acts by himself: goes to a neighbour in trouble or at blows beside him, puts spears between horse and your bowmen, sends riders at unguarded shooters, strikes whoever wavers. Your opening hold only says where they wait. A hold, guard, fall_back or skirmish sent during the battle is kept to the letter. Your news tells what they do on their own. A move with then: \"charge\" may name a target: walk there, then go for that kind. Riders who have arrived where they were sent and come under arrows do not stand in them: they ride the bowmen down if nobody stands between, or go back out of range. Told to hold, they hold. Orders: one every half second (was 2 s), 120 in all (was 60): each company has its own runner. Bowmen told to charge a company stop where their bows carry well (about 32 m for an archer) and shoot it, instead of walking on to 14 m; told to advance they still go to 14 m. Only companies with nobody near them take a way round before a charge; men already fighting fight on.",
     "2026-12-29 late. A charge may take side and ahead: the enemy company standing at that place is the one they go for, wherever it moves after that. The captains go round what is in the way if that is clearly safer, or take your way if you give via. move takes keep: true: the company goes in the formation it has, same width, same front, and the captains rearrange nothing. A person does the same by drawing a stroke to them. A company that comes to a river with two crossings stays together and takes one.",
     "2026-12-29 night. A rider who gets among bowmen stays and cuts them down instead of riding out again: bowmen in the open need stakes, spears or a wall before them. The list of soldiers now says who beats whom, measured alone at equal cost, both ways round. Told to charge, foot cross the arrows at a run; told to advance they walk.",
     "2026-12-29 evening. A man waits only behind the friend straight ahead of him, not one to the side. Men with long spears told to hold in a wall, ring, roof or hedge keep their feet and let the enemy walk onto the points. Archers on a castle wall stay up there under fire, and a shut gate stops most arrows. Courage is spread the same way in every company. A computer general who is losing may blow the horn (withdraw): chase, or answer with withdraw and rest too. Measured on these rules with equal armies on the open meadow, 4 battles a pairing: no plan won everywhere. Spears did as well standing as charging and best with a reserve, and lost all 16 when a part of them went round the side.",

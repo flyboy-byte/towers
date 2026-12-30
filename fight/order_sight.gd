@@ -132,6 +132,11 @@ func _line_order_preview() -> Dictionary:
 			var turns := _turns_of(reins._path)
 			if turns:
 				rough.via = turns.map(func(p: Vector3) -> Array: return [snappedf(clampf(Command.across(reins.team, p.x), -World.half, World.half), 0.1), snappedf(clampf(Command.ahead(reins.team, p.z), 2.0 - World.edge, World.edge - 2.0), 0.1)])
+		var after := _after(told, to)
+		if after != "":
+			rough.then = "charge"
+			rough.target = after
+			out.after = after
 		var plain := March.sense(reins.game, reins.team, Command.clean(rough), told, all)
 		out.order = rough
 		out.pulled = pulled
@@ -153,6 +158,34 @@ func _line_order_preview() -> Dictionary:
 	out.front = front
 	out.spots = Command.places(reins.team, Command.clean(o), told, all / 1.0)
 	return out
+
+# Whom they are after already, all of them the same kind, if going there brings them no further from it: then the stroke is the
+# way there and they attack at the end of it. The words by the pointer say so. Led away from them, they are being called off.
+func _after(told: Dictionary, to: Vector3) -> String:
+	var kind := ""
+	for g in told:
+		var u: Unit = told[g][0]
+		var mine := u.hunt if u.order == "charge" else ""
+		var prey := u.prey if u.order == "charge" else ""
+		for r: Dictionary in reins.game.command.rules[reins.team]:
+			if not r.done and r.do == "charge" and g in r.who and (r.get("after", false) or mine == "" and prey == ""):
+				mine = r.target
+				prey = r.get("prey", "")
+		if prey != "":
+			for e: Unit in reins.game.companies["%d:%s" % [1 - reins.team, prey]].men:
+				if e.alive() and e.state != "flee":
+					mine = e.kind
+					break
+		if mine == "" or kind != "" and kind != mine:
+			return ""
+		kind = mine
+	var now := INF
+	var then := INF
+	for e: Unit in reins.game.men:
+		if e.team != reins.team and e.kind == kind and e.alive() and not e.safe and e.state != "flee" and reins.game.command._seen(reins.team, e):
+			now = minf(now, e.position.distance_to(told[told.keys()[0]][0].position))
+			then = minf(then, e.position.distance_to(to))
+	return kind if then < INF and then <= now + 2.0 else ""
 
 # the corners of a stroke, at most four: what is left when the shaking of the hand is taken out
 func _turns_of(path: Array[Vector3]) -> Array:

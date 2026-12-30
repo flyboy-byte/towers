@@ -26,7 +26,7 @@ From the numbers in the code, for a 4 minute battle (an assumed length, not meas
 
 | | Turns | Hard limit |
 | --- | --- | --- |
-| A hired general (wakes at most every 15 s) | about 8 to 16 | 60 orders |
+| A hired general (wakes at most every 15 s) | about 8 to 16 | 120 orders |
 | One hired captain (news at most every 25 s, a quiet wait lasts 55 s) | about 4 to 10, plus reading its briefing | 12 turns, then he is stopped |
 | Three captains on one side | about 13 to 30 more | 36 turns, 36 orders, 12 reports |
 | Three on both sides | twice that | six processes, 72 turns |
