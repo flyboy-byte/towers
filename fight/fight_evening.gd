@@ -148,6 +148,8 @@ func _ask_series(what: Dictionary) -> bool:
 	return false
 
 func _after(what: String) -> void:
+	if what != "moment":
+		MomentBook.close()
 	var again_if := what == "tweak" or what in ["watch", "back", "moment"] or what.begins_with("take:")
 	if not again_if:
 		WhatIf.stop()
@@ -169,6 +171,7 @@ func _after(what: String) -> void:
 			WhatIf.watch(game)
 		elif what == "moment":
 			WhatIf.show(game)
+			MomentBook.carry(game)
 		elif what == "back":
 			WhatIf.go_back(game, WhatIf.commitment())
 		else:

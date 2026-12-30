@@ -674,6 +674,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_2: speed = 1.0
 			KEY_3: speed = 2.5
 			KEY_ESCAPE:
+				if MomentBook.open and MomentBook.open.state != "rest":
+					MomentBook.open.leave()
+					return
 				if leading and not OS.has_feature("mobile") and Time.get_ticks_msec() - _leave_asked > 3000:
 					_leave_asked = Time.get_ticks_msec()
 					hud.say(0, "", "Escape again to leave the battle.", "event")
@@ -707,16 +710,17 @@ func _process(delta: float) -> void:
 				_advance(TICK * 5.0 if ticks + 5 < replay.until else TICK)
 			if not replay.seeking(self):
 				hud.hint("")
-				if not replay.live and not over:
+				if not replay.live and not over and MomentBook.open:
 					moments.show(WhatIf.clip)
-			elif moments.clip.is_empty():
-				hud.hint("Going to %s…  %d s" % [WhatIf._at(replay.until / 30.0 - 4.0), battle_time()])
+					MomentBook.open.shown()
+			elif not WhatIf.clip.is_empty():
+				return      # the book is before it and has its own bar: no time spent on drawing
 			else:
-				hud.hint("Back to the chronicle…")
+				hud.hint("Going to %s…  %d s" % [WhatIf._at(replay.until / 30.0 - 4.0), battle_time()])
 		elif (duel == null or not duel.is_revealing()) and not building:
 			_advance(step)
-			if moments.play():      # seen: on to the end, where the chronicle opens again
-				replay.until = 1 << 30
+			if moments.play() and MomentBook.open:
+				MomentBook.open.over()
 	else:
 		orders_timer -= delta
 		if orders_timer <= 0.0:

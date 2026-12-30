@@ -910,7 +910,7 @@ func keys() -> void:
 		return
 	_watch_keys = KeyList.new([["Drag", "turn the view"], ["R-drag", "move it"], ["W A S D", "move it, or arrows"], ["Q  E", "turn it"], ["Wheel", "zoom"], ["C", "story camera"],
 		[], ["Space", "pause"], ["1  2  3", "slow, normal, fast"], ["R", "fight again"], ["Esc", "leave"],
-		[], ["Tab", "plans"], ["M", "more on plans"], ["G", "picture quality"]], "Click to fold this away.")
+		[], ["Tab", "plans"], ["M", "more on plans"], ["G", "picture quality"], ["F9", "keep this moment"]], "Click to fold this away.")
 	_watch_keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_watch_keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_watch_keys.offset_bottom = -14

@@ -209,7 +209,7 @@ func _fit() -> void:
 	if _result.is_empty():
 		return
 	var spread := not Look.compact(size) and Look.shape() == "book"
-	if not _book or spread != _spread:
+	if not _book or spread != _spread and is_instance_valid(_game):      # its battle may be gone (MomentBook): then it keeps its shape
 		_spread = spread
 		_build()
 	var wide := minf(size.x - (48.0 if spread else 16.0), 1220.0 if spread else 594.0)
