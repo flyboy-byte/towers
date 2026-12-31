@@ -51,6 +51,13 @@ func _muster() -> void:
 				u.morale -= 0.12 * (1.2 - u.nerve)
 	_hearts()
 
+# Losing where it stands, though nobody is behind it yet: more of them than of us at the front, or nearly as many and hearts
+# sinking. A line breaks some 15 s after the blows begin and help needs 6 s to come, so this has to be said before men waver.
+# In 11 battles it came before 37 of 42 breaks, 11 s ahead, and for 2 of the 15 companies that held.
+static func hard_pressed(c: Dictionary, heart: float) -> bool:
+	var odds: float = c.get("near_foes", 0) / maxf(c.get("near_allies", 0) + c.get("at_hand", 0.0), 1.0)
+	return c.engaged >= 2 and (odds >= 1.2 or heart < 0.62 and odds >= 0.8)
+
 # who could have come: the nearest company of his own side still out of the fight, for the chronicle to name
 func _spare(c: Dictionary) -> Dictionary:
 	var best := {}

@@ -91,7 +91,7 @@ var _said := "":
 		_said_at = Time.get_ticks_msec()
 var _said_at := -100000
 var _roll := {}                   # company -> how it stands, counted once a frame
-var _alarms := {}                 # company in trouble -> [since when, why]
+var _alarms := {}                 # company in trouble -> [since when, why, last seen so]
 var _marching := {}               # company told to move -> [when to look again, where it was]
 var _freeable := 0                # prisoners a friend is standing beside
 var _can_free := false            # ... that the picked companies could free
@@ -273,6 +273,8 @@ func _count() -> void:
 			r.why = c.why
 		elif r.up == 0 and r.running:
 			r.why = "running"
+		elif r.up >= 4 and FightNerve.hard_pressed(c, r.morale):
+			r.why = "hard pressed"
 
 func _slot(name: String) -> int:
 	return _group_order.find(name) + 1
@@ -596,11 +598,13 @@ func _watch_trouble() -> void:
 		if r.up + r.running < 3 or (why == "running" and r.callable == 0):
 			why = ""      # nothing left to save, or nothing he could do
 		if why == "":
-			_alarms.erase(name)
+			if r.up < 3 or game.clock - float(_alarms.get(name, [0.0, "", -9.0])[2]) > 3.0:      # not on and off with every step
+				_alarms.erase(name)
 		elif not _alarms.has(name):
-			_alarms[name] = [game.clock, why]
+			_alarms[name] = [game.clock, why, game.clock]
 		else:
 			_alarms[name][1] = why
+			_alarms[name][2] = game.clock
 	# told to march, and still where they stood: say why
 	for name: String in _marching.keys():
 		if game.clock < float(_marching[name][0]):

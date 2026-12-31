@@ -352,7 +352,7 @@ func _line(foot: Array, bows: Array, horse: Array, foes: Array, now: float) -> D
 	if go.is_empty():
 		return {}
 	told_foot = "go"
-	return _told(go.map(func(c: Dictionary) -> String: return c.name), now, 10.0, {"do": "advance", "say": "Forward!", "why": "Waiting wins us nothing here."})
+	return _told(go.map(func(c: Dictionary) -> String: return c.name), now, 10.0, {"do": "advance", "say": "Forward!", "why": "The horse is on its way. Now they must look both ways." if way == "wide" and met < 0.0 else "Waiting wins us nothing here."})
 
 # why the line should stay where it is, or nothing: then it goes. This is what tells one general from another at first sight.
 func _waits_for(foot: Array, bows: Array, horse: Array, foes: Array, now: float) -> String:
