@@ -119,14 +119,14 @@ func attack(u: Unit) -> void:
 		u.state = "strike"
 	# whoever sees it coming gets something in the way, and does not swing into it
 	if _can_guard(e, u):
-		var chance: float = (_cover(e, u, seconds) if covers else e.k.block) * (0.7 + 0.3 * e.stamina) * (0.6 if u.like == "halberd" else 1.0) * tricks.shield(e)
+		var chance: float = (_cover(e, u, seconds) if covers or e.yielding else e.k.block) * (0.7 + 0.3 * e.stamina) * (0.6 if u.like == "halberd" else 1.0) * tricks.shield(e)
 		if _in_wall(e):
 			chance = minf(0.9, chance + 0.35)
 		if tricks.hedge(e):
 			chance = minf(0.9, chance + 0.35)      # the points keep him off
 		if e.form == "roof" and u.like in ["halberd", "knight"]:
 			chance *= Form.does("roof", "heavy_guard", 1.0)
-		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, (at_him(e) if covers else e.attackers) - 1))      # nobody guards three ways
+		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, (at_him(e) if covers or e.yielding else e.attackers) - 1))      # nobody guards three ways
 		if tricks.game.nerve.shaken(e):
 			chance *= 0.6
 		if e.due("guard", chance):
@@ -134,7 +134,7 @@ func attack(u: Unit) -> void:
 			e.cooldown = maxf(e.cooldown, seconds + 0.15)
 			u.expect_block = true
 
-# Experiment (--cover): what a man carries covers him while he stands set behind it, square to the one who strikes. Just after a
+# Experiment (--cover, and --give-ground for whoever is being pushed back): what a man carries covers him while he stands set behind it, square to the one who strikes. Just after a
 # swing of his own his arm is out and his weight gone forward: that is the opening. A man with a pike or a great axe has little
 # to stand behind either way.
 static var covers := "--cover" in OS.get_cmdline_user_args()

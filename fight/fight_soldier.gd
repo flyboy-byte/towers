@@ -205,13 +205,21 @@ const PUSH_PACE := 0.6     # m/s at the most: shuffling backwards with a shield 
 
 const TOUCH := 1.7         # somebody has to be shield to shield with him: nobody is pushed through the air
 
-# a horse throws its weight in while it moves; standing before a row of shields it shoves no harder than a man
-func _heft(o: Unit) -> float:
-	return 2.5 if o.mounted and o.vel.length() > 2.0 else 1.0
+# A blow needs feet that stand. Whoever steps backwards behind his shield gets one in only half as often, and so does whoever
+# has to step after him first.
+const HALF := 0.5
+func _footing(u: Unit, delta: float) -> void:
+	if u.yielding:
+		u.cooldown += delta * HALF
+	elif u.target and u.target.yielding and not u.mounted and not u.shoots():
+		var to := (u.target.position - u.position).normalized()
+		if u.vel.dot(to) > 0.25:
+			u.cooldown += delta * HALF
 
 func _press(u: Unit) -> void:
 	var was := u.driven
 	u.driven = Vector3.ZERO
+	u.yielding = false
 	if u.foes == 0 or u.mounted or u.state not in ["duel", "strike", "wait", "hold", "waver", "march", "down"]:
 		return
 	var push := Vector3.ZERO
@@ -223,16 +231,24 @@ func _press(u: Unit) -> void:
 		var to := u.position - o.position
 		to.y = 0.0
 		touched = touched or to.length() < TOUCH
-		push += to.normalized() * _heft(o)
+		push += to.normalized()      # a horse no more than a man: what its charge does is in ride_down
 	var weight := 1.0
 	for i in game.grid.just(u.position, PUSH_REACH, u.team):
 		var o := game.men[i]
 		if o != u and o.alive() and not o.safe and o.state not in ["flee", "waver", "down", "back"]:
-			weight += _heft(o)
+			weight += 1.0
 	var more := push.length() / weight - (1.0 if was != Vector3.ZERO else 1.15)      # equals do not move each other; once moving, a little less keeps them moving
 	if touched and more > 0.0:
 		u.driven = push.normalized() * minf(PUSH_PACE, more * 1.2)
 		u.driven_at = game.clock
+		# with a friend by him and no enemy at his side or back he can give himself wholly to those before him; alone he cannot
+		u.yielding = u.state != "down" and weight > 1.5
+		var dir := u.driven.normalized()
+		for i in game.grid.just(u.position, 2.4, 1 - u.team):
+			var o := game.men[i]
+			if o.alive() and not o.safe and o.state not in ["flee", "down"] and (o.position - u.position).normalized().dot(dir) > -0.3:
+				u.yielding = false
+				break
 
 # running for his life takes a reason: badly hurt, caught alone, or the day is lost
 # Experiment (--live): he goes while he still can, half dead and with more of them about him than of his own, and not only when it
@@ -530,6 +546,8 @@ func _act(u: Unit, delta: float) -> void:
 		return
 	u.timer -= delta
 	u.cooldown -= delta
+	if gives:
+		_footing(u, delta)
 	if u.safe:
 		game.accord.act(u, delta)
 		return
