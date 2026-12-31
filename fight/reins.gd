@@ -424,7 +424,7 @@ func _open_wheel(mouse: Vector2) -> void:
 	elif _wheel_for.own != "":
 		words = wording._nice(own)
 		items = [["guard", "guard", "Guard them", "Stay beside this company and take on whoever comes near it."],
-			["relieve", "relieve", "Swap places", "This fresh company takes the place of your tired men."],
+			["relieve", "relieve", "Swap places", "This fresh company takes the place of your tired or losing men."],
 			["pick", "pick", "Pick them", "Take hold of this company instead."]]
 		if everyone:
 			items = [items.back()]

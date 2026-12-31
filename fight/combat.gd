@@ -119,20 +119,40 @@ func attack(u: Unit) -> void:
 		u.state = "strike"
 	# whoever sees it coming gets something in the way, and does not swing into it
 	if _can_guard(e, u):
-		var chance: float = e.k.block * (0.7 + 0.3 * e.stamina) * (0.6 if u.like == "halberd" else 1.0) * tricks.shield(e)
+		var chance: float = (_cover(e, u, seconds) if covers else e.k.block) * (0.7 + 0.3 * e.stamina) * (0.6 if u.like == "halberd" else 1.0) * tricks.shield(e)
 		if _in_wall(e):
 			chance = minf(0.9, chance + 0.35)
 		if tricks.hedge(e):
 			chance = minf(0.9, chance + 0.35)      # the points keep him off
 		if e.form == "roof" and u.like in ["halberd", "knight"]:
 			chance *= Form.does("roof", "heavy_guard", 1.0)
-		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, e.attackers - 1))      # nobody guards three ways
+		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, (at_him(e) if covers else e.attackers) - 1))      # nobody guards three ways
 		if tricks.game.nerve.shaken(e):
 			chance *= 0.6
 		if e.due("guard", chance):
 			e.raise_guard(GUARD[what], seconds)
 			e.cooldown = maxf(e.cooldown, seconds + 0.15)
 			u.expect_block = true
+
+# Experiment (--cover): what a man carries covers him while he stands set behind it, square to the one who strikes. Just after a
+# swing of his own his arm is out and his weight gone forward: that is the opening. A man with a pike or a great axe has little
+# to stand behind either way.
+static var covers := "--cover" in OS.get_cmdline_user_args()
+
+# how many can strike him where he stands. Unit.attackers counts whoever has picked him out, though he may be two ranks off.
+func at_him(v: Unit) -> int:
+	var n := 0
+	for i in grid.near(v.position, 3.4, 1 - v.team):
+		var o := men[i]
+		if o.target == v and o.alive() and o.state in ["duel", "strike", "laststand"] and o.position.distance_to(v.position) <= o.reach() + 0.4:
+			n += 1
+	return n
+
+func _cover(v: Unit, by: Unit, lands: float) -> float:
+	if v.state == "strike" and v.timer > lands * 0.8:      # his own blow is spent, and he will not be back behind his guard when this one lands
+		return v.k.block * 0.6
+	var square: bool = v.basis.z.normalized().dot(_flat(by.position - v.position)) > 0.7
+	return minf(0.85, v.k.block * 1.7) if square and v.state in ["duel", "strike", "hold", "wait"] else float(v.k.block)
 
 # Long arms need room. A swung weapon packed in among friends catches on them, and a pike
 # is no use against a man already past its point.

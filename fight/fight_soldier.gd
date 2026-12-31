@@ -203,32 +203,65 @@ static var gives := "--give-ground" in OS.get_cmdline_user_args()
 const PUSH_REACH := 2.8    # who is near enough to lean on him, the second rank through the first
 const PUSH_PACE := 0.6     # m/s at the most: shuffling backwards with a shield up
 
+const TOUCH := 1.7         # somebody has to be shield to shield with him: nobody is pushed through the air
+
+# a horse throws its weight in while it moves; standing before a row of shields it shoves no harder than a man
+func _heft(o: Unit) -> float:
+	return 2.5 if o.mounted and o.vel.length() > 2.0 else 1.0
+
 func _press(u: Unit) -> void:
 	var was := u.driven
 	u.driven = Vector3.ZERO
 	if u.foes == 0 or u.mounted or u.state not in ["duel", "strike", "wait", "hold", "waver", "march", "down"]:
 		return
 	var push := Vector3.ZERO
+	var touched := false
 	for i in game.grid.just(u.position, PUSH_REACH, 1 - u.team):
 		var o := game.men[i]
 		if not o.alive() or o.safe or o.state in ["flee", "waver", "down", "back"] or o.shoots() or o.order in ["hold", "guard"]:
 			continue
 		var to := u.position - o.position
 		to.y = 0.0
-		push += to.normalized() * (2.5 if o.mounted else 1.0)
+		touched = touched or to.length() < TOUCH
+		push += to.normalized() * _heft(o)
 	var weight := 1.0
 	for i in game.grid.just(u.position, PUSH_REACH, u.team):
 		var o := game.men[i]
 		if o != u and o.alive() and not o.safe and o.state not in ["flee", "waver", "down", "back"]:
-			weight += 2.5 if o.mounted else 1.0
-	var more := push.length() / weight - (0.6 if was != Vector3.ZERO else 0.8)      # once moving, a little less keeps them moving
-	if more > 0.0:
+			weight += _heft(o)
+	var more := push.length() / weight - (1.0 if was != Vector3.ZERO else 1.15)      # equals do not move each other; once moving, a little less keeps them moving
+	if touched and more > 0.0:
 		u.driven = push.normalized() * minf(PUSH_PACE, more * 1.2)
 		u.driven_at = game.clock
 
 # running for his life takes a reason: badly hurt, caught alone, or the day is lost
+# Experiment (--live): he goes while he still can, half dead and with more of them about him than of his own, and not only when it
+# is too late to get away.
+static var lives := "--live" in OS.get_cmdline_user_args()
+
+# He has turned round. Alone he would only walk back into them: he goes to stand behind the nearest company of his own that
+# still has its feet, his own by choice, and waits there with them for what comes.
+func _regroup(u: Unit) -> void:
+	var best := {}
+	var least := 45.0
+	for c: Dictionary in game.companies.values():
+		if c.team != u.team or c.broken or c.shaken > game.clock or c.pressed or c.mid == Vector3.ZERO or game.nerve._up(c) < 4:
+			continue
+		var far: float = u.position.distance_to(c.mid) - (10.0 if c == game.of.get(u) else 0.0)
+		if far < least:
+			least = far
+			best = c
+	if best.is_empty():
+		return
+	var to: Vector3 = game.on_field(best.mid - best.face * 3.0)
+	u.order = "hold"
+	u.told_ground = Vector3.INF
+	u.prey = ""
+	u.hunt = ""
+	game.tricks.shift[u] = [to, game.clock + u.position.distance_to(to) / u.k.speed * 1.4 + 2.0]
+
 func _has_cause(u: Unit) -> bool:
-	return u.hp < u.k.hp * 0.3 or game.nerve.shaken(u) and game.nerve._up(game.of[u]) <= game.of[u].men.size() * 0.5 or u.allies == 0 and u.foes >= 3 or game.up[u.team] < game.began[u.team] * 0.25
+	return lives and u.hp < u.k.hp * 0.55 and u.foes > u.allies or u.hp < u.k.hp * 0.3 or game.nerve.shaken(u) and game.nerve._up(game.of[u]) <= game.of[u].men.size() * 0.5 or u.allies == 0 and u.foes >= 3 or game.up[u.team] < game.began[u.team] * 0.25
 
 # Does a friend of the line stand before him, toward where the line faces? Then his place is behind that man, and he steps up
 # when it is empty. Without this every man of the rear ranks ran round into the fight within three seconds of contact: there was
@@ -301,8 +334,10 @@ func _decide(u: Unit) -> void:
 		if u.foes == 0 and u.runs < 3 and u.morale > 0.5 and (u.allies >= 3 or d > 9.0 and u.hp > u.k.hp * 0.35):
 			u.state = "waver"
 			u.timer = 2.0
+			if lives:
+				_regroup(u)
 		return
-	if u.morale < 0.36 - u.nerve * 0.12 and u.foes > 0:
+	if u.morale < 0.36 - u.nerve * 0.12 + (0.12 if lives and u.hp < u.k.hp * 0.55 and u.foes > u.allies else 0.0) and u.foes > 0:
 		if u.state != "waver":
 			u.state = "waver"
 			u.timer = u.vary(1.0, 2.5)

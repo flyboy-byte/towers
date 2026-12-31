@@ -243,7 +243,7 @@ func _build_panel() -> void:
 	_skirmish_btn = _small(ways, "Shoot & back off", reins._order.bind({"do": "skirmish"}), "Shooters stay 11 m or more away and shoot, giving ground if chased.")
 	_small(ways, "Fake retreat", reins._order.bind({"do": "feign"}), Reins.MORE[0][2])
 	_guard_btn = _small(ways, "Guard…", func() -> void: reins._arm("guard"), "Then click one of your companies: they stay beside it and take on whoever comes near.")
-	_swap_btn = _small(ways, "Swap with…", func() -> void: reins._arm("relieve"), "They are tired: click a fresh company of yours, and the two change places in good order.")
+	_swap_btn = _small(ways, "Swap with…", func() -> void: reins._arm("relieve"), "Tired, or losing: click a fresh company behind them, and the two change places in good order.")
 	_small(ways, "Withdraw & mend", reins._order.bind({"do": "withdraw"}), Reins.MORE[1][2])
 	_build_corner()
 
