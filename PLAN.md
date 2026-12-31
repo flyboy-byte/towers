@@ -33,6 +33,8 @@
 
 **Proposed, not adopted:** [a review of how a battle feels](docs/audit/2026-12-31-emotional-arc.md). In 24 computer battles the day was usually decided about a minute in and fought on to the last man. It suggests a beaten army that breaks, a moment on the field before the end screen, and opening claims the game can check.
 
+**Proposed, not adopted:** [an audit of strategic depth](docs/audit/2026-12-31-strategic-depth.md). With identical armies in scripted battles, holding and then charging beat nearly everything, and reserves and flanks mostly cost more than they gave. Its five fixes start with making a front last long enough to be helped.
+
 **Open choice.** How far can a captain bend your order? Now: a line you drew and a Hold are kept; sent roughly somewhere, he may act once there. Revisit if it needs babysitting.
 
 ## The goal
