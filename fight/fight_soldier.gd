@@ -129,6 +129,8 @@ func _look(u: Unit) -> void:
 		goal -= 0.25
 	goal += game.accord.heart(u.team)
 	u.morale = lerpf(u.morale, goal, 1.0 - pow(0.88, u.every / 7.5))
+	if gives:
+		_press(u)
 
 # The enemy worth going for: close, not already crowded, not running. The man he is
 # already after sets the mark; blocks and squares too far off to beat the best so far
@@ -193,6 +195,36 @@ func _choose(u: Unit) -> Unit:
 func _worth(u: Unit, o: Unit, d: float) -> float:
 	# stick with the man already chosen unless another is clearly better
 	return d + o.attackers * 1.6 + (8.0 if o.state == "flee" else 0.0) - (1.5 if o == u.target else 0.0) - (12.0 if o.kind == u.hunt and (u.hunt_wing == "" or Command.wing_of(Command.across(u.team, o.position.x)) == u.hunt_wing) else 0.0) - (20.0 if u.prey != "" and (o.group == u.prey or d < 2.5) else 0.0) + game.tricks.taste(u, o)
+
+# Experiment (--give-ground): men who are leaned on by more weight than stands with them are pushed back, step by step, face to
+# the enemy and still fighting. Weight only: no blow is weaker for it and nobody is braver. Pushed from two sides at once the
+# pushes cancel, and he stays and is cut down. Nobody is pushed by men told to hold, for they do not come on.
+static var gives := "--give-ground" in OS.get_cmdline_user_args()
+const PUSH_REACH := 2.8    # who is near enough to lean on him, the second rank through the first
+const PUSH_PACE := 0.6     # m/s at the most: shuffling backwards with a shield up
+
+func _press(u: Unit) -> void:
+	var was := u.driven
+	u.driven = Vector3.ZERO
+	if u.foes == 0 or u.mounted or u.state not in ["duel", "strike", "wait", "hold", "waver", "march", "down"]:
+		return
+	var push := Vector3.ZERO
+	for i in game.grid.just(u.position, PUSH_REACH, 1 - u.team):
+		var o := game.men[i]
+		if not o.alive() or o.safe or o.state in ["flee", "waver", "down", "back"] or o.shoots() or o.order in ["hold", "guard"]:
+			continue
+		var to := u.position - o.position
+		to.y = 0.0
+		push += to.normalized() * (2.5 if o.mounted else 1.0)
+	var weight := 1.0
+	for i in game.grid.just(u.position, PUSH_REACH, u.team):
+		var o := game.men[i]
+		if o != u and o.alive() and not o.safe and o.state not in ["flee", "waver", "down", "back"]:
+			weight += 2.5 if o.mounted else 1.0
+	var more := push.length() / weight - (0.6 if was != Vector3.ZERO else 0.8)      # once moving, a little less keeps them moving
+	if more > 0.0:
+		u.driven = push.normalized() * minf(PUSH_PACE, more * 1.2)
+		u.driven_at = game.clock
 
 # running for his life takes a reason: badly hurt, caught alone, or the day is lost
 func _has_cause(u: Unit) -> bool:
@@ -383,7 +415,7 @@ func _decide(u: Unit) -> void:
 			answer = minf(answer, 9.0)
 		var home := u.told_ground - u.position
 		home.y = 0.0
-		if home.length() > 6.0 and (d > u.reach() + 0.9 or e.state == "flee"):      # drawn far enough: back to the ground he was told to hold
+		if home.length() > 6.0 and game.clock - u.driven_at > 3.0 and (d > u.reach() + 0.9 or e.state == "flee"):      # drawn far enough: back to the ground he was told to hold
 			u.slide = home
 			u.state = "form"
 			return
@@ -626,6 +658,9 @@ func _act(u: Unit, delta: float) -> void:
 		return
 	if u.mounted and u.state != "ride" and u.vel.length() < 2.0:
 		u.run_up = maxf(0.0, u.run_up - delta * 1.5)      # no gallop, no charge
+	if u.driven != Vector3.ZERO and u.state in ["duel", "strike", "wait", "hold", "waver", "march"]:
+		var back := u.driven.normalized()
+		go += back * maxf(0.0, -go.dot(back)) + u.driven      # he cannot walk forward against it
 	go = game.tricks.steer(u, go) * (game.care.pace(u) if u.state == "form" else 1.0)
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
 	if u.mounted and Works.pieces and u.state != "ride" and u.vel.length() > 2.5:
