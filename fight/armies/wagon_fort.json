@@ -2,7 +2,7 @@
   "commander": "Bailiff Corwin",
   "says": "Circle the wagons, brace the planks, and let them pay toll at the gate.",
   "expects": "Crossbows and the engine bleed them dry while the gate holds.",
-  "predict": {"kind": "kills_by", "unit": "crossbow", "at_least": 10},
+  "predict": {"kind": "hold_line", "group": "gate", "seconds": 60},
   "works": [
     {"type": "wagons", "x": -6, "z": 6.5, "length": 6, "turn": 16},
     {"type": "wagons", "x": 6, "z": 6.5, "length": 6, "turn": -16},

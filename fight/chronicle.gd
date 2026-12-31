@@ -2,6 +2,7 @@ class_name Chronicle
 extends Control
 # The chronicle owns a small, read-only record of the battle. It lays out and draws only after the verdict.
 signal after(what: String)
+signal to_field        # back to look at the field
 
 var _starts: Array[Dictionary] = []
 var _breaks := [{}, {}]
@@ -15,8 +16,6 @@ var _last: Dictionary
 var _blow := {}        # the company that lost most after it was taken at a disadvantage, and how
 var _blow_by_team := [{}, {}]
 var _how := ""
-var _turning_point := ""
-var _turning_t := -1
 var _names: Array[String] = []
 var _entries: Array[Dictionary] = []
 var _losses: Array[String] = []
@@ -45,6 +44,8 @@ var _rare: Array[Button] = []
 var _war_note: Label
 var _tally_button: Button
 var _restore_touch := false
+var _has_field := false
+var _field_button: Button
 
 func record_opening(game: Node) -> void:
 	_game = game
@@ -66,11 +67,6 @@ func record_break(company: Dictionary, time: int) -> void:
 	_breaks[team] = {"kind": "break", "t": time, "team": team, "company": cname,
 		"at": _centre(company.men if standing.is_empty() else standing),
 		"words": "%s’s %s broke." % [_names[team], cname]}
-
-func record_turning_point(words: String, time: int) -> void:
-	if _turning_point == "":
-		_turning_point = words
-		_turning_t = time
 
 func record_yield(u: Unit, time: int) -> void:
 	if _yields[u.team].is_empty():
@@ -112,7 +108,7 @@ func record_final_positions(game: Node, won: int, how: String) -> void:
 			spare_txt = " At that moment %s, %d strong, stood %d m away and out of the fight." % [_plain(spare.name), spare.men, roundi(spare.far)]
 		var entry := {"team": c.team, "t": c.turn.t, "company": cname, "why": str(c.turn.why),
 			"up": int(c.turn.up), "lost": lost_here, "left": game.nerve._up(c), "spare": spare,
-			"words": "%s’s %s, %d strong, was %s. %s%s" % [_names[c.team], cname, c.turn.up, c.turn.why,
+			"words": "%s’s %s, %d strong, %s %s. %s%s" % [_names[c.team], cname, c.turn.up, Tide.was(cname), c.turn.why,
 				"None were left standing." if game.nerve._up(c) == 0 else "%d more were lost." % lost_here, spare_txt]}
 		if lost_here > most_team[c.team]:
 			most_team[c.team] = lost_here
@@ -137,7 +133,11 @@ func record_ending(game: Node, result: Dictionary) -> void:
 	yields.sort_custom(_earlier)
 	var stands := _present(_stands)
 	stands.sort_custom(_earlier)
-	# Keep the first break and give rescues priority in the remaining space.
+	# The lead changing hands, help in time and the end of the last company say most; then the first break and rescues.
+	var tide: Array = game.herald.tide.turns.filter(func(w: Dictionary) -> bool: return w.kind != "alone")
+	tide.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Tide._rank(a) > Tide._rank(b))
+	for w: Dictionary in tide.slice(0, 2):
+		_entries.append({"t": w.t, "words": Tide.words(game, w, -1)})
 	if not _blow.is_empty():        # why it turned says more than that it broke
 		_entries.append(_blow)
 		breaks = breaks.filter(func(b: Dictionary) -> bool: return b.team != _blow.team or b.company != _blow.company)
@@ -145,7 +145,7 @@ func record_ending(game: Node, result: Dictionary) -> void:
 		_entries.append(breaks.pop_front())
 	var turns := _present(_rescues) + yields.slice(0, 1) + breaks + stands.slice(-1) + _exchanges.slice(0, 1)
 	for event: Dictionary in turns:
-		if _entries.size() == 3:
+		if _entries.size() >= 4:
 			break
 		_entries.append(event)
 	_entries.sort_custom(_earlier)
@@ -293,6 +293,9 @@ func _illustrate() -> void:
 		side.add_child(Look.banner(_names[team], 32))
 		var name := _words(side, _names[team], "body", _ink(team))
 		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var met := Meetings.tally(_game)
+	if met != "":
+		_words(_illustration, met, "small", "mark", centre)
 	if _game.war != null:      # what each brought to this field, for those who keep a record
 		for team in 2:
 			var past := str(_game.war.records.get(str(_game.war.arms.get(War.SIDE[team], "")), ""))
@@ -315,7 +318,7 @@ func _plain_why() -> Dictionary:
 	var dead: Array[int] = [int(_result.dead[0]), int(_result.dead[1])]
 	var began: Array[int] = [int(_game.began[0]), int(_game.began[1])]
 	var can_tweak: bool = bool(_result.get("what_if", false)) and not bool(_result.get("choosing", false))
-	var cta := " Use Change one decision below." if can_tweak else ""
+	var cta := " (Change one decision, below)" if can_tweak else ""
 	var head := "Why it ended"
 	if won >= 0 and viewer >= 0:
 		head = "Why you won" if won == viewer else "Why you lost"
@@ -383,13 +386,17 @@ func _plain_why() -> Dictionary:
 		var cname := ("Your %s" % str(l_blow.company)) if viewer_lost else (("Their %s" % str(l_blow.company)) if viewer_won else ("%s’s %s" % [_names[loser], str(l_blow.company)]))
 		var how_lbl := "hit from the side" if "flank" in str(l_blow.why) else str(l_blow.why)
 		var spare: Dictionary = l_blow.get("spare", {})
-		var s := "%s was %s at %d s and lost %d men." % [cname, how_lbl, int(l_blow.t), int(l_blow.lost)]
+		var s := "%s %s %s at %d s and lost %d men." % [cname, Tide.was(cname), how_lbl, int(l_blow.t), int(l_blow.lost)]
 		if not spare.is_empty() and float(spare.far) < 45.0:
 			var sname := _plain(spare.name)
 			s += " %s (%d strong) stood %d m away out of the fight." % [sname.left(1).to_upper() + sname.substr(1), int(spare.men), roundi(float(spare.far))]
 		var tip := ""
 		if viewer_lost:
-			tip = "Try next: protect %s’s side — keep a spare company beside it, or form a Ring.%s" % [str(l_blow.company), cta]
+			var when := "%d:%02d" % [int(l_blow.t) / 60, int(l_blow.t) % 60]
+			if not spare.is_empty() and float(spare.far) < 60.0:
+				tip = "Try next: have your %s standing beside your %s before %s.%s" % [_plain(spare.name), str(l_blow.company), when, cta]
+			else:
+				tip = "Try next: nobody close by was free to help at %s. Hold one company back for your %s, or form a Ring.%s" % [when, str(l_blow.company), cta]
 		elif viewer_won:
 			tip = "Try next: test whether your attack still works if they guard that flank.%s" % cta
 		return {"head": head, "why": s, "try_next": tip}
@@ -460,6 +467,11 @@ func _write() -> void:
 	_words(ccol, why_info.why, "body", "ink")
 	if why_info.try_next != "":
 		_words(ccol, why_info.try_next, "small", "soft")
+	if WhatIf.kept.get("clip") and _result.can_watch and not _war_end:      # see it happen, beside the reason it matters
+		var see := Look.button("%s (%s)" % [WhatIf.kept.clip.label, WhatIf._at(WhatIf.kept.clip.t)], after.emit.bind("moment"))
+		see.add_theme_font_size_override("font_size", Look.SIZES.small)
+		see.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		ccol.add_child(see)
 	_notes.add_child(card)
 	if not _result.ledger.is_empty():
 		_write_ledger()
@@ -580,16 +592,18 @@ func _make_footer(page: VBoxContainer) -> void:
 			button.add_theme_font_size_override("font_size", Look.SIZES.small)
 		_choices.add_child(button)
 	var small := [["Swap sides", "swap"], ["Watch again", "watch"]]
-	if WhatIf.kept.get("clip"):
-		small.push_front([WhatIf.kept.clip.label, "moment"])
 	for action: Array in small:
-		if action[1] in ["watch", "moment"] and not _result.can_watch:
+		if action[1] == "watch" and not _result.can_watch:
 			continue
 		var button := Look.button(action[0], after.emit.bind(action[1]))
 		button.add_theme_font_size_override("font_size", Look.SIZES.small)
 		button.visible = not _war_end
 		links.add_child(button)
 		_rare.append(button)
+	_field_button = Look.button("Look at the field", to_field.emit)
+	_field_button.add_theme_font_size_override("font_size", Look.SIZES.small)
+	_field_button.visible = _has_field
+	links.add_child(_field_button)
 	if _result.usage != "":
 		_words(page, _result.usage, "small", "soft", HORIZONTAL_ALIGNMENT_CENTER)
 	_war_note = _words(page, "Returning to the war map…", "small", "soft", HORIZONTAL_ALIGNMENT_CENTER)
@@ -605,6 +619,12 @@ func rivalry(score: String, button: String) -> void:
 	_rival = button
 	if _book:
 		_refresh_actions()
+
+# whether the battlefield behind the book can still be looked at
+func field_open(yes: bool) -> void:
+	_has_field = yes
+	if _field_button:
+		_field_button.visible = yes
 
 func no_choice() -> void:
 	_war_end = true

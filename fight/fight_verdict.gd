@@ -27,7 +27,7 @@ func _causes(lost: int) -> Array:
 			worst = c
 	if not worst.is_empty():
 		var end := "none were left standing by %d seconds" % maxi(worst.gone if worst.gone >= 0 else int(game.battle_time()), worst.turn.t) if game.nerve._up(worst) == 0 else "%d of its %d were dead or fled after that" % [most, worst.turn.men]
-		out.append("%s's %s was %s at %d seconds; %s." % [game.armies[lost].name, worst.name, worst.turn.why, worst.turn.t, end])
+		out.append("%s's %s %s %s at %d seconds; %s." % [game.armies[lost].name, worst.name, Tide.was(worst.name), worst.turn.why, worst.turn.t, end])
 	if game.first_break.has(lost):
 		out.append("%s's %s gave way first, at %d seconds." % [game.armies[lost].name, game.first_break[lost][0], game.first_break[lost][1]])
 	var kills := {}
@@ -111,7 +111,8 @@ func _finish(won: int, how: String) -> void:
 		if game._touch_ui:
 			game._touch_ui.set_process_input(false)
 			game.hud.chronicle.use_native_touch()
-		game.hud.verdict(game, {"title": title, "why": why, "dead": dead, "worth": worth,
+		Meetings.record(game, won, game.hud.chronicle._blow_by_team[1 - won] if won >= 0 else {})
+		game.hud.verdict(game, {"how": how, "title": title, "why": why, "dead": dead, "worth": worth,
 			"story": told, "duel": game.duel.result_lines(game, won, how, dead),
 			"ceiling": Duel.ceiling_text(game), "what_if": not WhatIf.kept.is_empty(),
 			"ledger": WhatIf.ledger(game), "heading": WhatIf.heading(game) if WhatIf.on else "",

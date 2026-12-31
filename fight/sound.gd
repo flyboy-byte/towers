@@ -403,7 +403,18 @@ func _poll_surrender(root: Node, is_over: bool) -> void:
 			_gave_up_count = n
 	if is_over and not _over_seen:
 		_over_seen = true
+		_poll_end(root)
+
+# Won, or only watched: the men who are left shout, and a horn over them. Lost, or nobody's: the falling horn.
+func _poll_end(root: Node) -> void:
+	var won := int(root.get("winner"))
+	var reins: Variant = root.get("reins")
+	if won < 0 or reins != null and int(reins.team) != won:
 		play("surrender", Vector3.ZERO)
+		return
+	_last_play["roar"] = -99.0      # they may have shouted a moment ago, but this one is owed
+	play("roar", Vector3.ZERO)
+	play("rally", Vector3.ZERO)
 
 func _poll_works_and_siege(root: Node, poll_dt: float) -> void:
 	for i in Works.pieces.size():

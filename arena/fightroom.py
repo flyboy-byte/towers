@@ -196,7 +196,7 @@ CHAMP_ACTIONS = ("move", "strike", "guard", "fall_back", "stay")
 CHAMP_GAP, CHAMP_WAKE_GAP, CHAMP_MAX, CHAMP_STEP_MAX = 20.0, 30.0, 20, 15.0
 CHAMP_HOLD = 55.0
 WHY_LIMIT, EXPECTS_LIMIT, THOUGHT_LIMIT, SUMMARY_LIMIT, SHOUT_LIMIT = 280, 280, 220, 600, 120
-PREDICT_KINDS = ("kills_by", "cross_first", "first_break", "enemy_casualties", "losses_under", "works_hold", "win_by", "hold_line", "survive_kind")
+PREDICT_KINDS = ("kills_by", "cross_first", "first_break", "enemy_casualties", "losses_under", "works_hold", "win_by", "hold_line", "flank", "survive_kind")
 MODES = ("standard", "first_crossing")
 GUESTS = ("agent", "friend")     # led by someone who came by a link: anyone at all
 
@@ -274,7 +274,7 @@ predict (optional): one condition the game checks for the audience: {{"kind", "t
 is told what is checked in the game's words, made from the condition; your text is shown only as your remark.
 Losses are men dead, fled or held prisoner, not men being tended or exchanged home. Two sides doing a thing at once is neither first.
 kills_by unit, at_least; cross_first side; first_break side, within; enemy_casualties pct; losses_under pct; works_hold work;
-win_by within; hold_line group, seconds (from the start of the battle; if no enemy has come at them by then it counts as neither); survive_kind unit, pct. side is own or enemy; within and seconds are 5 to 600.
+win_by within; hold_line group, seconds (from the start of the battle; if no enemy has come at them by then it counts as neither); flank within (an enemy company is taken in the flank); survive_kind unit, pct. side is own or enemy; within and seconds are 5 to 600.
 
 WHY: every order may carry why, 1-2 short sentences of your real reasoning (what changed and what you expect). Optional thought (one short sentence) may go on order, parley, or wait_for_news when watching or waiting. The audience reads them; the enemy never does.
 

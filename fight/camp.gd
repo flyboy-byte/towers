@@ -144,7 +144,10 @@ func _ready() -> void:
 			else:
 				_note.text = "%s as it stood. Change one thing, then READY: the field and the enemy are the same." % whose_army
 			return
-		_note.text = ("Tap a troop to buy it, or drag it sideways onto the field." if Look.touch() else "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above.") if units.is_empty() else ("Your last army is back. Drag to move, hold then drag to draw a line." if Look.touch() else "Your last army is back. Drag a company to move it, right-drag to set its line and angle."))
+		_note.text = ("Tap a troop to buy it, or drag it sideways onto the field." if Look.touch() else "Drag a troop from the left onto the field (Shift: block of 40), or pick a ready-made formation above.") if units.is_empty() else ("Your last army is back. Drag to move, hold then drag to draw a line." if Look.touch() else "Your last army is back. Drag a company to move it, right-drag to set its line and angle.")
+		var met: Dictionary = Meetings.with(game, 1 - team) if Meetings.latest != "" and Meetings.latest == Meetings._key(game, 1 - team) else {}
+		if not met.is_empty():      # he has just fought this one: no secret who it is, and this is the time to think of it
+			_note.text = "%s again. %s\n%s" % [game.armies[1 - team].name, Meetings.words(met, false), _note.text])
 
 func _exit_tree() -> void:
 	if game and game.cam:
@@ -702,7 +705,7 @@ func _send() -> void:
 		done.emit(true))
 
 # What a player can foretell before the battle; the chronicle says afterwards whether it came true (Duel._eval_prediction).
-const CLAIMS := ["Foretell nothing", "They break first", "We win within 2 minutes", "We lose under a third", "They lose over half", "My main line stands a minute"]
+const CLAIMS := ["Foretell nothing", "They break first", "We win within 2 minutes", "We lose under a third", "They lose over half", "My main line stands a minute", "We take one of theirs in the flank"]
 static var foretold := 0      # kept from one battle to the next
 
 func claim(army_units: Array) -> Dictionary:
@@ -720,6 +723,7 @@ func claim(army_units: Array) -> Dictionary:
 				if main == "" or sizes[g] > sizes[main]:
 					main = g
 			return {"kind": "hold_line", "group": main, "seconds": 60}
+		6: return {"kind": "flank", "within": 90}
 	return {}
 
 # ---------------------------------------------------------------- on the field

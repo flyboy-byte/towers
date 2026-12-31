@@ -23,13 +23,19 @@ var _prev_blocked := [0.0, 0.0]
 func current_threat_text() -> String:
 	return str(_threat.get("text", ""))
 
+var tide := Tide.new()   # the few things everybody is told
+
 func tick(game: Node) -> void:
+	if not game.over:
+		tide.tick(game, int(game.reins.team) if game.reins != null else -1)
 	if game.reins != null:
 		_tick_player(game, int(game.reins.team))
 		return
 	if not (game.quick or not (1 in Lobby.leads or 2 in Lobby.leads)):
 		return
 	var now: float = game.battle_time()
+	if not _turn_said:
+		_first_break(game, now)
 	var found: Array = []      # [priority, key, team, words]
 	_reserves(game, now, found)
 	if now - _last < GAP:
@@ -80,7 +86,7 @@ func _tick_player(game: Node, team: int) -> void:
 	_track_front_holding(game, team, blocked[team] > _prev_blocked[team] + 15.0)
 	_prev_blocked = blocked
 
-	if not _turn_said:
+	if not _turn_said and now - tide._said >= Tide.APART:
 		_check_turning_point(game, team, now, blocked)
 
 	var best := _find_player_threat(game, team, now)
@@ -314,12 +320,33 @@ func _check_turning_point(game: Node, team: int, now: float, blocked: Array) -> 
 		_emit_turn(game, c.team, now, words, c.mid)
 		return
 
+# For a watcher: the first company to give way, and what had been seen to happen to it before. In that order, and no more than that.
+func _first_break(game: Node, now: float) -> void:
+	for key: String in game.companies:
+		var c: Dictionary = game.companies[key]
+		if not c.broken or c.has("joined") or c.men.size() < Tide.COMPANY:
+			continue
+		if not tide.room(now):
+			return
+		var first := true      # a handful of men with fire pots may have gone before them
+		for o: Dictionary in game.companies.values():
+			first = first and int(o.get("broke_tick", c.broke_tick)) >= int(c.broke_tick)
+		var words := ("%s gave way first." if first else "%s gave way.") % _name(game, c)
+		if not c.turn.is_empty():
+			var beside := str(tide.by.get(key, ""))
+			words += " They had been %s at %d:%02d%s." % [c.turn.why, c.turn.t / 60, c.turn.t % 60, ", with %s beside or behind them" % Tide.whose(game, -1, 1 - c.team, beside) if beside != "" else ""]
+		_emit_turn(game, c.team, now, words, c.mid)
+		return
+
 func _emit_turn(game: Node, team: int, now: float, words: String, at: Vector3) -> void:
 	_turn_said = true
+	tide._said = now
+	if not WhatIf.clip.is_empty() or game.replay and game.replay.seeking(game):
+		return
+	if game.quick:
+		print("FIRST ", words)
 	if game.hud:
 		game.hud.say_turning_point(words, team, at)
-		if game.hud.chronicle:
-			game.hud.chronicle.record_turning_point(words, int(now))
 
 func _strongest_holder(game: Node, team: int) -> String:
 	var best_name := ""

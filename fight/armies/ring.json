@@ -2,7 +2,7 @@
   "commander": "Sister Aldith",
   "says": "Stand in a ring. Let them wear themselves out.",
   "expects": "Horses will not ride onto points, and they tire before we do.",
-  "predict": {"kind": "losses_under", "pct": 33},
+  "predict": {"kind": "hold_line", "group": "ring", "seconds": 60},
   "units": [
     {"type": "pike", "group": "ring", "x": 0, "z": 10, "count": 15, "gap": 1.1},
     {"type": "shield", "group": "ring", "x": 0, "z": 8.5, "count": 12, "gap": 1.1},

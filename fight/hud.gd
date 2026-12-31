@@ -605,7 +605,7 @@ func _process(delta: float) -> void:
 		var now: float = game.battle_time()
 		var min_y := (_siege_panel.offset_top + _siege_panel.size.y + 8.0) if _siege_panel.visible else 0.0
 		if _turn_words != "" and now < _turn_until:
-			_scrolls.news(_turn_words, "turn", min_y)
+			_scrolls.news(_turn_words, "turn", min_y, _turn_team)
 		elif not _threat.is_empty():
 			_scrolls.news(str(_threat.get("text", "")), "threat", min_y)
 		else:
@@ -824,7 +824,7 @@ func say_turning_point(words: String, team: int, at: Vector3) -> void:
 	_turn_at = at
 	_turn_until = (float(game.battle_time()) if game else 0.0) + 7.5
 	var min_y := (_siege_panel.offset_top + _siege_panel.size.y + 8.0) if _siege_panel.visible else 0.0
-	_scrolls.news(words, "turn", min_y)
+	_scrolls.news(words, "turn", min_y, team)
 
 func _draw_threat() -> void:
 	var game := get_parent()
@@ -980,3 +980,29 @@ func verdict(game: Node, result: Dictionary) -> void:
 	if _war_end:
 		chronicle.no_choice()
 	chronicle.record_ending(game, result)
+	if Aftermath.wanted(game):
+		_field_first(game, result.dead, str(result.how))
+
+# the field, and then the book
+func _field_first(game: Fight, dead: Array, how: String) -> void:
+	chronicle.hide()
+	_scrolls.show()
+	for old in _captions.get_children():      # what was said in the fight makes room for the last word
+		_captions.remove_child(old)
+		old.queue_free()
+	_caption_items.clear()
+	_parley_bottom = PARLEY_BASE_BOTTOM
+	var field := Aftermath.new(game, game.winner, how, dead)
+	add_child(field)
+	move_child(field, 0)      # what dims the field leaves the words bright
+	field.done.connect(func() -> void:
+		_scrolls.hide()
+		_parley_queue.clear()
+		_parley_phase = "idle"
+		_parley_anchor.hide()
+		chronicle.show())
+	chronicle.to_field.connect(func() -> void:
+		chronicle.hide()
+		_scrolls.show()
+		field.again())
+	chronicle.field_open(true)

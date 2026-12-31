@@ -49,7 +49,7 @@ static func pick(game: Node) -> Array[Dictionary]:
 		if deeds.size() > 1:
 			told = ", ".join(deeds.slice(0, -1)) + " and " + deeds[-1]
 		var end: String = "He fell." if dead else "He ended the day a prisoner." if held else "He ran." if ran else "He lived."
-		found.append({"team": u.team, "score": score, "number": u.number,
+		found.append({"team": u.team, "score": score, "number": u.number, "unit": u, "name": name_of(game, u), "deeds": told, "end": end,
 			"words": "%s, %s of %s, %s. %s" % [name_of(game, u), Unit.KINDS[u.kind].label.to_lower(), game.armies[u.team].name, told, end]})
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.score > b.score if a.score != b.score else a.number < b.number)

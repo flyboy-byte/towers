@@ -1,6 +1,6 @@
 # A battle as the player feels it: review, 31 December 2026
 
-**Status:** a review Logan asked for. Nothing here is adopted or built. Read at `d2ddd5c`.
+**Status:** a review Logan asked for, read at `d2ddd5c`. Items 2 to 5 were built the same afternoon on Logan's word ([what came of it](#what-came-of-it)). Item 1, a beaten army that gives up by itself, was not adopted.
 
 **Evidence and its limits.** 34 computer-against-computer battles with no screen, 24 of them timed second by second (8 matchups, 3 seeds, a temporary print on a copy of the game), still pictures of one battle up to 0:34, and the code. No person played, nothing was listened to, and the end screen was read in code, not seen.
 
@@ -63,3 +63,25 @@ Effort is on commanding, rightly, because Logan cannot yet trust it. But items 3
 
 ## Would change my mind
 A person who watches the last thirty seconds with interest, or a played battle turned round from well behind. Either weakens item 1.
+
+## What came of it
+
+Built 31 December, unplayed. Presentation only: the three reference battles are unchanged.
+
+| Item | Now |
+| --- | --- |
+| 2. Mark the turn | `fight/tide.gd`, for player and watcher alike: the lead changing hands, help that came while there was still somebody to help, an army down to its last quarter or with no whole company, the last man by name. Seven seconds apart at least. It says what was seen and in what order, never that one caused the other |
+| 3. The end on the field | `fight/aftermath.gd`: about eight seconds, skipped with Enter, longer for whoever looks round. Won, lost and watched read, look and sound different |
+| 4. Claims | Eleven ready armies now claim what their plan stands on (a company that must hold, a flank taken) instead of a count of kills. The seconds are a first guess, not tuned |
+| 5. The rival | `fight/meetings.gd`: the last battle you commanded against that general, told as it was recorded. The computer's own generals say it; for anybody's AI the game says it |
+
+## What a believable collapse would need
+
+Not a threshold. When a company breaks today 48% of its men are dead, 16% have given up, 5% are running and 31% still stand (42 companies), so there is hardly anyone left to flee. Four things a body can do are missing, in this order:
+
+1. **A front to fall back from.** Until two lines stay two lines (`--keep-front`), a man who turns has enemies on every side.
+2. **Seeing it.** Men know their own company's trouble. They do not see the company beside them go. Fear should travel along the line by sight, and stop at men who stand firm.
+3. **Going together.** A company steps back facing the enemy as long as somebody covers it (`--give-ground` is the first half), and runs when nobody does. The difference between a withdrawal and a rout is the men who stay behind.
+4. **A reason to stop chasing.** Pursuers tire, scatter and come upon a fresh line. Without that every withdrawal is a slower death, and nobody would ever choose one.
+
+Then a general's horn, a rescue and a last stand all mean something, and nobody needs to be told that he has surrendered.

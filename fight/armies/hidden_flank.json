@@ -2,7 +2,7 @@
   "commander": "Marshal Ines",
   "says": "Look at the front. Please keep looking at the front.",
   "expects": "The blow that matters comes from their right, behind them.",
-  "predict": {"kind": "kills_by", "unit": "horse", "at_least": 12},
+  "predict": {"kind": "flank", "within": 60},
   "units": [
     {"type": "shield", "group": "front", "x": 0, "z": 8, "count": 10, "gap": 1.05},
     {"type": "pike", "group": "front", "x": 0, "z": 9.4, "count": 10, "gap": 1.05},

@@ -445,6 +445,7 @@ func _open_battle() -> void:
 	for team in 2:
 		if game.armies[team].says:
 			game.hud.say(team, game.armies[team].name, game.armies[team].says, "order")
+	Meetings.greet(game)
 	if not game.reins:
 		if Look.touch():
 			game.hud.hint("Drag to turn, two fingers to move and zoom")

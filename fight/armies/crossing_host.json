@@ -1,13 +1,8 @@
 {
   "commander": "Warden Edric",
   "says": "Stakes on the flanks, shields on the road. Let the crossing bleed them dry.",
-  "expects": "Our bows will fell at least 12 men before the crossing falls.",
-  "predict": {
-    "kind": "kills_by",
-    "unit": "archer",
-    "at_least": 12,
-    "text": "Our bows will fell at least 12 men before the crossing falls."
-  },
+  "expects": "They must come over the bridge, and the men on it will not give way.",
+  "predict": {"kind": "hold_line", "group": "bridge_wall", "seconds": 60},
   "advance_after": 18,
   "orders": {},
   "works": [

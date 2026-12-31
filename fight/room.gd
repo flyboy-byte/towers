@@ -34,7 +34,7 @@ const OFFER_LIFE := 25.0
 const MOST_SAID := 12
 const WHY_LIMIT := 280
 const EXPECTS_LIMIT := 280
-const PREDICT_KINDS := ["kills_by", "cross_first", "first_break", "enemy_casualties", "losses_under", "works_hold", "win_by", "hold_line", "survive_kind"]
+const PREDICT_KINDS := ["kills_by", "cross_first", "first_break", "enemy_casualties", "losses_under", "works_hold", "win_by", "hold_line", "flank", "survive_kind"]
 const MODES := ["standard", "first_crossing"]
 
 const KINDS := {

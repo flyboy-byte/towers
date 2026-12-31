@@ -236,6 +236,10 @@ func _hold(shot: Dictionary, until: float) -> void:
 	shot["until"] = until
 	_events[shot.key] = shot
 
+# the day has turned (Tide): worth going to see, unless a hand is on the camera
+func turning(kind: String, at: Vector3, team: int, clock: float) -> void:
+	_hold(_shot("turning " + kind, "", at, 5, 9.0 if kind == "alone" else 16.0, 0.4, 6.0, team), clock + 5.0)
+
 # what could be shown now
 func _turns(clock: float) -> Array:
 	var out := []

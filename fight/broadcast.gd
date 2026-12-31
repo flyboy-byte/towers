@@ -14,6 +14,7 @@ const HOLD := 6.0        # seconds a quote stays
 var _sides := [{"name": "", "men": 0, "of": 0}, {"name": "", "men": 0, "of": 0}]
 var _news := ""
 var _news_kind := ""     # "", "threat", "turn"
+var _news_team := 0      # whose turn it is
 var _news_min_y := 0.0   # drops below a centered panel (e.g. keep siege ring) when visible
 var _quote := {}
 var _left := 0.0
@@ -30,7 +31,8 @@ func score(team: int, who: String, men: int, of: int) -> void:
 		_sides[team] = now
 		queue_redraw()
 
-func news(words: String, kind := "", min_y := 0.0) -> void:
+func news(words: String, kind := "", min_y := 0.0, team := 0) -> void:
+	_news_team = team
 	if words == _news and kind == _news_kind and is_equal_approx(min_y, _news_min_y):
 		return
 	_news = words
@@ -116,8 +118,8 @@ func _slip_news(k: float, side_wide: float, side_high: float) -> void:
 		draw_rect(Rect2(Vector2(r.end.x - 4.0, r.position.y), Vector2(4.0, r.size.y)), accent)
 	elif is_turn:
 		draw_rect(Rect2(r.position, Vector2(r.size.x, 1.5)), Color(accent, 0.55))
-		draw_rect(Rect2(r.position, Vector2(4.0, r.size.y)), Look.col("red"))
-		draw_rect(Rect2(Vector2(r.end.x - 4.0, r.position.y), Vector2(4.0, r.size.y)), Look.col("red"))
+		draw_rect(Rect2(r.position, Vector2(4.0, r.size.y)), Look.col("red" if _news_team == 0 else "blue"))
+		draw_rect(Rect2(Vector2(r.end.x - 4.0, r.position.y), Vector2(4.0, r.size.y)), Look.col("red" if _news_team == 0 else "blue"))
 	var top_pad := (r.size.y - text_sz.y) * 0.5 + f.get_ascent(px) - 1.0
 	draw_multiline_string(f, Vector2(r.position.x + 16.0, r.position.y + top_pad), _news, HORIZONTAL_ALIGNMENT_CENTER, text_w, px, 2, Look.col("lead_ink"))
 

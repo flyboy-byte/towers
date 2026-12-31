@@ -17,6 +17,7 @@ static func carry(game: Fight) -> void:
 		open = MomentBook.new()
 		open.book = game.hud.chronicle
 		game.hud.remove_child(open.book)
+		open.book.field_open(false)      # that field is gone with its battle
 		open.add_child(open.book)
 		for to: Dictionary in open.book.after.get_connections():
 			open.book.after.disconnect(to.callable)

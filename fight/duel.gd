@@ -392,6 +392,8 @@ static func claim_words(game: Node, p: Dictionary) -> String:
 			return "it wins within %d seconds" % int(p.get("within", 120.0))
 		"hold_line":
 			return "its %s company does not break for %d seconds" % [str(p.get("group", "")).replace("_", " "), int(p.get("seconds", 60.0))]
+		"flank":
+			return "an enemy company is taken in the flank%s" % (" within %d seconds" % int(p.within) if p.has("within") else "")
 		"survive_kind":
 			return "at least %d%% of its %s are not lost" % [roundi(float(p.get("pct", 60.0))), unit]
 	return str(p.kind).replace("_", " ")
@@ -549,6 +551,9 @@ func _decided(game: Node, team: int, p: Dictionary) -> String:
 		"win_by":
 			if game.battle_time() > float(p.get("within", 120.0)):
 				return "FALSE"
+		"flank":
+			if now > float(p.get("within", 600.0)) or _eval_prediction(game, team, -1, p)[0] == "TRUE":
+				return _eval_prediction(game, team, -1, p)[0]
 		"hold_line":
 			var key := "%d:%s" % [team, str(p.get("group", ""))]
 			if not game.companies.has(key):
@@ -655,6 +660,15 @@ func _eval_prediction(game: Node, team: int, won: int, p: Dictionary) -> Array:
 			var t := _secs(game, first[side])
 			var ok := side == want and t <= within
 			return ["TRUE" if ok else "FALSE", "%s's %s broke first at %ds" % [str(game.armies[side].name), names[side], int(t)]]
+		"flank":
+			var first: Dictionary = {}
+			for c: Dictionary in game.companies.values():
+				if c.team == foe and c.has("flank_tick") and (first.is_empty() or int(c.flank_tick) < int(first.flank_tick)):
+					first = c
+			if first.is_empty():
+				return ["FALSE", "no enemy company was%s" % (" by %ds" % int(game.battle_time()) if not game.over else "")]
+			var t := _secs(game, int(first.flank_tick))
+			return ["TRUE" if t <= float(p.get("within", 600.0)) else "FALSE", "%s's %s, at %ds" % [str(game.armies[foe].name), str(first.name).replace("_", " "), int(t)]]
 		"enemy_casualties", "losses_under":
 			var whose := foe if kind == "enemy_casualties" else team
 			var pct := float(p.get("pct", 50.0 if kind == "enemy_casualties" else 35.0))

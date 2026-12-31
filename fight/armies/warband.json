@@ -4,7 +4,7 @@
   "advance_after": 5,
   "orders": {},
   "expects": "Fire opens their line and the wild ones finish it.",
-  "predict": {"kind": "kills_by", "unit": "berserker", "at_least": 6},
+  "predict": {"kind": "first_break", "side": "enemy", "within": 40},
   "units": [
     {"type": "berserker", "group": "wild", "x": 0, "z": 8, "count": 8, "gap": 1.5},
     {"type": "axe", "group": "axes", "x": -9, "z": 9, "count": 5, "gap": 1.3},

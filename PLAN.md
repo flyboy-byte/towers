@@ -8,6 +8,9 @@
 
 **Today's question: do organized armies behave differently from crowds?** Now they can look it: with `--keep-front --arrive-together` (off by default) two lines stay two lines and companies arrive level. They do not win differently yet: help on the warning still rarely saves a line, and waiting still beats attacking. On for everyone: each ready army opens with a claim the game checks, and the computer's general no longer sends help that comes too late. Details in 3 below.
 
+**Same afternoon: the battle around the fighting** (looks and words only, the reference battles are the same, unplayed). A turning point is now told to a watcher as well as a commander: the lead changing hands, help that came in time, an army down to its last quarter, the last man by name. The end is a few breaths on the field before the book; won, lost and watched differ. A rival you have fought before says what happened last time, from the record. In the book, the button to see it happen again stands beside the reason you lost, and the advice names the company and the second. Not built: a beaten army giving up by itself ([what a believable collapse would need](docs/audit/2026-12-31-emotional-arc.md#what-a-believable-collapse-would-need)).
+**Try:** lose to somebody, press R, and see whether the greeting makes you want to answer it. Nobody has listened to the new end sounds.
+
 **29 December, 21:45 · played on e0345c6 (21:28, 30 riders, lost 27 to 23): "they were better"**
 
 **What changed?** F2 switches between drawing one stroke and using right-click for move/attack, right-drag for a line. Both need a human verdict. Your 20:36 battle showed what failed after the click: bowmen told to attack walked up to knights, "everyone attack" pulled men out of a fight to walk round, and a company did nothing once its order was done. Now a captain takes over then, and orders leave faster.
@@ -45,9 +48,9 @@
 
 **New: the game can be tried without you** ([the loop](docs/PIPELINE.md), from [Codex's audit](docs/audit/2026-12-29-codex-proving-ground.md)): 15 drills with the captains on, a commander who fumbles, pictures of a drill, F9 to keep a bad moment (press it the moment they do something stupid), and `scripts/favorite.sh keep` for a build you liked. An order to a kind of man or a wing now keeps the captains' hands off too. Drills give orders past the mouse, so a click that goes wrong does not show; under Hold, riders still rode 20 to 30 m; none of it says the game is fun.
 
-**Every ready army now stakes a claim the game can check** (31 December, unplayed). One `predict` line in each army file, taken from what that general already says ("they tire on the shields while the pikes do the killing": its pikes kill at least 10). Both claims open the battle; each is called confirmed or failed with the reason once it is settled, in the captions that were already there. 60 fresh computer battles: 65 came true, 55 failed, 96 of 120 settled during the fight, none contradicted at the end. Also mended: a company nobody attacked no longer counts as having held, a claim that can no longer come true is called then, and shouts no longer push a verdict off the screen. If the fighting rules change, look at the numbers again (`fight/armies/*.json`).
+**Every ready army stakes a claim the game can check** (31 December, unplayed). One `predict` line in each army file. Eleven of them now claim the thing their plan stands on, such as "its wall company does not break for 60 seconds" or "an enemy company is taken in the flank", where they used to count kills; you and an AI can claim a flank too. Settled during the fight with the reason, in the captions that were already there. The seconds are first guesses: set them once the combat experiments are decided (`fight/armies/*.json`), and not towards an even score.
 
-**Proposed, not adopted:** [a review of how a battle feels](docs/audit/2026-12-31-emotional-arc.md). In 24 computer battles the day was usually decided about a minute in and fought on to the last man. It suggests a beaten army that breaks and a moment on the field before the end screen. Its opening claims are in.
+**[A review of how a battle feels](docs/audit/2026-12-31-emotional-arc.md):** four of its five items are in. The fifth, a beaten army that breaks by itself, waits for a front that holds and men who can fall back.
 
 **Proposed, not adopted:** [an audit of strategic depth](docs/audit/2026-12-31-strategic-depth.md). With identical armies in scripted battles, holding and then charging beat nearly everything, and reserves and flanks mostly cost more than they gave. Its five fixes start with making a front last long enough to be helped.
 
@@ -85,7 +88,7 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | 12 | Forty men you would hate to lose, over 3 or 4 battles | A retreat to save men feels right | review |
 | 11 | Send a friend a challenge ([brief](docs/BRIEFS.md#c-watch-it-again-and-challenge-a-friend)) | Command line only. A friend opens your file and fights it | owner |
 | 10 | Try an idea in seconds: 20 swords against 60 levies | What if exists. From idea to fight in under a minute | review |
-| 9 | A rival who remembers how you beat it, and says so | You change your army because of what it knows | review |
+| 9 | A rival who remembers how you beat it, and says so | Says so: built 31 December, unplayed. It does not change how it fights. Done when you change your army because of what it knows | review |
 | | **NEXT: polish the game we have** | | |
 | 8 | A reason to leave a good position | Needs your yes if it is something new on the meadow. Waiting is sometimes wrong | review |
 | 6 | Battles long enough for a second and third decision | You asked for long battles (26 December); they run about 90 s and the first company breaks 23 s after contact. So a company held back mostly comes too late (spears excepted): why lines break so soon is now known (3 above): they are killed where they stand, hardly anyone runs. A computer general who is losing now sounds the horn, both sides can rest and meet again. Play it | owner |

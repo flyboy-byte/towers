@@ -290,6 +290,8 @@ func shake(c: Dictionary, why: String) -> void:
 	var fresh: bool = c.shaken <= game.clock
 	c.shaken = game.clock + 8.0
 	c.why = why
+	if "flank" in why:
+		c.get_or_add("flank_tick", game.ticks)      # for a general who foretold it
 	if c.turn.is_empty():
 		c.turn = {"t": int(game.battle_time()), "why": why, "up": up_now, "men": c.men.size(), "spare": _spare(c)}
 	if fresh and game.clock > c.get("told", -99.0) + 20.0:
@@ -301,7 +303,7 @@ func shake(c: Dictionary, why: String) -> void:
 		if c.men.any(func(u: Unit) -> bool: return u.alive() and not game.command.rallied.has(u)):
 			answers.append("rally available")
 		var fate := base if answers.is_empty() else "%s (%s)" % [base, ", ".join(answers)]
-		game.hud.say(c.team, "", base if game.reins else fate, "event")      # a commander's own marks say what he can do
+		game.hud.say(c.team, "", base, "event")      # what can be done about it is for generals: a commander's own marks say it, a watcher can do nothing
 		game.command.news(c.team, fate)
 		game.command.news(1 - c.team, base)
 

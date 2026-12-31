@@ -4,7 +4,7 @@
   "advance_after": 6,
   "orders": {},
   "expects": "Every man of theirs who comes on gets netted and spitted.",
-  "predict": {"kind": "kills_by", "unit": "spearman", "at_least": 6},
+  "predict": {"kind": "hold_line", "group": "hedge", "seconds": 60},
   "units": [
     {"type": "spearman", "group": "hedge", "x": 0, "z": 8, "count": 19, "gap": 1.05},
     {"type": "netman", "group": "nets", "x": -12, "z": 8.5, "count": 4, "gap": 1.6},

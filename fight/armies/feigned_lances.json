@@ -2,7 +2,7 @@
   "commander": "Lady Brida of the Heath",
   "says": "Run fast to the drum, pull them after us, then break them with lances.",
   "expects": "Our fake flight stretches their line wide for the flank charge.",
-  "predict": {"kind": "kills_by", "unit": "lancer", "at_least": 10},
+  "predict": {"kind": "flank", "within": 60},
   "units": [
     {"type": "javelin", "group": "bait", "x": 0, "z": 8.5, "count": 8, "gap": 1.6},
     {"type": "sword", "group": "bait", "x": 0, "z": 10.5, "count": 7, "gap": 1.3},
