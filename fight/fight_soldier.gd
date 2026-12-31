@@ -63,6 +63,35 @@ func _stare(passed: float) -> void:
 	elif game.combat.quiet >= 80.0 and not Siege.on:      # a siege has its own end
 		game.verdict._finish(-1, "standoff")
 
+# Experiment (--arrive-together): foot told to charge go in as a line, not as each company gets there. A company that is ahead of
+# the one beside it shortens its step and saves its run until they are level. Nobody waits under arrows, with the enemy upon him,
+# after men who run, when the fight beside him has begun, or for friends too far behind to matter.
+static var together := "--arrive-together" in OS.get_cmdline_user_args()
+
+# metres his company is ahead of the slowest charging foot beside it
+func _ahead(u: Unit, e: Unit, d: float) -> float:
+	var c: Dictionary = game.of.get(u, {})
+	if u.order != "charge" or u.mounted or u.shoots() or c.is_empty() or c.engaged > 0 or d < 5.0 or e.state == "flee" or game.care.shot_at.get(u, -99.0) > game.clock - 3.0:
+		return 0.0
+	if game.ticks - int(c.get("ahead_at", -99)) < 10:
+		return c.ahead
+	c.ahead_at = game.ticks
+	c.ahead = 0.0
+	var on := 1.0 if u.team == 0 else -1.0
+	for o: Dictionary in game.companies.values():
+		if o.team != c.team or o.name == c.name or o.broken or absf(absf(o.mid.x - c.mid.x) - 15.0) > 10.0:      # beside him, not behind him
+			continue
+		var going: Array = o.men.filter(func(m: Unit) -> bool: return m.alive() and not m.safe and not m.mounted and not m.shoots() and m.order == "charge" and m.state != "flee")
+		if going.size() * 2 < o.men.size():
+			continue
+		if o.engaged > 0:
+			c.ahead = 0.0
+			break
+		var lead: float = (c.mid.z - o.mid.z) * on
+		if lead < 15.0:
+			c.ahead = maxf(c.ahead, lead)
+	return c.ahead
+
 # river, house or wall in the way: go round by the nearest crossing
 func _find_way(u: Unit) -> void:
 	if not Land.rough or u.state not in ["march", "form"]:
@@ -119,6 +148,8 @@ func _look(u: Unit) -> void:
 		if best and now != best:
 			best.attackers += 1
 			u.target = best
+	if keeps and u.target and _minds(u):
+		u.target = _nearer(u, u.target)
 	# he counts those about him, and the friends he knows are close behind, though they are not at blows yet
 	var with_him: float = u.allies + (game.of[u].at_hand if game.of.has(u) else 0.0)
 	var goal: float = 0.45 + u.nerve * 0.45 + clampf((with_him - u.foes) * 0.05, -0.3, 0.2) - (1.0 - u.hp / u.k.hp) * 0.3 - (1.0 - u.stamina) * 0.12
@@ -131,6 +162,66 @@ func _look(u: Unit) -> void:
 	u.morale = lerpf(u.morale, goal, 1.0 - pow(0.88, u.every / 7.5))
 	if gives:
 		_press(u)
+
+# Experiment (--keep-front): nobody walks past an enemy who stands within arm's reach of his way. Three in four of those who got
+# through a line did it in the middle of a duel: their own man stepped back to breathe, or a freer one stood behind him, and they
+# went after him between two others. So the lines were one crowd in seconds. He deals with whoever is before him; a gap wide
+# enough, or the end of the line, is open to him as before.
+static var keeps := "--keep-front" in OS.get_cmdline_user_args()
+const ARM := 1.25          # so near a man can put a blade in him as he goes by
+
+func _minds(u: Unit) -> bool:
+	return not u.mounted and not u.shoots() and u.state not in ["laststand", "flee"] and u.kind != "berserker"
+
+func _stands(o: Unit) -> bool:
+	return o.alive() and not o.safe and o.state not in ["flee", "down", "yield"] and not game.tricks.netted.has(o)
+
+# which way his line looks; a man off by himself looks at his own enemy
+func _front(u: Unit) -> Vector3:
+	var to := Vector3.ZERO
+	if u.target:
+		to = u.target.position - u.position
+		to.y = 0.0
+		to = to.normalized()
+	var c: Dictionary = game.of.get(u, {})
+	return c.face if not c.is_empty() and c.engaged >= 2 and (to == Vector3.ZERO or c.face.dot(to) > 0.0) else to
+
+# whoever stands between him and the man he wants
+func _nearer(u: Unit, e: Unit) -> Unit:
+	var to := e.position - u.position
+	to.y = 0.0
+	var far := to.length()
+	if far < ARM:
+		return e
+	var dir := to / far
+	var best := e
+	var least := far - 0.3
+	for i in game.grid.just(u.position, u.reach() + 0.6, 1 - u.team):
+		var o := game.men[i]
+		if o == e or not _stands(o):
+			continue
+		var it := o.position - u.position
+		it.y = 0.0
+		var deep := it.dot(dir)
+		if deep > 0.2 and deep < least and (it - dir * deep).length() < ARM * 0.8:
+			best = o
+			least = deep
+	return best
+
+# the part of his step that would take him past somebody
+func _keeps_front(u: Unit, go: Vector3) -> Vector3:
+	var face := _front(u)
+	var on := go.dot(face)
+	if on <= 0.0:
+		return go
+	for i in game.grid.just(u.position, ARM, 1 - u.team):
+		var o := game.men[i]
+		if not _stands(o):
+			continue
+		var deep := (o.position - u.position).dot(face)
+		if deep < 0.4 and deep > -0.6:
+			return go - face * on
+	return go
 
 # The enemy worth going for: close, not already crowded, not running. The man he is
 # already after sets the mark; blocks and squares too far off to beat the best so far
@@ -283,6 +374,8 @@ func _has_cause(u: Unit) -> bool:
 # when it is empty. Without this every man of the rear ranks ran round into the fight within three seconds of contact: there was
 # no line, only a crowd, and the bigger crowd in one place beat every plan. `--brawl` plays it the old way, to compare.
 static var ranks := "--brawl" not in OS.get_cmdline_user_args()
+# Experiment (--rear-waits): the man of the second rank who stands between two files does not squeeze in between them either
+static var lane := 0.95 if "--rear-waits" in OS.get_cmdline_user_args() else LANE
 const LANE := 0.65         # half as wide again as a body: whoever stands more to the side is in the next file, and no reason to wait
 
 func _ranked(u: Unit, e: Unit, d: float) -> bool:
@@ -301,7 +394,7 @@ func _ranked(u: Unit, e: Unit, d: float) -> bool:
 		var to := o.position - u.position
 		to.y = 0.0
 		var deep := to.dot(face)
-		if deep > 0.45 and (to - face * deep).length() < LANE:
+		if deep > 0.45 and (to - face * deep).length() < lane:
 			return true
 	return false
 
@@ -568,8 +661,13 @@ func _act(u: Unit, delta: float) -> void:
 				# breath to fight. Under arrows they run at once.
 				var run: bool = u.order == "charge" and (u.mounted or d < 14.0 or game.care.shot_at.get(u, -99.0) > game.clock - 3.0)
 				var rush := (d < near or run) and u.stamina > 0.3 and u.like not in ["shield", "pike"] and u.form not in Form.CLOSED
+				var early := _ahead(u, e, d) if together else 0.0
+				if early > 1.5:
+					rush = false
 				var aim := e.position - u.position
 				var v: float = u.k.speed * fresh
+				if early > 0.5:
+					v *= clampf(1.0 - (early - 0.5) * 0.25, 0.4, 1.0)
 				if d > near + 2.0 and u.order != "charge" and absf(aim.z) > absf(aim.x):
 					# march in formation: keep your file and the slowest man's pace
 					aim = Vector3(u.lane - u.position.x, 0, signf(e.position.z - u.position.z) * 4.0)
@@ -714,6 +812,8 @@ func _act(u: Unit, delta: float) -> void:
 	if u.driven != Vector3.ZERO and u.state in ["duel", "strike", "wait", "hold", "waver", "march"]:
 		var back := u.driven.normalized()
 		go += back * maxf(0.0, -go.dot(back)) + u.driven      # he cannot walk forward against it
+	if keeps and u.foes > 0 and u.state in ["duel", "strike", "march", "wait"] and _minds(u):
+		go = _keeps_front(u, go)
 	go = game.tricks.steer(u, go) * (game.care.pace(u) if u.state == "form" else 1.0)
 	var pull := 11.0 if u.mounted and go.length() < 1.0 else (3.0 if u.mounted else 5.0)
 	if u.mounted and Works.pieces and u.state != "ride" and u.vel.length() > 2.5:
