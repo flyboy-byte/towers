@@ -1,8 +1,12 @@
 # Towers · the timeline
 
-**2026-12-29, evening.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
+**2026-12-31, afternoon.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
 
 ## Logan’s two-minute brief
+
+**31 December, 13:10 · nothing below from today has been played**
+
+**Today's question: do organized armies behave differently from crowds?** Now they can look it: with `--keep-front --arrive-together` (off by default) two lines stay two lines and companies arrive level. They do not win differently yet: help on the warning still rarely saves a line, and waiting still beats attacking. On for everyone: each ready army opens with a claim the game checks, and the computer's general no longer sends help that comes too late. Details in 3 below.
 
 **29 December, 21:45 · played on e0345c6 (21:28, 30 riders, lost 27 to 23): "they were better"**
 
