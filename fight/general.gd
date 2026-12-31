@@ -36,6 +36,9 @@ const ALONE := 11.0        # metres to the nearest of their own: too far to be h
 const HEAD_START := 6.0    # riders going round need so much longer than foot going straight
 const RUN := 20.0          # from here a bold general lets his foot run
 const NEIGHBOUR := 14.0    # as far as a stubborn general lets a company leave its ground to help
+const BREAKS := 0.35       # so few left standing and a company is done
+const LASTS := 15.0        # as long as a line stands once blows begin, for one that has not lost a man yet
+const RUNNER := 2.0        # before the word is there
 const TRICK := 0.12        # so few of them gone and already running: that smells
 
 var game
@@ -45,6 +48,8 @@ var way := "careful"
 var met := -1.0            # when the foot first came to blows
 var last := -9.0
 var busy := {}             # company -> the second until which its order is left to work
+var helped := {}           # company in trouble -> the second until which help is under way to it
+var counts := {}           # own company -> [[second, men standing], ...] these last ten seconds
 var ride := {}             # horse company -> {since, whom} it was last sent
 var most := {}             # kind -> the most of them seen at one time
 var told_foot := ""        # what the line was last told
@@ -125,6 +130,8 @@ func _think(r: Dictionary) -> Dictionary:
 		most[k] = maxi(most.get(k, 0), seen[k])
 	for k: String in most:
 		first += most[k]
+	for c: Dictionary in own:
+		counts[c.name] = counts.get(c.name, []).filter(func(old: Array) -> bool: return now - old[0] <= 10.0) + [[now, c.men]]
 	var bows := own.filter(func(c: Dictionary) -> bool: return _part(c, SHOOTS) > 0.5)
 	var horse := own.filter(func(c: Dictionary) -> bool: return _part(c, HORSE) > 0.5)
 	var foot := own.filter(func(c: Dictionary) -> bool: return c not in bows and c not in horse)
@@ -169,22 +176,44 @@ func _end_it(own: Array, up: int, running: float, first: int, now: float) -> Dic
 	chasing = true
 	return {"who": ["all"], "do": "charge", "say": "They break! After them!", "why": "Their line is going. Now everyone counts."}
 
-# friends hard pressed: whoever stands idle
+# Friends hard pressed: whoever stands idle and can still be there in time. Men sent to a company that is gone when they arrive
+# are lost to the line they left, so a rescue nobody can reach is not begun, and nobody walks after riders. Of all who could go
+# to all who need it, those go who have the most time in hand.
 func _help(own: Array, foot: Array, foes: Array, now: float) -> Dictionary:
+	var best := {}
+	var most_time := 0.0
 	for c: Dictionary in own:
-		if c.mood not in TROUBLE or not c.fighting or c.men < 3:
+		if c.mood not in TROUBLE or not c.fighting or c.men < 3 or _part(c, HORSE) > 0.5 or helped.get(c.name, -1.0) > now:
 			continue
-		var idle := foot.filter(func(o: Dictionary) -> bool: return o != c and not o.fighting and o.men >= 3 and o.mood not in TROUBLE and _free(o, now) and (way != "stubborn" or _at(o).distance_to(_at(c)) < NEIGHBOUR))
-		if idle.is_empty():
-			if way == "stubborn":
+		var left := _left(c, now)
+		for o: Dictionary in foot:
+			if o == c or o.fighting or o.men < 3 or o.mood in TROUBLE or not _free(o, now) or way == "stubborn" and _at(o).distance_to(_at(c)) >= NEIGHBOUR:
 				continue
-			return {}
-		idle.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return _at(a).distance_to(_at(c)) < _at(b).distance_to(_at(c)))
-		var e := _near(_at(c), foes)
-		var who: String = idle[0].name
-		return _told([who], now, 14.0, {"do": "charge", "target": e.kind, "wing": e.wing, "say": "%s, to the %s!" % [who.capitalize(), c.name], "why": "The %s are %s. You have nobody before you: go." % [c.name, c.mood]})
-	return {}
+			var spare := left - _walk(o, _at(o).distance_to(_at(c)))
+			if spare > most_time:
+				most_time = spare
+				best = {"c": c, "o": o}
+	if best.is_empty():
+		return {}
+	var c: Dictionary = best.c
+	var e := _near(_at(c), foes)
+	var who: String = best.o.name
+	helped[c.name] = now + 14.0
+	return _told([who], now, 14.0, {"do": "charge", "target": e.kind, "wing": e.wing, "say": "%s, to the %s!" % [who.capitalize(), c.name], "why": "The %s are %s. You have nobody before you: go." % [c.name, c.mood]})
+
+# seconds until a company breaks, if it goes on losing men as it has these last seconds
+func _left(c: Dictionary, now: float) -> float:
+	for old: Array in counts.get(c.name, []):
+		if now - old[0] <= 8.0 and old[1] > c.men and now > old[0]:
+			return maxf(0.0, c.men - c.of * BREAKS) / ((old[1] - c.men) / (now - old[0]))
+	return LASTS
+
+# seconds until these are there: the runner, then their own legs
+func _walk(o: Dictionary, far: float) -> float:
+	var pace := INF
+	for k: String in o.kinds:
+		pace = minf(pace, float(Unit.KINDS[k].speed))
+	return RUNNER + maxf(0.0, far - 3.0) / pace
 
 # their horse is loose near the shooters: points in between
 func _cover(foot: Array, bows: Array, foes: Array, now: float) -> Dictionary:
