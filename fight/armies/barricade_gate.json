@@ -2,6 +2,7 @@
   "commander": "Master Halward",
   "says": "Timber across the road, fresh blades in the yard, and horse round the dark side.",
   "expects": "The first line tires them behind the timber before the relief and riders hit.",
+  "predict": {"kind": "hold_line", "group": "firstwatch", "seconds": 90},
   "works": [
     {"type": "barricade", "x": -8, "z": 6.5, "length": 10, "turn": 0},
     {"type": "barricade", "x": 8, "z": 6.5, "length": 10, "turn": 0}

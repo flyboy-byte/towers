@@ -2,6 +2,7 @@
   "commander": "Warden Tamsin",
   "says": "Lock shields overhead, march to the drum, and let fresh spears step through.",
   "expects": "Their arrows patter off the roof before our fresh rank takes the clash.",
+  "predict": {"kind": "hold_line", "group": "roofguard", "seconds": 60},
   "units": [
     {"type": "shield", "group": "roofguard", "x": 0, "z": 7.5, "count": 12, "gap": 1.0},
     {"type": "sergeant", "group": "roofguard", "x": 0, "z": 9.2, "count": 1, "gap": 1.5},

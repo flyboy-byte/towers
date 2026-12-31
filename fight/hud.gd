@@ -692,8 +692,8 @@ func _start_next_parley() -> void:
 
 func _spawn_caption(team: int, who: String, words: String, kind: String) -> void:
 	var t := clampi(team, 0, 1)
-	var is_event := kind == "event"
-	var accent := BRASS if is_event else _team_accent(t)
+	var is_event := kind in ["event", "claim"]
+	var accent := BRASS if kind == "event" else _team_accent(t)
 
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -759,6 +759,10 @@ func _spawn_caption(team: int, who: String, words: String, kind: String) -> void
 	var most := 1 if game and game.reins != null else MAX_CAPTIONS      # who commands needs the field more than the talk
 	while _captions.get_child_count() >= most:
 		var oldest := _captions.get_child(0)
+		for old in _captions.get_children():
+			if not old.has_meta("claim"):      # shouts make way first: a claim is said once and has to be read
+				oldest = old
+				break
 		_captions.remove_child(oldest)
 		oldest.queue_free()
 		for idx in range(_caption_items.size() - 1, -1, -1):
@@ -767,6 +771,9 @@ func _spawn_caption(team: int, who: String, words: String, kind: String) -> void
 
 	_captions.add_child(panel)
 	var hold := clampf(3.6 + float(words.length()) * 0.025, 3.8, 5.4)
+	if kind == "claim":
+		panel.set_meta("claim", true)
+		hold = 7.0
 	_caption_items.append({"node": panel, "age": 0.0, "hold": hold})
 
 func score(team: int, name: String, men: int, of: int) -> void:
@@ -786,7 +793,8 @@ func score(team: int, name: String, men: int, of: int) -> void:
 		_trail_ratio[team] = _target_ratio[team]
 		_apply_bar_ratios(team)
 
-# kind: "order" (a general to his own men), "parley" (one general to the other), "event" (something happened)
+# kind: "order" (a general to his own men), "parley" (one general to the other), "event" (something happened), "claim" (what a
+# general foretold, and what came of it)
 func say(team: int, who: String, words: String, kind: String) -> void:
 	var on_way: Node = get_parent()
 	if not WhatIf.clip.is_empty() or on_way and on_way.replay and on_way.replay.seeking(on_way):      # one moment has its own captions; what is run past is not heard

@@ -2,6 +2,7 @@
   "commander": "Duke Osric",
   "says": "One point, one blow, straight at the middle.",
   "expects": "Their centre splits and the halves never meet again.",
+  "predict": {"kind": "first_break", "side": "enemy", "within": 30},
   "units": [
     {"type": "lancer", "group": "lance", "x": 0, "z": 9, "count": 6, "gap": 2.0},
     {"type": "knight", "group": "fist", "x": 0, "z": 13, "count": 5, "gap": 1.5},

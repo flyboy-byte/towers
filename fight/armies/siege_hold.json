@@ -2,6 +2,7 @@
   "commander": "Castellan Edda",
   "says": "Bows on the walls, spears behind the gate. Nobody crosses the yard.",
   "expects": "They die under the walls and the day ends with us still here.",
+  "predict": {"kind": "hold_line", "group": "gate", "seconds": 140},
   "siege": true,
   "advance_after": 40,
   "units": [

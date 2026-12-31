@@ -2,6 +2,7 @@
   "commander": "Lord Aumery",
   "says": "Roll the engines up. Through the gate and over the walls, and take the yard.",
   "expects": "The ram opens the gate while the tower takes the wall.",
+  "predict": {"kind": "win_by", "within": 180},
   "siege": true,
   "advance_after": 2,
   "works": [

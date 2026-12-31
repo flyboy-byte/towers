@@ -4,6 +4,7 @@
   "advance_after": 0,
   "orders": {},
   "expects": "Their line cracks where the knights go in.",
+  "predict": {"kind": "first_break", "side": "enemy", "within": 30},
   "units": [
     {"type": "knight", "x": 0, "z": 8, "count": 3, "gap": 1.8, "group": "knights"},
     {"type": "halberd", "x": 0, "z": 9.6, "count": 7, "gap": 1.4, "group": "knights"},

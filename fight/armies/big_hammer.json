@@ -1,6 +1,8 @@
 {
   "commander": "Baron Roderic",
   "says": "Three knights through the middle. Everyone follows.",
+  "expects": "Their line cracks where the knights go in.",
+  "predict": {"kind": "first_break", "side": "enemy", "within": 30},
   "advance_after": 0,
   "orders": {},
   "units": [

@@ -274,7 +274,7 @@ predict (optional): one condition the game checks for the audience: {{"kind", "t
 is told what is checked in the game's words, made from the condition; your text is shown only as your remark.
 Losses are men dead, fled or held prisoner, not men being tended or exchanged home. Two sides doing a thing at once is neither first.
 kills_by unit, at_least; cross_first side; first_break side, within; enemy_casualties pct; losses_under pct; works_hold work;
-win_by within; hold_line group, seconds; survive_kind unit, pct. side is own or enemy; within and seconds are 5 to 600.
+win_by within; hold_line group, seconds (from the start of the battle; if no enemy has come at them by then it counts as neither); survive_kind unit, pct. side is own or enemy; within and seconds are 5 to 600.
 
 WHY: every order may carry why, 1-2 short sentences of your real reasoning (what changed and what you expect). Optional thought (one short sentence) may go on order, parley, or wait_for_news when watching or waiting. The audience reads them; the enemy never does.
 

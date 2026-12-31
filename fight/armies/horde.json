@@ -2,6 +2,7 @@
   "commander": "Wat the Miller",
   "says": "There are more of us than you have arrows.",
   "expects": "They cannot kill us all before we get round them.",
+  "predict": {"kind": "cross_first", "side": "own"},
   "units": [
     {"type": "levy", "group": "mob", "x": 0, "z": 9, "count": 18, "gap": 1.1},
     {"type": "levy", "group": "mob", "x": 0, "z": 11, "count": 19, "gap": 1.2},

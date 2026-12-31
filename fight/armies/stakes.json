@@ -2,6 +2,7 @@
   "commander": "Dame Osanne",
   "says": "Let them come. The ground is on my side.",
   "expects": "Horses on the stakes, foot in the gap, arrows on both.",
+  "predict": {"kind": "kills_by", "unit": "archer", "at_least": 18},
   "works": [
     {"type": "stakes", "x": -9, "z": 5.5, "length": 14, "turn": 0},
     {"type": "stakes", "x": 9, "z": 5.5, "length": 14, "turn": 0},

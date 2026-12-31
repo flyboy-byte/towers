@@ -2,6 +2,7 @@
   "commander": "Khan Temur",
   "says": "Run from them. Then turn round.",
   "expects": "They chase, their line stretches, and we ride back through it.",
+  "predict": {"kind": "kills_by", "unit": "horse", "at_least": 12},
   "units": [
     {"type": "horse", "group": "bait", "x": 0, "z": 8, "count": 9, "gap": 2.0},
     {"type": "horse", "group": "jaws", "x": -20, "z": 12, "count": 5, "gap": 2.0},

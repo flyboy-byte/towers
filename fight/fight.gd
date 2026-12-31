@@ -445,6 +445,9 @@ func _grown(army: Dictionary) -> Dictionary:
 			second.count = more
 			second.z = minf(28.0, float(e.get("z", 8.0)) + 7.0)
 			out.units.append(second)
+	# more men, so more to do before a claim that counts heads comes true
+	if typeof(out.get("predict")) == TYPE_DICTIONARY and out.predict.has("at_least"):
+		out.predict.at_least = mini(200, roundi(int(out.predict.at_least) * Lobby.purse / 1000.0))
 	return out
 
 # another purse: the armies nobody leads change with it

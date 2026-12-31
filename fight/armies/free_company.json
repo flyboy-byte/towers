@@ -4,6 +4,7 @@
   "advance_after": 6,
   "orders": {},
   "expects": "Their front breaks on the second volley and we outlast what is left.",
+  "predict": {"kind": "first_break", "side": "enemy", "within": 40},
   "units": [
     {"type": "heavy_spear", "group": "first", "x": 0, "z": 8, "count": 13, "gap": 1.2},
     {"type": "heavy_spear", "group": "second", "x": 0, "z": 10.5, "count": 6, "gap": 1.2},

@@ -2,6 +2,7 @@
   "commander": "Lord Fenwick",
   "says": "They have to walk to us. Make them pay for every step.",
   "expects": "Half of them never arrive.",
+  "predict": {"kind": "kills_by", "unit": "archer", "at_least": 18},
   "units": [
     {"type": "archer", "group": "bows", "x": 0, "z": 14, "count": 21, "gap": 1.6},
     {"type": "crossbow", "group": "bolts", "x": 0, "z": 11, "count": 10, "gap": 1.8},

@@ -1,6 +1,8 @@
 {
   "commander": "Lady Ysolde",
   "says": "Shields first. Let them break on the pikes.",
+  "expects": "They tire on the shields while the pikes do the killing.",
+  "predict": {"kind": "kills_by", "unit": "pike", "at_least": 8},
   "advance_after": 14,
   "orders": {},
   "units": [

@@ -2,6 +2,7 @@
   "commander": "Stewardess Maren",
   "says": "Dig the ditch deep and lower the hedge. No horse climbs that bank.",
   "expects": "They slow to a crawl in the trench and meet a wall of long points.",
+  "predict": {"kind": "kills_by", "unit": "pike", "at_least": 10},
   "works": [
     {"type": "ditch", "x": -7, "z": 6, "length": 12, "turn": 0},
     {"type": "ditch", "x": 7, "z": 6, "length": 12, "turn": 0},

@@ -2,6 +2,7 @@
   "commander": "Captain Bramwell",
   "says": "Shut their bows out with a roof of shields, burn the hinge, and drop the lances.",
   "expects": "The roof holds the centre while firepots soften it for the lancers.",
+  "predict": {"kind": "hold_line", "group": "anvil", "seconds": 80},
   "works": [
     {"type": "mantlet", "x": -10, "z": 10.5, "length": 2, "turn": 0},
     {"type": "mantlet", "x": -6, "z": 10.5, "length": 2, "turn": 0}

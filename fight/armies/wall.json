@@ -4,6 +4,7 @@
   "advance_after": 14,
   "orders": {},
   "expects": "They tire on the shields while the pikes do the killing.",
+  "predict": {"kind": "kills_by", "unit": "pike", "at_least": 10},
   "units": [
     {"type": "shield", "x": 0, "z": 7, "count": 11, "gap": 1.05, "group": "wall"},
     {"type": "pike", "x": 0, "z": 8.3, "count": 12, "gap": 1.05, "group": "wall"},
