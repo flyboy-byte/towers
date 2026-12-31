@@ -79,7 +79,7 @@ Built 31 December, unplayed. Presentation only: the three reference battles are 
 
 Not a threshold. When a company breaks today 48% of its men are dead, 16% have given up, 5% are running and 31% still stand (42 companies), so there is hardly anyone left to flee. Four things a body can do are missing, in this order:
 
-1. **A front to fall back from.** Two lines stay two lines since that evening. Before, a man who turns has enemies on every side.
+1. **A front to fall back from.** Two lines stay two lines since that evening. Before, a man who turned had enemies on every side.
 2. **Seeing it.** Men know their own company's trouble. They do not see the company beside them go. Fear should travel along the line by sight, and stop at men who stand firm.
 3. **Going together.** A company steps back facing the enemy as long as somebody covers it (`--give-ground` is the first half), and runs when nobody does. The difference between a withdrawal and a rout is the men who stay behind.
 4. **A reason to stop chasing.** Pursuers tire, scatter and come upon a fresh line. Without that every withdrawal is a slower death, and nobody would ever choose one.
