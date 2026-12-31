@@ -76,6 +76,7 @@ func _think(r: Dictionary) -> Dictionary:
 	var foes: Array = r.enemy.filter(func(e: Dictionary) -> bool: return e.kind not in NO_FIGHTERS and e.mood != "running")
 	if own.is_empty() or foes.is_empty():
 		return {}
+	_count(own, now)
 	var bows := own.filter(func(c: Dictionary) -> bool: return _part(c, SHOOTS) > 0.5)
 	var horse := own.filter(func(c: Dictionary) -> bool: return _part(c, HORSE) > 0.5)
 	var foot := own.filter(func(c: Dictionary) -> bool: return c not in bows and c not in horse)
@@ -98,13 +99,13 @@ func _within(c: Dictionary, own: Array) -> bool:
 	return own.any(func(o: Dictionary) -> bool: return o != c and o.fighting and o.mood in TROUBLE and _at(o).distance_to(_at(c)) < NEAR + 10.0)
 
 # The foot beside them is at blows and they have nobody before them: in at the side of it. Not for skirmishers or riders, who
-# come and go: a line that follows those is pulled apart.
+# come and go: a line that follows those is pulled apart. Shooters the enemy has got in among are another matter.
 func _join_in(foot: Array, own: Array, foes: Array, now: float) -> Dictionary:
 	for c: Dictionary in foot:
 		if not _free(c, now) or c.mood in TROUBLE:
 			continue
 		for o: Dictionary in own:
-			if o == c or not o.fighting or _part(o, SHOOTS + LIGHT + HORSE) > 0.5 or _at(o).distance_to(_at(c)) > NEAR:
+			if o == c or not o.fighting or _part(o, LIGHT + HORSE) > 0.5 or _part(o, SHOOTS) > 0.5 and not _set_upon(o, foes) or _at(o).distance_to(_at(c)) > NEAR:
 				continue
 			var e := _near(_at(o), foes)
 			if _at(e).distance_to(_at(c)) < NEAR + 6.0:

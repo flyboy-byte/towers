@@ -38,7 +38,6 @@ const RUN := 20.0          # from here a bold general lets his foot run
 const NEIGHBOUR := 14.0    # as far as a stubborn general lets a company leave its ground to help
 const BREAKS := 0.35       # so few left standing and a company is done
 const LASTS := 15.0        # as long as a line stands once blows begin, for one that has not lost a man yet
-const RUNNER := 2.0        # before the word is there
 const TRICK := 0.12        # so few of them gone and already running: that smells
 
 var game
@@ -130,15 +129,14 @@ func _think(r: Dictionary) -> Dictionary:
 		most[k] = maxi(most.get(k, 0), seen[k])
 	for k: String in most:
 		first += most[k]
-	for c: Dictionary in own:
-		counts[c.name] = counts.get(c.name, []).filter(func(old: Array) -> bool: return now - old[0] <= 10.0) + [[now, c.men]]
+	_count(own, now)
 	var bows := own.filter(func(c: Dictionary) -> bool: return _part(c, SHOOTS) > 0.5)
 	var horse := own.filter(func(c: Dictionary) -> bool: return _part(c, HORSE) > 0.5)
 	var foot := own.filter(func(c: Dictionary) -> bool: return c not in bows and c not in horse)
 	# at blows, not at arrows: one engine that shot all day once kept a whole army standing for ten minutes
 	if (foot + horse).any(func(c: Dictionary) -> bool: return c.fighting):
 		fought = now
-	if met < 0.0 and foot.any(func(c: Dictionary) -> bool: return c.fighting):
+	if met < 0.0 and (foot.any(func(c: Dictionary) -> bool: return c.fighting) or bows.any(func(c: Dictionary) -> bool: return _set_upon(c, foes))):
 		met = now
 	for what: Callable in [
 		func() -> Dictionary: return _end_it(own, up, running, first, now),
@@ -201,6 +199,15 @@ func _help(own: Array, foot: Array, foes: Array, now: float) -> Dictionary:
 	helped[c.name] = now + 14.0
 	return _told([who], now, 14.0, {"do": "charge", "target": e.kind, "wing": e.wing, "say": "%s, to the %s!" % [who.capitalize(), c.name], "why": "The %s are %s. You have nobody before you: go." % [c.name, c.mood]})
 
+# who stands, second by second: _left goes by it
+func _count(own: Array, now: float) -> void:
+	for c: Dictionary in own:
+		counts[c.name] = counts.get(c.name, []).filter(func(old: Array) -> bool: return now - old[0] <= 10.0) + [[now, c.men]]
+
+# shooters with the enemy in among them, who are at blows and not at their work
+func _set_upon(c: Dictionary, foes: Array) -> bool:
+	return c.fighting and not foes.is_empty() and _at(_near(_at(c), foes)).distance_to(_at(c)) < 6.0
+
 # seconds until a company breaks, if it goes on losing men as it has these last seconds
 func _left(c: Dictionary, now: float) -> float:
 	for old: Array in counts.get(c.name, []):
@@ -212,8 +219,9 @@ func _left(c: Dictionary, now: float) -> float:
 func _walk(o: Dictionary, far: float) -> float:
 	var pace := INF
 	for k: String in o.kinds:
-		pace = minf(pace, float(Unit.KINDS[k].speed))
-	return RUNNER + maxf(0.0, far - 3.0) / pace
+		if o.kinds[k] > 0:
+			pace = minf(pace, float(Unit.KINDS[k].speed))
+	return game.command._ride(team, [o.name]) + maxf(0.0, far - 3.0) / pace
 
 # their horse is loose near the shooters: points in between
 func _cover(foot: Array, bows: Array, foes: Array, now: float) -> Dictionary:

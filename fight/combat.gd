@@ -24,6 +24,7 @@ var grid: Grid
 var care: Care
 var tricks: Tricks
 var quiet := 0.0            # seconds since anyone was hurt
+var apart := 0.0            # seconds since anyone was hurt by hand: arrows do not count
 var first_ride := [-1.0, -1.0]   # when each side's riders first struck, for "What if?"
 var tally := {}             # "team kind" -> [damage dealt, kills], for --quick
 var support := {}           # "team kind" -> {"blocked", "healed", "returned", "mended"}
@@ -268,6 +269,8 @@ func _wound(v: Unit, damage: float, away: Vector3, by: Unit, how: String) -> voi
 	v.fx = fx
 	var who := "%d %s" % [by.team, by.kind + (" charge" if how == "charge" else "")]
 	quiet = 0.0
+	if how not in ["arrow", "fire"]:
+		apart = 0.0
 	if by.mounted and by.team != v.team and first_ride[by.team] < 0.0:
 		first_ride[by.team] = tricks.game.battle_time()
 	var t: Array = tally.get_or_add(who, [0, 0])

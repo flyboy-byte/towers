@@ -33,6 +33,7 @@ func _think() -> void:
 # two armies that will not come to blows are not a battle
 func _stare(passed: float) -> void:
 	game.combat.quiet += passed
+	game.combat.apart += passed
 	# the last few of a beaten army look about them, and nobody is coming
 	for team in 2:
 		if game.led[team] or Siege.on or game.up[team] == 0 or game.up[team] > game.began[team] * 0.1 or game.up[1 - team] < game.up[team] * 5:
@@ -43,6 +44,15 @@ func _stare(passed: float) -> void:
 		for u in game.men:
 			if u.team == team and u.alive() and u.foes == 0 and u.state in ["shoot", "hold", "march", "back"]:
 				u.morale -= 0.05 * passed
+	# Only arrows for a minute, and nobody leads them: those with fewer bows are shot down where they wait for an enemy who will not come
+	if fmod(game.combat.apart, 60.0) == 0.0 and game.combat.quiet < 20.0 and not Siege.on and not game.lull.back[0] and not game.lull.back[1]:
+		var bows := [0, 0]
+		for u in game.men:
+			if u.alive() and not u.safe and u.shoots():
+				bows[u.team] += 1
+		var shot := 0 if bows[0] < bows[1] else 1
+		if bows[0] != bows[1] and not game.led[shot]:
+			_go_to_them(shot, "They shoot us down one by one.", "Their bows are better than ours, and nobody comes near us.")
 	if game.combat.quiet == 20.0:
 		# with no general to ask, the captains of the stronger side see there is no point in waiting
 		var team := Siege.ATK if Siege.on else (0 if game.up[0] >= game.up[1] else 1)
@@ -50,12 +60,8 @@ func _stare(passed: float) -> void:
 		if game.led[team] and not game.led[1 - team] and not Siege.on:      # the stronger side has a general who waits: the others must come
 			team = 1 - team
 			why = "They will stand there all day."
-		var idle := {}      # who is already on the way keeps the order he has
-		for u in game.men:
-			if u.team == team and u.alive() and u.order not in ["advance", "charge", "move"]:
-				idle[u.group] = true
-		if not game.led[team] and not idle.is_empty():
-			game.command.send(team, Command.clean({"who": idle.keys(), "do": "advance", "say": "They will not come. Then we go to them.", "why": why}))
+		if not game.led[team]:
+			_go_to_them(team, "They will not come. Then we go to them.", why)
 	if game.combat.quiet == 40.0:
 		game.hud.say(0, "", "Neither side will come on", "event")
 		for team in 2:
@@ -63,34 +69,85 @@ func _stare(passed: float) -> void:
 	elif game.combat.quiet >= 80.0 and not Siege.on:      # a siege has its own end
 		game.verdict._finish(-1, "standoff")
 
-# Experiment (--arrive-together): foot told to charge go in as a line, not as each company gets there. A company that is ahead of
-# the one beside it shortens its step and saves its run until they are level. Nobody waits under arrows, with the enemy upon him,
-# after men who run, when the fight beside him has begun, or for friends too far behind to matter.
+# Experiment (--arrive-together): whoever was told to charge by one order arrives as one blow. Foot ahead of the company beside it
+# shortens its step and saves its run until they are level; riders walk until the foot is as near in time as they are; bows come up
+# behind the foot. Companies sent by orders of their own go at their own time. Nobody waits under arrows, with the enemy upon him,
+# after men who run, when the fight has begun, at a castle, or for friends behind him.
 static var together := "--arrive-together" in OS.get_cmdline_user_args()
+var _going := {}         # "team:order" -> {at, way, all: [{c, mid, foot, wide, eta, met}]}: who goes in by that order, worked out three times a second
 
-# metres his company is ahead of the slowest charging foot beside it
+func _same_order(u: Unit) -> Dictionary:
+	var key := "%d:%d" % [u.team, u.heard]
+	var g: Dictionary = _going.get(key, {})
+	if not g.is_empty() and game.ticks - int(g.at) < 10:
+		return g
+	g = {"at": game.ticks, "way": Vector3.ZERO, "all": []}
+	_going[key] = g
+	for c: Dictionary in game.companies.values():
+		if c.team != u.team or c.broken:
+			continue
+		var men: Array = c.men.filter(func(m: Unit) -> bool: return m.alive() and not m.safe and m.state != "flee" and m.order == "charge" and m.heard == u.heard and not m.shoots())
+		if men.is_empty() or men.size() * 2 < c.men.size():
+			continue
+		var mid := Vector3.ZERO
+		var near := INF
+		var pace := INF
+		for m: Unit in men:
+			mid += m.position / men.size()
+			pace = minf(pace, m.k.speed)
+			if m.target and m.target.alive():
+				near = minf(near, m.position.distance_to(m.target.position))
+				g.way += Vector3(m.target.position.x - m.position.x, 0.0, m.target.position.z - m.position.z).normalized()
+		g.all.append({"c": c, "mid": mid, "men": men, "foot": not men[0].mounted, "eta": near / pace, "met": c.engaged > 0})
+	g.way = g.way.normalized()
+	var side: Vector3 = g.way.cross(Vector3.UP)
+	for o: Dictionary in g.all:
+		o.wide = 0.0
+		for m: Unit in o.men:
+			o.wide = maxf(o.wide, absf((m.position - o.mid).dot(side)))
+	return g
+
+# metres his company is ahead of the slowest foot beside it; for riders, of where they would be if they came with the foot
 func _ahead(u: Unit, e: Unit, d: float) -> float:
 	var c: Dictionary = game.of.get(u, {})
-	if u.order != "charge" or u.mounted or u.shoots() or c.is_empty() or c.engaged > 0 or d < 5.0 or e.state == "flee" or game.care.shot_at.get(u, -99.0) > game.clock - 3.0:
+	if u.order != "charge" or u.shoots() or Siege.on or c.is_empty() or c.engaged > 0 or d < (22.0 if u.mounted else 5.0) or e.state == "flee" or game.care.shot_at.get(u, -99.0) > game.clock - 3.0:
 		return 0.0
-	if game.ticks - int(c.get("ahead_at", -99)) < 10:
-		return c.ahead
-	c.ahead_at = game.ticks
-	c.ahead = 0.0
-	var on := 1.0 if u.team == 0 else -1.0
-	for o: Dictionary in game.companies.values():
-		if o.team != c.team or o.name == c.name or o.broken or absf(absf(o.mid.x - c.mid.x) - 15.0) > 10.0:      # beside him, not behind him
+	var g := _same_order(u)
+	if g.way == Vector3.ZERO:
+		return 0.0
+	if u.mounted:
+		var first := INF
+		for o: Dictionary in g.all:
+			if o.foot:
+				first = minf(first, 0.0 if o.met else o.eta)
+		return 0.0 if first == INF else maxf(0.0, first * u.k.speed * 1.5 - d)
+	var me: Dictionary = {}
+	for o: Dictionary in g.all:
+		if is_same(o.c, c):
+			me = o
+	if me.is_empty():
+		return 0.0
+	var most := 0.0
+	for o: Dictionary in g.all:
+		if o == me or not o.foot:
 			continue
-		var going: Array = o.men.filter(func(m: Unit) -> bool: return m.alive() and not m.safe and not m.mounted and not m.shoots() and m.order == "charge" and m.state != "flee")
-		if going.size() * 2 < o.men.size():
+		var off: Vector3 = o.mid - me.mid
+		var lead := -off.dot(g.way)
+		var aside: float = (off - g.way * off.dot(g.way)).length()
+		if aside < maxf(o.wide, me.wide) * 0.8 or aside > o.wide + me.wide + 12.0:      # behind or before him, or a fight of its own
 			continue
-		if o.engaged > 0:
-			c.ahead = 0.0
-			break
-		var lead: float = (c.mid.z - o.mid.z) * on
-		if lead < 15.0:
-			c.ahead = maxf(c.ahead, lead)
-	return c.ahead
+		if o.met:
+			return 0.0
+		if lead < minf(15.0, aside):
+			most = maxf(most, lead)
+	return most
+
+# has the foot sent in with these bows gone before them?
+func _foot_before(u: Unit, e: Unit) -> bool:
+	for o: Dictionary in _same_order(u).all:
+		if o.foot and o.mid.distance_to(e.position) < u.position.distance_to(e.position) - 6.0:
+			return true
+	return false
 
 # river, house or wall in the way: go round by the nearest crossing
 func _find_way(u: Unit) -> void:
@@ -163,6 +220,14 @@ func _look(u: Unit) -> void:
 	if gives:
 		_press(u)
 
+func _go_to_them(team: int, say: String, why: String) -> void:
+	var idle := {}      # who is already on the way keeps the order he has
+	for u in game.men:
+		if u.team == team and u.alive() and u.order not in ["advance", "charge", "move"]:
+			idle[u.group] = true
+	if not idle.is_empty():
+		game.command.send(team, Command.clean({"who": idle.keys(), "do": "advance", "say": say, "why": why}))
+
 # Experiment (--keep-front): nobody walks past an enemy who stands within arm's reach of his way. Three in four of those who got
 # through a line did it in the middle of a duel: their own man stepped back to breathe, or a freer one stood behind him, and they
 # went after him between two others. So the lines were one crowd in seconds. He deals with whoever is before him; a gap wide
@@ -219,7 +284,7 @@ func _keeps_front(u: Unit, go: Vector3) -> Vector3:
 		if not _stands(o):
 			continue
 		var deep := (o.position - u.position).dot(face)
-		if deep < 0.4 and deep > -0.6:
+		if deep < 0.4 and deep > -0.15:
 			return go - face * on
 	return go
 
@@ -522,7 +587,7 @@ func _decide(u: Unit) -> void:
 		if u.order == "advance" or u.order == "charge" and Works.between(u.position, e.position):
 			near = minf(14.0, near)
 		elif u.order == "charge":
-			near *= 0.85
+			near = minf(near * 0.85, 20.0) if together and _foot_before(u, e) else near * 0.85
 		var shy := 11.0 if u.order == "skirmish" else (4.0 if u.k.has("shots") else 6.0)
 		var room := absf(u.position.z) < World.edge - 3.0
 		u.state = "back" if d < shy and room else ("shoot" if d < near else ("hold" if u.order == "hold" else "march"))
@@ -674,6 +739,8 @@ func _act(u: Unit, delta: float) -> void:
 					v = (2.6 if u.mounted else 1.25) * fresh * (1.5 if d > 24.0 else 1.0)
 				elif rush:
 					v *= 1.7
+					if together and not u.mounted and d > 4.0 and absf(aim.z) > absf(aim.x):
+						aim.x = lerpf(aim.x, u.lane - u.position.x, 0.5)      # or a running line draws in on its middle, and the second half waits behind the first
 				elif not u.mounted and d > 3.0 and absf(aim.z) > absf(aim.x):
 					# shields and pikes close as a wall: hold your place in it
 					aim.x = lerpf(aim.x, u.lane - u.position.x, 0.6)
