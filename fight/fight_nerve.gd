@@ -51,6 +51,12 @@ func _muster() -> void:
 				u.morale -= 0.12 * (1.2 - u.nerve)
 	_hearts()
 
+# More of them go for this company than it has men, and the blows have begun or are about to. Nothing is lost yet, and that is the
+# point: 16 against 22 with 10 in reserve, help sent within 4 s of the first blow won 9 of 10, after 6 s 5 of 10, on "hard
+# pressed" 1 of 12. Friends who stand near and do nothing are not counted in: they are the help.
+static func outnumbered(c: Dictionary, up: int) -> bool:
+	return up >= 4 and c.get("coming", 0) >= 5 and c.coming >= up * 1.25 and not c.broken
+
 # Losing where it stands, though nobody is behind it yet: more of them than of us at the front, or nearly as many and hearts
 # sinking. A line breaks some 15 s after the blows begin and help needs 6 s to come, so this has to be said before men waver.
 # In 11 battles it came before 37 of 42 breaks, 11 s ahead, and for 2 of the 15 companies that held.
@@ -231,8 +237,15 @@ func _hearts() -> void:
 		if way.length() > 0.1:
 			c.face = c.face.slerp(way.normalized(), 0.08 if engaged >= 2 else 0.4).normalized()
 		c.pressed = engaged >= 2 and c.near_foes > c.near_allies * 0.6
+	var coming := {}      # company -> how many of them go for its men and are nearly there or there already
+	for o: Unit in game.men:
+		if o.alive() and not o.safe and not o.shoots() and o.state not in ["flee", "down", "yield"] and o.target and o.target.alive() and game.of.has(o.target) and o.position.distance_to(o.target.position) < 9.0:
+			var whom: Dictionary = game.of[o.target]
+			var key := "%d:%s" % [whom.team, whom.name]
+			coming[key] = coming.get(key, 0) + 1
 	for c: Dictionary in game.companies.values():
 		var up_now := _up(c)
+		c.coming = coming.get("%d:%s" % [c.team, c.name], 0)
 		if up_now == 0:
 			continue
 		var behind := 0 # steady friends of other companies within 20 m who are not at blows

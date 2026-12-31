@@ -33,14 +33,14 @@ Reference battles at seed 7, to run after touching `fight/`: `scripts/reference.
 
 | Extra flag | Must print |
 | --- | --- |
-| none | `Lady Ysolde wins how=field left=12 dead=[33, 37] t=124` |
-| `--map=keep` | `Lady Ysolde wins how=time left=3 dead=[36, 31] t=244` |
-| `--first-crossing`, no army files | `Warden Edric wins how=field left=79 dead=[51, 92] t=172` |
+| none | `Lady Ysolde wins how=field left=20 dead=[24, 34] t=91` |
+| `--map=keep` | `Lady Ysolde wins how=field left=17 dead=[29, 31] t=141` |
+| `--first-crossing`, no army files | `Warden Edric wins how=field left=81 dead=[56, 94] t=159` |
 
 To release: write "## New in X.Y.Z" in `docs/RELEASE_NOTES.md`, then `scripts/release.sh X.Y.Z` (`--check` stops before the commit, tag and push). Only when the owner asks.
 
 In `--quick` nobody commands an army unless you add `--general=red`, `blue` or `both`, which puts the game's own general (`fight/general.gd`) in charge, as in a played battle.
 
-`--brawl` plays a battle without ranks, as before 2026-12-29, to compare (`_ranked` in `fight/fight_soldier.gd`).
+To compare, `--loose` plays without fronts that hold and attacks that arrive together, as before 2026-12-31 (it still ends the table's battles as they ended then); `--brawl` also without ranks, as before 2026-12-29. Off unless asked for: `--give-ground`, `--cover`, `--live` ([what they do](PLAN.md)).
 
 If you change the rules of battle on purpose, update this table in the same commit. Set `XDG_DATA_HOME` to a temporary folder so tests stay out of the owner's battle logs, and `TOWERS_NO_MODELS=1` for any run with a war room: champions are on by default and are real Claude agents.

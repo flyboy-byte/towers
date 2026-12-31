@@ -314,7 +314,7 @@ func _illustrate() -> void:
 
 func _plain_why() -> Dictionary:
 	var won: int = int(_game.winner)
-	var viewer: int = WhatIf.side if WhatIf.on else (int(WhatIf.kept.get("player", -1)) if not WhatIf.kept.is_empty() and int(WhatIf.kept.get("player", -1)) >= 0 else (int(_game.reins.team) if _game.reins else -1))
+	var viewer: int = WhatIf.side if WhatIf.on else (int(_game.reins.team) if _game.reins else int(WhatIf.kept.get("player", -1)))      # the seat he sits in; seen again as a replay, the one he had
 	var dead: Array[int] = [int(_result.dead[0]), int(_result.dead[1])]
 	var began: Array[int] = [int(_game.began[0]), int(_game.began[1])]
 	var can_tweak: bool = bool(_result.get("what_if", false)) and not bool(_result.get("choosing", false))

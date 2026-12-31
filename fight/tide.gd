@@ -17,6 +17,7 @@ var _behind := [-1, -1]  # when each side was last seen clearly behind
 var _need := {}          # company losing where it stands -> {at, far: friends who were not there}
 var _came := {}          # company -> {t, who}
 var _helped := 0
+var _ran := {}           # company -> true while it only pretends to run
 var _gone := [false, false]
 var _alone := [false, false]
 var _wait: Array[Dictionary] = []
@@ -48,6 +49,7 @@ func tick(game: Node, viewer: int) -> void:
 	if not _met:
 		return
 	_help(game, now)
+	_feints(game, now)
 	for team in 2:
 		var foe := 1 - team
 		if worth[team] * AHEAD <= worth[foe]:
@@ -86,7 +88,7 @@ func _tell(game: Node, now: float, viewer: int) -> void:
 	_said = now
 	game.hud.say_turning_point(words(game, w, viewer), int(w.team), w.at)
 	game.cam.turning(w.kind, w.at, int(w.team), game.clock)
-	game.fx.sound({"relief": "rally", "reversal": "horn", "collapse": "roar", "alone": "shaken"}[w.kind], w.at)
+	game.fx.sound({"relief": "rally", "reversal": "horn", "collapse": "roar", "feint": "horn", "alone": "shaken"}[w.kind], w.at)
 
 # is there room for one more line at the top of the screen? If so it is taken
 func room(now: float) -> bool:
@@ -96,7 +98,7 @@ func room(now: float) -> bool:
 	return true
 
 static func _rank(w: Dictionary) -> int:
-	return ["alone", "relief", "collapse", "reversal"].find(w.kind)
+	return ["alone", "feint", "relief", "collapse", "reversal"].find(w.kind)
 
 # the one worth remembering when all is over: the lead changing hands before help that came in time
 func best(won: int) -> Dictionary:
@@ -125,6 +127,8 @@ static func words(game: Node, w: Dictionary, viewer: int) -> String:
 		"relief":
 			var held := "%s %s losing ground to more men." % [big(whose(game, viewer, team, w.a)), was(w.a)]
 			return "%s Then %s came up beside them, and they still stand." % [held, w.b.replace("_", " ")]
+		"feint":
+			return "%s turn about. They only pretended to run." % big(whose(game, viewer, team, w.a))
 		"reversal":
 			return "The day has turned. %s %s behind at %d:%02d and %s ahead now: %d standing against %d." % [side, "were" if many else "was", w.since / 60, w.since % 60, "are" if many else "is", w.n, w.m]
 		"collapse":
@@ -172,6 +176,23 @@ func _help(game: Node, now: float) -> void:
 			if o.engaged >= 2 and o.mid.distance_to(c.mid) < 9.0:
 				_came[key] = {"t": now, "who": o.name}
 				break
+
+# A company that ran on purpose and now turns on whoever followed. Until then nobody is told: it looks like running, as it should.
+func _feints(game: Node, now: float) -> void:
+	for key: String in game.companies:
+		var c: Dictionary = game.companies[key]
+		var up := 0
+		var pretend := 0
+		for u: Unit in c.men:
+			if _fit(u):
+				up += 1
+				pretend += 1 if u.feigning() else 0
+		if up >= COMPANY and pretend * 2 > up:
+			_ran[key] = true
+		elif _ran.has(key) and pretend == 0:
+			_ran.erase(key)
+			if up >= COMPANY and not c.broken:
+				_add(game, now, {"kind": "feint", "team": c.team, "at": c.mid, "a": c.name})
 
 static func _fit(u: Unit) -> bool:
 	return u.alive() and not u.safe and (u.state != "flee" or u.feigning()) and u.state != "yield"

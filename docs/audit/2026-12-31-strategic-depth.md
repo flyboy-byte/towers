@@ -1,6 +1,6 @@
 # Does a better commander win? Strategic depth, 31 December 2026
 
-**Status:** an assessment Logan asked for. Nothing here is adopted or built. Read at `d2ddd5c`.
+**Status:** an assessment Logan asked for, read at `d2ddd5c`. Points 1, 2 and 5 were worked on the same day and the table below no longer holds: [what changed](../../PLAN.md) (row 3).
 
 **Evidence and its limits.** The rules, orders, captains and computer general were read. Identical armies (54 men: shields, two sword companies, spears, archers, 6 riders) fought each other headless on the meadow with different written plans, both colours, captains on, 16 to 24 battles a pairing. The plans are mine and untuned, a plan is not a person who reacts, only one army and one field were tried, and no person played.
 

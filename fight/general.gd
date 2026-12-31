@@ -15,7 +15,7 @@ const HORSE := ["horse", "lancer"]
 const SHOOTS := ["archer", "crossbow", "ballista"]
 const LIGHT := ["javelin", "firepot", "netman"]
 const NO_FIGHTERS := ["surgeon", "carpenter", "drummer"]
-const TROUBLE := ["wavering", "uneasy", "cut off", "taken in the flank", "charged in the flank"]
+const TROUBLE := ["outnumbered", "wavering", "uneasy", "cut off", "taken in the flank", "charged in the flank"]
 # What each one waits for, and what he risks:
 #   careful   shoots from where he stands if he shoots better, else comes on; sounds the horn at the first real losses
 #   bold      waits for nothing: horse at once, the foot runs the last stretch, and he is first to believe that you are breaking
@@ -51,6 +51,7 @@ var helped := {}           # company in trouble -> the second until which help i
 var counts := {}           # own company -> [[second, men standing], ...] these last ten seconds
 var ride := {}             # horse company -> {since, whom} it was last sent
 var most := {}             # kind -> the most of them seen at one time
+var climbed := false       # he has looked for better ground to stand on: once is enough
 var told_foot := ""        # what the line was last told
 var rallied := -99.0
 var chasing := false
@@ -175,21 +176,33 @@ func _end_it(own: Array, up: int, running: float, first: int, now: float) -> Dic
 	return {"who": ["all"], "do": "charge", "say": "They break! After them!", "why": "Their line is going. Now everyone counts."}
 
 # Friends hard pressed: whoever stands idle and can still be there in time. Men sent to a company that is gone when they arrive
-# are lost to the line they left, so a rescue nobody can reach is not begun, and nobody walks after riders. Of all who could go
-# to all who need it, those go who have the most time in hand.
+# are lost to the line they left, so a rescue nobody can reach is not begun, and nobody walks after riders. Of the rescues that
+# can be made the one that matters most is made, and not the easiest one: what is lost if that company goes, and whom it would
+# leave open, against how sure it is and who is sent.
 func _help(own: Array, foot: Array, foes: Array, now: float) -> Dictionary:
 	var best := {}
-	var most_time := 0.0
+	var most_worth := 0.0
+	var sure: float = {"bold": 2.0, "careful": 6.0}.get(way, 4.0)      # seconds in hand at which he stops worrying
 	for c: Dictionary in own:
 		if c.mood not in TROUBLE or not c.fighting or c.men < 3 or _part(c, HORSE) > 0.5 or helped.get(c.name, -1.0) > now:
 			continue
 		var left := _left(c, now)
+		var stake := 0.0
+		for k: String in c.kinds:
+			stake += c.kinds[k] * Fight.price(k)
+		for n: Dictionary in own:
+			if n != c and not n.fighting and _part(n, SHOOTS) > 0.5 and _at(n).distance_to(_at(c)) < 14.0:
+				stake *= 1.5      # with them gone the shooters stand open
+				break
 		for o: Dictionary in foot:
 			if o == c or o.fighting or o.men < 3 or o.mood in TROUBLE or not _free(o, now) or way == "stubborn" and _at(o).distance_to(_at(c)) >= NEIGHBOUR:
 				continue
 			var spare := left - _walk(o, _at(o).distance_to(_at(c)))
-			if spare > most_time:
-				most_time = spare
+			if spare <= 0.0:
+				continue
+			var worth: float = stake * minf(1.0, spare / sure) * {"fresh": 1.0, "tired": 0.8}.get(o.breath, 0.5) * minf(1.0, float(o.men) / c.men + 0.4) * (0.6 if o.order == "guard" else 1.0)
+			if worth > most_worth:
+				most_worth = worth
 				best = {"c": c, "o": o}
 	if best.is_empty():
 		return {}
@@ -373,6 +386,9 @@ func _line(foot: Array, bows: Array, horse: Array, foes: Array, now: float) -> D
 		return {}
 	var why := _waits_for(foot, bows, horse, foes, now)
 	if why:
+		var up := {} if way not in ["stubborn", "watchful"] else _higher(idle, idle + bows.filter(func(c: Dictionary) -> bool: return _free(c, now)), foes, now)
+		if not up.is_empty():
+			return up
 		if told_foot != "stand":
 			told_foot = "stand"
 			if way in ["stubborn", "watchful"] and met < 0.0:      # these keep their riders by them too
@@ -390,6 +406,44 @@ func _line(foot: Array, bows: Array, horse: Array, foes: Array, now: float) -> D
 		return {}
 	told_foot = "go"
 	return _told(go.map(func(c: Dictionary) -> String: return c.name), now, 10.0, {"do": "advance", "say": "Forward!", "why": "The horse is on its way. Now they must look both ways." if way == "wide" and met < 0.0 else "Waiting wins us nothing here."})
+
+# Whoever means to take them where he stands (not one who shoots and waits: he needs the distance) stands on the best ground he can reach before they do: the crest a few steps on instead of the slope
+# below it. So a hill is worth a race, and an enemy who only waits gives it away.
+const CLIMB := 0.5         # metres of height worth leaving a place for: a blow down such a slope is a tenth heavier
+
+func _higher(idle: Array, all: Array, foes: Array, now: float) -> Dictionary:
+	if climbed or met >= 0.0 or Siege.on:
+		return {}
+	climbed = true
+	var mid := Vector2.ZERO
+	var men := 0.0
+	for c: Dictionary in idle:
+		mid += _at(c) * c.men
+		men += c.men
+	mid /= men
+	var foe := _near(mid, foes)
+	var here := _height(mid.x, mid.y)
+	var best := here + CLIMB
+	var to := INF
+	for step in range(1, 25):
+		var y := mid.y + step
+		if foe.ahead - y < step + 1.0:      # they would be there as soon as we
+			break
+		var h := _height(mid.x, y)
+		if h > best + 0.1:
+			best = h
+			to = y
+	if to == INF:
+		return {}
+	told_foot = ""
+	return _told(all.map(func(c: Dictionary) -> String: return c.name), now, 4.0 + (to - mid.y) / 1.2, {"do": "move", "side": roundi(mid.x), "ahead": roundi(to), "say": "Up there, and stand!", "why": "Whoever comes at us has to climb."})
+
+# how high the ground lies there, over the width of a company
+func _height(side: float, ahead: float) -> float:
+	var sum := 0.0
+	for x in [-10.0, -5.0, 0.0, 5.0, 10.0]:
+		sum += World.ground(Command.across(team, side + x), ahead if team == 0 else -ahead) / 5.0
+	return sum
 
 # why the line should stay where it is, or nothing: then it goes. This is what tells one general from another at first sight.
 func _waits_for(foot: Array, bows: Array, horse: Array, foes: Array, now: float) -> String:

@@ -69,11 +69,12 @@ func _stare(passed: float) -> void:
 	elif game.combat.quiet >= 80.0 and not Siege.on:      # a siege has its own end
 		game.verdict._finish(-1, "standoff")
 
-# Experiment (--arrive-together): whoever was told to charge by one order arrives as one blow. Foot ahead of the company beside it
+# Whoever was told to charge by one order arrives as one blow. Foot ahead of the company beside it
 # shortens its step and saves its run until they are level; riders walk until the foot is as near in time as they are; bows come up
 # behind the foot. Companies sent by orders of their own go at their own time. Nobody waits under arrows, with the enemy upon him,
 # after men who run, when the fight has begun, at a castle, or for friends behind him.
-static var together := "--arrive-together" in OS.get_cmdline_user_args()
+# `--loose` plays it without this and without `_keeps_front`, as before 31 December 2026, to compare.
+static var together := "--loose" not in OS.get_cmdline_user_args() and "--brawl" not in OS.get_cmdline_user_args()
 var _going := {}         # "team:order" -> {at, way, all: [{c, mid, foot, wide, eta, met}]}: who goes in by that order, worked out three times a second
 
 func _same_order(u: Unit) -> Dictionary:
@@ -228,11 +229,11 @@ func _go_to_them(team: int, say: String, why: String) -> void:
 	if not idle.is_empty():
 		game.command.send(team, Command.clean({"who": idle.keys(), "do": "advance", "say": say, "why": why}))
 
-# Experiment (--keep-front): nobody walks past an enemy who stands within arm's reach of his way. Three in four of those who got
+# Nobody walks past an enemy who stands within arm's reach of his way. Three in four of those who got
 # through a line did it in the middle of a duel: their own man stepped back to breathe, or a freer one stood behind him, and they
 # went after him between two others. So the lines were one crowd in seconds. He deals with whoever is before him; a gap wide
 # enough, or the end of the line, is open to him as before.
-static var keeps := "--keep-front" in OS.get_cmdline_user_args()
+static var keeps := together
 const ARM := 1.25          # so near a man can put a blade in him as he goes by
 
 func _minds(u: Unit) -> bool:
@@ -439,8 +440,6 @@ func _has_cause(u: Unit) -> bool:
 # when it is empty. Without this every man of the rear ranks ran round into the fight within three seconds of contact: there was
 # no line, only a crowd, and the bigger crowd in one place beat every plan. `--brawl` plays it the old way, to compare.
 static var ranks := "--brawl" not in OS.get_cmdline_user_args()
-# Experiment (--rear-waits): the man of the second rank who stands between two files does not squeeze in between them either
-static var lane := 0.95 if "--rear-waits" in OS.get_cmdline_user_args() else LANE
 const LANE := 0.65         # half as wide again as a body: whoever stands more to the side is in the next file, and no reason to wait
 
 func _ranked(u: Unit, e: Unit, d: float) -> bool:
@@ -459,7 +458,7 @@ func _ranked(u: Unit, e: Unit, d: float) -> bool:
 		var to := o.position - u.position
 		to.y = 0.0
 		var deep := to.dot(face)
-		if deep > 0.45 and (to - face * deep).length() < lane:
+		if deep > 0.45 and (to - face * deep).length() < LANE:
 			return true
 	return false
 

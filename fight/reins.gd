@@ -275,6 +275,8 @@ func _count() -> void:
 			r.why = "running"
 		elif r.up >= 4 and FightNerve.hard_pressed(c, r.morale):
 			r.why = "hard pressed"
+		elif FightNerve.outnumbered(c, r.up):
+			r.why = "%d against %d" % [c.coming, r.up]
 
 func _slot(name: String) -> int:
 	return _group_order.find(name) + 1

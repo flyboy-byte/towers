@@ -127,7 +127,7 @@ func attack(u: Unit) -> void:
 			chance = minf(0.9, chance + 0.35)      # the points keep him off
 		if e.form == "roof" and u.like in ["halberd", "knight"]:
 			chance *= Form.does("roof", "heavy_guard", 1.0)
-		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, (at_him(e) if covers or e.yielding else e.attackers) - 1))      # nobody guards three ways
+		chance *= maxf(0.35, 1.0 - 0.2 * maxi(0, (at_him(e) if FightSoldier.keeps or covers or e.yielding else e.attackers) - 1))      # nobody guards three ways
 		if tricks.game.nerve.shaken(e):
 			chance *= 0.6
 		if e.due("guard", chance):
@@ -140,7 +140,8 @@ func attack(u: Unit) -> void:
 # to stand behind either way.
 static var covers := "--cover" in OS.get_cmdline_user_args()
 
-# how many can strike him where he stands. Unit.attackers counts whoever has picked him out, though he may be two ranks off.
+# how many can strike him where he stands. Unit.attackers counts whoever has picked him out, though he may be two ranks off
+# behind friends of his own, and nobody has to guard against a man who cannot reach him.
 func at_him(v: Unit) -> int:
 	var n := 0
 	for i in grid.near(v.position, 3.4, 1 - v.team):
