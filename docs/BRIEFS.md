@@ -46,6 +46,18 @@ The order is now [the plan's timeline](../PLAN.md#the-timeline); the notes below
 - **Careful:** some of these files still throw the global dice in a fixed order ([why](ARCHITECTURE.md#things-that-break-easily)): new effects need dice of their own, or battles end differently. Measure frame time on low quality before and after, since that is what this laptop runs.
 - **Done when:** the same battle filmed before and after is plainly better at a glance, the results are the same, and it is no slower.
 
+## F. What brings a knight down
+
+From Logan's battle of 1 January 2027: 12 knights killed 19 men and lost one. Three replays of it gave 0 or 1 dead knights each time. Logan noticed it in play too. Not started.
+
+**The player gets** a reason not to buy knights every time, and a way to beat them with ordinary men who work together.
+
+- **Known (read):** a knight costs 43, a spearman 22, a shield 21, an archer 16, a halberd 25. Our own cards say he "beats nearly everyone; halberds hold their own" for the same money. Plate turns 15% of arrows outright, and of blows 15% from weapons that pierce and 60% from the rest (`due("plate", …)`, `fight/combat.gd`). Any hit that is no arrow can floor a man only if it is a heavy blow or a halberd; for a knight, only from a halberd or with more than two men on him. So spearmen and shield men, however many, never drag him down.
+- **Try first, by bodies and not numbers ([D5](DIRECTIONS.md#d5--bodies-not-bonuses)):** several men at once on one knight pull him off his feet, and a knight on the ground is killed there; fighting in plate wears him out (he already tires twice as fast as others when he strikes: see whether that ever matters before the fight is over).
+- **Do not** just lower his hit points or raise his price, and do not aim for an even win rate.
+- **Careful:** the reference battles have knights in them. Seat rules and the cards exist twice (`arena/fightroom.py`, `fight/room.gd`).
+- **Done when:** a lone knight in a crowd of spears goes down, knights in a body with friends at their sides still break a thin line, and the cards say what is true.
+
 ## What only the owner can do
 
 These decide more than any brief: one quick battle played to the end, one short war as a lord, the frame rate on their screen, and, only if phone work resumes, the app on a real phone.
