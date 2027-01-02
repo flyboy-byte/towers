@@ -109,9 +109,9 @@ func _slip_news(k: float, side_wide: float, side_high: float) -> void:
 	var h := maxf(32.0 * k, text_sz.y + 14.0 * k)
 	var r := Rect2((size.x - wide) / 2.0, y, wide, h)
 	var accent := Look.col("gold") if is_turn else (Color(0.95, 0.42, 0.18) if is_threat else Look.col("gold"))
-	var bg := Look.col("frame", 0.94 if is_turn else (0.90 if is_threat else 0.85))
 	draw_rect(Rect2(r.position + Vector2(0, 2), r.size), Color(0, 0, 0, 0.34))
-	draw_rect(r, bg)
+	draw_rect(r, Look.col("sheet", 0.96))
+	draw_rect(r, Look.col("frame_edge"), false, 1.0)
 	draw_line(Vector2(r.position.x, r.end.y), r.end, accent, 2.5 if is_turn or is_threat else 2.0)
 	if is_threat:
 		draw_rect(Rect2(r.position, Vector2(4.0, r.size.y)), accent)
@@ -121,7 +121,7 @@ func _slip_news(k: float, side_wide: float, side_high: float) -> void:
 		draw_rect(Rect2(r.position, Vector2(4.0, r.size.y)), Look.col("red" if _news_team == 0 else "blue"))
 		draw_rect(Rect2(Vector2(r.end.x - 4.0, r.position.y), Vector2(4.0, r.size.y)), Look.col("red" if _news_team == 0 else "blue"))
 	var top_pad := (r.size.y - text_sz.y) * 0.5 + f.get_ascent(px) - 1.0
-	draw_multiline_string(f, Vector2(r.position.x + 16.0, r.position.y + top_pad), _news, HORIZONTAL_ALIGNMENT_CENTER, text_w, px, 2, Look.col("lead_ink"))
+	draw_multiline_string(f, Vector2(r.position.x + 16.0, r.position.y + top_pad), _news, HORIZONTAL_ALIGNMENT_CENTER, text_w, px, 2, Look.col("mark" if is_threat else "ink"))
 
 func _slip_quote(k: float) -> void:
 	var f := Look.font("italic")

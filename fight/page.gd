@@ -5,6 +5,9 @@ class_name Page extends RefCounted
 static func leaf(pad := 8) -> StyleBoxFlat:
 	return Look.box(Look.col("sheet", 0.96), Look.col("frame_edge"), 1, 3, pad, 8)
 
+static func tool(pad := 8) -> StyleBoxFlat:
+	return Look.tool(pad)
+
 static func words(what: String, size := 16, colour := "ink", kind := "body") -> Label:
 	var l := Label.new()
 	l.text = what

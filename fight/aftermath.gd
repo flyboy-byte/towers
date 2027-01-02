@@ -46,7 +46,7 @@ func _init(of: Fight, won: int, how: String, dead: Array) -> void:
 		add_child(_veil)
 	_card = PanelContainer.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_theme_stylebox_override("panel", Look.box(Look.col("frame", 0.90), Look.col("soft" if lost else "gold"), 1, 3, 14, 0 if lost else 6))
+	_card.add_theme_stylebox_override("panel", Page.leaf(14))
 	_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var across := game.get_viewport().get_visible_rect().size.x
@@ -78,7 +78,7 @@ func _init(of: Fight, won: int, how: String, dead: Array) -> void:
 	row.add_child(_button)
 
 func _line(col: Control, words: String, kind: String) -> void:
-	var l := Look.label(words, kind, "lead_ink")
+	var l := Look.label(words, kind, "ink")
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = _wide

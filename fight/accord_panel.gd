@@ -33,13 +33,7 @@ func _ready() -> void:
 	_toggle.size_flags_horizontal = Control.SIZE_SHRINK_END
 	col.add_child(_toggle)
 	_card = PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Lobby.UMBER_DEEP
-	s.border_color = Lobby.GOLD_DIM
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(5)
-	s.set_content_margin_all(10)
-	_card.add_theme_stylebox_override("panel", s)
+	_card.add_theme_stylebox_override("panel", Page.leaf(10))
 	col.add_child(_card)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 5)
@@ -76,7 +70,7 @@ func _process(_delta: float) -> void:
 		_shown = key
 		_build(sides)
 
-func _line(words: String, col := Lobby.INK, size := 14) -> void:
+func _line(words: String, col := Look.col("ink"), size := 14) -> void:
 	var l := Camp.text(words, size, col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 250
@@ -89,18 +83,18 @@ func _build(sides: Array) -> void:
 	for c in _box.get_children():
 		c.queue_free()
 	var accord: Accord = game.accord
-	_line("Sworn: " + _names(accord.agreed.filter(accord.holds)), Lobby.GOLD_BRIGHT, 15)
+	_line("Sworn: " + _names(accord.agreed.filter(accord.holds)), Look.col("title"), 15)
 	for term: String in accord.broken:
 		_line("%s broke their word: %s" % [game.armies[accord.broken[term]].name, Accord.NAMES[term]], Color(0.95, 0.45, 0.35))
 	if sides.is_empty():
 		for t in 2:
 			if not accord.offers[t].is_empty():
-				_line("%s offers %s" % [game.armies[t].name, _names(accord.offers[t])], Lobby.INK_MUTED)
+				_line("%s offers %s" % [game.armies[t].name, _names(accord.offers[t])], Look.col("soft"))
 	if game.over:
 		return
 	for team: int in sides:
 		if sides.size() > 1:
-			_line(game.armies[team].name, Lobby.GOLD)
+			_line(game.armies[team].name, Look.col("title"))
 		var theirs: Array = accord.offers[1 - team]
 		if not theirs.is_empty():
 			_line("They offer: " + _names(theirs))
@@ -111,7 +105,7 @@ func _build(sides: Array) -> void:
 		var free := Accord.TERMS.filter(func(t: String) -> bool: return t not in accord.agreed)
 		if not free.is_empty():
 			if not accord.offers[team].is_empty():
-				_line("You have offered: " + _names(accord.offers[team]), Lobby.INK_MUTED)
+				_line("You have offered: " + _names(accord.offers[team]), Look.col("soft"))
 			for term: String in free:
 				var tick := CheckBox.new()
 				tick.text = Accord.NAMES[term]
@@ -136,7 +130,7 @@ func _build(sides: Array) -> void:
 					else:
 						_sure = ask))
 	if _note:
-		_line(_note, Lobby.INK_MUTED, 12)
+		_line(_note, Look.col("soft"), 12)
 
 func _say(team: int, kind: String, terms: Array) -> void:
 	var data := {"kind": kind, "message": SAY[kind]}

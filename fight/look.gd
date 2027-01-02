@@ -117,6 +117,10 @@ static func box(fill: Color, edge: Color, width := 1, radius := 3, pad := 8, sha
 		s.shadow_offset = Vector2(0, shadow / 3.0)
 	return s
 
+# Dark wood for fight tools: a little see-through over the field, one radius, one gold edge.
+static func tool(pad := 8) -> StyleBoxFlat:
+	return box(col("frame", 0.88), col("frame_edge", 0.65), 1, 3, pad, 4)
+
 # "frame": the dark case. "sheet": the written surface, with a paper grain. "plate": a small card.
 static func panel(kind := "sheet") -> PanelContainer:
 	var p := PanelContainer.new()

@@ -1177,15 +1177,16 @@ static func text(words: String, size := 14, col := Lobby.INK) -> Label:
 
 static func dress(b: Button) -> void:
 	for look: String in ["normal", "hover", "pressed", "disabled"]:
-		var s := StyleBoxFlat.new()
-		s.bg_color = {"normal": Lobby.UMBER_LIGHT, "hover": Color(0.29, 0.22, 0.14, 0.96), "pressed": Color(0.42, 0.30, 0.14), "disabled": Color(0.1, 0.09, 0.08, 0.6)}[look]
-		s.border_color = Lobby.GOLD if look == "pressed" else Lobby.GOLD_DIM
-		s.set_border_width_all(1)
-		s.set_corner_radius_all(4)
-		s.content_margin_left = 9
-		s.content_margin_right = 9
+		var s := Look.tool(6)
+		if look == "hover":
+			s.bg_color = Look.col("frame", 0.94).lightened(0.08)
+		elif look == "pressed":
+			s.bg_color = Look.col("frame", 0.96).lightened(0.16)
+			s.border_color = Look.col("gold")
+		elif look == "disabled":
+			s.bg_color = Look.col("frame", 0.55)
 		b.add_theme_stylebox_override(look, s)
-	b.add_theme_color_override("font_color", Lobby.INK)
+	b.add_theme_color_override("font_color", Look.col("lead_ink"))
 
 static func button(words: String, what: Callable, wide := 0) -> Button:
 	var b := Button.new()

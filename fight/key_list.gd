@@ -24,11 +24,7 @@ static func keep() -> void:
 
 func _init(keys: Array, more: String) -> void:
 	remember()
-	var face := StyleBoxFlat.new()
-	face.bg_color = Color(0.07, 0.055, 0.04, 0.72)
-	face.set_corner_radius_all(4)
-	face.set_content_margin_all(6)
-	add_theme_stylebox_override("panel", face)
+	add_theme_stylebox_override("panel", Page.leaf(6))
 	tooltip_text = more
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -36,7 +32,7 @@ func _init(keys: Array, more: String) -> void:
 	grid.add_theme_constant_override("v_separation", 0)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(grid)
-	var folded := Camp.text("Keys", 11, Lobby.INK_MUTED)
+	var folded := Camp.text("Keys", 11, Look.col("soft"))
 	add_child(folded)
 	show_open(open)
 	gui_input.connect(func(e: InputEvent) -> void:
@@ -52,10 +48,10 @@ func _init(keys: Array, more: String) -> void:
 				gap.custom_minimum_size.y = 6
 				grid.add_child(gap)
 			continue
-		var cap := Camp.text(k[0], 12, Lobby.GOLD_BRIGHT)
+		var cap := Camp.text(k[0], 12, Look.col("mark"))
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(cap)
-		said[k[0]] = Camp.text(k[1], 12, Lobby.INK)
+		said[k[0]] = Camp.text(k[1], 12, Look.col("ink"))
 		grid.add_child(said[k[0]])
 
 func show_open(on: bool) -> void:
