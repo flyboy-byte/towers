@@ -140,10 +140,10 @@ func _draw_column() -> void:
 	draw_style_box(face, box)
 	var ink := Color(Lobby.INK_MUTED, 0.55) if gone else (Lobby.GOLD_BRIGHT if button_pressed else Lobby.INK)
 	if at > 0:
-		draw_string(_font, Vector2(6, 16), str(at), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Lobby.INK_MUTED, 0.5) if gone else (Lobby.GOLD_BRIGHT if alarm else ink))
-	badge(self, kind, Vector2(30, 14), ink)
-	draw_string(_font, Vector2(46, 17), str(men), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ink)
-	draw_string(_font, Vector2(70, 17), name_is, HORIZONTAL_ALIGNMENT_LEFT, size.x - 76, 14, ink)
+		draw_string(_font, Vector2(6, 15), str(at), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Lobby.INK_MUTED, 0.5) if gone else (Lobby.GOLD_BRIGHT if alarm else ink))
+	badge(self, kind, Vector2(30, 13), ink)
+	draw_string(_font, Vector2(46, 15), str(men), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ink)
+	draw_string(_font, Vector2(70, 15), name_is, HORIZONTAL_ALIGNMENT_LEFT, size.x - 76, 14, ink)
 	var words := "JOIN" if _aimed else (doing + (" · off" if own_job else ""))
 	var doing_col: Color = Lobby.STATUS_AI if _aimed else WORDS.get(doing, Lobby.INK_MUTED)
 	if alarm:
@@ -151,7 +151,7 @@ func _draw_column() -> void:
 	if gone:
 		doing_col = Color(Lobby.INK_MUTED, 0.5)
 	if words != "":
-		draw_string(_font, Vector2(70, 32), words, HORIZONTAL_ALIGNMENT_LEFT, size.x - 76, 12, doing_col)
+		draw_string(_font, Vector2(70, 28), words, HORIZONTAL_ALIGNMENT_LEFT, size.x - 76, 12, doing_col)
 	if ticking:
 		var tick := Rect2(size.x - 16, 4, 11, 11)
 		draw_rect(tick, Lobby.STATUS_AI, ticked, -1.0 if ticked else 1.5)
