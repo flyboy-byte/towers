@@ -212,7 +212,6 @@ func _go_round(way: float) -> void:
 	if n == 0:
 		_said = "They cannot see anyone to go round."
 		return
-	_when_pick.select(0)
 	_order({"do": "move", "side": snappedf(clampf((end + 9.0) * way, -World.half, World.half), 0.1),
 		"ahead": snappedf(clampf(deep / n, 2.0 - World.edge, World.edge - 2.0), 0.1), "turn": roundi(-90.0 * way), "then": "charge"})
 	_said = "Round their %s, then into them." % ("right" if way > 0.0 else "left")
