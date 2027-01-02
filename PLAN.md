@@ -36,7 +36,7 @@ Tried and taken out: bows sent round by a drawn way stopping as soon as they can
 
 **What changed?** F2 switches between drawing one stroke and using right-click for move/attack, right-drag for a line. Both need a human verdict. Your 20:36 battle showed what failed after the click: bowmen told to attack walked up to knights, "everyone attack" pulled men out of a fight to walk round, and a company did nothing once its order was done. Now a captain takes over then, and orders leave faster.
 
-**Tonight, in this order.** The rule from Codex's review: for every "they don't listen", ask which broke: the click, the march, or staying with it.
+**Earlier work list (historical).** The rule from Codex's review: for every "they don't listen", ask which broke: the click, the march, or staying with it.
 
 1. Redirect one company, the rest carry on. **Fixed:** the others lost their attack and could walk to a wrong spot and wait there.
    From the 21:28 battle, **fixed, unplayed:** an early Hold now survives the opening attack, captain initiative and Rally (30 riders still assigned to Hold at 8 s in an isolated check); riders ran onto stakes they could see (10 dead); a captain sent riders at halberds.
