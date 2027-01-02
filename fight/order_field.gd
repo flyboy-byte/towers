@@ -191,11 +191,9 @@ func _say(words: String, col: Color) -> void:
 	if keys and Rect2(keys.position, keys.size).grow(30.0).has_point(Vector2(minf(p.x, keys.size.x), p.y)):
 		left = keys.position.x + keys.size.x + 18.0      # not under the list of keys
 	p = Vector2(clampf(p.x, left, maxf(left, room.x - size.x - 14.0)), maxf(p.y, 30.0))
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.06, 0.05, 0.04, 0.9)
+	var box := Look.tool(0)
+	box.shadow_size = 0
 	box.border_color = col
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(4)
 	reins._over.draw_style_box(box, Rect2(p + Vector2(-10, -20), Vector2(size.x + 20, 28)))
 	reins._over.draw_string(reins._font, p, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, col)
 
@@ -354,11 +352,11 @@ func _draw_mark(p: Vector2, name: String, morale: float, alpha: float) -> Rect2:
 			most = reins._roll[name].kinds[k]
 			kind = k
 	var rect := Rect2(p - Vector2(24, 13), Vector2(48, 22))
-	reins._over.draw_rect(rect, Color(0.06, 0.05, 0.04, 0.72 * alpha))
+	_wood(rect, alpha)
 	reins._over.draw_set_transform(rect.position + Vector2(12, 11), 0.0, Vector2(0.8, 0.8))
-	CompanyCard.badge(reins._over, kind, Vector2.ZERO, Color(Lobby.INK, alpha))
+	CompanyCard.badge(reins._over, kind, Vector2.ZERO, Color(Look.col("lead_ink"), alpha))
 	reins._over.draw_set_transform(Vector2.ZERO)
-	reins._over.draw_string(reins._font, rect.position + Vector2(24, 16), "[%d]" % reins._slot(name), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Lobby.INK, alpha))
+	reins._over.draw_string(reins._font, rect.position + Vector2(24, 16), "[%d]" % reins._slot(name), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Look.col("lead_ink"), alpha))
 	var bar := Color(0.50, 0.85, 0.45) if morale > 0.6 else (Color(0.95, 0.72, 0.25) if morale > 0.42 else Color(1.0, 0.35, 0.3))
 	reins._over.draw_rect(Rect2(rect.position + Vector2(0, 22), Vector2(48.0 * clampf(morale, 0.0, 1.0), 2.5)), Color(bar, alpha))
 	return rect
@@ -434,13 +432,23 @@ func _clear_of(p: Vector2, words: String, over := "") -> Vector2:
 			break
 	return p
 
+func _wood(rect: Rect2, alpha: float, sel := false, hov := false) -> void:
+	var box := Look.tool(0)
+	box.shadow_size = 0
+	box.bg_color.a *= alpha
+	if sel or hov:
+		box.border_color = Color(Lobby.GOLD_BRIGHT if sel else Look.col("gold"), alpha)
+	else:
+		box.border_color.a *= alpha
+	if sel:
+		box.set_border_width_all(2)
+	reins._over.draw_style_box(box, rect)
+
 func _draw_banner(p: Vector2, words: String, morale: float, sel: bool, hov: bool, alpha: float) -> Rect2:
 	var size := reins._font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
 	var rect := Rect2(p - Vector2(size.x / 2.0 + 6, 10), Vector2(size.x + 12, 18))
-	reins._over.draw_rect(rect, Color(0.06, 0.05, 0.04, (0.90 if sel else (0.78 if hov else 0.56)) * alpha))
+	_wood(rect, (0.90 if sel else (0.78 if hov else 0.70)) * alpha, sel, hov)
 	var bar_col := Color(0.50, 0.85, 0.45) if morale > 0.6 else (Color(0.95, 0.72, 0.25) if morale > 0.42 else Color(1.0, 0.35, 0.3))
 	reins._over.draw_rect(Rect2(rect.position + Vector2(0, 18), Vector2(rect.size.x * clampf(morale, 0.0, 1.0), 2.5)), Color(bar_col, alpha))
-	if sel or hov:
-		reins._over.draw_rect(rect, Color(Lobby.GOLD_BRIGHT if sel else Lobby.GOLD, alpha), false, 1.5)
-	reins._over.draw_string(reins._font, p + Vector2(-size.x / 2.0, 3), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(Lobby.GOLD_BRIGHT if sel else Lobby.INK, alpha))
+	reins._over.draw_string(reins._font, p + Vector2(-size.x / 2.0, 3), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(Look.col("gold" if sel else "lead_ink"), alpha))
 	return rect

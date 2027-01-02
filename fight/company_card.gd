@@ -75,15 +75,16 @@ func show_it() -> void:
 		_was = now
 		queue_redraw()
 
-func _draw() -> void:
-	if compact:
-		_draw_column()
-		return
-	var box := Rect2(Vector2.ZERO, size)
-	var face := StyleBoxFlat.new()
-	face.set_corner_radius_all(5)
-	face.bg_color = Color(0.40, 0.29, 0.13, 0.98) if button_pressed else (Color(0.27, 0.21, 0.14, 0.98) if is_hovered() else Color(0.17, 0.135, 0.10, 0.96))
-	face.border_color = Color(1.0, 0.38, 0.22) if alarm else (Lobby.GOLD_BRIGHT if button_pressed else Color(Lobby.GOLD, 0.28))
+func _face() -> StyleBoxFlat:
+	var face := Look.tool(0)
+	face.shadow_size = 0
+	if button_pressed:
+		face.bg_color = Look.col("frame", 0.96).lightened(0.16)
+		face.border_color = Look.col("gold")
+	elif is_hovered():
+		face.bg_color = Look.col("frame", 0.94).lightened(0.08)
+	if alarm:
+		face.border_color = Color(1.0, 0.38, 0.22)
 	face.set_border_width_all(2 if button_pressed or alarm else 1)
 	if _aimed or ticking:
 		face.border_color = Lobby.STATUS_AI
@@ -93,7 +94,17 @@ func _draw() -> void:
 	if own_job and not (_aimed or ticking or alarm):      # sent off: another colour, so nobody takes it for the main body
 		face.border_color = AWAY
 		face.bg_color = face.bg_color.lerp(Color(0.10, 0.17, 0.24), 0.6)
-	draw_style_box(face, box)
+	if gone:
+		face.bg_color = Color(0.10, 0.09, 0.08, 0.88)
+		face.border_color = Color(Look.col("gold"), 0.16)
+	return face
+
+func _draw() -> void:
+	if compact:
+		_draw_column()
+		return
+	var box := Rect2(Vector2.ZERO, size)
+	draw_style_box(_face(), box)
 	var ink := Lobby.GOLD_BRIGHT if button_pressed else Lobby.INK
 	badge(self, kind, Vector2(18, 20), ink)
 	var many := str(men)
@@ -121,23 +132,7 @@ func _draw() -> void:
 
 func _draw_column() -> void:
 	var box := Rect2(Vector2.ZERO, size)
-	var face := StyleBoxFlat.new()
-	face.set_corner_radius_all(4)
-	face.bg_color = Color(0.40, 0.29, 0.13, 0.98) if button_pressed else (Color(0.27, 0.21, 0.14, 0.98) if is_hovered() else Color(0.17, 0.135, 0.10, 0.96))
-	face.border_color = Color(1.0, 0.38, 0.22) if alarm else (Lobby.GOLD_BRIGHT if button_pressed else Color(Lobby.GOLD, 0.28))
-	face.set_border_width_all(2 if button_pressed or alarm else 1)
-	if _aimed or ticking:
-		face.border_color = Lobby.STATUS_AI
-		face.set_border_width_all(3 if _aimed or ticked else 1)
-	if ticked:
-		face.bg_color = Color(0.12, 0.24, 0.33, 0.98)
-	if own_job and not (_aimed or ticking or alarm):
-		face.border_color = AWAY
-		face.bg_color = face.bg_color.lerp(Color(0.10, 0.17, 0.24), 0.6)
-	if gone:
-		face.bg_color = Color(0.10, 0.09, 0.08, 0.88)
-		face.border_color = Color(Lobby.GOLD, 0.16)
-	draw_style_box(face, box)
+	draw_style_box(_face(), box)
 	var ink := Color(Lobby.INK_MUTED, 0.55) if gone else (Lobby.GOLD_BRIGHT if button_pressed else Lobby.INK)
 	if at > 0:
 		draw_string(_font, Vector2(4, 15), "[%d]" % at, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Lobby.INK_MUTED, 0.5) if gone else (Lobby.GOLD_BRIGHT if alarm else ink))

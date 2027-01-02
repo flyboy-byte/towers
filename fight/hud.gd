@@ -162,6 +162,11 @@ func _label(
 	l.add_theme_constant_override("outline_size", outline_px)
 	return l
 
+func _ink(l: Label, colour := "ink") -> void:
+	l.add_theme_font_override("font", Look.font("body"))
+	l.add_theme_color_override("font_color", Look.col(colour))
+	l.add_theme_constant_override("outline_size", 0)
+
 func _divider(color: Color, height: float = 1.0) -> ColorRect:
 	var r := ColorRect.new()
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -414,7 +419,7 @@ func _build_parley_card() -> void:
 	_parley_card = PanelContainer.new()
 	_parley_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_parley_card.custom_minimum_size = Vector2(SPEECH_W, 0.0)
-	_parley_card.add_theme_stylebox_override("panel", _style_box(UMBER_DEEP, BRASS, 2, 5, 2, 2, 18))
+	_parley_card.add_theme_stylebox_override("panel", Page.leaf(2))
 	_parley_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_parley_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_parley_card.grow_vertical = Control.GROW_DIRECTION_END
@@ -458,27 +463,27 @@ func _build_parley_card() -> void:
 	_parley_header.add_theme_constant_override("separation", 12)
 	col.add_child(_parley_header)
 
-	_parley_speaker = _label(15, _team_text(0), HORIZONTAL_ALIGNMENT_LEFT, 3)
+	_parley_speaker = _label(15, Look.col("ink"), HORIZONTAL_ALIGNMENT_LEFT, 0)
+	_ink(_parley_speaker)
 	_parley_speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_parley_speaker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 	_parley_tag = PanelContainer.new()
 	_parley_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_parley_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_parley_tag.add_theme_stylebox_override(
-		"panel",
-		_style_box(Color(0.16, 0.12, 0.06, 0.90), BRASS, 1, 3, 9, 2, 0)
-	)
-	var tag_lbl := _label(12, BRASS, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_parley_tag.add_theme_stylebox_override("panel", Look.box(Look.col("sheet", 0.0), Look.col("frame_edge"), 1, 3, 9))
+	var tag_lbl := _label(12, Look.col("soft"), HORIZONTAL_ALIGNMENT_CENTER, 0)
+	_ink(tag_lbl, "soft")
 	tag_lbl.text = "PARLEY"
 	_parley_tag.add_child(tag_lbl)
 
 	_parley_header.add_child(_parley_speaker)
 	_parley_header.add_child(_parley_tag)
 
-	col.add_child(_divider(BRASS_DIM, 1.0))
+	col.add_child(_divider(Look.col("frame_edge", 0.55), 1.0))
 
-	_parley_line = _label(15, PARCHMENT, HORIZONTAL_ALIGNMENT_LEFT, 3)
+	_parley_line = _label(15, Look.col("ink"), HORIZONTAL_ALIGNMENT_LEFT, 0)
+	_ink(_parley_line)
 	_parley_line.custom_minimum_size = Vector2(SPEECH_W - 36.0, 0.0)
 	_parley_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_parley_line.add_theme_constant_override("line_spacing", 4)
@@ -486,7 +491,7 @@ func _build_parley_card() -> void:
 
 	var timer_track := ColorRect.new()
 	timer_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	timer_track.color = Color(0.18, 0.14, 0.08, 0.65)
+	timer_track.color = Look.col("ink", 0.18)
 	timer_track.custom_minimum_size = Vector2(0.0, 3.0)
 	timer_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body_wrap.add_child(timer_track)
@@ -655,7 +660,7 @@ func _start_next_parley() -> void:
 	var who: String = _parley_active.who
 	var words: String = _parley_active.words
 	var accent := _team_accent(team)
-	var text_col := _team_text(team)
+	var text_col := Look.col("red" if team == 0 else "blue")
 
 	_parley_accent_l.color = accent if team == 0 else Color(0.0, 0.0, 0.0, 0.0)
 	_parley_accent_r.color = accent if team == 1 else Color(0.0, 0.0, 0.0, 0.0)
@@ -697,7 +702,7 @@ func _spawn_caption(team: int, who: String, words: String, kind: String) -> void
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	panel.add_theme_stylebox_override("panel", _style_box(UMBER_SOFT, BRASS_DIM, 1, 3, 1, 1, 6))
+	panel.add_theme_stylebox_override("panel", Page.leaf(1))
 	panel.modulate.a = 0.0
 
 	var row := HBoxContainer.new()
@@ -726,17 +731,14 @@ func _spawn_caption(team: int, who: String, words: String, kind: String) -> void
 	margin.add_child(content)
 
 	if not is_event and who != "":
-		var speaker := _label(13, _team_text(t), HORIZONTAL_ALIGNMENT_LEFT, 3)
+		var speaker := _label(13, Look.col("red" if t == 0 else "blue"), HORIZONTAL_ALIGNMENT_LEFT, 0)
+		_ink(speaker, "red" if t == 0 else "blue")
 		speaker.text = who + ":"
 		speaker.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		content.add_child(speaker)
 
-	var line := _label(
-		13 if is_event else 14,
-		PARCHMENT,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		3
-	)
+	var line := _label(13 if is_event else 14, Look.col("ink"), HORIZONTAL_ALIGNMENT_LEFT, 0)
+	_ink(line)
 	line.text = words if is_event else "“%s”" % words
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.custom_minimum_size = Vector2(SPEECH_W - 48.0, 0.0)

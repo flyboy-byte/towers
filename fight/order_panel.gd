@@ -93,13 +93,7 @@ func _init(of: Reins) -> void:
 func _build_panel() -> void:
 	var p := PanelContainer.new()
 	reins.panel = p
-	var s := StyleBoxFlat.new()
-	s.bg_color = Lobby.UMBER
-	s.border_color = Lobby.GOLD_DIM
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(6)
-	s.set_content_margin_all(9)
-	p.add_theme_stylebox_override("panel", s)
+	p.add_theme_stylebox_override("panel", Look.tool(9))
 	p.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -359,13 +353,7 @@ func _act_button(row: Container, words: String, then: Callable, tip: String) -> 
 
 func _build_rail() -> void:
 	_rail = PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(Lobby.UMBER, 0.55)
-	s.border_color = Color(Lobby.GOLD_DIM, 0.45)
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(6)
-	s.set_content_margin_all(6)
-	_rail.add_theme_stylebox_override("panel", s)
+	_rail.add_theme_stylebox_override("panel", Look.tool(6))
 	_rail.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_rail.offset_left = 8
 	_rail.offset_top = 82
@@ -410,7 +398,7 @@ func _dock_desktop() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_call = HBoxContainer.new()
 	_call.add_theme_constant_override("separation", 6)
-	_call.custom_minimum_size.y = 26      # Rally and Recall come and go; the six stay
+	_call.visible = false      # empty, this row kept Keys off a 693 px window
 	_rail_col.add_child(_call)
 	_rally_btn.reparent(_call)
 	_recall_btn.reparent(_call)
@@ -420,13 +408,7 @@ func _dock_desktop() -> void:
 	_bar.visible = false
 	reins.panel.visible = false
 	_more = PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Lobby.UMBER
-	s.border_color = Lobby.GOLD_DIM
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(6)
-	s.set_content_margin_all(8)
-	_more.add_theme_stylebox_override("panel", s)
+	_more.add_theme_stylebox_override("panel", Look.tool(8))
 	_more.visible = false
 	reins.add_child(_more)
 	var stack := VBoxContainer.new()
@@ -546,13 +528,7 @@ func _build_corner() -> void:
 	reins._wheel.chosen.connect(reins._from_wheel)
 	reins._wheel.timed.connect(func(i: int) -> void: reins._when_pick.select(i))
 	_corner = PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Lobby.UMBER
-	s.border_color = Lobby.GOLD_DIM
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(6)
-	s.set_content_margin_all(8)
-	_corner.add_theme_stylebox_override("panel", s)
+	_corner.add_theme_stylebox_override("panel", Look.tool(8))
 	_corner.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -815,13 +791,7 @@ func _feeling(u: Unit) -> String:
 # Read-only soldier bio card (orders always go to his company via the AI road)
 func _build_card() -> void:
 	_card = PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Lobby.UMBER_DEEP
-	s.border_color = Lobby.GOLD_DIM
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(5)
-	s.set_content_margin_all(9)
-	_card.add_theme_stylebox_override("panel", s)
+	_card.add_theme_stylebox_override("panel", Look.tool(9))
 	_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_card.offset_left = 12 if Look.touch() else 8.0 + CompanyCard.COLUMN.x + 24.0
 	_card.offset_top = 82
@@ -916,6 +886,8 @@ func _show_panel(bt: float, paused: bool) -> void:
 	_rally_btn.visible = some and (st.callable > 0 or reins._can_free)      # each man answers it once
 	_rally_btn.text = "Rally %d" % st.callable if st.callable > 0 else "Free them"
 	_recall_btn.visible = reins.everyone and not reins._own.is_empty()
+	if _call:
+		_call.visible = _rally_btn.visible or _recall_btn.visible
 	_recall_btn.tooltip_text = "Take %s back: your next order is for everyone." % reins.wording._list(reins._own.keys())
 
 	var wait_line := reins.wording._waiting_text()

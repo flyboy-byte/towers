@@ -24,7 +24,6 @@ static func keep() -> void:
 
 func _init(keys: Array, more: String) -> void:
 	remember()
-	add_theme_stylebox_override("panel", Page.leaf(6))
 	tooltip_text = more
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -32,7 +31,7 @@ func _init(keys: Array, more: String) -> void:
 	grid.add_theme_constant_override("v_separation", 0)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(grid)
-	var folded := Camp.text("Keys", 11, Look.col("soft"))
+	var folded := Camp.text("Keys", 11, Look.col("lead_ink"))
 	add_child(folded)
 	show_open(open)
 	gui_input.connect(func(e: InputEvent) -> void:
@@ -59,4 +58,5 @@ func show_open(on: bool) -> void:
 	var folded: Control = get_child(1)
 	grid.visible = on
 	folded.visible = not on
+	add_theme_stylebox_override("panel", Page.leaf(6) if on else StyleBoxEmpty.new())
 	reset_size()
