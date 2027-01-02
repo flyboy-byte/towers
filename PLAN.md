@@ -1,8 +1,19 @@
 # Towers · the timeline
 
-**2027-01-01, evening.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
+**2027-01-02.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
 
 ## Logan’s two-minute brief
+
+**2 January · reviewed through `5de8af1` · human controls first (3, 3F, 4).** Logan wants to watch a battle and still compete with an AI. A person has to notice trouble, find the right company and act while looking away costs time. Giving both sides the same orders only solves part of that.
+
+**Landed.** Placing and fighting share a gesture. The company column puts orders under the roster. Hold, Relieve, Fall Back and Rally have clearer limits. F9 now records queued orders too. Logan’s last recorded camera complaint predates these changes. The combined experience still needs human judgment.
+
+**One useful check.** While watching the horse, notice a flank failing. Turn, send a reserve beside the enemy, then return to the horse. Did the right men arrive, keep their assignment and leave everyone else alone? Use F9 on a surprise. Agents can trace the same case without waiting for Logan. Separate time spent noticing, aiming and marching before changing combat or AI.
+
+[Work in hand](#current-work) · [Future command experiment](#command-attention)
+
+<details>
+<summary>Earlier play and experiment notes · 29 December–1 January (historical)</summary>
 
 **1 January 2027, 19:30 · you played one battle on e7cc736 (40 bows, 20 shields, 20 spears): lost, 70 dead to 28**
 
@@ -71,6 +82,8 @@ Tried and taken out: bows sent round by a drawn way stopping as soon as they can
 
 **Open choice.** How far can a captain bend your order? Now: a line you drew and a Hold are kept; sent roughly somewhere, he may act once there. Revisit if it needs babysitting.
 
+
+</details>
 ## The goal
 
 > You spend three minutes placing an army and telling your captains what to do. The enemy shows something you did not expect. You send one desperate correction, your men nearly break, a company you forgot saves the battle, and you want the same enemy again at once.
@@ -106,13 +119,15 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | 9 | A rival who remembers how you beat it, and says so | Says so: built 31 December, unplayed. It does not change how it fights. Done when you change your army because of what it knows | review |
 | | **NEXT: polish the game we have** | | |
 | 8 | A reason to leave a good position | Needs your yes if it is something new on the meadow. Waiting is sometimes wrong | review |
-| 6 | Battles long enough for a second and third decision | You asked for long battles (26 December); they run about 90 s and the first company breaks 23 s after contact. So a company held back mostly comes too late (spears excepted): why lines break so soon is now known (3 above): they are killed where they stand, hardly anyone runs. A computer general who is losing now sounds the horn, both sides can rest and meet again. Play it | owner |
+| 6 | Battles long enough for a second and third decision | Earlier breaks made relief look hopeless. In the December scripts, help at the numerical warning saved 18/18 lines, at “hard pressed” 1/12. A human needs time to notice and act. Check how long that opportunity lasts across distances and whether another decision follows. | owner |
 | 5 | Fifty men whose clash convinces: contact, turning, gore, sound somebody has listened to ([brief](docs/BRIEFS.md#e-one-battle-that-looks-and-sounds-great-the-main-work)) | Shelby's stride and gaits are in (#13): feet stay planted, men lean into turns, horses canter and gallop. Done today: blood, fallen men on the ground, shields, archers who stand differently, sound order. Left: polearms through friends in mid-swing, a listener. 50 men impress more than 500 do now | owner |
-| 4 | Placing as quick as ordering | Mouse, manuscript look, prediction, start screen, who beats whom on each card: built. You plan longer than you must | owner |
+| 4 | Placing as quick as ordering | Placing shares the battle gesture and the plan folds to one line. Can you change one company, keep the others in place and start with the frontage you intended? | owner |
 | 3F | **Move a formation without rebuilding it** | Two companies cross a pinch point, reform facing the threat and accept a change mid-march. Checked by script, unplayed: a redirected neighbour no longer cancels the others, two companies form up beyond the bridge, a Hold is kept. Separate route, spacing, final frontage and pursuit. [Field cases](docs/COMMAND_FLOW.md#formation-cases). | owner concern, proposed checks |
-| 3 | **Telling men what to do is easy** (your top worry, 29 December: "it just don't work to command troops") | One stroke, and where it ends decides: attack that very company, or only go there. Built, unplayed. Beside it, on F2, right-click and right-drag (unplayed). Since your 20:36 battle: orders leave at once, bowmen told to attack shoot from where their bows carry, and every company has a captain who acts once your order is done (unplayed). Compare the same correction, including ground beside an enemy. Check the whole panel before growing it. A correct preview followed by a bad march belongs to 3F | owner |
+| 3 | **Telling men what to do is easy** | Company column and contextual orders built. Compare one stroke with F2 right-click/drag on the same emergency. Can you select, aim beside an enemy and confirm without losing sight of the fight? Trace a correct preview followed by a bad march under 3F. | owner |
 
-### In hand now (the bottom). Find causes, never force balance by numbers. Open alongside existing work — 3, 3F, 4, 10
+<a id="current-work"></a>
+
+### In hand now · controls first (3, 3F, 4), with timing and retry alongside
 
 | Work | Where it stands | Done when |
 | --- | --- | --- |
@@ -123,9 +138,9 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | You and an AI get the same orders and sight ([audit](docs/audit/2026-12-29-order-parity.md)) | Orders agree in both rule checkers. Left: you see enemies beyond 50 m that an AI is not told of; an AI may set any number in a condition and name a wing, you pick from a list | Nothing hidden either way |
 | Bridge | 6 wins to 10 in 16 mirror battles: no clear favourite, not proven fair | 32 more battles |
 
-### Waiting for your play (rows 1 and 2)
+### What a player can tell us (3, 3F, 4, 6)
 
-The owner played e14cd89 at 20:36 and found it frustrating, mostly drawing strokes; riders sent somewhere stood there under arrows. Record concrete play findings in the existing log ([battles](docs/BATTLES.md)).
+Earlier, the owner played e14cd89 at 20:36 and found it frustrating, mostly drawing strokes; riders sent somewhere stood there under arrows. Record concrete play findings in the existing log ([battles](docs/BATTLES.md)).
 **Look for:** do the ranks look right (`--brawl` is the old way)? In a bad moment, did you find the company, and did it do what you meant? Was placing quick? Can you see your men in the wood? Does the computer's general react like someone? After losing, what did you want to try next?
 
 ## How it moves
