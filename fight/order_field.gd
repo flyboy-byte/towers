@@ -31,29 +31,28 @@ func _draw_over() -> void:
 	if cam == null or reins.game.over:
 		return
 	var far := clampf((reins.game.cam.dist - 10.0) / 5.0, 0.0, 1.0)
-	var newest := ""
-	for name: String in reins._alarms:
-		if newest == "" or reins._alarms[name][0] > reins._alarms[newest][0]:
-			newest = name
 	for name: String in reins._group_order:
 		if reins._state(name) == "gone":
 			continue
 		var r: Dictionary = reins._roll[name]
 		var is_sel := reins.picked.has(name)
 		var is_hov := name == reins._hov_group
-		var trouble: bool = reins._alarms.has(name)
+		var trouble: bool = reins.wording._marked(name)
 		if is_sel or is_hov:
 			for u: Unit in reins.game.companies["%d:%s" % [reins.team, name]].men:
 				if u.alive() and not u.safe and not cam.is_position_behind(u.position):
 					reins._over.draw_circle(cam.unproject_position(u.position), 5.0 if is_sel else 4.0, Color(Lobby.GOLD_BRIGHT, 0.9 if is_sel else 0.5), false, 1.8 if is_sel else 1.2)
-		var tag := reins.wording._tag_of(name) if is_sel or is_hov or trouble or reins._state(name) != "up" or reins._slot(name) > 9 or Look.touch() else str(reins._slot(name))
-		if reins._own.has(name):
-			tag += " · sent off"
-		# in trouble: say why on the banner, while there is still time to answer
-		if trouble and r.up:
-			tag += " · %s" % reins._alarms[name][1]
-		if name == newest and not Look.touch():
-			tag += "  (F)"
+		var tag: String
+		if Look.touch():
+			tag = reins.wording._tag_of(name) if is_sel or is_hov or trouble or reins._state(name) != "up" or reins._slot(name) > 9 else "[%d]" % reins._slot(name)
+			if reins._own.has(name):
+				tag += " · sent off"
+			if trouble and r.up:
+				var why := str(reins._alarms[name][1]) if reins._alarms.has(name) else reins.wording._alert_word(name)
+				if why != "":
+					tag += " · %s" % why
+		else:
+			tag = reins.wording._field_tag(name, is_sel or is_hov)
 		var edge := _edge_of(r.mid)
 		if edge != Vector2.INF:      # out of sight: those he holds or who need him, and any company behind the rail
 			var behind := not Look.touch() and not cam.is_position_behind(r.mid) and cam.unproject_position(r.mid).x < reins.board.field().position.x
@@ -75,9 +74,9 @@ func _draw_over() -> void:
 		if alpha < 0.05 or cam.is_position_behind(r.mid + Vector3(0, 2.8, 0)):
 			continue
 		var p := cam.unproject_position(r.mid + Vector3(0, 2.8, 0)) - Vector2(0, 22)
-		var receipt := reins._receipt(name) if is_sel else ""
-		var small := tag == str(reins._slot(name))
-		p = _clear_of(p, "0000" if small else tag, receipt)
+		var receipt := reins._receipt(name) if is_sel else reins._word_on_way(name)
+		var small := tag == "[%d]" % reins._slot(name)
+		p = _clear_of(p, "[00]" if small else tag, receipt)
 		var rect := _draw_mark(p, name, r.morale, alpha) if small else _draw_banner(p, tag, r.morale, is_sel, is_hov, alpha)
 		if trouble:
 			reins._over.draw_rect(rect.grow(2.0), Color(1.0, 0.4, 0.2, alpha), false, 2.0)
@@ -238,11 +237,14 @@ func _draw_jobs() -> void:
 		var held := reins._told(name) or name == reins._hov_group
 		var prey := {}
 		var n := 0
+		var captain := reins.wording._captain_charge(name)
 		for u: Unit in reins.game.companies["%d:%s" % [reins.team, name]].men:
 			if not u.alive() or u.safe or u.state == "flee":
 				continue
 			if u.order == "charge" and u.prey != "":
 				prey[u.prey] = prey.get(u.prey, 0) + 1
+			elif captain and u.order == "charge" and u.target != null and u.target.alive() and u.target.team != u.team:
+				prey[u.target.group] = prey.get(u.target.group, 0) + 1
 			elif u.order == "move" and u.position.distance_to(u.goal) > 2.0:
 				var at := Vector3(u.goal.x, World.ground(u.goal.x, u.goal.z) + 0.05, u.goal.z)
 				if not cam.is_position_behind(at):
@@ -251,9 +253,9 @@ func _draw_jobs() -> void:
 		for whom: String in prey:
 			var c: Dictionary = reins.game.companies["%d:%s" % [1 - reins.team, whom]]
 			if c.men.any(func(e: Unit) -> bool: return e.alive() and not e.safe and not e.hidden and e.state != "flee"):
-				_draw_arrow(reins._roll[name].mid, c.mid, Color(ATTACK, 0.85 if held else 0.4))
+				_draw_arrow(reins._roll[name].mid, c.mid, Color(ATTACK, 0.85 if held else 0.4), reins.wording._captain_charge(name))
 
-func _draw_arrow(from: Vector3, to: Vector3, col: Color) -> void:
+func _draw_arrow(from: Vector3, to: Vector3, col: Color, own := false) -> void:
 	var cam: Camera3D = reins.game.cam
 	var way := Vector3(to.x - from.x, 0, to.z - from.z)
 	if way.length() < 5.0:
@@ -267,6 +269,18 @@ func _draw_arrow(from: Vector3, to: Vector3, col: Color) -> void:
 	var tip := cam.unproject_position(z)
 	var tail := cam.unproject_position(a)
 	var back := (tail - tip).normalized() * 15.0
+	if own:      # his captain's charge: a broken line and an open head, not the solid arrow of an order he gave
+		var span := tip - tail
+		var steps := maxi(2, int(span.length() / 10.0))
+		for i in steps:
+			if i % 2 == 1:
+				continue
+			var dash_a := tail + span * (float(i) / steps)
+			var dash_b := tail + span * (float(i + 1) / steps)
+			reins._over.draw_line(dash_a, dash_b, col, 2.0, true)
+		reins._over.draw_line(tip, tip + back.rotated(0.55), col, 2.0, true)
+		reins._over.draw_line(tip, tip + back.rotated(-0.55), col, 2.0, true)
+		return
 	reins._over.draw_line(tail, tip + back * 0.8, col, 3.0, true)
 	reins._over.draw_colored_polygon(PackedVector2Array([tip, tip + back.rotated(0.45), tip + back.rotated(-0.45)]), col)
 
@@ -339,14 +353,14 @@ func _draw_mark(p: Vector2, name: String, morale: float, alpha: float) -> Rect2:
 		if reins._roll[name].kinds[k] > most:
 			most = reins._roll[name].kinds[k]
 			kind = k
-	var rect := Rect2(p - Vector2(20, 13), Vector2(40, 22))
+	var rect := Rect2(p - Vector2(24, 13), Vector2(48, 22))
 	reins._over.draw_rect(rect, Color(0.06, 0.05, 0.04, 0.72 * alpha))
 	reins._over.draw_set_transform(rect.position + Vector2(12, 11), 0.0, Vector2(0.8, 0.8))
 	CompanyCard.badge(reins._over, kind, Vector2.ZERO, Color(Lobby.INK, alpha))
 	reins._over.draw_set_transform(Vector2.ZERO)
-	reins._over.draw_string(reins._font, rect.position + Vector2(26, 16), str(reins._slot(name)), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Lobby.INK, alpha))
+	reins._over.draw_string(reins._font, rect.position + Vector2(24, 16), "[%d]" % reins._slot(name), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Lobby.INK, alpha))
 	var bar := Color(0.50, 0.85, 0.45) if morale > 0.6 else (Color(0.95, 0.72, 0.25) if morale > 0.42 else Color(1.0, 0.35, 0.3))
-	reins._over.draw_rect(Rect2(rect.position + Vector2(0, 22), Vector2(40.0 * clampf(morale, 0.0, 1.0), 2.5)), Color(bar, alpha))
+	reins._over.draw_rect(Rect2(rect.position + Vector2(0, 22), Vector2(48.0 * clampf(morale, 0.0, 1.0), 2.5)), Color(bar, alpha))
 	return rect
 
 # a way over the ground

@@ -776,6 +776,8 @@ func _wrap_text(text: String, max_w: float, font_size: int, max_lines: int) -> P
 
 # place the general's reason beside the active moment or latest order, without covering it
 func _draw_reason_callout(cam: Camera3D) -> void:
+	if game.reins != null:
+		return      # a player reads the order and the why on the line under the cards
 	var pick := {}
 	var mom: Dictionary = cam.moment if "moment" in cam and typeof(cam.moment) == TYPE_DICTIONARY else {}
 	var watching: bool = game.reins == null

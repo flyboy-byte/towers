@@ -74,6 +74,9 @@ var _pointer := Vector2.ZERO      # where the hand is, finger or mouse
 var _hov_foe: Unit = null        # the enemy a right-click would attack
 var _riding := []                # orders whose runners are on the way
 var _arrived := {}               # group -> [when, what happened to his order]
+var _heard_order := {}           # company -> the last order that reached it
+var _player_order := {}          # company -> the last order he gave that reached it
+var _captain_order := {}         # company -> the last order its captain gave that reached it
 var _feed_lbl: Label             # what his captains report, the same words an AI general reads
 var _offer_row: HBoxContainer    # their offer, while it is open
 var _offer_lbl: Label
@@ -282,7 +285,7 @@ func _count() -> void:
 		elif r.up >= 4 and FightNerve.hard_pressed(c, r.morale):
 			r.why = "hard pressed"
 		elif FightNerve.outnumbered(c, r.up):
-			r.why = "%d against %d" % [c.coming, r.up]
+			r.why = "%d against %d" % [r.up, c.coming]
 
 func _slot(name: String) -> int:
 	return _group_order.find(name) + 1
@@ -509,6 +512,8 @@ func _toggle_field(name: String, more: bool) -> void:
 		_toggle(name, more)
 
 func _toggle(name: String, more: bool) -> void:
+	if _state(name) == "gone":
+		return
 	if _armed == "join":
 		if not _marked.erase(name) and _state(name) == "up":
 			_marked[name] = true
@@ -606,20 +611,32 @@ func _look_back() -> void:
 	_view = {}
 
 # the newest trouble first; again for the next
+func _trouble_names() -> Array:
+	var names: Array = _alarms.keys()
+	var named: String = wording._alert_company()
+	if named != "" and named not in names and _state(named) == "up":
+		names.append(named)
+	names.sort_custom(func(a: String, b: String) -> bool:
+		var at_a: float = float(_alarms[a][0]) if _alarms.has(a) else float(game.clock)
+		var at_b: float = float(_alarms[b][0]) if _alarms.has(b) else float(game.clock)
+		return at_a > at_b)
+	return names
+
 func _answer_trouble() -> void:
-	var names := _alarms.keys()
+	var names := _trouble_names()
 	if names.is_empty():
 		_said = "No company is in trouble."
 		return
-	names.sort_custom(func(a: String, b: String) -> bool: return _alarms[a][0] > _alarms[b][0])
-	var name: String = names[0]
+	var urgent: String = wording._urgent()
+	var name: String = urgent if urgent in names else str(names[0])
 	if Time.get_ticks_msec() - _view_at < 20000:      # again: the next one
 		name = names[(names.find(_answered) + 1) % names.size()]
 	_answered = name
 	_keep_view()      # looking never changes the pick; V puts the framing back even if they were already on screen
 	if field._edge_of(_roll[name].mid) != Vector2.INF or game.cam.dist < 14.0:
 		_look(name)
-	_said = "%s: %s." % [wording._title(name), _alarms[name][1]]
+	var why: String = str(_alarms[name][1]) if _alarms.has(name) else wording._alert_word(name)
+	_said = "%s: %s." % [wording._title(name), why]
 
 func _watch_trouble() -> void:
 	for name: String in _group_order:
@@ -965,6 +982,18 @@ func _process(delta: float) -> void:
 					_said = err)
 	board._show_panel(bt, paused)
 
+# the companies an order was for, by the men who would hear it
+func _heard_names(o: Dictionary) -> Array:
+	var names: Array = []
+	var who: Array = o.who if typeof(o.get("who", [])) == TYPE_ARRAY else [o.get("who", "")]
+	for name: String in _group_order:
+		var c: Dictionary = game.companies.get("%d:%s" % [team, name], {})
+		for u: Unit in c.get("men", []):
+			if u.alive() and game.command.listens(u, who):
+				names.append(name)
+				break
+	return names
+
 # an order got there, or did not: say so over the companies it was meant for
 func _on_arrived(t: int, o: Dictionary, status: String, detail: String) -> void:
 	if t != team:
@@ -974,13 +1003,19 @@ func _on_arrived(t: int, o: Dictionary, status: String, detail: String) -> void:
 		_said = "%s: %s (%s)" % [words, wording._fmt_order(o), detail]
 	if o.do == "rally":
 		words = "%s returned" % detail.get_slice(" ", 0) if status == "ok" and not detail.begins_with("0 ") else "nobody was running"
-	for name: String in _group_order:
-		if "all" in o.who or name in o.who:
-			_arrived[name] = [Time.get_ticks_msec(), words]
-			if status == "ok" and o.do == "move":
-				_marching[name] = [game.clock + 4.0, _roll[name].mid]
-			else:
-				_marching.erase(name)
+	var by := str(o.get("by", ""))
+	for name: String in _heard_names(o):
+		_arrived[name] = [Time.get_ticks_msec(), words]
+		if status == "ok":
+			_heard_order[name] = o
+			if by == "captain":
+				_captain_order[name] = o
+			elif by in ["", "player"]:
+				_player_order[name] = o
+		if status == "ok" and o.do == "move":
+			_marching[name] = [game.clock + 4.0, _roll[name].mid]
+		else:
+			_marching.erase(name)
 
 # the orders on the road, and what the captains report
 func _watch_runners() -> void:

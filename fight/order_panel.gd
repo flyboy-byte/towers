@@ -392,9 +392,8 @@ func _dock_desktop() -> void:
 	_rail_col.add_child(_words)
 	_sel_lbl.reparent(_words)
 	_sel_lbl.add_theme_font_size_override("font_size", 14)
-	_sel_lbl.clip_text = true
-	_sel_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_sel_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_sel_lbl.clip_text = false
+	_sel_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.reparent(_words)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_note.clip_text = true
@@ -466,9 +465,10 @@ func _pin_rail() -> void:
 	_rail.custom_minimum_size.x = _rail_wide()
 	_rail.offset_right = _rail.offset_left + _rail_wide()
 	_rail_col.custom_minimum_size.x = inner
-	_words.custom_minimum_size = Vector2(inner, 86)      # one line of who, three of hint, one of orders left
-	_sel_lbl.custom_minimum_size = Vector2(inner, 18)
-	_note.custom_minimum_size = Vector2(inner, 48)
+	_words.custom_minimum_size = Vector2(inner, 98)      # the line, wrapped, then two lines of the note, orders left
+	_sel_lbl.custom_minimum_size = Vector2(inner, 36)
+	_note.custom_minimum_size = Vector2(inner, 42)
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_orders_lbl.custom_minimum_size = Vector2(inner, 16)
 	_rail.clip_contents = true
 
@@ -598,10 +598,25 @@ func _build_corner() -> void:
 		if spd == 0.3 and not (Lobby.leads[0] in [1, 2] and Lobby.leads[1] in [1, 2]):
 			_slow_slider(line, b)
 	if reins._corner_menu.get_child_count():
-		var menu := Camp.button("Restart…", func() -> void: reins._corner_menu.visible = not reins._corner_menu.visible)
+		var rules := Camp.button("Rules of war", _open_rules)
+		rules.tooltip_text = "What was sworn, and an offer if one waits."
+		reins._corner_menu.add_child(rules)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(12, 0)
+		line.add_child(gap)
+		var menu := Camp.button("Menu", func() -> void: reins._corner_menu.visible = not reins._corner_menu.visible)
+		menu.custom_minimum_size = Vector2(0, 30)
 		menu.add_theme_font_size_override("font_size", 12)
-		menu.tooltip_text = "Start over, or leave the battle."
+		menu.tooltip_text = "Start over, rules of war, or leave the battle."
 		line.add_child(menu)
+
+func _open_rules() -> void:
+	if reins.game.accord == null:
+		return
+	for child in reins.game.accord.get_children():
+		if child is AccordPanel:
+			child.open_rules()
+			return
 
 # how slowly time runs under Slow, and while he draws an order
 func _slow_slider(line: HBoxContainer, b: Button) -> void:
@@ -860,13 +875,14 @@ func _show_panel(bt: float, paused: bool) -> void:
 	var st := reins._selected_stats()
 	var some := reins.everyone or not reins.picked.is_empty()
 	var mine: Array = reins._group_order.filter(func(n: String) -> bool: return reins._told(n) and reins._state(n) != "gone")
-	if some:
-		var who := ("Everyone" if reins._own.is_empty() else "Main body, without %s" % reins.wording._list(reins._own.keys())) if reins.everyone else reins.wording._list(reins.picked.keys())
+	var lines: Array = reins.wording._lines(paused)
+	if some and reins.everyone:
+		var who := "Everyone" if reins._own.is_empty() else "Main body, without %s" % reins.wording._list(reins._own.keys())
 		var now_doing := reins.wording._doing(mine)
 		var words := "%s, %d m to go" % [now_doing[0], roundi(now_doing[1])] if now_doing[0] == "walking" and now_doing[1] > 1.0 else str(now_doing[0])
 		_sel_lbl.text = "%s: %s%s" % [who, words, ", under arrows" if now_doing[2] else ""]
 	else:
-		_sel_lbl.text = "Paused" if paused else "Pick a company"
+		_sel_lbl.text = str(lines[0])
 	_sel_lbl.tooltip_text = _sel_lbl.text
 	for b: Button in _main_btns:
 		b.disabled = not some
@@ -896,11 +912,6 @@ func _show_panel(bt: float, paused: bool) -> void:
 		_fit_btn.text = "Spear hedge" if _fit == "hedge" else Reins.FORM_INFO[_fit][0]
 		_fit_btn.tooltip_text = Reins.FORM_INFO[_fit][1]
 		_fit_btn.set_pressed_no_signal(now == _fit)
-	for name: String in reins.picked:
-		if reins._roll[name].up and reins._roll[name].why != "":
-			_sel_lbl.text = "%s: %s" % [reins.wording._nice(name), reins._roll[name].why] if reins.picked.size() == 1 else _sel_lbl.text + ". %s: %s" % [reins.wording._nice(name), reins._roll[name].why]
-			_sel_lbl.tooltip_text = _sel_lbl.text
-			break
 	_skirmish_btn.disabled = not st.shooters
 	_rally_btn.visible = some and (st.callable > 0 or reins._can_free)      # each man answers it once
 	_rally_btn.text = "Rally %d" % st.callable if st.callable > 0 else "Free them"
@@ -943,14 +954,16 @@ func _show_panel(bt: float, paused: bool) -> void:
 		_note.text = "Click the fresh company that takes their place (Escape: never mind)"
 	elif Time.get_ticks_msec() - reins._said_at < 3500:
 		_note.text = reins._said
-	elif Time.get_ticks_msec() - _heard_at < 5000:
-		_note.text = _heard_last
 	elif reins._freeable > 0:
 		_note.text = "%d of yours are prisoners: pick the company beside them, then Rally" % reins._freeable
+	elif str(lines[1]) != "":
+		_note.text = str(lines[1])
 	elif not some:
 		_note.text = "Tap your men, or their card" if Look.touch() else "Click your men or their card, or drag over several"
+	elif reins._given < 3:
+		_note.text = "Right-click to go or attack. Right-drag draws their line." if OrderHand.on() else "Draw to an enemy to attack, or to ground to go."
 	else:
-		_note.text = ("Right-click where they should go, or an enemy. Right-drag draws their line" if OrderHand.on() else "Draw from them to an enemy to attack, or to where they should go. Right-click: other orders") if reins._given < 3 else ""
+		_note.text = ""
 	_note.tooltip_text = _note.text
 
 	for i in SPEEDS.size():
@@ -1000,8 +1013,8 @@ func _show_panel(bt: float, paused: bool) -> void:
 		btn.men = r.up if how == "up" else (r.running if how == "running" else r.held)
 		btn.heart = r.morale if how == "up" else 0.0
 		btn.breath = r.breath
-		btn.doing = str(reins._alarms[name][1]) if reins._alarms.has(name) else (reins.wording._doing([name])[0] if how == "up" else how)
-		btn.alarm = reins._alarms.has(name)
+		btn.doing = reins.wording._state_word(name)
+		btn.alarm = reins.wording._marked(name)
 		btn.can_join = how == "up"
 		btn.own_job = reins._own.has(name)
 		var most := 0

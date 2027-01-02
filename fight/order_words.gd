@@ -18,6 +18,257 @@ func _tag_of(name: String) -> String:
 		"held": return "%s · %d held" % [_title(name), r.held]
 	return "%s · %d" % [_title(name), r.up]
 
+# every why a card or a tag can be given. A new why goes here, or it is not said.
+const WHY := {
+	"taken in the flank": "flank",
+	"charged in the flank": "flank",
+	"hard pressed": "pressed",
+	"cut off": "cut off",
+	"running": "running",
+}
+
+func _why_word(why: String) -> String:
+	if WHY.has(why):
+		return str(WHY[why])
+	if " against " in why:
+		return "pressed"
+	return ""
+
+# the alert on the news slip, while it stands
+func _alert() -> Dictionary:
+	if reins.game.herald == null:
+		return {}
+	var threat: Dictionary = reins.game.herald._threat
+	return threat if typeof(threat) == TYPE_DICTIONARY else {}
+
+func _alert_company() -> String:
+	var threat := _alert()
+	return "" if threat.is_empty() else str(threat.get("raw_company", ""))
+
+func _alert_word(name: String) -> String:
+	if _alert_company() != name:
+		return ""
+	var key := str(_alert().get("key", ""))
+	if key.begins_with("cutoff"):
+		return "cut off"
+	if key.begins_with("bows"):
+		return "open"
+	if key.begins_with("front"):
+		return "pressed"
+	if key.begins_with("flank"):
+		return "flank"
+	return ""
+
+# a company the card and the tag must mark: an alarm, or the company the alert names
+func _marked(name: String) -> bool:
+	return reins._alarms.has(name) or (_alert_company() == name and reins._state(name) == "up")
+
+# the one company whose tag keeps the odds and the key
+func _urgent() -> String:
+	var named := _alert_company()
+	if named != "" and reins._state(named) == "up":
+		return named
+	var newest := ""
+	for name: String in reins._alarms:
+		if newest == "" or float(reins._alarms[name][0]) > float(reins._alarms[newest][0]):
+			newest = name
+	return newest
+
+func _odds(name: String) -> String:
+	if reins._alarms.has(name):
+		var why := str(reins._alarms[name][1])
+		if " against " in why:
+			return why
+	var c: Dictionary = reins.game.companies.get("%d:%s" % [reins.team, name], {})
+	var up: int = int(reins._roll.get(name, {}).get("up", 0))
+	if up <= 0:
+		return ""
+	var coming := int(c.get("coming", 0))
+	if coming > 0:
+		return "%d against %d" % [up, coming]      # ours first, here and everywhere
+	var foes := int(c.get("near_foes", 0))
+	if foes > 0:
+		return "%d against %d" % [up, foes]
+	return ""
+
+# one word for the card, and for a tag in trouble. Odds stay off the card.
+func _state_word(name: String) -> String:
+	var how := reins._state(name)
+	if how != "up":
+		return how
+	if reins._alarms.has(name):
+		var word := _why_word(str(reins._alarms[name][1]))
+		if word != "":
+			return word
+	var told := _alert_word(name)
+	if told != "":
+		return told
+	return str(_doing([name])[0])
+
+# the number in brackets; a picked or pointed tag may add the name; trouble adds one word.
+# Only the most urgent tag keeps the odds and the key.
+func _field_tag(name: String, named: bool) -> String:
+	var tag := "[%d]" % reins._slot(name)
+	if named:
+		tag += " " + _nice(name)
+	if _marked(name) and reins._roll[name].up:
+		var word := _state_word(name)
+		if name == _urgent():
+			tag += " " + word
+			var odds := _odds(name)
+			if odds != "":
+				tag += ", " + odds
+			tag += " (F)"
+		else:
+			tag += " · " + word
+	elif reins._state(name) != "up":
+		tag += " · " + reins._state(name)
+	if _captain_apart(name):
+		tag += " · on his own"
+	return tag
+
+# the latest order this company heard, kept when that order arrived
+func _last_order(name: String) -> Dictionary:
+	return reins._heard_order.get(name, {})
+
+# the captain's latest order is not the order the player last gave this company
+func _captain_apart(name: String) -> bool:
+	var last := _last_order(name)
+	if last.is_empty() or str(last.get("by", "")) != "captain":
+		return false
+	var mine: Dictionary = reins._player_order.get(name, {})
+	if mine.is_empty():
+		return false
+	return str(mine.get("do", "")) != str(last.get("do", "")) or str(mine.get("target", "")) != str(last.get("target", ""))
+
+func _captain_charge(name: String) -> bool:
+	var last := _last_order(name)
+	return not last.is_empty() and str(last.get("by", "")) == "captain" and str(last.get("do", "")) == "charge"
+
+# two short lines under the cards: who, what they do and whom they face, then who helps and since when
+func _lines(paused: bool) -> Array:
+	var name := _spoken()
+	if name == "":
+		return ["Paused" if paused else "Pick a company", ""]
+	var doing := str(_doing([name])[0])
+	var face := _faces(name)
+	var who := _nice(name)
+	if reins.picked.size() > 1 and not _marked(name):
+		who = "%d companies" % reins.picked.size()
+	var first := "%s: %s" % [who, doing]
+	if face != "":
+		first += " " + face
+	var second := _help(name)
+	if reins._alarms.has(name):
+		var since := maxf(0.0, float(reins._alarms[name][0]) - 4.0)
+		var held := "%s since %d:%02d" % [_state_word(name).capitalize(), int(since) / 60, int(since) % 60]
+		second = held if second == "" else held + ". " + second
+	elif _alert_company() == name:
+		var told := _alert_word(name).capitalize()
+		second = told if second == "" else told + ". " + second
+	var why_now := _why_now(name)
+	if why_now != "":
+		second = why_now
+	if _captain_apart(name) and second == "":
+		second = "On his own."
+	return [first, second]
+
+func _spoken() -> String:
+	if reins.picked.size() == 1:
+		return str(reins.picked.keys()[0])
+	if not reins.picked.is_empty():
+		for name: String in reins._group_order:
+			if reins.picked.has(name) and _marked(name):
+				return name
+		for name: String in reins._group_order:
+			if reins.picked.has(name):
+				return name
+	var urgent := _urgent()
+	if urgent != "":
+		return urgent
+	return ""
+
+# whom they are fighting or shooting, by the enemy company most of them face
+func _faces(name: String) -> String:
+	var prey := {}
+	var ours := 0
+	for u: Unit in reins.game.companies["%d:%s" % [reins.team, name]].men:
+		if not u.alive() or u.safe:
+			continue
+		var busy: bool = u.state in ["duel", "strike", "laststand", "ride", "shoot"] or (u.target != null and u.target.alive())
+		if not busy:
+			continue
+		var foe: Unit = u.target if u.target != null and u.target.alive() and u.target.team != u.team else null
+		if foe == null:
+			var near := 999.0
+			for e: Unit in reins.game.men:
+				if e.team == u.team or not e.alive() or e.safe or e.state == "flee":
+					continue
+				if not reins.game.command._seen(reins.team, e):
+					continue
+				var d: float = u.position.distance_to(e.position)
+				if d < near:
+					near = d
+					foe = e
+			if foe == null or near > (38.0 if u.shoots() else 8.0):
+				continue
+		var whom := str(foe.group)
+		prey[whom] = int(prey.get(whom, 0)) + 1
+		ours += 1
+	var best := ""
+	var most := 0
+	for whom: String in prey:
+		if int(prey[whom]) > most:
+			most = int(prey[whom])
+			best = whom
+	if best == "":
+		return ""
+	var theirs := 0
+	var foe_co: Dictionary = reins.game.companies.get("%d:%s" % [1 - reins.team, best], {})
+	for e: Unit in foe_co.get("men", []):
+		if e.alive() and not e.safe and e.state != "flee":
+			theirs += 1
+	var face := "their " + best.replace("_", " ")
+	var up: int = int(reins._roll.get(name, {}).get("up", 0))
+	if up > 0 and theirs > 0:
+		face += ", %d against %d" % [up, theirs]
+	return face
+
+func _help(name: String) -> String:
+	var c: Dictionary = reins.game.companies["%d:%s" % [reins.team, name]]
+	if not bool(c.get("aid", false)):
+		return ""
+	var at: Vector3 = c.get("aid_at", Vector3.INF)
+	if at == Vector3.INF:
+		return ""
+	var best := ""
+	var near := 999.0
+	for other: String in reins._group_order:
+		if other == name or reins._state(other) != "up":
+			continue
+		var d: float = reins._roll[other].mid.distance_to(at)
+		if d < near:
+			near = d
+			best = other
+	if best == "":
+		return ""
+	if near < 3.0:
+		return "%s beside them" % _nice(best)
+	return "%s %d m off" % [_nice(best), roundi(near)]
+
+# the captain's reason, while it is still the reason for this company
+func _why_now(name: String) -> String:
+	var intent = reins.game.intent
+	if intent == null:
+		return ""
+	var call: Dictionary = intent._callouts[reins.team]
+	if call.is_empty() or float(reins.game.clock) >= float(call.get("until", 0.0)):
+		return ""
+	var head := str(call.get("head", ""))
+	if name in head or _nice(name) in head or name.replace("_", " ") in head:
+		return str(call.get("text", ""))
+	return ""
+
 # a company as he would say it: "Halberd", and "Halberd 2" only if there is more than one
 func _nice(name: String) -> String:
 	var at := name.rfind(" ")

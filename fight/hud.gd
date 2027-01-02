@@ -31,7 +31,6 @@ const SPEECH_W := 292.0
 const SPEECH_RIGHT := 14.0
 
 var _scrolls: Broadcast
-var _threat_over: Control
 var _watch_keys: KeyList
 var _threat := {}
 var _turn_words := ""
@@ -102,11 +101,6 @@ func no_choice() -> void:
 func _ready() -> void:
 	_scrolls = Broadcast.new()      # who fights and how many still stand, in the look of the menus
 	add_child(_scrolls)
-	_threat_over = Control.new()
-	_threat_over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_threat_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_threat_over.draw.connect(_draw_threat)
-	add_child(_threat_over)
 	_build_score_bar()
 	_build_siege()
 	_build_exchange()
@@ -602,6 +596,9 @@ func _process(delta: float) -> void:
 	_parley_anchor.offset_top = _parley_bottom + slide
 	_parley_anchor.offset_right = -SPEECH_RIGHT
 	_parley_anchor.offset_left = -SPEECH_RIGHT - SPEECH_W
+	# the answer row already shows their offer; the card would say it again over the field
+	if game and game.reins != null and game.reins._offer_row != null and game.reins._offer_row.visible:
+		_parley_anchor.visible = false
 
 	# Update top-center news slip (turning point overrides live threat) and field threat marker.
 	if game and "over" in game and not game.over:
@@ -613,7 +610,6 @@ func _process(delta: float) -> void:
 			_scrolls.news(str(_threat.get("text", "")), "threat", min_y)
 		else:
 			_scrolls.news("", "", 0.0)
-		_threat_over.queue_redraw()
 	else:
 		_scrolls.news("", "", 0.0)
 
@@ -825,92 +821,6 @@ func say_turning_point(words: String, team: int, at: Vector3) -> void:
 	var min_y := (_siege_panel.offset_top + _siege_panel.size.y + 8.0) if _siege_panel.visible else 0.0
 	_scrolls.news(words, "turn", min_y, team)
 
-func _draw_threat() -> void:
-	var game := get_parent()
-	if game == null or game.over or game.reins == null or game.cam == null:
-		return
-	var cam: Camera3D = game.cam
-	var vp := _threat_over.size
-	if vp.x < 100.0 or vp.y < 100.0:
-		return
-	var now: float = game.battle_time()
-	if _threat.is_empty() or (_turn_words != "" and now < _turn_until):
-		return
-	var from_3: Vector3 = _threat.get("from", Vector3.INF)
-	var to_3: Vector3 = _threat.get("to", Vector3.INF)
-	if from_3 == Vector3.INF or to_3 == Vector3.INF:
-		return
-	from_3.y = World.ground(from_3.x, from_3.z) + 0.35
-	to_3.y = World.ground(to_3.x, to_3.z) + 0.35
-	var pulse := 0.78 + 0.18 * sin(Time.get_ticks_msec() * 0.0055)
-	var prio := int(_threat.get("prio", 3))
-	var col := Color(0.98, 0.34, 0.18, pulse) if prio >= 5 else Color(0.96, 0.56, 0.16, pulse)
-	var shadow := Color(0.05, 0.03, 0.02, 0.62 * pulse)
-	var side_lbl := str(_threat.get("side", ""))
-	var reins: Reins = game.reins
-	var bottom_pad := (reins.panel.size.y + 18.0) if reins and reins.visible and reins.panel else 24.0
-	var safe := Rect2(26.0, 96.0, vp.x - 52.0, maxf(120.0, vp.y - 96.0 - bottom_pad))
-
-	# If the threatening enemy is off-screen, draw a clear edge arrow pointing toward them.
-	if cam.is_position_behind(from_3) or not safe.has_point(cam.unproject_position(from_3)):
-		var local := cam.global_transform.affine_inverse() * from_3
-		var way := Vector2(local.x, absf(local.y) + local.z)
-		if local.z < 0.0:
-			way = cam.unproject_position(from_3) - safe.get_center()
-		if way.length() < 0.01:
-			way = Vector2.LEFT if side_lbl == "your left" else Vector2.RIGHT
-		way = way.normalized()
-		var half := safe.size * 0.5
-		var edge := safe.get_center() + way * minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001))
-		edge = edge.clamp(safe.position + Vector2(36, 22), safe.end - Vector2(36, 22))
-		var tip := edge + way * 12.0
-		var wing := way.orthogonal() * 8.0
-		_threat_over.draw_colored_polygon(PackedVector2Array([tip, tip - way * 16.0 + wing, tip - way * 16.0 - wing]), shadow)
-		_threat_over.draw_colored_polygon(PackedVector2Array([tip - way * 1.0, tip - way * 14.0 + wing * 0.85, tip - way * 14.0 - wing * 0.85]), col)
-		var tag := "Left" if side_lbl == "your left" else ("Right" if side_lbl == "your right" else ("Behind" if side_lbl == "behind" else "Threat"))
-		var f := Look.font("body")
-		var tw := f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		var tx := clampf(edge.x - tw * 0.5 - way.x * 28.0, safe.position.x + 8.0, safe.end.x - tw - 8.0)
-		var ty := clampf(edge.y + 5.0 - way.y * 18.0, safe.position.y + 18.0, safe.end.y - 8.0)
-		_threat_over.draw_rect(Rect2(tx - 6.0, ty - 14.0, tw + 12.0, 20.0), Color(0.08, 0.05, 0.03, 0.86))
-		_threat_over.draw_string(f, Vector2(tx, ty), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
-		return
-
-	# Both visible (or enemy visible): draw a subtle curving ground arrow stopping short of the fight.
-	if cam.is_position_behind(to_3):
-		return
-	var span := to_3 - from_3
-	span.y = 0.0
-	if span.length() < 6.0:
-		return
-	var dir := span.normalized()
-	var bow := dir.cross(Vector3.UP) * (1.4 if side_lbl == "your left" else (-1.4 if side_lbl == "your right" else 0.0))
-	var pts := PackedVector2Array()
-	for i in 15:
-		var t := i / 14.0
-		var p3 := from_3.lerp(to_3 - dir * 4.5, t) + bow * sin(t * PI)
-		p3.y = World.ground(p3.x, p3.z) + 0.35
-		if cam.is_position_behind(p3):
-			return
-		pts.append(cam.unproject_position(p3))
-	# Shorten slightly in screen space so the arrowhead sits clearly in open ground before the company.
-	var p_end := pts[14]
-	var back := (pts[12] - p_end)
-	if back.length() < 2.0:
-		return
-	back = back.normalized()
-	var tip := p_end + back * 2.0
-	pts[14] = tip + back * 8.0
-	_threat_over.draw_polyline(pts, shadow, 7.0, true)
-	_threat_over.draw_polyline(pts, col, 3.8, true)
-	var head_w := back.orthogonal() * 9.0
-	_threat_over.draw_colored_polygon(PackedVector2Array([tip - back * 5.0, tip + back * 13.0 + head_w, tip + back * 13.0 - head_w]), shadow)
-	_threat_over.draw_colored_polygon(PackedVector2Array([tip - back * 3.0, tip + back * 11.5 + head_w * 0.85, tip + back * 11.5 - head_w * 0.85]), col)
-	# Subtle ring at the enemy source so the eye catches WHO is coming immediately.
-	var src := pts[0]
-	_threat_over.draw_arc(src, 14.0 + sin(now * 4.0) * 2.0, 0.0, TAU, 24, shadow, 4.0, true)
-	_threat_over.draw_arc(src, 14.0 + sin(now * 4.0) * 2.0, 0.0, TAU, 24, col, 2.0, true)
-
 # every key and button that does something for one who only watches
 func keys() -> void:
 	if _watch_keys:
@@ -964,7 +874,6 @@ func verdict(game: Node, result: Dictionary) -> void:
 	_threat = {}
 	_turn_words = ""
 	_turn_until = -1.0
-	_threat_over.hide()
 	_scrolls.news("", "", 0.0)
 	_scrolls.hide()
 	_siege_panel.hide()

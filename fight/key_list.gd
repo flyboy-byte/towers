@@ -14,7 +14,7 @@ static func remember() -> void:
 	if kept.load(KEPT) == OK:
 		open = bool(kept.get_value("list", "open", true))
 	else:
-		open = true      # the very first battle: every key is listed
+		open = false      # the first battle shows the one line, Keys
 
 static func keep() -> void:
 	var kept := ConfigFile.new()

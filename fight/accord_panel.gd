@@ -40,6 +40,9 @@ func _ready() -> void:
 	_card.add_child(_box)
 
 # the sides a player at this computer leads
+func open_rules() -> void:
+	_open = true
+
 func _sides() -> Array:
 	if not game.war or game.realm:
 		return []
@@ -60,6 +63,8 @@ func _process(_delta: float) -> void:
 		_col.offset_top = 74.0 if _camped else _col.offset_top
 		_col.offset_right = -10
 	_toggle.text = ("Terms offered" if game.started else "Rules of war: they offer terms") if waiting else "Rules of war"
+	# placing keeps the button where it stood; in battle it shows only while an offer waits, or after the menu opens it
+	_toggle.visible = not game.started or game.camp != null or waiting or _open
 	_card.visible = _open
 	if game.started:
 		_placing = -1
