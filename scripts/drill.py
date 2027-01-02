@@ -199,7 +199,7 @@ def main():
     ap.add_argument("--report")
     ap.add_argument("--favorite", action="store_true")
     ap.add_argument("--out", default=str(ROOT / "drills" / "pictures"))
-    ap.add_argument("-j", type=int, default=max(2, (os.cpu_count() or 4) // 2))
+    ap.add_argument("-j", type=int, default=min(6, max(2, (os.cpu_count() or 4) // 2)))
     a = ap.parse_args()
     global FIGHT
     if a.favorite:
@@ -224,10 +224,12 @@ def main():
         return
     old = json.loads(BASE.read_text()) if BASE.exists() else {}
     began = time.time()
+    # Longest sim first so fumbling/fumbling-ford/bridge do not start at the end as a tail.
+    ordered = sorted(picked.items(), key=lambda kv: -float(kv[1].get("seconds", 40)))
     with concurrent.futures.ThreadPoolExecutor(max_workers=a.j) as pool:
-        results = dict(pool.map(lambda kv: run(*kv), picked.items()))
-    for name, got in results.items():
-        show(name, got, old.get(name), a.full)
+        results = dict(pool.map(lambda kv: run(*kv), ordered))
+    for name in picked:
+        show(name, results[name], old.get(name), a.full)
     if a.save:
         BASE.write_text(json.dumps({**old, **results}, indent=1, sort_keys=True) + "\n")
         print("baseline saved")
