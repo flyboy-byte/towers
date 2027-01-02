@@ -258,6 +258,7 @@ func tick() -> void:
 				var o: Dictionary = c.o.duplicate()
 				o.who = c.who if "all" in c.who else up
 				reins._wait.append(o)
+				preload("res://capture.gd").note_order(reins.game, o)
 				for n: String in names:
 					_wait_till[n] = reins.game.battle_time() + 2.0
 		before.append_array(names)
