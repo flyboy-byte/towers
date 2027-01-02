@@ -151,10 +151,13 @@ def _chain(report, pos_tol_m=POS_TOL_M, target_tol_m=TARGET_TOL_M):
         if ono in arrivals and arrivals[ono].get("status") != "ok":
             continue
         if verb and c["orders"] and verb not in c["orders"]:
-            add("result", report.get("seconds", 0.0), f"{key}: order #{ono} was '{verb}', now doing {c['orders']}")
+            if not (verb == "move" and "hold" in c["orders"]):
+                add("result", report.get("seconds", 0.0), f"{key}: order #{ono} was '{verb}', now doing {c['orders']}")
         if verb == "move" and ot and pos and _dist(pos, ot) > pos_tol_m:
-            msg = f"{key}: order #{ono} targeted {[round(ot[0], 1), round(ot[1], 1)]}, currently {[round(pos[0], 1), round(pos[1], 1)]} ({_dist(pos, ot):.1f} m away)"
-            notes.append(msg) if (c["orders"] and "move" in c["orders"]) else add("result", report.get("seconds", 0.0), msg)
+            dist = _dist(pos, ot)
+            msg = f"{key}: order #{ono} targeted {[round(ot[0], 1), round(ot[1], 1)]}, currently {[round(pos[0], 1), round(pos[1], 1)]} ({dist:.1f} m away)"
+            holding_near = bool(c["orders"] and "hold" in c["orders"] and dist <= 6.0)
+            notes.append(msg) if ((c["orders"] and "move" in c["orders"]) or holding_near) else add("result", report.get("seconds", 0.0), msg)
     return _sort(issues), notes
 
 
@@ -163,7 +166,7 @@ def compare_reports(expected, actual, pos_tol_m=POS_TOL_M, target_tol_m=TARGET_T
     if not isinstance(expected, dict) or not isinstance(actual, dict):
         return {"verdict": "NO_DATA", "earliest": None, "issues": [], "missing": ["invalid report object"], "gaps": [], "tolerances": tols, "notes": []}
     ec, ac = _companies(expected), _companies(actual)
-    gaps = list(dict.fromkeys(_gaps(expected) + _gaps(actual)))
+    gaps = list(dict.fromkeys(_gaps(expected) if not replay_echoes_inputs else (_gaps(expected) + _gaps(actual))))
     missing = [m for ok, m in (
         (ec, "expected has no companies list"), (ac, "actual has no companies list"),
         (isinstance(expected.get("inputs"), list), "expected has no inputs list"),

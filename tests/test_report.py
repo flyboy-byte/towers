@@ -74,6 +74,12 @@ class ReportTests(unittest.TestCase):
         self.assertIn("no order trace", text)
         self.assertIn("fleeing", text)
 
+    def test_completed_move_holding_near_target_is_not_mismatch(self):
+        rep = sample(pos=(13.2, 20.5), orders={"hold": 10}, order_side=-12.0, order_ahead=20.0)
+        exp = report.explain_report(rep)
+        self.assertEqual(exp["issues"], [])
+        self.assertTrue(any("away" in n for n in exp["notes"]))
+
     def test_cli_without_godot(self):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = Path(tmp) / "hill.json", Path(tmp) / "valley.json"

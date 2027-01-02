@@ -87,6 +87,26 @@ static func note_order(game, o: Dictionary) -> void:
 	var named := str(o.get("target", ""))
 	if named != "":
 		entry.target_name = named.left(24)
+	if o.get("wing") != null and str(o.get("wing", "")) in Command.WINGS:
+		entry.wing = str(o.get("wing", ""))
+	if o.get("turn") != null and (typeof(o.turn) in [TYPE_INT, TYPE_FLOAT]) and is_finite(float(o.turn)):
+		entry.turn = snappedf(float(o.turn), 0.1)
+	if o.get("width") != null and (typeof(o.width) in [TYPE_INT, TYPE_FLOAT]) and float(o.width) > 0.0 and is_finite(float(o.width)):
+		entry.width = snappedf(float(o.width), 0.1)
+	if o.get("form") != null and str(o.get("form", "")) in Form.NAMES:
+		entry.form = str(o.get("form", ""))
+	if o.get("keep") == true:
+		entry.keep = true
+	if o.get("then") == "charge":
+		entry.then = "charge"
+	if o.get("via") is Array and not o.via.is_empty():
+		var pts := []
+		for p in o.via.slice(0, 4):
+			var pt: Variant = _pt2(p)
+			if pt != null:
+				pts.append(pt)
+		if not pts.is_empty():
+			entry.via = pts
 	_trace.append(entry)
 
 static func _order_summary(o: Dictionary) -> Dictionary:
@@ -105,6 +125,16 @@ static func _order_summary(o: Dictionary) -> Dictionary:
 	elif o.get("side") != null and o.get("ahead") != null and (typeof(o.side) in [TYPE_INT, TYPE_FLOAT]) and (typeof(o.ahead) in [TYPE_INT, TYPE_FLOAT]) and is_finite(float(o.side)) and is_finite(float(o.ahead)):
 		out.side = snappedf(float(o.side), 0.1)
 		out.ahead = snappedf(float(o.ahead), 0.1)
+	if o.get("turn") != null and (typeof(o.turn) in [TYPE_INT, TYPE_FLOAT]) and is_finite(float(o.turn)):
+		out.turn = snappedf(rad_to_deg(float(o.turn)) if o.get("spot") is Vector2 else float(o.turn), 0.1)
+	if o.get("width") != null and (typeof(o.width) in [TYPE_INT, TYPE_FLOAT]) and float(o.width) > 0.0 and is_finite(float(o.width)):
+		out.width = snappedf(float(o.width), 0.1)
+	if o.get("form") != null and str(o.get("form", "")) in Form.NAMES:
+		out.form = str(o.get("form", ""))
+	if o.get("keep") == true:
+		out.keep = true
+	if o.get("then") == "charge":
+		out.then = "charge"
 	return out
 
 static func _mean_pt(items: Array) -> Variant:
