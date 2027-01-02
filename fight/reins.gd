@@ -694,20 +694,11 @@ func _who() -> Array:
 		return _for_drag
 	return ["all"] if everyone else picked.keys()
 
-# middle turning: the line stays on the ground he was drawing, also after he lets the wheel go, until he points, moves or
-# zooms again. Pan and zoom follow the pointer.
-var _pinned_at := Vector2.INF
 func _pinning() -> bool:
-	var at := _pointer if Look.touch() else get_viewport().get_mouse_position()
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (Input.is_key_pressed(KEY_SHIFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
-		_pinned_at = at
-		return true
-	if _pinned_at != Vector2.INF and (_pinned_at.distance_to(at) > 3.0 or game.cam._going.length() > 0.5 or game.cam._zoom_left != 0.0):
-		_pinned_at = Vector2.INF
-	return _pinned_at != Vector2.INF
+	return game.cam.pinned(_pointer if Look.touch() else get_viewport().get_mouse_position())
 
 func _hold_drag() -> void:
-	_pinned_at = Vector2.INF
+	game.cam.unpin()
 	_for_drag = ["all"] if everyone else picked.keys()
 
 # is this company among those he is speaking to?

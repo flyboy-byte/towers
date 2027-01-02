@@ -818,17 +818,50 @@ func _turn_units(by: float) -> void:
 		var ang := roundi(float(units[p].get("turn", 0.0)))
 		_say("Facing %d°." % ang if ang != 0 else "Facing the enemy straight on.")
 
+func _pinning() -> bool:
+	return game.cam.pinned(get_viewport().get_mouse_position())
+
+func _call_off() -> void:
+	var restore := _drag_mode in ["line", "move_work"]
+	if _drag_mode == "move_work" and _sel_work >= 0 and _sel_work < works.size():
+		works[_sel_work].x = _held_work.x
+		works[_sel_work].z = _held_work.y
+	_drag_mode = ""
+	_drag_delta = Vector2.ZERO
+	_line_start = Vector3.INF
+	_line_cur = Vector3.INF
+	_click_unit = -1
+	game.cam.unpin()
+	if restore:
+		_show.call_deferred()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		if _drag_mode != "":
+			_call_off()
+
+# a drag finishes even over the shop: the GUI would otherwise eat the release
+func _input(event: InputEvent) -> void:
+	if offer.is_empty() or _drag_mode == "":
+		return
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		_unhandled_input(event)
+		if get_viewport().is_input_handled():
+			return
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if offer.is_empty():
 		return
 	if event is InputEventMouseMotion:
 		if _drag_mode == "move":
-			var at := sight._ground(event.position)
-			if at != Vector3.INF:
-				_drag_delta = sight._clamp_block_delta(Vector2((at.x - _grab.x) * side(), (at.z - _grab.z) * side()))
+			if _press_pos.distance_to(event.position) >= 8.0:      # as pan: less is a click
+				var at := sight._ground(event.position)
+				if at != Vector3.INF:
+					_drag_delta = sight._clamp_block_delta(Vector2((at.x - _grab.x) * side(), (at.z - _grab.z) * side()))
 			get_viewport().set_input_as_handled()
 		elif _drag_mode == "move_work" and _sel_work >= 0:
-			var at := sight._ground(event.position)
+			var at := sight._ground(event.position) if _press_pos.distance_to(event.position) >= 8.0 else Vector3.INF
 			if at != Vector3.INF:
 				var w: Dictionary = works[_sel_work]
 				var least := -28.0 if w.type == "ladder" else float(offer.works_limits.bounds.z[0])
@@ -851,11 +884,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			_box_cur = event.position
 			get_viewport().set_input_as_handled()
 		elif _drag_mode == "line":
-			var at := sight._ground(event.position)
-			if at != Vector3.INF:
-				_line_cur = at
-				sight._apply_line_preview(sight._line_preview())
-			get_viewport().set_input_as_handled()
+			if _pinning():
+				get_viewport().set_input_as_handled()
+			else:
+				var at := sight._ground(event.position)
+				if at != Vector3.INF:
+					_line_cur = at
+					sight._apply_line_preview(sight._line_preview())
+				get_viewport().set_input_as_handled()
 		else:
 			_hov_unit = sight._hit_unit(event.position)
 			_hov_work = -1 if _hov_unit >= 0 else sight._hit_work(event.position)
@@ -909,6 +945,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_drag_mode = "line"
 					_line_start = open_at
 					_line_cur = open_at
+					game.cam.unpin()
 					get_viewport().set_input_as_handled()
 					return
 				_drag_mode = "pan" if event.shift_pressed and not OrderHand.on() or Look.touch() else "box"      # as in battle: Shift moves the view
@@ -979,7 +1016,9 @@ func _unhandled_input(event: InputEvent) -> void:
 									break
 					screen._refresh()
 				get_viewport().set_input_as_handled()
-		elif event.button_index == MOUSE_BUTTON_RIGHT and not event.shift_pressed:
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			if event.pressed and event.shift_pressed:
+				return
 			if event.pressed and not _sel_units.is_empty():
 				var at := sight._ground(event.position)
 				if at != Vector3.INF:
@@ -987,6 +1026,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_drag_mode = "line"
 					_line_start = at
 					_line_cur = at
+					game.cam.unpin()
 					get_viewport().set_input_as_handled()
 			elif not event.pressed and _drag_mode == "line":
 				var where := _line_start
@@ -1040,13 +1080,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if plan_board.wheel.visible:
 					plan_board.wheel.close()
 				elif _drag_mode != "":
-					var was_line := _drag_mode == "line"
-					_drag_mode = ""
-					_drag_delta = Vector2.ZERO
-					_line_start = Vector3.INF
-					_line_cur = Vector3.INF
-					if was_line:
-						_show()
+					_call_off()
 				elif not _sel_units.is_empty() or _sel_work >= 0:
 					_sel_units.clear()
 					_sel_work = -1
@@ -1083,6 +1117,7 @@ func _finish_line() -> bool:
 	_drag_mode = ""
 	_line_start = Vector3.INF
 	_line_cur = Vector3.INF
+	game.cam.unpin()
 	if dragged:
 		_snap()
 		for p: Dictionary in prev.entries:
@@ -1173,8 +1208,7 @@ static func choice(items: Array, what: Callable) -> OptionButton:
 	return o
 
 func _process(_delta: float) -> void:
-	var pinning := Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (Input.is_key_pressed(KEY_SHIFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
-	if _drag_mode == "line" and not pinning:
+	if _drag_mode == "line" and not _pinning():
 		var at := sight._ground(get_viewport().get_mouse_position())
 		if at != Vector3.INF:
 			_line_cur = at

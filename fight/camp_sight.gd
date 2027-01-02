@@ -52,6 +52,8 @@ func _shape_slots(u: Dictionary, form_name: String) -> Array:
 
 func _ground(mouse: Vector2) -> Vector3:
 	var cam: Camera3D = camp.game.cam
+	if cam is StoryCamera:
+		return (cam as StoryCamera).ground_at(mouse)
 	var from := cam.project_ray_origin(mouse)
 	var way := cam.project_ray_normal(mouse)
 	if way.y > -0.02:

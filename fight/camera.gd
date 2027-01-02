@@ -623,6 +623,20 @@ func _zoom(delta: float) -> void:
 	if hold != Vector3.INF and want.distance_to(focus) < 1.0:      # not while it is on its way to a company
 		_keep(hold, _zoom_at)
 
+# A line being drawn stays on its ground while he turns the view, also after he lets the wheel go, until he points, moves or
+# zooms again. Battle and camp both ask here; unpin() when a new line begins.
+var _pinned_at := Vector2.INF
+func pinned(at: Vector2) -> bool:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (Input.is_key_pressed(KEY_SHIFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+		_pinned_at = at
+		return true
+	if _pinned_at != Vector2.INF and (_pinned_at.distance_to(at) > 3.0 or _going.length() > 0.5 or _zoom_left != 0.0):
+		_pinned_at = Vector2.INF
+	return _pinned_at != Vector2.INF
+
+func unpin() -> void:
+	_pinned_at = Vector2.INF
+
 # Commander and camp: middle turns, Shift+middle moves. Seen in _input so a line drag cannot swallow it.
 func _hand_nav(event: InputEventMouseMotion) -> void:
 	var middle: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0
