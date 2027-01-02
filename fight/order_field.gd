@@ -6,16 +6,18 @@ var reins: Reins
 func _init(of: Reins) -> void:
 	reins = of
 
-# where on the edge of the screen a place lies, or INF when it is in view
+# where on the edge of what he can see a place lies, or INF when it is in view
 func _edge_of(at: Vector3) -> Vector2:
 	var cam: Camera3D = reins.game.cam
+	var seen: Rect2 = reins.board.field()
 	var size := reins._over.size
-	var room := Rect2(90, 96, maxf(size.x - 180, 10.0), maxf(size.y - 136 - reins.panel.size.y, 10.0))
+	var left := seen.position.x + 8.0
+	var room := Rect2(left, 96, maxf(seen.end.x - left - 90.0, 10.0), maxf(size.y - 136 - reins.panel.size.y, 10.0))
 	var there := cam.global_transform.affine_inverse() * at
 	var way := Vector2(there.x, absf(there.y) + there.z)      # behind the lens: down, and to its side
 	if there.z < 0.0:
 		var p := cam.unproject_position(at)
-		if room.grow(60).has_point(p):
+		if seen.has_point(p) and room.grow(60).has_point(p):
 			return Vector2.INF
 		way = p - room.get_center()
 	if way.length() < 0.01:
@@ -53,8 +55,11 @@ func _draw_over() -> void:
 		if name == newest and not Look.touch():
 			tag += "  (F)"
 		var edge := _edge_of(r.mid)
-		if edge != Vector2.INF:      # out of sight: only those he holds or who need him
-			if is_sel or trouble:
+		if edge != Vector2.INF:      # out of sight: those he holds or who need him, and any company behind the rail
+			var behind := not Look.touch() and not cam.is_position_behind(r.mid) and cam.unproject_position(r.mid).x < reins.board.field().position.x
+			if is_sel or trouble or behind:
+				var wide := 12.0 + reins._font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+				edge.x = maxf(edge.x, reins.board.field().position.x + wide / 2.0 + 4.0)
 				for other: Array in reins._banner_rects:      # two on one spot: one below the other
 					if other[1].grow(4.0).has_point(edge):
 						edge.y = other[1].end.y + 18.0

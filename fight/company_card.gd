@@ -3,7 +3,8 @@ class_name CompanyCard extends Button
 # Everything is drawn, so that a card never changes size while he is aiming for it.
 
 const SIZE := Vector2(100, 66)
-const WORDS := {"fighting": Color(1.0, 0.62, 0.36), "running": Color(1.0, 0.36, 0.3), "held": Color(1.0, 0.36, 0.3)}
+const COLUMN := Vector2(228, 36)      # left-hand list: number, kind, how many, name, what they do
+const WORDS := {"fighting": Color(1.0, 0.62, 0.36), "running": Color(1.0, 0.36, 0.3), "held": Color(1.0, 0.36, 0.3), "gone": Color(0.55, 0.50, 0.44)}
 
 const AWAY := Color(0.45, 0.68, 0.92)
 
@@ -22,6 +23,8 @@ var join := Callable()  # (who, into): one card was let go on another
 var can_join := false   # its men can answer
 var ticking := false     # joining: a click ticks the card
 var ticked := false
+var compact := false    # standing in the left column
+var gone := false       # lost: the slot stays, greyed, so the column never jumps
 var _aimed := false     # another card is held over this one
 var _was := []
 var _font := ThemeDB.fallback_font
@@ -58,16 +61,24 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 	_aimed = false
 	join.call(str(data.company), raw)
 
+func fit_column() -> void:
+	compact = true
+	custom_minimum_size = Vector2(COLUMN.x, COLUMN.y if at > 0 or name_is != "Everyone" else 26.0)      # Everyone has no second line
+	_font = ThemeDB.fallback_font      # the plain face of the old cards, readable at a glance
+
 # draws again only when something on it is different
 func show_it() -> void:
 	if _aimed and (not get_viewport().gui_is_dragging() or not is_hovered() and not get_global_rect().has_point(get_global_mouse_position())):
 		_aimed = false
-	var now := [_aimed, ticking, ticked, name_is, at, kind, men, roundi(heart * 20.0), roundi(breath * 20.0), doing, alarm, own_job, button_pressed]
+	var now := [_aimed, ticking, ticked, compact, gone, name_is, at, kind, men, roundi(heart * 20.0), roundi(breath * 20.0), doing, alarm, own_job, button_pressed]
 	if now != _was:
 		_was = now
 		queue_redraw()
 
 func _draw() -> void:
+	if compact:
+		_draw_column()
+		return
 	var box := Rect2(Vector2.ZERO, size)
 	var face := StyleBoxFlat.new()
 	face.set_corner_radius_all(5)
@@ -107,6 +118,49 @@ func _draw() -> void:
 	if breath >= 0.0:
 		draw_rect(Rect2(8, size.y - 4.0, long, 2), Color(1, 1, 1, 0.10))
 		draw_rect(Rect2(8, size.y - 4.0, long * clampf(breath, 0.0, 1.0), 2), Color(0.42, 0.68, 0.92))
+
+func _draw_column() -> void:
+	var box := Rect2(Vector2.ZERO, size)
+	var face := StyleBoxFlat.new()
+	face.set_corner_radius_all(4)
+	face.bg_color = Color(0.40, 0.29, 0.13, 0.98) if button_pressed else (Color(0.27, 0.21, 0.14, 0.98) if is_hovered() else Color(0.17, 0.135, 0.10, 0.96))
+	face.border_color = Color(1.0, 0.38, 0.22) if alarm else (Lobby.GOLD_BRIGHT if button_pressed else Color(Lobby.GOLD, 0.28))
+	face.set_border_width_all(2 if button_pressed or alarm else 1)
+	if _aimed or ticking:
+		face.border_color = Lobby.STATUS_AI
+		face.set_border_width_all(3 if _aimed or ticked else 1)
+	if ticked:
+		face.bg_color = Color(0.12, 0.24, 0.33, 0.98)
+	if own_job and not (_aimed or ticking or alarm):
+		face.border_color = AWAY
+		face.bg_color = face.bg_color.lerp(Color(0.10, 0.17, 0.24), 0.6)
+	if gone:
+		face.bg_color = Color(0.10, 0.09, 0.08, 0.88)
+		face.border_color = Color(Lobby.GOLD, 0.16)
+	draw_style_box(face, box)
+	var ink := Color(Lobby.INK_MUTED, 0.55) if gone else (Lobby.GOLD_BRIGHT if button_pressed else Lobby.INK)
+	if at > 0:
+		draw_string(_font, Vector2(6, 16), str(at), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Lobby.INK_MUTED, 0.5) if gone else (Lobby.GOLD_BRIGHT if alarm else ink))
+	badge(self, kind, Vector2(30, 14), ink)
+	draw_string(_font, Vector2(46, 17), str(men), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ink)
+	draw_string(_font, Vector2(70, 17), name_is, HORIZONTAL_ALIGNMENT_LEFT, size.x - 76, 14, ink)
+	var words := "JOIN" if _aimed else (doing + (" · off" if own_job else ""))
+	var doing_col: Color = Lobby.STATUS_AI if _aimed else WORDS.get(doing, Lobby.INK_MUTED)
+	if alarm:
+		doing_col = Color(1.0, 0.42, 0.28)
+	if gone:
+		doing_col = Color(Lobby.INK_MUTED, 0.5)
+	if words != "":
+		draw_string(_font, Vector2(70, 32), words, HORIZONTAL_ALIGNMENT_LEFT, size.x - 76, 12, doing_col)
+	if ticking:
+		var tick := Rect2(size.x - 16, 4, 11, 11)
+		draw_rect(tick, Lobby.STATUS_AI, ticked, -1.0 if ticked else 1.5)
+		if ticked:
+			draw_polyline(PackedVector2Array([tick.position + Vector2(2, 6), tick.position + Vector2(4.5, 8.5), tick.position + Vector2(9, 3)]), Color(0.05, 0.08, 0.1), 2.0, true)
+	if not gone:
+		var long := size.x - 10.0
+		draw_rect(Rect2(5, size.y - 3.0, long, 1.5), Color(1, 1, 1, 0.12))
+		draw_rect(Rect2(5, size.y - 3.0, long * clampf(heart, 0.0, 1.0), 1.5), Color(0.50, 0.85, 0.45) if heart > 0.6 else (Color(0.95, 0.72, 0.25) if heart > 0.42 else Color(1.0, 0.35, 0.3)))
 
 # the weapon they carry, in a few strokes
 static func badge(on: CanvasItem, what: String, c: Vector2, ink: Color) -> void:

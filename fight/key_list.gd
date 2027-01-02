@@ -1,10 +1,29 @@
 class_name KeyList extends PanelContainer
 # What the mouse and keys do here: two small columns, one word each, read in a glance. Resting on it tells more, a click folds it away.
 
+const KEPT := "user://keys.cfg"
 static var open := true
+static var _read := false
 var said := {}      # key -> the label that says what it does
 
+static func remember() -> void:
+	if _read:
+		return
+	_read = true
+	var kept := ConfigFile.new()
+	if kept.load(KEPT) == OK:
+		open = bool(kept.get_value("list", "open", true))
+	else:
+		open = true      # the very first battle: every key is listed
+
+static func keep() -> void:
+	var kept := ConfigFile.new()
+	kept.load(KEPT)
+	kept.set_value("list", "open", open)
+	kept.save(KEPT)
+
 func _init(keys: Array, more: String) -> void:
+	remember()
 	var face := StyleBoxFlat.new()
 	face.bg_color = Color(0.07, 0.055, 0.04, 0.72)
 	face.set_corner_radius_all(4)
@@ -19,14 +38,12 @@ func _init(keys: Array, more: String) -> void:
 	add_child(grid)
 	var folded := Camp.text("Keys", 11, Lobby.INK_MUTED)
 	add_child(folded)
-	grid.visible = open
-	folded.visible = not open
+	show_open(open)
 	gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			open = not open
-			grid.visible = open
-			folded.visible = not open
-			reset_size()
+			keep()
+			show_open(open)
 			accept_event())
 	for k: Array in keys:
 		if k.is_empty():      # a little air between one kind and the next
@@ -40,3 +57,10 @@ func _init(keys: Array, more: String) -> void:
 		grid.add_child(cap)
 		said[k[0]] = Camp.text(k[1], 12, Lobby.INK)
 		grid.add_child(said[k[0]])
+
+func show_open(on: bool) -> void:
+	var grid: Control = get_child(0)
+	var folded: Control = get_child(1)
+	grid.visible = on
+	folded.visible = not on
+	reset_size()

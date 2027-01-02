@@ -141,8 +141,6 @@ func _ready() -> void:
 	cam.pan_keys = true
 	var stand := Vector3(0, 0, (-1.0 if team == 0 else 1.0) * (Land.gap() + 2.0))
 	stand.y = World.ground(stand.x, stand.z)
-	cam.want = stand
-	cam.focus = stand
 	cam.yaw = 0.0 if team == 0 else PI
 	cam.pitch = 0.65
 	cam.dist = 44.0
@@ -155,6 +153,9 @@ func _ready() -> void:
 	add_child(_over)
 
 	board._build_panel()
+	stand = _field_stand(stand)
+	cam.want = stand
+	cam.focus = stand
 
 # Attack was pressed: the next click on the field finishes the order
 func _arm(what: String) -> void:
@@ -565,26 +566,39 @@ func _keep_view() -> void:
 		_view = {"manual": cam.manual, "yaw": cam.yaw, "pitch": cam.pitch, "dist": cam.dist, "want": cam.want, "focus": cam.focus}
 	_view_at = Time.get_ticks_msec()
 
+# in the middle of what the rail leaves open, not half behind it
+func _field_stand(at: Vector3) -> Vector3:
+	var cam: StoryCamera = game.cam
+	cam._pose()
+	var seen := board.field()
+	var vp := get_viewport().get_visible_rect()
+	var metre := vp.size.y / (2.0 * cam.dist * tan(deg_to_rad(cam.fov / 2.0)))
+	var right := cam.global_transform.basis.x
+	right.y = 0.0
+	if right.length_squared() > 0.0001:
+		at -= right.normalized() * ((seen.get_center().x - vp.get_center().x) / maxf(metre, 1.0))
+	at.y = World.ground(at.x, at.z)
+	return at
+
 # go and look at a company, keeping the way he was looking
 func _look(name: String) -> void:
 	var cam: StoryCamera = game.cam
 	_keep_view()
 	cam.manual = true
-	cam.want = _roll[name].mid
 	cam.dist = clampf(cam.dist, 18.0, 34.0)
 	cam.pitch = maxf(cam.pitch, 0.5)
+	cam.want = _field_stand(_roll[name].mid)
 
 # back to the view he left, the story camera included; with none, over his own army
 func _look_back() -> void:
 	var cam: StoryCamera = game.cam
 	if _view.is_empty():
 		cam.manual = true
-		var stand := Vector3(0, 0, (-1.0 if team == 0 else 1.0) * (Land.gap() + 2.0))
-		stand.y = World.ground(stand.x, stand.z)
-		cam.want = stand
 		cam.yaw = 0.0 if team == 0 else PI
 		cam.pitch = 0.65
 		cam.dist = 44.0
+		var stand := Vector3(0, 0, (-1.0 if team == 0 else 1.0) * (Land.gap() + 2.0))
+		cam.want = _field_stand(stand)
 		return
 	for part: String in ["yaw", "pitch", "dist", "want", "manual"]:
 		cam.set(part, _view[part])

@@ -26,6 +26,9 @@ const PARLEY_FADE_OUT := 0.38
 const PARLEY_GAP := 0.14
 const PARLEY_BASE_BOTTOM := -50.0
 const CAPTION_BASE_BOTTOM := -42.0
+const CAPTION_TOP := 86.0
+const SPEECH_W := 292.0
+const SPEECH_RIGHT := 14.0
 
 var _scrolls: Broadcast
 var _threat_over: Control
@@ -62,7 +65,7 @@ var _parley_active: Dictionary = {}
 var _parley_phase := "idle" # "idle", "in", "hold", "out", "gap"
 var _parley_t := 0.0
 var _parley_hold := 4.0
-var _parley_bottom := PARLEY_BASE_BOTTOM
+var _parley_bottom := CAPTION_TOP
 
 var _hint_panel: PanelContainer
 var _hint_label: Label
@@ -390,33 +393,39 @@ func exchange_clear() -> void:
 func _build_captions() -> void:
 	_captions = VBoxContainer.new()
 	_captions.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_captions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_captions.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_captions.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_captions.offset_bottom = CAPTION_BASE_BOTTOM
-	_captions.custom_minimum_size = Vector2(680.0, 0.0)
-	_captions.alignment = BoxContainer.ALIGNMENT_END
+	_captions.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_captions.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_captions.grow_vertical = Control.GROW_DIRECTION_END
+	_captions.offset_top = CAPTION_TOP
+	_captions.offset_right = -SPEECH_RIGHT
+	_captions.offset_left = -SPEECH_RIGHT - SPEECH_W
+	_captions.custom_minimum_size = Vector2(SPEECH_W, 0.0)
+	_captions.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_captions.add_theme_constant_override("separation", 6)
 	add_child(_captions)
 
 func _build_parley_card() -> void:
 	_parley_anchor = Control.new()
 	_parley_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_parley_anchor.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_parley_anchor.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_parley_anchor.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_parley_anchor.offset_bottom = PARLEY_BASE_BOTTOM
+	_parley_anchor.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_parley_anchor.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_parley_anchor.grow_vertical = Control.GROW_DIRECTION_END
+	_parley_anchor.offset_top = CAPTION_TOP
+	_parley_anchor.offset_right = -SPEECH_RIGHT
+	_parley_anchor.offset_left = -SPEECH_RIGHT - SPEECH_W
 	_parley_anchor.visible = false
 	_parley_anchor.modulate.a = 0.0
 	add_child(_parley_anchor)
 
 	_parley_card = PanelContainer.new()
 	_parley_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_parley_card.custom_minimum_size = Vector2(700.0, 0.0)
+	_parley_card.custom_minimum_size = Vector2(SPEECH_W, 0.0)
 	_parley_card.add_theme_stylebox_override("panel", _style_box(UMBER_DEEP, BRASS, 2, 5, 2, 2, 18))
-	_parley_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_parley_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_parley_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_parley_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_parley_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_parley_card.grow_vertical = Control.GROW_DIRECTION_END
+	_parley_card.offset_right = 0.0
+	_parley_card.offset_left = -SPEECH_W
 	_parley_anchor.add_child(_parley_card)
 
 	var frame_row := HBoxContainer.new()
@@ -438,10 +447,10 @@ func _build_parley_card() -> void:
 
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_bottom", 15)
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
 	body_wrap.add_child(margin)
 
 	var col := VBoxContainer.new()
@@ -455,7 +464,7 @@ func _build_parley_card() -> void:
 	_parley_header.add_theme_constant_override("separation", 12)
 	col.add_child(_parley_header)
 
-	_parley_speaker = _label(22, _team_text(0), HORIZONTAL_ALIGNMENT_LEFT, 4)
+	_parley_speaker = _label(15, _team_text(0), HORIZONTAL_ALIGNMENT_LEFT, 3)
 	_parley_speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_parley_speaker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
@@ -475,8 +484,8 @@ func _build_parley_card() -> void:
 
 	col.add_child(_divider(BRASS_DIM, 1.0))
 
-	_parley_line = _label(23, PARCHMENT, HORIZONTAL_ALIGNMENT_LEFT, 4)
-	_parley_line.custom_minimum_size = Vector2(640.0, 0.0)
+	_parley_line = _label(15, PARCHMENT, HORIZONTAL_ALIGNMENT_LEFT, 3)
+	_parley_line.custom_minimum_size = Vector2(SPEECH_W - 36.0, 0.0)
 	_parley_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_parley_line.add_theme_constant_override("line_spacing", 4)
 	col.add_child(_parley_line)
@@ -577,28 +586,22 @@ func _process(delta: float) -> void:
 	# Advance dramatic parley queue one line at a time.
 	_tick_parley(dt)
 
-	# Smoothly keep parley clear above any active captions, without rising past the top bar.
-	var vp := get_viewport().get_visible_rect().size
-	var captions_h := _captions.size.y if _captions.get_child_count() > 0 else 0.0
+	# Speeches have one home: a narrow stack under the right-hand scroll, above Rules of war. No battle is fought there.
+	var captions_h := _captions.get_combined_minimum_size().y if _captions.get_child_count() > 0 else 0.0
 	var game := get_parent()
-	var reins: Reins = game.reins if game else null
-	var lift := reins.panel.size.y if reins and reins.visible and reins.panel else 0.0
-	var max_w := minf(680.0, vp.x - 40.0)
-	_captions.custom_minimum_size.x = max_w
-	_parley_card.custom_minimum_size.x = minf(700.0, vp.x - 40.0)
-	_parley_line.custom_minimum_size.x = minf(640.0, vp.x - 100.0)
-	_captions.offset_bottom = CAPTION_BASE_BOTTOM - lift
-	var raw_bottom := PARLEY_BASE_BOTTOM - lift if captions_h <= 1.0 else maxf(-210.0, CAPTION_BASE_BOTTOM - captions_h - 14.0) - lift
-	var card_h := maxf(_parley_card.size.y, 120.0)
-	var min_bottom := -(vp.y - 96.0 - card_h)
-	var want_bottom := maxf(raw_bottom, minf(min_bottom, -40.0))
-	_parley_bottom = lerpf(_parley_bottom, want_bottom, 1.0 - exp(-10.0 * dt))
+	_captions.offset_top = CAPTION_TOP
+	_captions.offset_right = -SPEECH_RIGHT
+	_captions.offset_left = -SPEECH_RIGHT - SPEECH_W
+	var want_top := CAPTION_TOP + (captions_h + 8.0 if captions_h > 1.0 else 0.0)
+	_parley_bottom = lerpf(_parley_bottom, want_top, 1.0 - exp(-10.0 * dt))
 	var slide := 0.0
 	if _parley_phase == "in":
 		slide = (1.0 - smoothstep(0.0, PARLEY_FADE_IN, _parley_t)) * 12.0
 	elif _parley_phase == "out":
 		slide = -smoothstep(0.0, PARLEY_FADE_OUT, _parley_t) * 6.0
-	_parley_anchor.offset_bottom = _parley_bottom + slide
+	_parley_anchor.offset_top = _parley_bottom + slide
+	_parley_anchor.offset_right = -SPEECH_RIGHT
+	_parley_anchor.offset_left = -SPEECH_RIGHT - SPEECH_W
 
 	# Update top-center news slip (turning point overrides live threat) and field threat marker.
 	if game and "over" in game and not game.over:
@@ -727,24 +730,20 @@ func _spawn_caption(team: int, who: String, words: String, kind: String) -> void
 	margin.add_child(content)
 
 	if not is_event and who != "":
-		var speaker := _label(16, _team_text(t), HORIZONTAL_ALIGNMENT_LEFT, 3)
+		var speaker := _label(13, _team_text(t), HORIZONTAL_ALIGNMENT_LEFT, 3)
 		speaker.text = who + ":"
 		speaker.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		content.add_child(speaker)
 
 	var line := _label(
-		16 if is_event else 17,
+		13 if is_event else 14,
 		PARCHMENT,
-		HORIZONTAL_ALIGNMENT_CENTER if is_event else HORIZONTAL_ALIGNMENT_LEFT,
+		HORIZONTAL_ALIGNMENT_LEFT,
 		3
 	)
 	line.text = words if is_event else "“%s”" % words
-	var wrap_w := 500.0 if (not is_event and who != "") else 620.0
-	if words.length() > 54:
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line.custom_minimum_size = Vector2(wrap_w, 0.0)
-	else:
-		line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size = Vector2(SPEECH_W - 48.0, 0.0)
 	content.add_child(line)
 
 	if is_event:
@@ -756,7 +755,7 @@ func _spawn_caption(team: int, who: String, words: String, kind: String) -> void
 		row.add_child(bar_r)
 
 	var game := get_parent()
-	var most := 1 if game and game.reins != null else MAX_CAPTIONS      # who commands needs the field more than the talk
+	var most := MAX_CAPTIONS      # both sides stack in the corner; old lines fade
 	while _captions.get_child_count() >= most:
 		var oldest := _captions.get_child(0)
 		for old in _captions.get_children():
@@ -991,7 +990,7 @@ func _field_first(game: Fight, dead: Array, how: String) -> void:
 		_captions.remove_child(old)
 		old.queue_free()
 	_caption_items.clear()
-	_parley_bottom = PARLEY_BASE_BOTTOM
+	_parley_bottom = CAPTION_TOP
 	var field := Aftermath.new(game, game.winner, how, dead)
 	add_child(field)
 	move_child(field, 0)      # what dims the field leaves the words bright

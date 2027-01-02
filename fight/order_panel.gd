@@ -68,6 +68,16 @@ var _heard_last := ""
 var _heard_at := -100000
 var _corner: PanelContainer        # speed, starting over, leaving
 var _cards_scroll: ScrollContainer
+var _rail: PanelContainer          # left column of company cards, desktop only
+var _rail_col: VBoxContainer
+var _col_a: VBoxContainer
+var _col_b: VBoxContainer
+var _more: PanelContainer          # All orders, beside the rail so the six never move
+var _words: VBoxContainer          # who is picked, the hint, orders left: one fixed height
+var _call: HBoxContainer           # Rally and Recall: the row stays, so the six never move
+var _acts: GridContainer
+var _top: HBoxContainer
+var _bar: HBoxContainer
 var _attack_btn: Button
 var _round_btns: Array[Button] = []
 var _shape_row: HBoxContainer
@@ -102,6 +112,7 @@ func _build_panel() -> void:
 
 	# What the picked men are doing, and beside it the one thing worth knowing now
 	var top := HBoxContainer.new()
+	_top = top
 	top.add_theme_constant_override("separation", 14)
 	_sel_lbl = Camp.text("", 16, Lobby.GOLD_BRIGHT)
 	top.add_child(_sel_lbl)
@@ -109,7 +120,8 @@ func _build_panel() -> void:
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_note.clip_text = true
+	_note.clip_text = false
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top.add_child(_note)
 	_rally_btn = Camp.button("Rally", reins._order.bind({"do": "rally"}), 110)
 	_rally_btn.tooltip_text = "Call back men who are running or losing heart, once for each man. Beside prisoners it frees them."
@@ -179,23 +191,32 @@ func _build_panel() -> void:
 	col.add_child(reins._options)
 	col.add_child(top)
 	var bar := HBoxContainer.new()
+	_bar = bar
 	bar.add_theme_constant_override("separation", 12)
 	col.add_child(bar)
-	_cards_scroll = ScrollContainer.new()
-	_cards_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_cards_scroll.custom_minimum_size = CompanyCard.SIZE
-	bar.add_child(_cards_scroll)
 	reins._chip_row = HBoxContainer.new()
 	reins._chip_row.add_theme_constant_override("separation", 5)
-	_cards_scroll.add_child(reins._chip_row)
 	_all = CompanyCard.new(func() -> void: reins._pick_everyone())
 	_all.name_is = "Everyone"
 	_all.tooltip_text = "Pick your whole army. Companies you sent off keep their own job, and the card then says Main body; press again to take them too."
-	reins._chip_row.add_child(_all)
+	if Look.touch():
+		_cards_scroll = ScrollContainer.new()
+		_cards_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_cards_scroll.custom_minimum_size = CompanyCard.SIZE
+		bar.add_child(_cards_scroll)
+		_cards_scroll.add_child(reins._chip_row)
+		reins._chip_row.add_child(_all)
+	else:
+		reins._chip_row.visible = false
+		reins.add_child(reins._chip_row)
+		_all.fit_column()
+		reins._chip_row.add_child(_all)
+		_build_rail()
 	reins._enlist()
 
 	# Six buttons that never move. The wheel has the rest; Rally stands beside the words when there is somebody to call back.
 	var acts := GridContainer.new()
+	_acts = acts
 	acts.columns = 3
 	acts.add_theme_constant_override("h_separation", 5)
 	acts.add_theme_constant_override("v_separation", 4)
@@ -318,6 +339,7 @@ func _build_panel() -> void:
 		keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		reins._options.add_child(keys)
 	else:
+		_dock_desktop()
 		_build_keys()
 
 func _act_button(row: Container, words: String, then: Callable, tip: String) -> Button:
@@ -333,15 +355,186 @@ func _act_button(row: Container, words: String, then: Callable, tip: String) -> 
 	_main_btns.append(b)
 	return b
 
+func _build_rail() -> void:
+	_rail = PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(Lobby.UMBER, 0.55)
+	s.border_color = Color(Lobby.GOLD_DIM, 0.45)
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(6)
+	s.set_content_margin_all(6)
+	_rail.add_theme_stylebox_override("panel", s)
+	_rail.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_rail.offset_left = 8
+	_rail.offset_top = 82
+	_rail.offset_right = 8 + _rail_wide()
+	reins.add_child(_rail)
+	_rail_col = VBoxContainer.new()
+	_rail_col.add_theme_constant_override("separation", 4)
+	_rail.add_child(_rail_col)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 4)
+	_rail_col.add_child(cols)
+	_col_a = VBoxContainer.new()
+	_col_a.add_theme_constant_override("separation", 3)
+	_col_b = VBoxContainer.new()
+	_col_b.add_theme_constant_override("separation", 3)
+	_col_b.visible = false
+	cols.add_child(_col_a)
+	cols.add_child(_col_b)
+
+# Desktop: cards, who is picked, the six. Join, Rally, offers and All orders sit beside, so the six never move.
+func _dock_desktop() -> void:
+	_words = VBoxContainer.new()
+	_words.add_theme_constant_override("separation", 2)
+	_rail_col.add_child(_words)
+	_sel_lbl.reparent(_words)
+	_sel_lbl.add_theme_font_size_override("font_size", 14)
+	_sel_lbl.clip_text = true
+	_sel_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_sel_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_note.reparent(_words)
+	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_note.clip_text = true
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_orders_lbl.reparent(_words)
+	_orders_lbl.clip_text = true
+	_pin_rail()
+	_top.visible = false
+	_acts.reparent(_rail_col)
+	_acts.columns = 2
+	_acts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for b: Button in _acts.get_children():
+		b.custom_minimum_size = Vector2(0, 31)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_call = HBoxContainer.new()
+	_call.add_theme_constant_override("separation", 6)
+	_call.custom_minimum_size.y = 26      # Rally and Recall come and go; the six stay
+	_rail_col.add_child(_call)
+	_rally_btn.reparent(_call)
+	_recall_btn.reparent(_call)
+	for b: Button in [_rally_btn, _recall_btn]:
+		b.custom_minimum_size = Vector2(0, 26)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bar.visible = false
+	reins.panel.visible = false
+	_more = PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Lobby.UMBER
+	s.border_color = Lobby.GOLD_DIM
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(6)
+	s.set_content_margin_all(8)
+	_more.add_theme_stylebox_override("panel", s)
+	_more.visible = false
+	reins.add_child(_more)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 6)
+	_more.add_child(stack)
+	_join_row.reparent(stack)
+	_waiting_row.reparent(stack)
+	_waiting_lbl.custom_minimum_size.x = 280
+	reins._offer_row.reparent(stack)
+	reins._talk_row.reparent(stack)
+	reins._options.reparent(stack)
+	reins._options.visible = false
+	if _rail:
+		_card.offset_left = _rail.offset_left + _rail_wide() + 10.0
+
+# Cards set the rail: one column, or two past eight companies. Words never widen it.
+func _rail_inner() -> float:
+	var two := reins._group_order.size() > 8
+	return CompanyCard.COLUMN.x * (2.0 if two else 1.0) + (4.0 if two else 0.0)
+
+func _rail_wide() -> float:
+	return _rail_inner() + 14.0      # content margin 6 either side, border 1
+
+# What he can see of the field: the window, less the rail. Touch keeps the whole window.
+func field() -> Rect2:
+	var vp := reins.get_viewport().get_visible_rect()
+	if Look.touch() or _rail == null:
+		return vp
+	var left := _rail.position.x + maxf(_rail.size.x, _rail_wide())
+	return Rect2(left, vp.position.y, maxf(vp.end.x - left, 10.0), vp.size.y)
+
+func _pin_rail() -> void:
+	if _rail == null or _words == null:
+		return
+	var inner := _rail_inner()
+	_rail.custom_minimum_size.x = _rail_wide()
+	_rail.offset_right = _rail.offset_left + _rail_wide()
+	_rail_col.custom_minimum_size.x = inner
+	_words.custom_minimum_size = Vector2(inner, 86)      # one line of who, three of hint, one of orders left
+	_sel_lbl.custom_minimum_size = Vector2(inner, 18)
+	_note.custom_minimum_size = Vector2(inner, 48)
+	_orders_lbl.custom_minimum_size = Vector2(inner, 16)
+	_rail.clip_contents = true
+
+func _place_cards() -> void:
+	if _col_a == null:
+		return
+	var n := reins._group_order.size()
+	var two := n > 8
+	_col_b.visible = two
+	_acts.columns = 3 if two else 2
+	var split := n if not two else ceili((n + 1) / 2.0) - 1
+	# Everyone on top, then every company in its permanent number, lost ones kept greyed in place.
+	if _all.get_parent() != _col_a:
+		_all.reparent(_col_a)
+		_all.fit_column()
+	_col_a.move_child(_all, 0)
+	for i in n:
+		var btn: CompanyCard = reins._groups[reins._group_order[i]]
+		var dest := _col_a if i < split else _col_b
+		if btn.get_parent() != dest:
+			btn.reparent(dest)
+			btn.fit_column()
+		dest.move_child(btn, (i + 1) if dest == _col_a else (i - split))
+	_pin_rail()
+
+func _place_keys() -> void:
+	if _keys == null or _rail_col == null:
+		return
+	if KeyList.open:
+		if _keys.get_parent() != reins:
+			_keys.reparent(reins)
+		_keys.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_keys.grow_horizontal = Control.GROW_DIRECTION_END
+		_keys.grow_vertical = Control.GROW_DIRECTION_END
+		var vp := reins.get_viewport().get_visible_rect().size
+		_keys.reset_size()
+		var x := _rail.position.x + _rail.size.x + 6.0
+		var y := _rail.position.y
+		if y + _keys.size.y > vp.y - 8.0:
+			y = maxf(8.0, vp.y - 8.0 - _keys.size.y)
+		_keys.position = Vector2(x, y)
+	elif _keys.get_parent() != _rail_col:
+		_keys.reparent(_rail_col)
+
+func _place_more() -> void:
+	if _more == null:
+		return
+	_more.visible = reins._options.visible or _join_row.visible or _waiting_row.visible or reins._offer_row.visible or reins._talk_row.visible
+	if not _more.visible:
+		return
+	_more.reset_size()
+	var beside := _rail.position.x + _rail.size.x + 6.0
+	if KeyList.open and _keys:
+		beside = maxf(beside, _keys.position.x + _keys.size.x + 6.0)
+	_more.position = Vector2(beside, _rail.position.y)
+
 func _build_keys() -> void:
 	if _keys:
 		_keys.queue_free()
 	var list := KeyList.new(KEYS_HAND, KEYS_HAND_MORE) if OrderHand.on() else KeyList.new(KEYS, KEYS_MORE)
 	_keys = list
-	list.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	list.grow_vertical = Control.GROW_DIRECTION_BOTH
-	list.offset_left = 8
-	reins.add_child(list)
+	if _rail_col:
+		_rail_col.add_child(list)
+	else:
+		list.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+		list.grow_vertical = Control.GROW_DIRECTION_BOTH
+		list.offset_left = 8
+		reins.add_child(list)
 	reins._view_lbl = list.said["Shift"]
 
 # the corner: how fast time runs, how to move the view, starting over and leaving
@@ -613,7 +806,7 @@ func _build_card() -> void:
 	s.set_content_margin_all(9)
 	_card.add_theme_stylebox_override("panel", s)
 	_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_card.offset_left = 12
+	_card.offset_left = 12 if Look.touch() else 8.0 + CompanyCard.COLUMN.x + 24.0
 	_card.offset_top = 82
 	_card.visible = false
 	reins.add_child(_card)
@@ -672,6 +865,7 @@ func _show_panel(bt: float, paused: bool) -> void:
 		_sel_lbl.text = "%s: %s%s" % [who, words, ", under arrows" if now_doing[2] else ""]
 	else:
 		_sel_lbl.text = "Paused" if paused else "Pick a company"
+	_sel_lbl.tooltip_text = _sel_lbl.text
 	for b: Button in _main_btns:
 		b.disabled = not some
 	if not some:
@@ -703,6 +897,7 @@ func _show_panel(bt: float, paused: bool) -> void:
 	for name: String in reins.picked:
 		if reins._roll[name].up and reins._roll[name].why != "":
 			_sel_lbl.text = "%s: %s" % [reins.wording._nice(name), reins._roll[name].why] if reins.picked.size() == 1 else _sel_lbl.text + ". %s: %s" % [reins.wording._nice(name), reins._roll[name].why]
+			_sel_lbl.tooltip_text = _sel_lbl.text
 			break
 	_skirmish_btn.disabled = not st.shooters
 	_rally_btn.visible = some and (st.callable > 0 or reins._can_free)      # each man answers it once
@@ -760,6 +955,7 @@ func _show_panel(bt: float, paused: bool) -> void:
 		_speed_btns[i].set_pressed_no_signal(absf(reins.game.speed - (Reins.slow() if i == 1 else float(SPEEDS[i][1]))) < 0.05 and not (i == 1 and Reins.slow() > 0.95))
 	_all.set_pressed_no_signal(reins.everyone)
 	_all.name_is = "Everyone" if reins._own.is_empty() else "Main body"
+	_all.gone = false
 	_all.men = 0
 	_all.heart = 0.0
 
@@ -767,11 +963,32 @@ func _show_panel(bt: float, paused: bool) -> void:
 	for name: String in reins._group_order:
 		var btn: CompanyCard = reins._groups[name]
 		var how := reins._state(name)
-		btn.visible = how != "gone"
 		if how == "gone":
 			if reins.picked.erase(name):
 				reins._said = "%s: nobody left to command." % reins.wording._title(name)
+			if Look.touch():
+				btn.visible = false
+				continue
+			btn.visible = true
+			btn.disabled = true
+			btn.gone = true
+			btn.set_pressed_no_signal(false)
+			btn.ticking = false
+			btn.ticked = false
+			btn.name_is = reins.wording._nice(name)
+			btn.at = reins._slot(name)
+			btn.men = 0
+			btn.heart = 0.0
+			btn.breath = -1.0
+			btn.doing = "gone"
+			btn.alarm = false
+			btn.can_join = false
+			btn.own_job = false
+			btn.show_it()
 			continue
+		btn.visible = true
+		btn.disabled = false
+		btn.gone = false
 		var r: Dictionary = reins._roll[name]
 		btn.set_pressed_no_signal(reins._armed != "join" and (reins.picked.has(name) or (reins.everyone and reins._told(name))))
 		btn.ticking = reins._armed == "join" and how == "up"
@@ -781,7 +998,7 @@ func _show_panel(bt: float, paused: bool) -> void:
 		btn.men = r.up if how == "up" else (r.running if how == "running" else r.held)
 		btn.heart = r.morale if how == "up" else 0.0
 		btn.breath = r.breath
-		btn.doing = reins.wording._doing([name])[0] if how == "up" else how
+		btn.doing = str(reins._alarms[name][1]) if reins._alarms.has(name) else (reins.wording._doing([name])[0] if how == "up" else how)
 		btn.alarm = reins._alarms.has(name)
 		btn.can_join = how == "up"
 		btn.own_job = reins._own.has(name)
@@ -798,17 +1015,35 @@ func _show_panel(bt: float, paused: bool) -> void:
 			live_types[k] = live_types.get(k, 0) + reins._roll[name].kinds[k]
 	_all.heart /= maxf(1.0, _all.men)
 	_all.show_it()
-	# as many cards as fit beside the buttons and the corner; the rest scroll
 	var wide := reins._over.size.x
 	var beside := wide >= 1240.0
 	_corner.offset_bottom = -8.0 if beside else -16.0 - reins.panel.size.y
-	var cards := reins._chip_row.get_combined_minimum_size().x
-	var taken := _corner.size.x + 16.0 if beside else 0.0
-	var broad := reins.panel.get_combined_minimum_size().x
-	reins.panel.offset_left = -taken / 2.0 - broad / 2.0
-	reins.panel.offset_right = -taken / 2.0 + broad / 2.0
-	var room := wide - 408.0 - taken - 24.0
-	_cards_scroll.custom_minimum_size = Vector2(minf(cards, room), CompanyCard.SIZE.y + (0.0 if cards <= room else 10.0))
+	if Look.touch():
+		# as many cards as fit beside the buttons and the corner; the rest scroll
+		var cards := reins._chip_row.get_combined_minimum_size().x
+		var taken := _corner.size.x + 16.0 if beside else 0.0
+		var broad := reins.panel.get_combined_minimum_size().x
+		reins.panel.offset_left = -taken / 2.0 - broad / 2.0
+		reins.panel.offset_right = -taken / 2.0 + broad / 2.0
+		var room := wide - 408.0 - taken - 24.0
+		_cards_scroll.custom_minimum_size = Vector2(minf(cards, room), CompanyCard.SIZE.y + (0.0 if cards <= room else 10.0))
+	else:
+		_place_cards()
+		_acts.visible = true
+		_acts.modulate = Color(1, 1, 1, 1) if some else Color(1, 1, 1, 0.62)
+		_sel_lbl.visible = true
+		_orders_lbl.visible = true
+		_orders_lbl.text = "%d orders left" % reins._orders_left if reins._orders_left <= 15 else ""
+		_note.clip_text = true
+		_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_top.visible = false
+		reins.panel.visible = false
+		_place_keys()
+		_place_more()
+		if _rail:
+			_card.offset_left = _rail.position.x + _rail.size.x + 10.0
+			if KeyList.open and _keys:
+				_card.offset_left = maxf(_card.offset_left, _keys.position.x + _keys.size.x + 10.0)
 	var spread := false
 	for k: String in _type_btns:
 		var b: Button = _type_btns[k]
