@@ -690,7 +690,7 @@
    "0:archers": {
     "captain": 0,
     "fought_s": 0,
-    "heard_s": -1.0,
+    "heard_s": 1.0,
     "idle_s": 0,
     "loose_m": 0,
     "men": "10>0",
@@ -702,7 +702,7 @@
    "0:left foot": {
     "captain": 0,
     "fought_s": 10,
-    "heard_s": -1.0,
+    "heard_s": 1.0,
     "idle_s": 0,
     "loose_m": 0,
     "men": "4>0",
@@ -722,12 +722,12 @@
     "net_m": 2,
     "order": "move",
     "short_m": 75,
-    "walked_m": 28
+    "walked_m": 26
    },
    "0:right foot": {
     "captain": 0,
     "fought_s": 0,
-    "heard_s": -1.0,
+    "heard_s": 1.0,
     "idle_s": 0,
     "loose_m": 0,
     "men": "4>0",
@@ -742,15 +742,15 @@
     "heard_s": 1.0,
     "idle_s": 0,
     "loose_m": 0,
-    "men": "23>8",
-    "moved_s": 2.5,
-    "net_m": 17,
+    "men": "23>10",
+    "moved_s": 3.0,
+    "net_m": 16,
     "order": "move",
     "short_m": 23,
     "walked_m": 18
    },
    "1:archers": {
-    "drift_m": 30,
+    "drift_m": 29,
     "foe_m": 29,
     "men": "8>8"
    },
@@ -767,15 +767,15 @@
     "men": "6>3"
    },
    "1:right foot": {
-    "drift_m": 50,
-    "men": "10>8"
+    "drift_m": 49,
+    "men": "10>7"
    }
   },
   "t": 60,
   "tally": {
-   "arrived": 30,
+   "arrived": 28,
    "captain": 0,
-   "lapsed": 3,
+   "lapsed": 5,
    "orders": 37,
    "stale": 4
   }
@@ -872,9 +872,9 @@
   },
   "t": 60,
   "tally": {
-   "arrived": 43,
+   "arrived": 39,
    "captain": 0,
-   "lapsed": 8,
+   "lapsed": 12,
    "orders": 53,
    "stale": 2
   }

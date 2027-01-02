@@ -566,6 +566,8 @@ func _rally(team: int, who: Array, o := {}) -> void:
 	for u: Unit in game.men:
 		if u.team != team or not listens(u, who) or not u.alive() or rallied.has(u):
 			continue
+		if u.state not in ["flee", "waver"]:
+			continue
 		names[u.group] = true
 		rallied[u] = true
 		u.morale += 0.3 if game.banner_near(u, 14.0) else 0.18
