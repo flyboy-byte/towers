@@ -704,44 +704,24 @@ func _pace_ahead(u: Unit) -> bool:
 		return false
 	return float(from[u]) - Command.ahead(u.team, u.position.z) > float(c.fall_mean) + 0.5
 
-# Why the company stopped short of the place: who or what stood behind them. Asked once, when the look ends the order.
+# Why the company stopped short of the place. Asked once, when the look ends the order.
 func _fall_why(c: Dictionary) -> String:
 	var short := false
-	var who := {}
 	for o: Unit in c.men:
 		if not o.alive() or o.safe or o.order != "fall_back":
 			continue
 		var way := o.goal - o.position
 		way.y = 0.0
-		if not _fall_there(o, way):
-			short = true
+		if _fall_there(o, way):
+			continue
+		short = true
 		if way.length() < 0.01 or not _no_farther(o, way):
 			continue
-		var dir := way.normalized()
-		var next := o.position + dir * minf(way.length(), 1.3)
-		if absf(next.z) > World.edge:
-			who["the field's edge"] = true
-			continue
-		for team in [o.team, 1 - o.team]:
-			for i in game.grid.just(o.position, 1.3, team):
-				var e: Unit = game.men[i]
-				if e == o or not e.alive() or e.safe:
-					continue
-				if e.team == o.team and (e.order == "fall_back" or e.group == o.group):
-					continue
-				var to := e.position - o.position
-				to.y = 0.0
-				if to.length() < 1.3 and to.normalized().dot(dir) > 0.8:
-					who[e.group if e.team == o.team else "the enemy"] = true
-	if not short:
-		return ""
-	if who.is_empty():
-		return "no room"
-	var names: Array = who.keys()
-	names.sort()
-	if names.size() == 1 and names[0] != "the field's edge" and names[0] != "the enemy":
-		return "no room, %s behind" % names[0]
-	return "no room, %s" % ", ".join(PackedStringArray(names))
+		if absf(o.position.z + signf(way.z) * 1.3) > World.edge:
+			return "no room, the field's edge"
+		if _foe_behind(o, way.normalized()):
+			return "no room, the enemy behind"
+	return "no room" if short else ""
 
 # Still falling back, and in reach: he strikes. The company has not ended the order yet.
 func _fall_strike(u: Unit, e: Unit, d: float) -> void:
@@ -750,27 +730,26 @@ func _fall_strike(u: Unit, e: Unit, d: float) -> void:
 	if d <= u.reach() + 0.15 and u.state == "hold":
 		u.state = "duel"
 
-# the next step toward the place is the field's edge, ground he cannot walk, or a man of another company who is not falling back with him. His own company is giving ground with him, even the ones who have not heard yet.
+# the next step toward the place is the field's edge, ground he cannot walk, or an enemy. Friends are no wall: men step through the gaps
+# between them, and a company that counted them as one was torn in two by its own archers.
 func _no_farther(u: Unit, way: Vector3) -> bool:
 	if way.length() < 0.01:
 		return false
 	var dir := way.normalized()
 	var next := u.position + dir * minf(way.length(), 1.3)
-	if absf(next.x) > World.half + 2.0 or absf(next.z) > World.edge:
+	if absf(next.x) > World.half + 2.0 or absf(next.z) > World.edge or Land.shut(next.x, next.z, u.mounted, u.team):
 		return true
-	if Land.shut(next.x, next.z, u.mounted, u.team):
-		return true
-	for team in [u.team, 1 - u.team]:
-		for i in game.grid.just(u.position, 1.3, team):
-			var o := game.men[i]
-			if o == u or not o.alive() or o.safe:
-				continue
-			if o.team == u.team and (o.order == "fall_back" or o.group == u.group):
-				continue
-			var to := o.position - u.position
-			to.y = 0.0
-			if to.length() < 1.3 and to.normalized().dot(dir) > 0.8:
-				return true
+	return _foe_behind(u, dir)
+
+func _foe_behind(u: Unit, dir: Vector3) -> bool:
+	for i in game.grid.just(u.position, 1.3, 1 - u.team):
+		var o := game.men[i]
+		if not o.alive() or o.safe:
+			continue
+		var to := o.position - u.position
+		to.y = 0.0
+		if to.length() < 1.3 and to.normalized().dot(dir) > 0.8:
+			return true
 	return false
 
 func _company_near(u: Unit) -> bool:
