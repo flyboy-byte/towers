@@ -601,7 +601,7 @@ func _decide(u: Unit) -> void:
 		return
 	var since: float = game.clock - game.armies[u.team].advance
 	# holding is not being stupid: an enemy close by gets an answer
-	var holding := u.order in ["hold", "guard"] or (u.order == "" and since < 0.0)
+	var holding := u.order in ["hold", "guard"] or (u.order == "skirmish" and not u.shoots()) or (u.order == "" and since < 0.0)
 	# and horsemen never take a charge standing still
 	# a wall or a ring lets them come; step out and there is no wall
 	var behind := Works.between(u.position, e.position)

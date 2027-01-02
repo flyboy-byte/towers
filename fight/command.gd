@@ -248,6 +248,9 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 				continue
 			u.heard = o.no
 			u.order = o.do
+			# Skirmish is shoot and keep away. A man who cannot shoot stands where he is.
+			if o.do == "skirmish" and not u.shoots():
+				u.order = "hold"
 			u.hunt = o.target if o.do == "charge" and prey == "" else ""
 			u.prey = prey if o.do == "charge" else ""
 			u.hunt_wing = o.wing if o.do == "charge" else ""
@@ -255,7 +258,7 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			u.feign_until = 0.0
 			u.step = Vector3.INF
 			u.post = Vector3.INF
-			u.told_ground = u.position if _firm(o) else Vector3.INF
+			u.told_ground = u.position if _firm(o) or (o.do == "skirmish" and not u.shoots()) else Vector3.INF
 			if o.do == "fall_back":
 				u.goal = game.on_field(u.position + Vector3(0, 0, -ahead(team, GIVE)))
 				var far: float = u.position.distance_to(u.goal) / u.k.speed
