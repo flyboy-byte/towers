@@ -7,7 +7,7 @@
   scripts/drill.py --save          make this run the baseline
   scripts/drill.py --favorite      the same drills on the build you kept (scripts/favorite.sh keep)
   scripts/drill.py --look hold     pictures of one drill, one sheet (headless sway, never your screen)
-  scripts/drill.py --report DIR    play a kept F9 moment again
+  scripts/drill.py --report DIR    play a kept F9 moment again and compare full state
 
 No model is called and nothing goes to your battle logs. A number that changed is a question to
 look at, not a pass or a fail, and none of it says the game is fun. The design is Codex's:
@@ -21,6 +21,8 @@ FIGHT = ROOT / "fight"
 DRILLS = ROOT / "drills" / "drills.json"
 BASE = ROOT / "drills" / "baseline.json"
 GODOT = os.environ.get("GODOT", "godot")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import report as report_mod
 
 
 def env(tmp):
@@ -146,34 +148,46 @@ def look(name, d, out_dir):
 
 
 def from_report(folder):
-    """A kept moment: the same armies, seed and orders, run up to the second F9 was pressed."""
-    report = json.loads((Path(folder) / "report.json").read_text())
+    """A kept moment: the same armies, seed and orders, run up to the tick F9 was pressed."""
+    rep = report_mod.load_report(folder)
+    if not isinstance(rep.get("armies"), list) or len(rep["armies"]) < 2 or not isinstance(rep.get("inputs"), list):
+        print(report_mod.format_explanation(report_mod.explain_report(rep)))
+        return 2
+    if report_mod._num(rep.get("tick")) and int(rep["tick"]) > 120:
+        capture_at = max(0.0, int(rep["tick"]) * report_mod.TICK_S - 4.0 - 1e-4)
+    elif report_mod._num(rep.get("seconds")):
+        capture_at = max(0.0, float(rep["seconds"]) - 1e-4)
+    else:
+        print(report_mod.format_explanation(report_mod.explain_report(rep)))
+        return 2
     with tempfile.TemporaryDirectory(prefix="towers-report-") as tmp:
         t = Path(tmp)
         files = []
-        for i, army in enumerate(report["armies"]):
+        for i, army in enumerate(rep["armies"]):
             files.append(t / f"{i}.json")
             files[i].write_text(json.dumps({**army, "advance_after": army.get("advance_after", 0)}))
-        (t / "inputs.json").write_text(json.dumps({"inputs": report["inputs"]}))
-        d = {"seed": report["seed"], "map": report["map"], "red": str(files[0]), "blue": str(files[1]),
-             "seconds": report["seconds"], "where": True}
+        (t / "inputs.json").write_text(json.dumps({"inputs": rep["inputs"]}))
+        d = {"seed": rep["seed"], "map": rep["map"], "red": str(files[0]), "blue": str(files[1]),
+             "capture_at": capture_at, "seconds": capture_at + 0.5, "where": True}
         plan = t / "plan.json"
         plan.write_text(json.dumps(d))
         cmd = [GODOT, "--headless", "--path", str(FIGHT), "--fixed-fps", "30", "--", "--quick",
-               f"--seed={d['seed']}", f"--map={d['map']}", f"--size={report['size']}",
+               f"--seed={d['seed']}", f"--map={d['map']}", f"--size={rep['size']}",
                f"--replay={t / 'inputs.json'}", f"--drill={plan}", d["red"], d["blue"]]
         out = subprocess.run(cmd, env=env(t), capture_output=True, text=True, timeout=600)
-    then = {f"{c['side']}:{c['name']}": c["men"] for c in report["companies"]}
-    for line in out.stdout.splitlines():
-        if line.startswith("DRILL "):
-            got = json.loads(line[6:])
-            show(f"replay of {report['seconds']:.0f} s (build {report['build']})", got, None, True)
-            now = {("red:" if k.startswith("0:") else "blue:") + k[2:]: int(v["men"].split(">")[1])
-                   for k, v in got["companies"].items()}
-            off = [f"{k} {now.get(k)} now, {v} then" for k, v in then.items() if now.get(k) != v]
-            print("replay matches the moment" if not off else "replay DIFFERS: " + "; ".join(off))
-            return
-    sys.exit("the replay gave no result:\n" + (out.stdout + out.stderr)[-800:])
+        kept = None
+        for line in out.stdout.splitlines():
+            if line.startswith("KEPT "):
+                p = Path(line[5:].strip()) / "report.json"
+                if p.exists():
+                    kept = json.loads(p.read_text())
+    if kept is None:
+        print("INCOMPLETE: replay produced no capture report.json; refusing headcount-only verdict")
+        return 2
+    res = report_mod.compare_reports(rep, kept, replay_echoes_inputs=False)
+    print(f"replay of t={rep.get('seconds', capture_at):.2f} s (tick {rep.get('tick')}, build {rep.get('build')})")
+    print(report_mod.format_diagnosis(res))
+    return report_mod.exit_code(res["verdict"])
 
 
 def main():
@@ -199,7 +213,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="towers-import-") as tmp:
         ensure_imported(tmp)
     if a.report:
-        return from_report(a.report)
+        sys.exit(from_report(a.report))
     every = json.loads(DRILLS.read_text())
     picked = {k: v for k, v in every.items() if not a.names or any(n in k for n in a.names)}
     if not picked:
