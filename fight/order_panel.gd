@@ -171,6 +171,8 @@ func _build_panel() -> void:
 	reins._offer_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reins._offer_row.add_child(reins._offer_lbl)
 	for h: Array in HERALD:
+		if h[1] != "accept" and h[1] != "refuse":
+			continue      # the other herald acts are not an answer to their offer
 		var answer := Camp.button("Accept" if h[1] == "accept" else "Refuse", reins._herald.bind(h))
 		answer.custom_minimum_size = Vector2(90, 30)
 		answer.tooltip_text = h[2]
