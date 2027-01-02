@@ -224,11 +224,17 @@ func _faces(name: String) -> String:
 	if best == "":
 		return ""
 	var theirs := 0
+	var kinds := {}
 	var foe_co: Dictionary = reins.game.companies.get("%d:%s" % [1 - reins.team, best], {})
 	for e: Unit in foe_co.get("men", []):
 		if e.alive() and not e.safe and e.state != "flee":
 			theirs += 1
-	var face := "their " + best.replace("_", " ")
+			kinds[e.kind] = int(kinds.get(e.kind, 0)) + 1
+	var kind := ""
+	for k: String in kinds:
+		if kind == "" or int(kinds[k]) > int(kinds[kind]):
+			kind = k
+	var face := "their " + str(reins.game.PLURAL.get(kind, best)).replace("_", " ")      # what they are; what their general calls them says nothing
 	var up: int = int(reins._roll.get(name, {}).get("up", 0))
 	var odds := _odds(name) if name == _urgent() else ""      # the tag says it too: one number for one thing
 	if odds != "":
@@ -376,5 +382,5 @@ func _waiting_text() -> String:
 		if not r.get("done", false):
 			later.append(_fmt_order(r))
 	if later and reins._options.visible:
-		chunks.append("Later: " + _short(later))
+		chunks.append("Later: " + str(later[0]) + (" · +%d more" % (later.size() - 1) if later.size() > 1 else ""))
 	return "   |   ".join(chunks)

@@ -56,11 +56,11 @@ func _ready() -> void:
 		_button("Slow", func() -> void: game.speed = Reins.slow()),
 		_button("1x", func() -> void: game.speed = 1.0),
 		_button("Fast", func() -> void: game.speed = 2.5),
+		_button("Leave", func() -> void: game.evening._after("menu")),      # whoever leads has Menu beside the speeds, where leaving is one of several
 	]
 	_pause_btn = _watch[0]
 	_button("Plans", func() -> void: game.intent.visible = game.started and not game.intent.visible)
 	_button("Follow", func() -> void: game.cam.manual = false)
-	_button("Menu", func() -> void: game.evening._after("menu"))
 	get_viewport().size_changed.connect(_layout_bar)
 	_layout_bar()
 

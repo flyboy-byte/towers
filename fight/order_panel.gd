@@ -417,6 +417,7 @@ func _dock_desktop() -> void:
 	_join_row.reparent(stack)
 	_waiting_row.reparent(stack)
 	_waiting_lbl.custom_minimum_size.x = 280
+	_waiting_lbl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	reins._offer_row.reparent(stack)
 	reins._talk_row.reparent(stack)
 	reins._options.reparent(stack)
