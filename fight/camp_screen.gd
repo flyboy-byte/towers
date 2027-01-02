@@ -549,10 +549,7 @@ func _refresh() -> void:
 		var label := camp.plural(kind).capitalize()
 		var b: Button = _rows[kind]
 		var price := ("%d left" % room if room > 0 else "all placed") if camp._fixed() else ("%d for %d" % [batch, batch * camp._price(kind)] if batch > 1 else str(camp._price(kind)))
-		var name := label.capitalize()
-		var room_x := b.size.x - 34.0
-		if room_x > 8.0 and Look.font("body", 600).get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > room_x:
-			name = str(SHORT.get(kind, name))
+		var name := str(SHORT.get(kind, label.capitalize()))
 		_tiles[kind] = {"name": name, "price": price, "have": have}
 		b.queue_redraw()
 		b.disabled = room < 1 or camp.units.size() >= Camp.ENTRIES
