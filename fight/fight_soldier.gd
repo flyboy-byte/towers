@@ -619,7 +619,7 @@ func _decide(u: Unit) -> void:
 	var answer := (u.reach() + 0.2 if holding and behind else 18.0) if u.mounted else (u.reach() + (0.15 if u.k.reach > 2.2 else 0.9) if u.form in Form.TIGHT or u.like in ["shield", "pike"] else 5.0)      # the longer weapon lets them come
 	if holding and u.told_ground != Vector3.INF:
 		if u.mounted:
-			answer = minf(answer, 9.0)
+			answer = u.reach() + 0.2
 		var home := u.told_ground - u.position
 		home.y = 0.0
 		if home.length() > 6.0 and game.clock - u.driven_at > 3.0 and (d > u.reach() + 0.9 or e.state == "flee"):      # drawn far enough: back to the ground he was told to hold
