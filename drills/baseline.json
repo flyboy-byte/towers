@@ -690,7 +690,7 @@
    "0:archers": {
     "captain": 0,
     "fought_s": 0,
-    "heard_s": 1.0,
+    "heard_s": -1.0,
     "idle_s": 0,
     "loose_m": 0,
     "men": "10>0",
@@ -701,74 +701,74 @@
    },
    "0:left foot": {
     "captain": 0,
-    "fought_s": 20,
-    "heard_s": 1.0,
+    "fought_s": 10,
+    "heard_s": -1.0,
     "idle_s": 0,
-    "loose_m": 1,
-    "men": "4>4",
-    "moved_s": 1.5,
-    "net_m": 17,
+    "loose_m": 0,
+    "men": "4>0",
+    "moved_s": 5.0,
+    "net_m": 2,
     "order": "rally",
-    "walked_m": 18
+    "walked_m": 6
    },
    "0:riders": {
     "captain": 0,
-    "fought_s": 7,
-    "heard_s": 1.5,
-    "idle_s": 0,
-    "loose_m": 11,
-    "men": "6>0",
-    "moved_s": 3.0,
-    "net_m": 40,
+    "fought_s": 16,
+    "heard_s": 2.0,
+    "idle_s": 1,
+    "loose_m": 2,
+    "men": "6>2",
+    "moved_s": 0.5,
+    "net_m": 2,
     "order": "move",
-    "short_m": 20,
-    "walked_m": 46
+    "short_m": 75,
+    "walked_m": 28
    },
    "0:right foot": {
     "captain": 0,
-    "fought_s": 7,
-    "heard_s": 1.5,
-    "idle_s": 1,
-    "loose_m": 3,
+    "fought_s": 0,
+    "heard_s": -1.0,
+    "idle_s": 0,
+    "loose_m": 0,
     "men": "4>0",
-    "moved_s": 5.0,
-    "net_m": 7,
-    "order": "move",
-    "short_m": 44,
-    "walked_m": 13
+    "moved_s": -1.0,
+    "net_m": 0,
+    "order": "rally",
+    "walked_m": 0
    },
    "0:wall": {
     "captain": 0,
-    "fought_s": 11,
+    "fought_s": 18,
     "heard_s": 1.0,
     "idle_s": 0,
     "loose_m": 0,
-    "men": "23>1",
-    "moved_s": 4.5,
-    "net_m": 16,
-    "order": "hold",
-    "walked_m": 27
+    "men": "23>8",
+    "moved_s": 2.5,
+    "net_m": 17,
+    "order": "move",
+    "short_m": 23,
+    "walked_m": 18
    },
    "1:archers": {
-    "drift_m": 16,
-    "foe_m": 43,
+    "drift_m": 30,
+    "foe_m": 29,
     "men": "8>8"
    },
    "1:knights": {
-    "drift_m": 49,
+    "drift_m": 52,
     "men": "10>10"
    },
    "1:left foot": {
-    "drift_m": 51,
-    "men": "9>1"
+    "drift_m": 59,
+    "men": "9>9"
    },
    "1:riders": {
-    "drift_m": 42,
-    "men": "6>2"
+    "drift_m": 68,
+    "men": "6>3"
    },
    "1:right foot": {
     "drift_m": 50,
-    "men": "10>6"
+    "men": "10>8"
    }
   },
   "t": 60,
@@ -784,17 +784,17 @@
   "companies": {
    "0:archers": {
     "captain": 0,
-    "foe_m": 8,
+    "foe_m": 2,
     "fought_s": 18,
     "heard_s": 1.5,
     "idle_s": 0,
     "loose_m": 0,
     "men": "10>10",
     "moved_s": 1.5,
-    "net_m": 23,
+    "net_m": 22,
     "order": "move",
-    "short_m": 16,
-    "walked_m": 28
+    "short_m": 18,
+    "walked_m": 26
    },
    "0:left foot": {
     "captain": 0,
@@ -811,7 +811,7 @@
    },
    "0:riders": {
     "captain": 0,
-    "fought_s": 9,
+    "fought_s": 6,
     "heard_s": 2.0,
     "idle_s": 0,
     "loose_m": 2,
@@ -820,7 +820,7 @@
     "net_m": 15,
     "order": "move",
     "short_m": 8,
-    "walked_m": 39
+    "walked_m": 41
    },
    "0:right foot": {
     "captain": 0,
@@ -841,32 +841,32 @@
     "heard_s": 0.5,
     "idle_s": 0,
     "loose_m": 0,
-    "men": "23>10",
+    "men": "23>13",
     "moved_s": 3.5,
-    "net_m": 10,
+    "net_m": 8,
     "order": "move",
-    "short_m": 0,
-    "walked_m": 10
+    "short_m": 2,
+    "walked_m": 9
    },
    "1:archers": {
-    "drift_m": 12,
+    "drift_m": 13,
     "foe_m": 26,
     "men": "8>8"
    },
    "1:knights": {
     "drift_m": 44,
-    "men": "10>9"
+    "men": "10>10"
    },
    "1:left foot": {
     "drift_m": 41,
-    "men": "9>7"
+    "men": "9>8"
    },
    "1:riders": {
-    "drift_m": 23,
-    "men": "6>1"
+    "drift_m": 28,
+    "men": "6>3"
    },
    "1:right foot": {
-    "drift_m": 47,
+    "drift_m": 46,
     "men": "10>10"
    }
   },
@@ -1255,7 +1255,7 @@
    "0:archers": {
     "at": "side 0 ahead -25",
     "captain": 0,
-    "foe_m": 11,
+    "foe_m": 13,
     "fought_s": 20,
     "heard_s": 1.0,
     "idle_s": 0,
@@ -1267,7 +1267,7 @@
     "walked_m": 9
    },
    "0:left foot": {
-    "at": "side -10 ahead -17",
+    "at": "side -9 ahead -17",
     "captain": 0,
     "fought_s": 20,
     "heard_s": 1.0,
@@ -1280,69 +1280,69 @@
     "walked_m": 16
    },
    "0:riders": {
-    "at": "side 18 ahead -5",
+    "at": "side 18 ahead 1",
     "captain": 0,
     "fought_s": 20,
     "heard_s": 1.0,
     "idle_s": 0,
     "loose_m": 0,
-    "men": "6>5",
+    "men": "6>4",
     "moved_s": 3.5,
-    "net_m": 3,
+    "net_m": 4,
     "order": "fall_back",
-    "walked_m": 15
+    "walked_m": 22
    },
    "0:right foot": {
-    "at": "side 9 ahead -13",
-    "captain": 0,
-    "fought_s": 19,
-    "heard_s": 1.0,
-    "idle_s": 0,
-    "loose_m": 2,
-    "men": "4>4",
-    "moved_s": 3.5,
-    "net_m": 7,
-    "order": "fall_back",
-    "walked_m": 14
-   },
-   "0:wall": {
-    "at": "side 0 ahead -14",
+    "at": "side 4 ahead -11",
     "captain": 0,
     "fought_s": 20,
     "heard_s": 1.0,
     "idle_s": 0,
     "loose_m": 0,
-    "men": "23>16",
+    "men": "4>4",
+    "moved_s": 3.5,
+    "net_m": 9,
+    "order": "fall_back",
+    "walked_m": 16
+   },
+   "0:wall": {
+    "at": "side -1 ahead -13",
+    "captain": 0,
+    "fought_s": 20,
+    "heard_s": 1.0,
+    "idle_s": 0,
+    "loose_m": 0,
+    "men": "23>15",
     "moved_s": 3.0,
-    "net_m": 8,
+    "net_m": 7,
     "order": "fall_back",
     "walked_m": 12
    },
    "1:archers": {
     "at": "side 0 ahead -18",
     "drift_m": 7,
-    "foe_m": 27,
+    "foe_m": 25,
     "men": "8>8"
    },
    "1:knights": {
-    "at": "side 2 ahead 10",
+    "at": "side 1 ahead 10",
     "drift_m": 31,
     "men": "10>9"
    },
    "1:left foot": {
-    "at": "side -6 ahead 14",
+    "at": "side -7 ahead 14",
     "drift_m": 35,
     "men": "9>0"
    },
    "1:riders": {
-    "at": "side -16 ahead 9",
-    "drift_m": 31,
+    "at": "side -21 ahead -1",
+    "drift_m": 22,
     "men": "6>5"
    },
    "1:right foot": {
-    "at": "side 9 ahead 13",
+    "at": "side 8 ahead 13",
     "drift_m": 34,
-    "men": "10>7"
+    "men": "10>10"
    }
   },
   "t": 35,

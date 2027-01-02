@@ -258,7 +258,8 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			u.told_ground = u.position if _firm(o) else Vector3.INF
 			if o.do == "fall_back":
 				u.goal = game.on_field(u.position + Vector3(0, 0, -ahead(team, GIVE)))
-				u.form_until = 0.0
+				var far: float = u.position.distance_to(u.goal) / u.k.speed
+				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
 			if not o.keep and (o.do != "move" or o.turn == INF):
 				u.watch = Vector3.ZERO
 			if u.state == "flee":

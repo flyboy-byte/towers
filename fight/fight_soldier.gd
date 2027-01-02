@@ -667,10 +667,12 @@ func _to_place(u: Unit) -> bool:
 
 # Fall back: walk to the place fixed when he heard it, then hold facing the enemy.
 # The whole company steps back facing him if anyone of it has a foe within 18 m, else they turn and walk.
+# The walk ends as a place-walk does: there, or the time for it is up. A man who can get no farther has
+# given what ground there was.
 func _give_ground(u: Unit) -> void:
 	var way := u.goal - u.position
 	way.y = 0.0
-	if way.length() <= 0.5:
+	if way.length() <= 0.5 or game.clock >= u.form_until or _no_farther(u, way):
 		u.order = "hold"
 		u.lane = u.position.x
 		u.slide = Vector3.ZERO
@@ -682,6 +684,29 @@ func _give_ground(u: Unit) -> void:
 		return
 	u.slide = way
 	u.state = "form"
+
+# the next step toward the place is the field's edge, ground he cannot walk, or a man who is not falling back with him
+func _no_farther(u: Unit, way: Vector3) -> bool:
+	if way.length() < 0.01:
+		return false
+	var dir := way.normalized()
+	var next := u.position + dir * minf(way.length(), 1.3)
+	if absf(next.x) > World.half + 2.0 or absf(next.z) > World.edge:
+		return true
+	if Land.shut(next.x, next.z, u.mounted, u.team):
+		return true
+	for team in [u.team, 1 - u.team]:
+		for i in game.grid.just(u.position, 1.3, team):
+			var o := game.men[i]
+			if o == u or not o.alive() or o.safe:
+				continue
+			if o.team == u.team and o.order == "fall_back":
+				continue
+			var to := o.position - u.position
+			to.y = 0.0
+			if to.length() < 1.3 and to.normalized().dot(dir) > 0.8:
+				return true
+	return false
 
 func _company_near(u: Unit) -> bool:
 	var men: Array = game.of[u].men if game.of.has(u) else [u]
