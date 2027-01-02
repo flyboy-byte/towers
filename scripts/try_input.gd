@@ -247,9 +247,16 @@ func _build_ops() -> void:
 		_move(_field_b + Vector2(80, 0), Vector2(80, 0), MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE), 2)
 	_do(func():
 		var dy: float = absf(game.cam.yaw - _snap.yaw)
-		_mbtn(MOUSE_BUTTON_MIDDLE, false, _field_b + Vector2(80, 0))
-		_mbtn(MOUSE_BUTTON_RIGHT, false, _field_b + Vector2(80, 0))
-		_log("MMB orbit during line drag", "drag_mode=%s yaw_moved=%.3frad" % [_snap.mode, dy], _snap.mode != "" and dy < 0.001), 1)
+		_snap.dy = dy
+		_snap.end = _drag_end()
+		_mbtn(MOUSE_BUTTON_MIDDLE, false, _field_b + Vector2(80, 0)), 1)
+	_do(func():
+		_snap.rested = _drag_end().distance_to(_snap.end)      # the wheel let go, the mouse still: the line must not move
+		_move(_field_b + Vector2(110, 0), Vector2(30, 0), MOUSE_BUTTON_MASK_RIGHT), 4)
+	_do(func():
+		var again: float = _drag_end().distance_to(_snap.end)
+		_mbtn(MOUSE_BUTTON_RIGHT, false, _field_b + Vector2(110, 0))
+		_log("MMB orbit during line drag", "drag_mode=%s yaw_moved=%.3frad end_moved_at_rest=%.2fm after_aiming_again=%.2fm" % [_snap.mode, _snap.dy, _snap.rested, again], _snap.mode != "" and (_snap.dy < 0.001 or _snap.rested > 0.05 or again < 0.3)), 2)
 
 	# ----------------------------------------------------------
 	# 2. WASD during a line drag with a still pointer
