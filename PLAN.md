@@ -109,6 +109,7 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 | | **FAR: after the polish** | | |
 | 17-19 | Independent kingdoms, a great castle; soldiers with motives and generals with war diaries ([feelings](docs/FEELINGS.md), [learning](docs/LEARNING.md)); any map, rain, night, winter | Loose dreams. A field you made can be fought on | owner |
 | 16 | Small local models together against one big one, same total budget | Low priority. Revisit when the owner wants the comparison again | owner |
+| 15–16 idea | [What can one commander attend to?](#command-attention) | Parked. Revisit if a contest exposes a difference in access or the owner wants to compare command styles. | owner idea |
 | 15 | Two people command one army | Waits for you to raise it | review |
 | 14 | A local model leads one wing ([brief](docs/BRIEFS.md#d-a-local-model-as-a-general)) | Built, only a scripted stand-in has answered. Parked. No download or model selection needed now | owner |
 | 13 | Phone and friend's page | Distribution and setup work parked. Reopen for a concrete play blocker or owner request | owner |
@@ -142,6 +143,18 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 
 Earlier, the owner played e14cd89 at 20:36 and found it frustrating, mostly drawing strokes; riders sent somewhere stood there under arrows. Record concrete play findings in the existing log ([battles](docs/BATTLES.md)).
 **Look for:** do the ranks look right (`--brawl` is the old way)? In a bad moment, did you find the company, and did it do what you meant? Was placing quick? Can you see your men in the wood? Does the computer's general react like someone? After losing, what did you want to try next?
+
+<a id="command-attention"></a>
+
+## Future experiment · the commander’s play window
+
+**Preserved 2 January at Logan’s request. No implementation scheduled.** Keep the current contest available. First make it easy for a person to look away from a cavalry charge, save the left and find the charge again. We have no verdict that AI has an advantage. A model may read a report quickly yet lose the opportunity waiting for its next reply. A scripted general and an MCP agent may have very different access.
+
+**Logan’s binoculars idea.** A general focuses on one part of the field. There it can inspect individuals and give precise orders. Elsewhere captains carry on with their last assignment and send reports. A message arrives that the left is buckling. Do you shift focus, send broad instructions through a captain, or trust them while you finish the charge? A spectator could follow that shift in a replay. Keep rival intentions private during play.
+
+**When worth revisiting**, replay the same emergency with sides swapped. Record what each commander knew and when, who could issue which orders, how often they could intervene, and what captains did unattended. Compare the time from first available warning to order and from order to relief. If the gesture or march ate the opportunity, return to rows 3 and 3F.
+
+Try one difference at a time against the existing rules. Narrow detailed sight or precise control to the focused area, limit orders per interval while keeping full sight, or give captains more authority. Apply comparable rules to both seats for a fair contest. For a swarm comparison, share the total command and model budget across helpers. Keep a variant only if it creates an interesting choice about whom to trust or where to look. Equal win rates alone tell us little.
 
 ## How it moves
 
