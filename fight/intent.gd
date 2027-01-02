@@ -882,7 +882,8 @@ func _arrow(cam: Camera3D, team: int, o: Dictionary, seen: float) -> void:
 	match o.do:
 		"move": to = Vector3(Command.across(team, o.spot.x), 0, Command.ahead(team, o.spot.y))
 		"guard": to = game.centre(team, o.target)
-		"fall_back", "feign": to.z -= Command.ahead(team, 9.0)
+		"fall_back": to.z -= Command.ahead(team, Command.GIVE)
+		"feign": to.z -= Command.ahead(team, 9.0)
 		"advance", "charge", "skirmish":
 			var near := 1e9
 			for u: Unit in game.men:

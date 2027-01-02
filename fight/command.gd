@@ -8,6 +8,8 @@ signal arrived(team: int, order: Dictionary, status: String, detail: String)
 
 const DO := ["advance", "hold", "charge", "fall_back", "move", "guard", "feign", "skirmish", "rally", "relieve", "join", "withdraw"]
 
+const GIVE := 9.0       # Fall back: each man gives this much ground toward his own side, then holds
+
 const WINGS := ["left", "centre", "right"]
 
 var game                    # fight.gd
@@ -254,6 +256,9 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			u.step = Vector3.INF
 			u.post = Vector3.INF
 			u.told_ground = u.position if _firm(o) else Vector3.INF
+			if o.do == "fall_back":
+				u.goal = game.on_field(u.position + Vector3(0, 0, -ahead(team, GIVE)))
+				u.form_until = 0.0
 			if not o.keep and (o.do != "move" or o.turn == INF):
 				u.watch = Vector3.ZERO
 			if u.state == "flee":

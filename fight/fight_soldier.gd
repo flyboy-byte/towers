@@ -477,7 +477,9 @@ func _decide(u: Unit) -> void:
 	if e == null or not e.alive():
 		if game.standing(1 - u.team) == 0:
 			u.state = "cheer"
-		elif u.order in ["hold", "guard", "skirmish", "fall_back"]:
+		elif u.order == "fall_back":
+			_give_ground(u)
+		elif u.order in ["hold", "guard", "skirmish"]:
 			if not _to_place(u):
 				u.state = "hold"
 		else:
@@ -531,11 +533,8 @@ func _decide(u: Unit) -> void:
 	if game.tricks.decide(u, e, d) or game.care.decide(u, e, d):
 		return
 	if u.order == "fall_back":
-		if absf(u.position.z) < World.edge - 4.0:
-			u.state = "back"
-			return
-		u.order = "hold"
-		u.lane = u.position.x
+		_give_ground(u)
+		return
 	# still taking his place in the formation
 	if game.clock < u.form_until and d > 7.0:
 		var place := u.goal - u.position
@@ -665,6 +664,34 @@ func _to_place(u: Unit) -> bool:
 	u.slide = way
 	u.state = "form"
 	return true
+
+# Fall back: walk to the place fixed when he heard it, then hold facing the enemy.
+# The whole company steps back facing him if anyone of it has a foe within 18 m, else they turn and walk.
+func _give_ground(u: Unit) -> void:
+	var way := u.goal - u.position
+	way.y = 0.0
+	if way.length() <= 0.5:
+		u.order = "hold"
+		u.lane = u.position.x
+		u.slide = Vector3.ZERO
+		u.watch = Vector3(0, 0, 1.0 if u.team == 0 else -1.0)
+		u.state = "hold"
+		return
+	if _company_near(u):
+		u.state = "back"
+		return
+	u.slide = way
+	u.state = "form"
+
+func _company_near(u: Unit) -> bool:
+	var men: Array = game.of[u].men if game.of.has(u) else [u]
+	for o: Unit in men:
+		if not o.alive() or o.safe:
+			continue
+		var e: Unit = o.target
+		if e != null and e.alive() and o.position.distance_to(e.position) < 18.0:
+			return true
+	return false
 
 # a friend already fills the space ahead: stand ready behind him
 func _blocked(u: Unit, e: Unit) -> bool:
@@ -820,7 +847,20 @@ func _act(u: Unit, delta: float) -> void:
 			var pace := 1.0
 			if has:
 				u.face(e.position, delta)
-			if u.order == "fall_back" or u.shoots():
+			elif u.order == "fall_back":
+				u.face(u.position + Vector3(0, 0, 1.0 if u.team == 0 else -1.0), delta)
+			if u.order == "fall_back":
+				pace = 1.1
+				var way := u.goal - u.position
+				way.y = 0.0
+				if way.length_squared() > 0.0001:
+					back_dir = way.normalized()
+				if u.shoots() and u.kind != "ballista" and has:
+					if u.cooldown <= 0.0 and u.position.distance_to(e.position) <= u.reach():
+						game.combat.attack(u)
+					if u.move in ["shoot", "throw"]:
+						pace *= 0.5
+			elif u.shoots():
 				pace = 1.1
 				var home := Vector3(0, 0, -1.0 if u.team == 0 else 1.0)
 				back_dir = home
@@ -832,11 +872,6 @@ func _act(u: Unit, delta: float) -> void:
 						if absf(u.position.x) > World.half - 2.0 and signf(back_dir.x) == signf(u.position.x):
 							back_dir.x = 0.0
 							back_dir = back_dir.normalized() if back_dir.length_squared() > 0.0001 else home
-				if u.order == "fall_back" and u.shoots() and u.kind != "ballista" and has:
-					if u.cooldown <= 0.0 and u.position.distance_to(e.position) <= u.reach():
-						game.combat.attack(u)
-					if u.move in ["shoot", "throw"]:
-						pace *= 0.5
 			go = back_dir * u.k.speed * fresh * pace
 		"waver":
 			var fwd := u.basis.z.normalized()
