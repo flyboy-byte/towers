@@ -999,6 +999,8 @@ func _on_arrived(t: int, o: Dictionary, status: String, detail: String) -> void:
 	if t != team:
 		return
 	var words := "Order received" if status == "ok" else ("Too late" if status == "stale" else "Not done")
+	if status == "ok" and detail != "":
+		words = detail
 	if status != "ok":
 		_said = "%s: %s (%s)" % [words, wording._fmt_order(o), detail]
 	if o.do == "rally":

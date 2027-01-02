@@ -50,6 +50,66 @@ func _muster() -> void:
 			for u: Unit in c.men:
 				u.morale -= 0.12 * (1.2 - u.nerve)
 	_hearts()
+	_fall()
+
+# Fall back: once a look, mean ground won toward home. Over when they have arrived, or gained has not grown since the last look.
+func _fall() -> void:
+	for c: Dictionary in game.companies.values():
+		if not c.has("fall_order"):
+			continue
+		var n := 0
+		var gained := 0.0
+		var home := 0.0
+		var there := true
+		var heard := true
+		var from: Dictionary = c.get("fall_from", {})
+		var back := -1.0 if int(c.team) == 0 else 1.0      # team 0's home is -z
+		for u: Unit in c.men:
+			if not u.alive() or u.safe or u.state == "down" or (u.state == "flee" and not u.feigning()):
+				continue
+			if u.order != "fall_back":
+				heard = false
+				continue
+			var way: Vector3 = u.goal - u.position
+			way.y = 0.0
+			if not game.soldier._fall_there(u, way) and not game.soldier._no_farther(u, way):
+				there = false
+			if u.state == "strike":
+				continue      # a blow in progress cannot give ground yet
+			var start: float = float(from[u]) if from.has(u) else Command.ahead(u.team, u.position.z)
+			gained += start - Command.ahead(u.team, u.position.z)
+			home += u.vel.z * back
+			n += 1
+		if n > 0:
+			var mean := gained / n
+			c.fall_mean = mean
+			# Still turning: mean gained is negative and their feet still go toward the enemy.
+			# Stopped: last look exists, feet are not going home, and they are not still turning.
+			# Separation can creep the mean by less than a step while they stand; that is not giving ground.
+			var turning: bool = mean < 0.0 and home / n < 0.0
+			var stalled: bool = c.has("fall_gained") and not turning and home / n <= 0.0
+			c.fall_gained = mean
+			if heard and (there or stalled):
+				_end_fall(c)
+		elif heard and there:
+			_end_fall(c)
+
+func _end_fall(c: Dictionary) -> void:
+	var why: String = game.soldier._fall_why(c)
+	var heard: Dictionary = c.fall_order
+	for u: Unit in c.men:
+		if u.alive() and not u.safe and u.order == "fall_back":
+			u.hold_here()
+			if u.state not in ["down", "duel", "strike"]:
+				u.state = "hold"
+	c.erase("fall_order")
+	c.erase("fall_from")
+	c.erase("fall_gained")
+	c.erase("fall_mean")
+	c.erase("fall_no")
+	if why != "":
+		game.command.arrived.emit(int(c.team), heard, "ok", why)
+		game.command.news(int(c.team), "%s: %s" % [c.name, why])
 
 # More of them go for this company than it has men, and the blows have begun or are about to. Nothing is lost yet, and that is the
 # point: 16 against 22 with 10 in reserve, help sent within 4 s of the first blow won 9 of 10, after 6 s 5 of 10, on "hard

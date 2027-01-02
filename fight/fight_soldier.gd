@@ -479,6 +479,7 @@ func _decide(u: Unit) -> void:
 			u.state = "cheer"
 		elif u.order == "fall_back":
 			_give_ground(u)
+			_fall_strike(u, e, 1e9)
 		elif u.order in ["hold", "guard", "skirmish"]:
 			if not _to_place(u):
 				u.state = "hold"
@@ -534,6 +535,7 @@ func _decide(u: Unit) -> void:
 		return
 	if u.order == "fall_back":
 		_give_ground(u)
+		_fall_strike(u, e, d)
 		return
 	# still taking his place in the formation
 	if game.clock < u.form_until and d > 7.0:
@@ -665,18 +667,14 @@ func _to_place(u: Unit) -> bool:
 	u.state = "form"
 	return true
 
-# Fall back: walk to the place fixed when he heard it, then hold facing the enemy.
+# Fall back: walk to the place fixed when he heard it. The company look ends it once, for every man together.
 # The whole company steps back facing him if anyone of it has a foe within 18 m, else they turn and walk.
-# The walk ends as a place-walk does: there, or the time for it is up. A man who can get no farther has
-# given what ground there was.
+# A man stands when he has arrived, can get no farther, or is a pace ahead of the company's mean ground gained.
 func _give_ground(u: Unit) -> void:
 	var way := u.goal - u.position
 	way.y = 0.0
-	if way.length() <= 0.5 or game.clock >= u.form_until or _no_farther(u, way):
-		u.order = "hold"
-		u.lane = u.position
+	if _fall_there(u, way) or _no_farther(u, way) or _pace_ahead(u):
 		u.slide = Vector3.ZERO
-		u.watch = Vector3(0, 0, 1.0 if u.team == 0 else -1.0)
 		u.state = "hold"
 		return
 	if _company_near(u):
@@ -685,7 +683,74 @@ func _give_ground(u: Unit) -> void:
 	u.slide = way
 	u.state = "form"
 
-# the next step toward the place is the field's edge, ground he cannot walk, or a man who is not falling back with him
+# There: within 0.5 m of the place, or he has already given the 9 m. Past the place he does not walk back toward the enemy.
+func _fall_there(u: Unit, way: Vector3) -> bool:
+	if way.length() <= 0.5:
+		return true
+	if not game.of.has(u):
+		return false
+	var from: Dictionary = game.of[u].get("fall_from", {})
+	if not from.has(u):
+		return false
+	return float(from[u]) - Command.ahead(u.team, u.position.z) >= Command.GIVE - 0.5
+
+# 0.5 m is the ground Fall back already counts as arrived: farther than that past the mean, he has left the line.
+func _pace_ahead(u: Unit) -> bool:
+	if not game.of.has(u) or not game.of[u].has("fall_mean"):
+		return false
+	var c: Dictionary = game.of[u]
+	var from: Dictionary = c.get("fall_from", {})
+	if not from.has(u):
+		return false
+	return float(from[u]) - Command.ahead(u.team, u.position.z) > float(c.fall_mean) + 0.5
+
+# Why the company stopped short of the place: who or what stood behind them. Asked once, when the look ends the order.
+func _fall_why(c: Dictionary) -> String:
+	var short := false
+	var who := {}
+	for o: Unit in c.men:
+		if not o.alive() or o.safe or o.order != "fall_back":
+			continue
+		var way := o.goal - o.position
+		way.y = 0.0
+		if not _fall_there(o, way):
+			short = true
+		if way.length() < 0.01 or not _no_farther(o, way):
+			continue
+		var dir := way.normalized()
+		var next := o.position + dir * minf(way.length(), 1.3)
+		if absf(next.z) > World.edge:
+			who["the field's edge"] = true
+			continue
+		for team in [o.team, 1 - o.team]:
+			for i in game.grid.just(o.position, 1.3, team):
+				var e: Unit = game.men[i]
+				if e == o or not e.alive() or e.safe:
+					continue
+				if e.team == o.team and (e.order == "fall_back" or e.group == o.group):
+					continue
+				var to := e.position - o.position
+				to.y = 0.0
+				if to.length() < 1.3 and to.normalized().dot(dir) > 0.8:
+					who[e.group if e.team == o.team else "the enemy"] = true
+	if not short:
+		return ""
+	if who.is_empty():
+		return "no room"
+	var names: Array = who.keys()
+	names.sort()
+	if names.size() == 1 and names[0] != "the field's edge" and names[0] != "the enemy":
+		return "no room, %s behind" % names[0]
+	return "no room, %s" % ", ".join(PackedStringArray(names))
+
+# Still falling back, and in reach: he strikes. The company has not ended the order yet.
+func _fall_strike(u: Unit, e: Unit, d: float) -> void:
+	if u.order != "fall_back" or e == null or not e.alive() or u.shoots():
+		return
+	if d <= u.reach() + 0.15 and u.state == "hold":
+		u.state = "duel"
+
+# the next step toward the place is the field's edge, ground he cannot walk, or a man of another company who is not falling back with him. His own company is giving ground with him, even the ones who have not heard yet.
 func _no_farther(u: Unit, way: Vector3) -> bool:
 	if way.length() < 0.01:
 		return false
@@ -700,7 +765,7 @@ func _no_farther(u: Unit, way: Vector3) -> bool:
 			var o := game.men[i]
 			if o == u or not o.alive() or o.safe:
 				continue
-			if o.team == u.team and o.order == "fall_back":
+			if o.team == u.team and (o.order == "fall_back" or o.group == u.group):
 				continue
 			var to := o.position - u.position
 			to.y = 0.0
@@ -899,11 +964,10 @@ func _act(u: Unit, delta: float) -> void:
 				way.y = 0.0
 				if way.length_squared() > 0.0001:
 					back_dir = way.normalized()
-				if u.shoots() and u.kind != "ballista" and has:
-					if u.cooldown <= 0.0 and u.position.distance_to(e.position) <= u.reach():
-						game.combat.attack(u)
-					if u.move in ["shoot", "throw"]:
-						pace *= 0.5
+				if has and u.cooldown <= 0.0 and u.position.distance_to(e.position) <= u.reach():
+					game.combat.attack(u)
+				if u.shoots() and u.kind != "ballista" and u.move in ["shoot", "throw"]:
+					pace *= 0.5
 			elif u.shoots():
 				pace = 1.1
 				var home := Vector3(0, 0, -1.0 if u.team == 0 else 1.0)

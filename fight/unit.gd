@@ -186,6 +186,16 @@ var watch := Vector3.ZERO   # the way he was told to face while he holds; none: 
 var marching := false       # on his way with his company to where it was sent
 var step := Vector3.INF     # the gap before him that he is to fill
 var told_ground := Vector3.INF    # the ground his general told him to hold: he fights there and does not follow anyone off it
+
+# He stands on this ground now. One place writes the order, the file, the walk that was still running, and the ground he keeps.
+func hold_here() -> void:
+	order = "hold"
+	lane = position
+	form_until = 0.0
+	slide = Vector3.ZERO
+	told_ground = position
+	watch = Vector3(0.0, 0.0, 1.0 if team == 0 else -1.0)
+
 var driven := Vector3.ZERO  # how fast he is being pushed off his ground, and which way (FightSoldier._press)
 var yielding := false      # pushed back with every enemy before him: he keeps behind his shield
 var driven_at := -99.0      # when he was last pushed

@@ -168,16 +168,17 @@ func _relieve(team: int, o: Dictionary) -> void:
 			continue
 		heard_n += 1
 		u.heard = o.no
-		u.order = work if coming else "hold"
-		if coming and u.order == "skirmish" and not u.shoots():
-			u.order = "hold"
 		u.hunt = ""
 		u.prey = ""
 		u.feign_until = 0.0
-		u.form_until = 0.0
-		u.told_ground = Vector3.INF
+		if not coming or work == "hold" or (work == "skirmish" and not u.shoots()):
+			u.hold_here()
+		else:
+			u.order = work
+			u.form_until = 0.0
+			u.told_ground = Vector3.INF
 		var goal: Vector3 = game.on_field(u.position + (way if coming else -way))
-		game.tricks.shift[u] = [goal, game.clock + way.length() / u.k.speed * 1.6 + 2.0]
+		game.tricks.shift[u] = [goal, game.clock + way.length() / u.k.speed * 1.6 + 2.0, true]      # then he holds the place he walked to
 		u.lane = goal
 	if heard_n == 0 and stale_n > 0:
 		arrived.emit(team, o, "stale", "newer order stands")
@@ -249,10 +250,14 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 				stale += 1      # a later order overtook this one on the way
 				continue
 			u.heard = o.no
-			u.order = o.do
 			# Skirmish is shoot and keep away. A man who cannot shoot stands where he is.
-			if o.do == "skirmish" and not u.shoots():
-				u.order = "hold"
+			# A Hold given in the battle is this ground. How they stand before it begins only says where they wait.
+			# Opening Hold can still arrive after a second, once the runner is late: that is placement, not a live Hold.
+			var stood: bool = (o.do == "skirmish" and not u.shoots()) or (o.do == "hold" and _firm(o) and not opening(o))
+			if stood:
+				u.hold_here()
+			else:
+				u.order = o.do
 			u.hunt = o.target if o.do == "charge" and prey == "" else ""
 			u.prey = prey if o.do == "charge" else ""
 			u.hunt_wing = o.wing if o.do == "charge" else ""
@@ -260,12 +265,22 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			u.feign_until = 0.0
 			u.step = Vector3.INF
 			u.post = Vector3.INF
-			u.told_ground = u.position if _firm(o) or (o.do == "skirmish" and not u.shoots()) else Vector3.INF
+			if not stood:
+				u.told_ground = u.position if _firm(o) else Vector3.INF
 			if o.do == "fall_back":
 				u.goal = game.on_field(u.position + Vector3(0, 0, -ahead(team, GIVE)))
-				var far: float = u.position.distance_to(u.goal) / u.k.speed
-				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
-			if not o.keep and (o.do != "move" or o.turn == INF):
+				if game.of.has(u):
+					var c: Dictionary = game.of[u]
+					if int(c.get("fall_no", -1)) != int(o.no):
+						c.fall_from = {}
+						c.erase("fall_gained")
+						c.erase("fall_mean")
+						c.fall_no = o.no
+					c.fall_order = o
+					var from: Dictionary = c.fall_from
+					from[u] = ahead(team, u.position.z)
+					c.fall_from = from
+			if not stood and not o.keep and (o.do != "move" or o.turn == INF):
 				u.watch = Vector3.ZERO
 			if u.state == "flee":
 				fleeing += 1

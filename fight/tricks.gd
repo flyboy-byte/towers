@@ -86,9 +86,12 @@ func decide(u: Unit, e: Unit, d: float) -> bool:
 			u.slide = way
 			u.state = "form"
 			return true
+		var stood: bool = shift[u].size() > 2 and shift[u][2]
 		shift.erase(u)
 		u.slide = Vector3.ZERO
 		u.lane = u.position
+		if stood and u.order == "hold":
+			u.hold_here()
 	# a rider stopped among more foes than friends wheels out away from them to come again; among bowmen he stays and cuts them down
 	if u.mounted and not e.shoots() and u.foes >= 3 and u.foes > u.allies and u.order not in ["hold", "guard"] and u.state in ["duel", "wait", "march"]:
 		var out := _wheel_out(u)

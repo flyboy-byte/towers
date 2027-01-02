@@ -173,7 +173,7 @@ ORDERS = {
     "advance": "go forward in formation and fight; bowmen push a mantlet standing beside them ahead of them",
     "hold": "stand; still answers anyone who comes within 5 m (riders told in the battle: only who is within reach); under arrows men get down behind shields, and shooters step up to 10 m to shoot back",
     "charge": "go at them, foot running the last 14 m, bowmen shooting from where their bows carry well; target may name an enemy soldier type to go for, side and ahead the very company standing there",
-    "fall_back": "give 9 m toward your own side, then hold facing them: they turn and walk if nobody of the company has an enemy within 18 m, else step back facing him. Again for another 9 m",
+    "fall_back": "give 9 m toward your own side, then hold facing them: they turn and walk if nobody of the company has an enemy within 18 m, else step back facing him and striking. The company stops together; if friends, the enemy or the field's edge stand behind them it stops there and the report says no room. Again for another 9 m",
     "move": "walk to side/ahead in formation, then hold, breaking off a fight unless the enemy stands in the way; turn sets which way the line faces, width how wide it stands (several companies share it)",
     "guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
     "feign": "pretend to run for about 6 seconds, then turn and charge whoever followed; may frighten friends close by",
