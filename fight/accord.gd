@@ -321,16 +321,34 @@ func _sign(key: String, at: Variant, words: String) -> void:
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
 		l.fixed_size = true
-		l.pixel_size = 0.0011
-		l.font_size = 22
-		l.outline_size = 8
+		l.pixel_size = 0.00045
+		l.font_size = 14
+		l.outline_size = 4
 		add_child(l)
 		_signs[key] = l
-	_signs[key].visible = at != null and words != ""
+	_signs[key].visible = at != null and words != "" and _sign_shown(at)
 	if _signs[key].visible:
 		_signs[key].position = Vector3(at.x, World.ground(at.x, at.z) + 3.8, at.z)
 		_signs[key].text = words
 		_signs[key].modulate = Color(1.0, 0.55, 0.45) if key.ends_with("0") else Color(0.6, 0.75, 1.0)
+
+func _process(_delta: float) -> void:
+	if game != null and not game.quick:
+		_signs_up()
+
+func _sign_shown(at: Vector3) -> bool:
+	if game.cam == null:
+		return false
+	var cam: Camera3D = game.cam
+	if Vector2(cam.focus.x - at.x, cam.focus.z - at.z).length() <= 16.0:
+		return true
+	if Vector2(cam.global_position.x - at.x, cam.global_position.z - at.z).length() <= 22.0:
+		return true
+	if cam.is_position_behind(Vector3(at.x, World.ground(at.x, at.z) + 1.5, at.z)):
+		return false
+	var mouse: Vector2 = game.get_viewport().get_mouse_position()
+	var sp: Vector2 = cam.unproject_position(Vector3(at.x, World.ground(at.x, at.z) + 1.5, at.z))
+	return sp.distance_to(mouse) <= 42.0
 
 func _signs_up() -> void:
 	for team in 2:
