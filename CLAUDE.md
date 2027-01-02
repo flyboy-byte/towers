@@ -18,6 +18,10 @@ Work in coherent batches. Continue independent authorized work while waiting for
 
 Before closing a substantial batch, compare the opening brief in PLAN.md with what actually changed. Apply D7 even on direct pushes. Mention the most useful next observation in ordinary language. Release instructions below are reference only. Leave distribution and local model trials out of automatic follow-up work.
 
+## Coordinating helpers
+
+When Logan asks you to run a batch, use the current PLAN and the named brief. Check the actual Herdr CLI and installed providers before launch. Pin the shared starting commit, protect existing work, send each helper only its assignment and relevant evidence, and verify its return channel. Keep the files and decisions with one owner at a time. Reconcile results against the live plan before integration. A planning PR alone launches nothing.
+
 ## Commands
 
 ```sh

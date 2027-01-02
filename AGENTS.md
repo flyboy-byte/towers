@@ -18,6 +18,12 @@ Start broad work at the brief in [PLAN](PLAN.md). Follow [D7](docs/DIRECTIONS.md
 
 For movement complaints, distinguish input, execution and continued obedience using [the field cases](docs/COMMAND_FLOW.md#formation-cases). A working gesture alone cannot settle a formation complaint. Leave publishing and setup polish parked. Give local inference little attention unless specifically requested.
 
+## Shared work
+
+When assigned through a coordination PR, read the live PLAN row and your brief. Flag drift to the coordinator. Keep one writer per shared file and use isolated worktrees. Report the player effect, evidence, commit and remaining uncertainty through the assigned channel. The integrator updates PLAN. No separate helper diary.
+
+For a recurring failure, consider a repair, refinement, rework or replacement. If the same assumption breaks several interactions, compare an alternative on the same example. Keep the simpler solution when it delivers the same experience. Preserve a reusable example when it captures the decision better than prose.
+
 ## What matters
 
 - People should enjoy watching it and playing it with friends. For design work, say what the player decides and what a watcher sees.

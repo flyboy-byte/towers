@@ -4,9 +4,11 @@
 
 ## Logan’s two-minute brief
 
+**Next batch · proposed assignments, no helpers launched here.** Orbit while following a flank, draw a line and send relief without losing your place. [Brief G](docs/BRIEFS.md#g-command-while-watching) divides the work under 3, 3F, 4, 6 and 10. [Knight work](docs/BRIEFS.md#f-what-brings-a-knight-down) remains in scope. No rows move down the timeline.
+
 **1 January 2027, 19:30 · you played one battle on e7cc736 (40 bows, 20 shields, 20 spears): lost, 70 dead to 28**
 
-**What it showed.** (1) Twelve knights killed 19 and lost one. Nothing you had opens plate, and our own cards say a knight beats nearly everybody for the same money. Next: what should bring an armoured man down with bodies, not numbers (surrounded, dragged off his feet, worn out; [brief](docs/BRIEFS.md#f-what-brings-a-knight-down)). (2) "Movements and panning and orbits all working together don't work well." **Fixed, unplayed:** moving trailed half a second behind turning; the ground now stays under the pointer, and zoom goes where you point ([how others do it](docs/research/camera.md)). (3) **Slowdown is a slider** beside Slow, kept between battles, and it also sets how slow time runs while you draw. Never between two people.
+**What it showed.** (1) Twelve knights killed 19 and lost one. Nothing you had opens plate, and our own cards say a knight beats nearly everybody for the same money. Next: what should bring an armoured man down with bodies, not numbers (surrounded, dragged off his feet, worn out; [brief](docs/BRIEFS.md#f-what-brings-a-knight-down)). (2) "Movements and panning and orbits all working together don't work well." **Changed, unplayed:** moving trailed half a second behind turning; the ground now stays under the pointer, and zoom goes where you point ([how others do it](docs/research/camera.md)). (3) **Slowdown is a slider** beside Slow, kept between battles, and it also sets how slow time runs while you draw. Never between two people.
 Tried and taken out: bows sent round by a drawn way stopping as soon as they can shoot. In three replays of your battle it lost more bows (23 to 27 left after a minute, against 33 to 36).
 
 **31 December, 15:30 · the battle above is the only play of what follows**
@@ -116,6 +118,8 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 
 | Work | Where it stands | Done when |
 | --- | --- | --- |
+| Navigate while commanding (3, 4) | [G1, A1 and C1](docs/BRIEFS.md#g-command-while-watching). Check panning, orbit and zoom together during placement and battle. | A ground target survives a camera change, the preview agrees with release and a commander can recover the prior view. Report human feel separately. |
+| Explain a missed correction (3F, 6, 10) | [G2, G3 and A3](docs/BRIEFS.md#g-command-while-watching). Compare the gesture, order and path on the same short situation. | Identify the first divergence, including an explicit unknown when evidence is missing. |
 | Correct a failing flank (3, 3F) | Trace selection → preview → receipt → route → arrival → held assignment. Compare F2 modes on the same start. | A second order changes only the intended company. Report separately what a human still needs to judge. |
 | Time to intervene (6) | Compare immediate relief, delayed relief and no relief on one seed. Then vary distance or ground. | Locate the last effective correction and distinguish delay from an already lost fight. |
 | Retry (10) | Use an existing matchup. Change one deployment choice and preserve the rest. | The player can tell what stayed fixed, what changed and where the results diverged. |
@@ -129,6 +133,8 @@ The owner played e14cd89 at 20:36 and found it frustrating, mostly drawing strok
 **Look for:** do the ranks look right (`--brawl` is the old way)? In a bad moment, did you find the company, and did it do what you meant? Was placing quick? Can you see your men in the wood? Does the computer's general react like someone? After losing, what did you want to try next?
 
 ## How it moves
+
+A coordination PR can distribute existing rows. Its checkboxes record handoffs only. Current owner direction and this timeline control priorities. A helper assignment expires when its batch closes or the owner redirects it. The integrator records evidence and unfinished decisions here once per meaningful batch. A checked box or merged planning PR never closes a gameplay row.
 
 Replace the brief above after a meaningful change in what Logan can do or what we believe. Keep it phone-sized. Include the build reviewed, evidence, one useful thing to try and any actual choice. Do not accumulate entries. For active tradeoffs and reasons to reopen parked work see [D7](docs/DIRECTIONS.md#d7--where-alpha-effort-goes). For the reasoning behind the rows see the [December synthesis](docs/audit/2026-12-29-command-and-purpose.md).
 
