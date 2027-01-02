@@ -168,7 +168,14 @@ func tick() -> void:
 			bodies.erase(no)
 			continue
 		var after: Vector3 = b.way[1] if b.way.size() > 1 else b.goal
-		if b.way and (b.left < 2.5 or b.mid.distance_to(b.way[0]) < 6.0 and b.mid.distance_to(after) < b.way[0].distance_to(after)):
+		var walk_left := []
+		for u: Unit in b.men:
+			# Men who have stopped to fight, or cannot walk, are left out: their distance would hold the body at a waypoint the walkers have passed.
+			if u.alive() and u.heard == no and u.order == "move" and u.state in ["form", "march"] and not game.care.rest.has(u) and not game.care.helps.has(u):
+				walk_left.append(u.position.distance_to(next(u)))
+		walk_left.sort()
+		var walk_med: float = walk_left[walk_left.size() / 2] if walk_left else b.left
+		if b.way and (walk_med < 2.5 or b.left < 2.5 or b.mid.distance_to(b.way[0]) < 6.0 and b.mid.distance_to(after) < b.way[0].distance_to(after)):
 			b.way.pop_front()
 			_count(b, no)
 		elif not b.told and b.way.is_empty() and not b.near and game.clock - b.asked > 4.0:      # the enemy has moved too; a way once chosen is kept

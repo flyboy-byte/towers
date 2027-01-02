@@ -562,7 +562,7 @@ func _decide(u: Unit) -> void:
 		if way.length() < 0.6:
 			u.order = "hold"
 			u.post = u.goal
-			u.lane = u.position.x
+			u.lane = u.position
 			u.slide = Vector3.ZERO
 			u.state = "hold"
 			if far:
@@ -674,7 +674,7 @@ func _give_ground(u: Unit) -> void:
 	way.y = 0.0
 	if way.length() <= 0.5 or game.clock >= u.form_until or _no_farther(u, way):
 		u.order = "hold"
-		u.lane = u.position.x
+		u.lane = u.position
 		u.slide = Vector3.ZERO
 		u.watch = Vector3(0, 0, 1.0 if u.team == 0 else -1.0)
 		u.state = "hold"
@@ -784,19 +784,38 @@ func _act(u: Unit, delta: float) -> void:
 				var v: float = u.k.speed * fresh
 				if early > 0.5:
 					v *= clampf(1.0 - (early - 0.5) * 0.25, 0.4, 1.0)
-				if d > near + 2.0 and u.order != "charge" and absf(aim.z) > absf(aim.x):
+				var heading: Vector3 = game.of[u].drawn
+				heading.y = 0.0
+				heading = heading.normalized()
+				# GDScript float, not Vector3: the old lane subtraction was 64-bit, and a Vector3 dot is 32-bit
+				var side_x: float = -heading.z
+				var side_z: float = heading.x
+				var file: float = (u.lane.x - u.position.x) * side_x + (u.lane.z - u.position.z) * side_z
+				var along: float = aim.x * heading.x + aim.z * heading.z
+				var across: float = aim.x * side_x + aim.z * side_z
+				# the enemy is ahead of the company rather than beside it: the old north-south test, in the company's heading
+				var ahead_of_us := absf(along) > absf(across)
+				if d > near + 2.0 and u.order != "charge" and ahead_of_us:
 					# march in formation: keep your file and the slowest man's pace
-					aim = Vector3(u.lane - u.position.x, 0, signf(e.position.z - u.position.z) * 4.0)
+					var step: float = 4.0 * signf((e.position.x - u.position.x) * heading.x + (e.position.z - u.position.z) * heading.z)
+					aim.x = side_x * file + heading.x * step
+					aim.z = side_z * file + heading.z * step
 					v = (2.6 if u.mounted else 1.25) * fresh * (1.5 if d > 24.0 else 1.0)
 				elif rush:
 					v *= 1.7
-					if together and not u.mounted and d > 4.0 and absf(aim.z) > absf(aim.x):
-						aim.x = lerpf(aim.x, u.lane - u.position.x, 0.5)      # or a running line draws in on its middle, and the second half waits behind the first
-				elif not u.mounted and d > 3.0 and absf(aim.z) > absf(aim.x):
+					if together and not u.mounted and d > 4.0 and ahead_of_us:
+						var was := across
+						across = lerpf(across, file, 0.5)      # or a running line draws in on its middle, and the second half waits behind the first
+						aim.x += side_x * (across - was)
+						aim.z += side_z * (across - was)
+				elif not u.mounted and d > 3.0 and ahead_of_us:
 					# shields and pikes close as a wall: hold your place in it
-					aim.x = lerpf(aim.x, u.lane - u.position.x, 0.6)
+					var was := across
+					across = lerpf(across, file, 0.6)
+					aim.x += side_x * (across - was)
+					aim.z += side_z * (across - was)
 				if not u.mounted and not rush:
-					var ahead: float = (u.position.z - game.of[u].front) * (1.0 if u.team == 0 else -1.0) + u.depth
+					var ahead: float = u.position.x * heading.x + u.position.z * heading.z - game.of[u].front + u.depth
 					v *= clampf(1.0 - (ahead - 0.8) * 0.35, 0.55, 1.3)
 				if u.slide != Vector3.ZERO:
 					aim = u.slide

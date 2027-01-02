@@ -33,7 +33,7 @@ func _muster() -> void:
 		for u: Unit in c.men:
 			if u.alive() and not u.safe and (u.state != "flee" or u.feigning()):
 				up += 1
-				sum += u.position.z
+				sum += u.position.dot(c.drawn)
 		c.front = sum / maxi(up, 1)
 		_dress(c)
 		if not c.broken and not game.over and up <= c.men.size() * 0.35:

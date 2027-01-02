@@ -178,7 +178,7 @@ func _relieve(team: int, o: Dictionary) -> void:
 		u.told_ground = Vector3.INF
 		var goal: Vector3 = game.on_field(u.position + (way if coming else -way))
 		game.tricks.shift[u] = [goal, game.clock + way.length() / u.k.speed * 1.6 + 2.0]
-		u.lane = goal.x
+		u.lane = goal
 	if heard_n == 0 and stale_n > 0:
 		arrived.emit(team, o, "stale", "newer order stands")
 	else:
@@ -316,9 +316,15 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 			if u.told_ground != Vector3.INF:
 				u.told_ground = u.goal
 			u.form_until = 0.0
-			u.lane = u.goal.x
+			u.lane = u.goal
 			u.watch = spots[u][4] if spots[u].size() > 4 else facing(team, o.turn)
 			u.wide = spots[u][3] if spots[u].size() > 3 else 0.0
+		for g in told:
+			var laid: Array[Unit] = told[g]
+			if laid.is_empty() or not spots.has(laid[0]):
+				continue
+			var look: Vector3 = spots[laid[0]][4] if spots[laid[0]].size() > 4 else facing(team, o.turn)
+			game.companies["%d:%s" % [team, g]].drawn = look
 		game.march.start(team, o.no, spots.keys(), o.via.map(func(p: Vector2) -> Vector3: return Vector3(across(team, p.x), 0, ahead(team, p.y))))
 		return
 	var right := across(team, 1.0)      # +1 or -1: which way his right is
@@ -354,7 +360,8 @@ func _arrive(team: int, o: Dictionary, quietly := false) -> void:
 				if o.form in Form.CLOSED:      # a closed line has a front
 					u.watch = facing(team, 0.0)
 				u.form_until = game.clock + minf(9.0, far * 1.25 + 0.4)
-				u.lane = u.goal.x
+				u.lane = u.goal
+			game.companies["%d:%s" % [team, g]].drawn = facing(team, 0.0)
 
 # Only the unconditional deployment rule is placement, unless it says to stand there. A live order can arrive during the countdown.
 static func opening(o: Dictionary) -> bool:

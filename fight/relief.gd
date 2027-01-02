@@ -224,7 +224,7 @@ func spawn_reserve() -> void:
 			u.at = u.position
 			u.old_at = u.position
 			u.was_at = u.position
-			u.lane = u.position.x
+			u.lane = u.position
 			u.rotation.y = 0.0
 			u.facing = 0.0
 			u.old_facing = 0.0
@@ -234,7 +234,7 @@ func spawn_reserve() -> void:
 			if not game.companies.has(key):
 				game.companies[key] = {
 					"team": DEF, "name": u.group, "men": [], "front": 0.0, "broken": false,
-					"face": Vector3(0, 0, 1.0), "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0,
+					"face": Vector3(0, 0, 1.0), "drawn": Vector3(0, 0, 1.0), "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0,
 					"why": "", "engaged": 0, "at_hand": 0.0, "pressed": false, "aid": false, "aid_at": Vector3.INF,
 					"fire": -99.0, "alarm": false, "turn": {}, "gone": -1,
 				}

@@ -270,7 +270,7 @@ func rescue(team: int, who: Array) -> int:
 		u.order = "hold"
 		u.morale = maxf(u.morale, 0.6)
 		u.slide = Vector3.ZERO
-		u.lane = u.position.x
+		u.lane = u.position
 		u.target = null
 	if not found.is_empty():
 		var words := "%d of %s's men are freed and take up arms again" % [found.size(), game.armies[team].name]
@@ -310,7 +310,7 @@ func act(u: Unit, delta: float) -> void:
 		going.erase(u)
 		u.safe = false
 		u.order = "hold"
-		u.lane = u.position.x
+		u.lane = u.position
 		u.morale = maxf(u.morale, 0.6)
 
 func _sign(key: String, at: Variant, words: String) -> void:

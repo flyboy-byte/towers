@@ -540,7 +540,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			u.at = u.position
 			u.old_at = u.position
 			u.was_at = u.position
-			u.lane = u.position.x
+			u.lane = u.position
 			if turned:
 				u.rotation.y = atan2(face_dir.x, face_dir.z)
 				u.watch = face_dir
@@ -552,7 +552,7 @@ func _deploy(team: int, army: Dictionary) -> void:
 			var key := "%d:%s" % [team, u.group]
 			if not companies.has(key):
 				companies[key] = {"team": team, "name": u.group, "men": [], "front": 0.0, "broken": false,
-					"face": face_dir, "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "at_hand": 0.0, "pressed": false, "aid": false, "aid_at": Vector3.INF, "fire": -99.0, "shot_from": Vector3.INF, "alarm": false, "turn": {}, "gone": -1}
+					"face": face_dir, "drawn": face_dir, "mid": Vector3.ZERO, "flank": 0.0, "shaken": 0.0, "why": "", "engaged": 0, "at_hand": 0.0, "pressed": false, "aid": false, "aid_at": Vector3.INF, "fire": -99.0, "shot_from": Vector3.INF, "alarm": false, "turn": {}, "gone": -1}
 			companies[key].men.append(u)
 			of[u] = companies[key]
 			u.wing = Command.wing_of(x)
@@ -562,9 +562,9 @@ func _deploy(team: int, army: Dictionary) -> void:
 		if c.team == team:
 			var mean := 0.0
 			for u: Unit in c.men:
-				mean += absf(u.position.z) / c.men.size()
+				mean += u.position.dot(c.drawn) / c.men.size()
 			for u: Unit in c.men:
-				u.depth = absf(u.position.z) - mean
+				u.depth = mean - u.position.dot(c.drawn)
 	var name := str(army.get("commander", "Unnamed")).left(40)
 	if armies[1 - team].get("name", "") == name:      # two of one name: the chronicle must tell them apart
 		name += " (%s)" % War.SIDE[team]
