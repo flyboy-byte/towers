@@ -287,9 +287,9 @@ func _check_turning_point(game: Node, team: int, now: float, blocked: Array) -> 
 		var held := bool(_held_front.get(key, false))
 		var words := ""
 		if "flank" in why:
-			words = "%s held them in front, but they were hit from the side." % cname if held else "%s was hit from the side." % cname
+			words = "%s held them in front, but they were hit from the side." % cname if held else "%s %s hit from the side." % [cname, Tide.was(str(c.name))]
 		elif why == "cut off":
-			words = "%s held on, but they were cut off with no friends near." % cname if held else "%s was cut off with no friends near." % cname
+			words = "%s held on, but they were cut off with no friends near." % cname if held else "%s %s cut off with no friends near." % [cname, Tide.was(str(c.name))]
 		if words != "":
 			_emit_turn(game, team, now, words, c.mid)
 			return
@@ -302,7 +302,7 @@ func _check_turning_point(game: Node, team: int, now: float, blocked: Array) -> 
 		var words := ""
 		if c.team == team:
 			if c.near_foes >= c.near_allies + 2:
-				words = "%s was outnumbered and gave way first." % cname
+				words = "%s %s outnumbered and gave way first." % [cname, Tide.was(str(c.name))]
 			else:
 				words = "%s wore down and gave way first." % cname
 		else:
@@ -311,12 +311,12 @@ func _check_turning_point(game: Node, team: int, now: float, blocked: Array) -> 
 			if "flank" in twhy:
 				words = "Your men hit %s from the side, and it gave way." % theirs
 			elif twhy == "cut off":
-				words = "%s was cut off, and it gave way." % cname
+				words = "%s %s cut off, and it gave way." % [cname, Tide.was(str(c.name))]
 			elif float(blocked[team]) >= 250.0 and float(blocked[team]) >= float(blocked[1 - team]) * 1.5:
 				var anchor := _strongest_holder(game, team)
 				words = "%s held the front, and %s gave way." % [anchor, theirs] if anchor != "" else "Your front line held, and %s gave way." % theirs
 			else:
-				words = "%s was the first to give way." % cname
+				words = "%s %s the first to give way." % [cname, Tide.was(str(c.name))]
 		_emit_turn(game, c.team, now, words, c.mid)
 		return
 
