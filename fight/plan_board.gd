@@ -17,6 +17,7 @@ var _head: Label
 var _when := 0
 var _spot := {}           # what the wheel was opened on
 var _font := ThemeDB.fallback_font
+static var wanted := false      # kept for the evening: who opened it keeps it open
 
 func _init(of: Camp) -> void:
 	camp = of
@@ -26,6 +27,7 @@ func _init(of: Camp) -> void:
 	offset_right = -12
 	offset_top = 74
 	visible = false
+	set_process_input(true)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	add_child(col)
@@ -69,7 +71,7 @@ static func at_start(r: Dictionary) -> bool:
 
 func show_plan() -> void:
 	var who := groups()
-	visible = not who.is_empty()
+	visible = wanted and not who.is_empty()
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
@@ -77,7 +79,9 @@ func show_plan() -> void:
 		return
 	if who.size() > 1:
 		_head.text = "Plan: %d companies" % who.size()
+		_rows.add_child(_openings(who))
 		_rows.add_child(Page.words("Right-click gives them all the same order.\nPick one company to see its plan.", 15, "ink"))
+		_place.call_deferred()
 		return
 	var parts: Array = camp.units.filter(func(u: Dictionary) -> bool: return u.group == who[0])
 	var many: int = parts.reduce(func(n: int, u: Dictionary) -> int: return n + int(u.count), 0)
@@ -85,11 +89,144 @@ func show_plan() -> void:
 	for u: Dictionary in parts:
 		kinds[u.type] = true
 	_head.text = "Plan: %d %s" % [many, "men together" if kinds.size() > 1 else (camp.plural(parts[0].type) if many > 1 else str(parts[0].type).replace("_", " "))]
+	_rows.add_child(_openings(who))
 	var mine := steps(who[0])
 	for i in mine.size():
 		_rows.add_child(_row(i, mine[i], who[0]))
 	if mine.is_empty():
 		_rows.add_child(Page.words("No orders: they use their own judgement.", 15, "ink"))
+	_place.call_deferred()
+
+func toggle() -> void:
+	wanted = not wanted
+	show_plan()
+
+func close_board() -> void:
+	wanted = false
+	visible = false
+
+func line_for(group: String) -> String:
+	var mine := steps(group)
+	if mine.is_empty():
+		return "No orders: they use their own judgement."
+	var bits: PackedStringArray = []
+	for r: Dictionary in mine:
+		bits.append(_step_words(r, mine.size()))
+	var line := bits[0].left(1).to_upper() + bits[0].substr(1)
+	for i in range(1, bits.size()):
+		line += ", then " + bits[i]
+	return line
+
+func _step_words(r: Dictionary, many: int) -> String:
+	var bit := str(WORDS.get(r.do, r.do))
+	if r.do == "hold":
+		if r.get("stand"):
+			bit = "hold this ground"
+		elif many == 1 and at_start(r):
+			bit = "hold, then captain decides"
+		else:
+			bit = "hold"
+	elif r.do == "move":
+		var side := float(r.get("side", 0.0) if r.get("side") != null else 0.0)
+		bit = "go left" if side < -1.0 else ("go right" if side > 1.0 else "go there")
+		if r.get("then"):
+			bit += ", then charge"
+	elif r.do == "charge":
+		bit = "attack"
+		if r.get("target"):
+			bit += " " + camp.plural(str(r.target))
+	elif r.do in ["guard", "relieve", "join"] and r.get("target"):
+		bit += " " + _nice(str(r.target))
+	if r.get("when") and not r.when.is_empty():
+		var when := _when_words(r.when)
+		bit += (" " if when.begins_with("once ") or when.begins_with("after ") or when.begins_with("at ") else " when ") + when
+	return bit
+
+func line_now() -> String:
+	var who := groups()
+	if who.is_empty():
+		return ""
+	if who.size() == 1:
+		return line_for(who[0])
+	var first := line_for(who[0])
+	for g: String in who:
+		if line_for(g) != first:
+			return "%d companies, plans differ" % who.size()
+	return first
+
+func _when_words(when: Dictionary) -> String:
+	for m: Array in MOMENTS:
+		if m[1].is_empty():
+			continue
+		var key: String = m[1].keys()[0]
+		if when.has(key) and (typeof(when[key]) == TYPE_BOOL or is_equal_approx(float(m[1].values()[0]), float(when[key]))):
+			return str(m[0])
+	return str(when.keys()[0]) if not when.is_empty() else ""
+
+func _openings(who: Array) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	box.add_child(Page.words("Starts by", 13, "soft", "title"))
+	var now := camp._opening_of(str(who[0]))
+	if who.size() > 1:
+		for g: String in who:
+			if camp._opening_of(g) != now:
+				now = -1
+				break
+	var names: Array = Camp.OPENINGS.map(func(o: Array) -> String: return o[0])
+	if now < 0:
+		names.append("Custom plan")
+	var pick := Page.pick(names, func(i: int) -> void:
+		if i >= Camp.OPENINGS.size():
+			return
+		camp._snap()
+		for g: String in who:
+			camp._set_opening(g, i)
+		camp._show(), "What this company does by itself at the start", 14)
+	pick.fit_to_longest_item = false
+	pick.custom_minimum_size = Vector2(300, 28)
+	pick.select(now if now >= 0 else names.size() - 1)
+	box.add_child(pick)
+	return box
+
+# one home: right side, standing on the bottom card
+func _place() -> void:
+	if not visible:
+		return
+	reset_size()
+	var view := camp.get_viewport().get_visible_rect().size
+	var tall := maxf(size.y, 80.0)
+	var wide := maxf(size.x, 330.0)
+	var card_top := view.y - 12.0
+	if camp.screen._card:
+		card_top = camp.screen._card.get_global_rect().position.y
+	var top := maxf(74.0, card_top - 8.0 - tall)
+	var left := view.x - 12.0 - wide
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	grow_horizontal = Control.GROW_DIRECTION_END
+	offset_left = left
+	offset_top = top
+	offset_right = left + wide
+	offset_bottom = top + tall
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return
+	if camp.offer.is_empty():
+		return
+	if event.keycode == KEY_T:
+		if camp._sel_units.is_empty():
+			return
+		toggle()
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_ESCAPE and visible:
+		if wheel.visible:
+			return
+		close_board()
+		get_viewport().set_input_as_handled()
 
 func _pick(items: Array, now: int, then: Callable, wide := 0) -> OptionButton:
 	var o := Page.pick(items, then, "", 14)
@@ -225,6 +362,8 @@ func open(mouse: Vector2) -> void:
 			return
 		camp._sel_units.assign(camp._same(over))
 		camp.screen._refresh()
+	wanted = true
+	show_plan()
 	var other: String = camp.units[over].group if over >= 0 and camp.units[over].group not in groups() else ""
 	_spot = {"mouse": mouse, "place": camp.sight._ground(mouse), "other": other}
 	# a second place to go is meant for when they have reached the first

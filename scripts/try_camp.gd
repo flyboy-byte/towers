@@ -410,6 +410,12 @@ func _build_scheme_ops() -> void:
 	_do(func():
 		_snap = {"n": camp.units.size(), "works": camp.works.size()}
 		_shop_click("archer")
+		if _work_btn("stakes") == null and camp.screen._works_head:      # the field works are folded until wanted
+			_scroll_to(camp.screen._works_head), 3)
+	_do(func():
+		if _work_btn("stakes") == null and camp.screen._works_head:
+			_click(camp.screen._works_head.get_global_rect().get_center()), 3)
+	_do(func():
 		var sb := _work_btn("stakes")
 		if sb:
 			_scroll_to(sb), 3)

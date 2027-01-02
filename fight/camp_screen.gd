@@ -21,7 +21,9 @@ const SPACING := [["Tight", 1.05], ["Normal", 1.4], ["Loose", 2.2]]
 const SHAPES := ["line", "wall", "hedge", "ring", "wedge", "loose"]
 
 var camp: Camp
-var _works_head: Label
+var _works_head: Button
+var _works_grid: GridContainer
+var _works_open := false
 var _shop: VBoxContainer
 var _rows := {}
 var _tiles := {}                # kind -> what its tile says
@@ -47,9 +49,9 @@ var _copy_btn: Button
 var _work_copy_btn: Button
 var _gap_pick: OptionButton
 var _form_pick: OptionButton
-var _open_pick: OptionButton
+var _plan_line: Button
 var _multi_gap_pick: OptionButton
-var _multi_open_pick: OptionButton
+var _multi_plan_line: Button
 var _work_len_btns: Array[Button] = []
 var _undo_btn: Button
 var _preset_pick: OptionButton
@@ -81,19 +83,19 @@ func _build() -> void:
 	left.offset_bottom = -12
 	left.offset_right = SHOP_WIDE
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 5)
+	col.add_theme_constant_override("separation", 2)
 	left.add_child(col)
-	col.add_child(Page.words(["YOUR CAMP", "YOU HOLD THE KEEP", "YOU STORM THE KEEP"][camp.team + 1 if Siege.on else 0], 22, "title", "title"))
+	col.add_child(Page.words(["YOUR CAMP", "YOU HOLD THE KEEP", "YOU STORM THE KEEP"][camp.team + 1 if Siege.on else 0], 18, "title", "title"))
 	if Siege.on:
 		var goal := Page.words("Hold out %d minutes. The engines are theirs." % int(Siege.LIMIT / 60.0) if camp.team == Siege.DEF else "Hold the courtyard %d s within %d minutes. Buy a ram, siege towers and mantlets below; your men push them." % [int(Siege.HOLD), int(Siege.LIMIT / 60.0)], 12, "soft")
 		goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(goal)
-	_purse = Page.words("", 20, "mark", "title")
+	_purse = Page.words("", 16, "mark", "title")
 	col.add_child(_purse)
 	_purse_bar = ProgressBar.new()
 	_purse_bar.max_value = 1.0
 	_purse_bar.show_percentage = false
-	_purse_bar.custom_minimum_size = Vector2(0, 6)
+	_purse_bar.custom_minimum_size = Vector2(0, 4)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Look.col("gold")
 	fill.set_corner_radius_all(3)
@@ -103,11 +105,12 @@ func _build() -> void:
 	_purse_bar.add_theme_stylebox_override("fill", fill)
 	_purse_bar.add_theme_stylebox_override("background", bg)
 	col.add_child(_purse_bar)
-	_army_stat = Page.words("", 16, "soft", "title")
+	_army_stat = Page.words("", 13, "soft", "title")
 	col.add_child(_army_stat)
-	var call := Page.pick(Camp.CLAIMS, func(i: int) -> void: Camp.foretold = i, "Say before the battle what will happen. The chronicle tells whether you were right.")
+	var call := Page.pick(Camp.CLAIMS, func(i: int) -> void: Camp.foretold = i, "Say before the battle what will happen. The chronicle tells whether you were right.", 13)
 	call.select(Camp.foretold)
 	call.fit_to_longest_item = false      # or the panel grows with it
+	call.custom_minimum_size.y = 24
 	col.add_child(call)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -116,7 +119,7 @@ func _build() -> void:
 	col.add_child(scroll)
 	_shop = VBoxContainer.new()
 	_shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_shop.add_theme_constant_override("separation", 3)
+	_shop.add_theme_constant_override("separation", 1)
 	var beside := MarginContainer.new()      # room for the ribbon
 	beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	beside.add_theme_constant_override("margin_right", 8)
@@ -246,7 +249,7 @@ func _build() -> void:
 	var reset_btn := Page.button("Reset camera", camp._reset_view)
 	_idle_row.add_child(reset_btn)
 
-	# One company: who and how many above, how they stand below. What they do is in the plan at the right.
+	# One company: who and how many above, how they stand below. The plan is one line; a click opens the board.
 	var company_box := VBoxContainer.new()
 	company_box.add_theme_constant_override("separation", 5)
 	_company_row = company_box
@@ -303,20 +306,20 @@ func _build() -> void:
 			camp._snap()
 			camp.units[p].gap = SPACING[i][1] + (0.5 if camp.units[p].type in Camp.RIDERS else 0.0)
 			camp._show(), "How tightly the men stand side by side")
-	_open_pick = Page.pick(Camp.OPENINGS.map(func(o: Array) -> String: return o[0]) + ["Custom plan"], func(i: int) -> void:
-		var p := camp._primary()
-		if p >= 0 and i < Camp.OPENINGS.size():
-			camp._snap()
-			camp._set_opening(camp.units[p].group, i)
-			_refresh(), "What this company does by itself at the start")
-	for o: OptionButton in [_form_pick, _gap_pick, _open_pick]:
+	for o: OptionButton in [_form_pick, _gap_pick]:
 		o.fit_to_longest_item = false
 		o.clip_text = true
 		o.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_stand_row.add_child(o)
 	_form_pick.custom_minimum_size.x = 100
 	_gap_pick.custom_minimum_size.x = 84
-	_open_pick.custom_minimum_size.x = 160
+	_plan_line = Page.button("", func() -> void:
+		if camp.plan_board:
+			camp.plan_board.toggle(), 0, "This company's plan. Click to open or close it (T)")
+	_plan_line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_plan_line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_plan_line.add_theme_font_size_override("font_size", 14)
+	_stand_row.add_child(_plan_line)
 
 	# Multi-company controls
 	_multi_row = HFlowContainer.new()
@@ -338,16 +341,11 @@ func _build() -> void:
 			camp._show()
 		_multi_gap_pick.select(0))
 	_multi_row.add_child(_multi_gap_pick)
-	_multi_open_pick = Page.pick(["Starts by…"] + Camp.OPENINGS.map(func(o: Array) -> String: return o[0]), func(i: int) -> void:
-		if i > 0 and not camp._sel_units.is_empty():
-			camp._snap()
-			for idx in camp._sel_units:
-				camp._set_opening(camp.units[idx].group, i - 1)
-			_refresh()
-		_multi_open_pick.select(0))
-	_multi_open_pick.fit_to_longest_item = false
-	_multi_open_pick.custom_minimum_size.x = 130
-	_multi_row.add_child(_multi_open_pick)
+	_multi_plan_line = Page.button("", func() -> void:
+		if camp.plan_board:
+			camp.plan_board.toggle(), 0, "Their plans. Click to open or close the board (T)")
+	_multi_plan_line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_multi_row.add_child(_multi_plan_line)
 	_multi_row.add_child(Page.button("Remove all", camp._remove, 86))
 
 	# Work controls
@@ -381,6 +379,7 @@ func _fit() -> void:
 	var room := minf(790.0, free)
 	_above.custom_minimum_size.x = room
 	_stand_row.custom_minimum_size.x = room
+	_company_row.custom_minimum_size.x = room
 	_multi_row.custom_minimum_size.x = minf(640.0, free)
 	var beside := _keys != null and free > room + 150.0      # the list of keys only where it covers nothing
 	if _keys:
@@ -390,6 +389,7 @@ func _fit() -> void:
 	_card.offset_left = mid
 	_card.offset_right = mid
 	_card.reset_size()
+	_place_keys()
 
 func _space(wide: int) -> Control:
 	var c := Control.new()
@@ -397,11 +397,9 @@ func _space(wide: int) -> Control:
 	return c
 
 func _heading(what: String) -> GridContainer:
-	var hdr := Page.words(what, 15, "mark", "title")
-	hdr.custom_minimum_size = Vector2(0, 20)
+	var hdr := Page.words(what, 13, "mark", "title")
+	hdr.custom_minimum_size = Vector2(0, 16)
 	_shop.add_child(hdr)
-	if what == "FIELD WORKS":
-		_works_head = hdr
 	var two := GridContainer.new()
 	two.columns = 2
 	two.add_theme_constant_override("h_separation", 4)
@@ -409,11 +407,16 @@ func _heading(what: String) -> GridContainer:
 	_shop.add_child(two)
 	return two
 
+func _works_shown() -> bool:
+	return _works_open or not camp.works.is_empty()
+
 func _fill_shop() -> void:
 	for c in _shop.get_children():
 		c.queue_free()
 	_rows.clear()
 	_tiles.clear()
+	_works_grid = null
+	_works_head = null
 	var pool: Dictionary = camp.offer.men if camp._fixed() else camp.offer.prices
 	var placed := {}
 	for group: Array in SHOP_GROUPS:
@@ -430,17 +433,32 @@ func _fill_shop() -> void:
 		for kind: String in rest:
 			_add_shop_btn(kind, two)
 	if camp.offer.has("works_limits"):
-		var two := _heading("FIELD WORKS")
-		for kind: String in camp.offer.works_price_per_metre:
-			var each: bool = camp.offer.works_limits.fixed_lengths.has(kind)
-			var b := Page.button("", camp._build_work.bind(kind), 0, str(camp.offer.works[kind]))
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var cost := "%d%s" % [int(camp.offer.works_price_per_metre[kind]), "" if each else " a metre"]
-			b.custom_minimum_size.y = maxi(36, Page.high())
-			b.draw.connect(func() -> void:
-				b.draw_string(Look.font("body", 600), Vector2(8, 16), kind.capitalize(), HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 12, 16, Look.col("ink"))
-				b.draw_string(Look.font("title", 500), Vector2(8, 31), cost, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 12, 14, Look.col("soft")))
-			two.add_child(b)
+		var shown := _works_shown()
+		var hdr := Page.button(("FIELD WORKS" if shown else "FIELD WORKS  ▸"), func() -> void:
+			_works_open = not _works_shown()
+			_fill_shop()
+			_refresh(), 0, "Field works. Click to open or fold the list.")
+		hdr.custom_minimum_size.y = 22
+		hdr.add_theme_font_size_override("font_size", 13)
+		_shop.add_child(hdr)
+		_works_head = hdr
+		if shown:
+			var two := GridContainer.new()
+			two.columns = 2
+			two.add_theme_constant_override("h_separation", 4)
+			two.add_theme_constant_override("v_separation", 3)
+			_shop.add_child(two)
+			_works_grid = two
+			for kind: String in camp.offer.works_price_per_metre:
+				var each: bool = camp.offer.works_limits.fixed_lengths.has(kind)
+				var b := Page.button("", camp._build_work.bind(kind), 0, str(camp.offer.works[kind]))
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var cost := "%d%s" % [int(camp.offer.works_price_per_metre[kind]), "" if each else " a metre"]
+				b.custom_minimum_size.y = maxi(36, Page.high())
+				b.draw.connect(func() -> void:
+					b.draw_string(Look.font("body", 600), Vector2(8, 16), kind.capitalize(), HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 12, 16, Look.col("ink"))
+					b.draw_string(Look.font("title", 500), Vector2(8, 31), cost, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 12, 14, Look.col("soft")))
+				two.add_child(b)
 	_form_pick.clear()
 	_form_pick.add_item("As placed")
 	_form_pick.set_item_metadata(0, "")
@@ -494,10 +512,10 @@ func _draw_tile(b: Button, kind: String) -> void:
 	var f := Look.font("body", 600)
 	var room := b.size.x - 34.0
 	var big := 16
-	while big > 11 and f.get_string_size(t.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > room:
+	while big > 13 and f.get_string_size(t.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > room:
 		big -= 1
-	b.draw_string(f, Vector2(31, 16), t.name, HORIZONTAL_ALIGNMENT_LEFT, room, big, ink)
-	b.draw_string(Look.font("title", 500), Vector2(31, 31), t.price, HORIZONTAL_ALIGNMENT_LEFT, room, 14, Color(ink, ink.a * 0.8))
+	b.draw_string(f, Vector2(31, 16), t.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ink)
+	b.draw_string(Look.font("title", 500), Vector2(31, 31), t.price, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(ink, ink.a * 0.8))
 	if t.have > 0:
 		var c := Vector2(b.size.x - 12, b.size.y - 11)
 		b.draw_circle(c, 9.0, Look.col("mark"), true, -1.0, true)
@@ -506,6 +524,8 @@ func _draw_tile(b: Button, kind: String) -> void:
 func _refresh() -> void:
 	if camp.plan_board:
 		camp.plan_board.show_plan()
+	if camp.offer.has("works_limits") and _works_shown() and _works_grid == null:
+		_fill_shop()
 	var budget := camp._budget()
 	var left := camp._left()
 	if camp._fixed():
@@ -516,8 +536,10 @@ func _refresh() -> void:
 		_purse.text = "%d credits left" % left
 		_purse_bar.value = clampf(float(budget - left) / maxf(1.0, float(budget)), 0.0, 1.0)
 		_army_stat.text = "%d / %d men · %d / %d companies" % [camp._have(), int(camp.offer.get("men_max", 80)), camp.units.size(), Camp.ENTRIES]
-	if _works_head and camp.offer.has("build_credits"):
-		_works_head.text = "WORKS · %d build credits left" % camp._build_left()
+	if _works_head:
+		var shown := _works_shown()
+		var base := "FIELD WORKS" if shown else "FIELD WORKS  ▸"
+		_works_head.text = ("%s · %d build credits left" % [base, camp._build_left()]) if camp.offer.has("build_credits") else base
 	_undo_btn.disabled = camp._undo.is_empty()
 	_undo_btn.tooltip_text = "Undo last change (Ctrl+Z)" if camp._undo.is_empty() else "Undo (%d steps · Ctrl+Z)" % camp._undo.size()
 	for kind: String in _rows:
@@ -527,7 +549,11 @@ func _refresh() -> void:
 		var label := camp.plural(kind).capitalize()
 		var b: Button = _rows[kind]
 		var price := ("%d left" % room if room > 0 else "all placed") if camp._fixed() else ("%d for %d" % [batch, batch * camp._price(kind)] if batch > 1 else str(camp._price(kind)))
-		_tiles[kind] = {"name": SHORT.get(kind, label.capitalize()), "price": price, "have": have}
+		var name := label.capitalize()
+		var room_x := b.size.x - 34.0
+		if room_x > 8.0 and Look.font("body", 600).get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > room_x:
+			name = str(SHORT.get(kind, name))
+		_tiles[kind] = {"name": name, "price": price, "have": have}
 		b.queue_redraw()
 		b.disabled = room < 1 or camp.units.size() >= Camp.ENTRIES
 		var tip := _lines(str(camp.offer.types.get(kind, "")).replace(". Alone, same money, open field: b", "\n\nAlone, same money, open field:\nB").replace(". Alone, same money, open field: l", "\n\nAlone, same money, open field:\nL").replace("; loses to", "\nLoses to"))
@@ -569,8 +595,7 @@ func _refresh() -> void:
 			_sub_note.visible = true
 		for o: Control in _shape_btns.values() + [_gap_pick, _form_pick]:
 			o.visible = not is_one
-		var opening := camp._opening_of(u.group)
-		_open_pick.select(opening if opening >= 0 else Camp.OPENINGS.size())
+		_plan_line.text = (camp.plan_board.line_for(u.group) + "  ▾") if camp.plan_board else ""
 		_gap_pick.select(0 if float(u.gap) < 1.2 else (1 if float(u.gap) < 2.0 else 2))
 		var fm := camp._form_of(u.group)
 		for f: String in _shape_btns:
@@ -594,6 +619,7 @@ func _refresh() -> void:
 		_title.text = "%s  ·  %d men%s" % ["One company" if one else "%d companies" % names.size(), men_sum, "" if camp._fixed() else "  ·  %d credits" % cred_sum]
 		_sub_note.text = "Drag one to move them all, or %s to draw a line & angle." % ("hold then drag" if Look.touch() else "drag open ground")
 		_sub_note.visible = true
+		_multi_plan_line.text = (camp.plan_board.line_now() + "  ▾") if camp.plan_board else ""
 	elif has_work:
 		var w: Dictionary = camp.works[camp._sel_work]
 		var fixed_len: bool = camp.offer.works_limits.fixed_lengths.has(w.type)
@@ -603,6 +629,17 @@ func _refresh() -> void:
 		for b: Button in _work_len_btns:
 			b.visible = not fixed_len
 	_card.reset_size()
+	_place_keys()
+
+func _place_keys() -> void:
+	if _keys == null or _card == null:
+		return
+	var card_h := _card.size.y
+	if card_h < 1.0:
+		card_h = 74.0
+	_keys.offset_left = SHOP_WIDE + 8
+	_keys.offset_bottom = -12.0 - card_h - 8.0
+	_keys.reset_size()
 
 func _build_keys() -> void:
 	if _keys:
@@ -622,3 +659,4 @@ func _build_keys() -> void:
 	list.offset_bottom = -14
 	camp.add_child(list)
 	_keys = list
+	_place_keys()

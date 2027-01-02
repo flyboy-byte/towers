@@ -16,10 +16,13 @@ var _sure := ""             # a breach asked for once
 var _note := ""
 var _shown := ""
 var _fought := false
+var _col: VBoxContainer
+var _camped := false
 
 func _ready() -> void:
 	layer = 7
 	var col := VBoxContainer.new()
+	_col = col
 	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	col.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -56,6 +59,12 @@ func _process(_delta: float) -> void:
 	if game.started and not _fought:      # the button still says when an offer waits
 		_open = false
 	_fought = game.started
+	if _camped != (game.camp != null):      # placing men, the plan opens on the right: the rules stand above it, under the top bar
+		_camped = game.camp != null
+		_col.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT if _camped else Control.PRESET_CENTER_RIGHT)
+		_col.grow_vertical = Control.GROW_DIRECTION_END if _camped else Control.GROW_DIRECTION_BOTH
+		_col.offset_top = 74.0 if _camped else _col.offset_top
+		_col.offset_right = -10
 	_toggle.text = ("Terms offered" if game.started else "Rules of war: they offer terms") if waiting else "Rules of war"
 	_card.visible = _open
 	if game.started:
