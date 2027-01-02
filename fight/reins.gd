@@ -916,8 +916,6 @@ func _process(delta: float) -> void:
 		_view_lbl.add_theme_color_override("font_color", Lobby.GOLD_BRIGHT if looking else Lobby.INK)
 	if _drag_mode != "" or _armed != "" or game.speed <= 0.0:
 		game.cam.hold(400)
-	if _drag_mode != "" and not get_window().has_focus():
-		call_off()
 	if _drag_mode not in ["line", "lead"]:
 		sight._aim(get_viewport().get_mouse_position())
 	elif not _pinning():

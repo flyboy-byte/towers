@@ -416,8 +416,8 @@ func _build_ops() -> void:
 	_queue_start_drag()
 	_do(func():
 		_snap = {"mode_before": reins._drag_mode, "speed_before": game.speed, "pace_before": reins._pace}
-		root.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-		root.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT), 3)
+		root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT), 3)
 	_do(func():
 		_log("focus lost mid-drag",
 			"mode=%s->%s speed=%.2f->%.2f pace=%.2f->%.2f wait_n=%d" % [

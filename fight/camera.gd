@@ -492,8 +492,16 @@ func _wide(men: Array[Unit], delta: float, clock: float) -> void:
 		else:
 			pitch = lerpf(pitch, minf(pitch, 0.46), 1.0 - exp(-delta * 0.5))
 
+# He went to another window. Told, never asked: some desktops say a window has no focus while it is being played in.
+var _away := false
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_away = true
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_away = false
+
 func _keyboard_move(delta: float) -> void:
-	if not get_window().has_focus():
+	if _away:
 		_going = Vector2.ZERO
 		_spin = 0.0
 		return
@@ -631,6 +639,8 @@ func _hand_nav(event: InputEventMouseMotion) -> void:
 		slide(event.relative, event.position)
 
 func _input(event: InputEvent) -> void:
+	if _away and event.is_pressed():      # a key or a click that reaches us: he is back, whatever the desktop said
+		_away = false
 	if lock_right_drag and event is InputEventMouseMotion:
 		_hand_nav(event)
 
