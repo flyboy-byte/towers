@@ -206,7 +206,7 @@ func _ready() -> void:
 	add_child(accord)
 	combat.banner_down.connect(func(v: Unit) -> void:
 		var fate := "%s's standard has fallen!" % armies[v.team].name
-		hud.say(v.team, "", fate, "event")
+		hud.say(v.team, "", "%s’s standard fallen" % armies[v.team].name, "event")
 		for team in 2:
 			command.news(team, fate))
 	command = Command.new()
@@ -619,7 +619,9 @@ func _down(p: Dictionary) -> void:
 		for i in 3:
 			fx.gate_dust(Vector3(p.x, 0, p.z + p.deep + i * 0.6), p.half)
 		fx.sound("roar", Vector3(p.x, 0, p.z))
-	hud.say(1 - p.team, "", "%s's %s broken through" % [armies[p.team].name, p.type], "event")
+	var viewer: int = int(reins.team) if reins != null else -1
+	var whose: String = "Their" if viewer >= 0 and viewer != int(p.team) else ("%s's" % armies[int(p.team)].name if viewer < 0 else "Your")
+	hud.say(1 - int(p.team), "", "%s %s broken through" % [whose, str(p.type)], "event")
 	for team in 2:
 		command.news(team, "%s's %s broken through" % [armies[p.team].name, p.type])
 

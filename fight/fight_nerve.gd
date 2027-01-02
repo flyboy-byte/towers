@@ -40,7 +40,7 @@ func _muster() -> void:
 			c.broken = true
 			c.broke_tick = game.ticks      # companies checked together broke together, whatever their order
 			var fate: String = "%s's %s %s" % [game.armies[c.team].name, c.name, "cut down!" if up == 0 else "breaking!"]
-			game.hud.say(c.team, "", fate, "event")
+			game.hud.say(c.team, "", "%s %s" % [_card(c), "cut down" if up == 0 else "breaking"], "event")
 			if not game.first_break.has(c.team):
 				game.first_break[c.team] = [c.name, int(game.battle_time())]
 				if game.hud.chronicle:
@@ -316,9 +316,20 @@ func shake(c: Dictionary, why: String) -> void:
 		if c.men.any(func(u: Unit) -> bool: return u.alive() and not game.command.rallied.has(u)):
 			answers.append("rally available")
 		var fate := base if answers.is_empty() else "%s (%s)" % [base, ", ".join(answers)]
-		game.hud.say(c.team, "", base, "event")      # what can be done about it is for generals: a commander's own marks say it, a watcher can do nothing
+		game.hud.say(c.team, "", _shake_words(c, why), "event")      # what can be done about it is for generals: a commander's own marks say it, a watcher can do nothing
 		game.command.news(c.team, fate)
 		game.command.news(1 - c.team, base)
+
+func _card(c: Dictionary) -> String:
+	var viewer := int(game.reins.team) if game.reins != null else -1
+	return Tide.card(game, viewer, int(c.team), c.name)
+
+func _shake_words(c: Dictionary, why: String) -> String:
+	if why == "cut off":
+		return "%s cut off" % _card(c)
+	if why == "charged in the flank":
+		return "%s charged from the side" % _card(c)
+	return "%s hit from the side" % _card(c)
 
 # sworn men keep their heart whatever happens to the others
 func shaken(u: Unit) -> bool:

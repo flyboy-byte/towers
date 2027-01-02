@@ -108,6 +108,20 @@ func best(won: int) -> Dictionary:
 			top = w
 	return top
 
+# own company '[2] Archers', the player's enemy 'Their horsemen', nobody's side 'Baron Roderic's horsemen'
+static func card(game: Node, viewer: int, team: int, raw_name: Variant) -> String:
+	var name := str(raw_name)
+	var plain := name.replace("_", " ")
+	if viewer >= 0 and viewer == team and game.reins != null and int(game.reins.team) == team:
+		var nice: String = game.reins.wording._nice(name)
+		var at: int = game.reins._slot(name)
+		if at >= 1 and at <= 9:
+			return "[%d] %s" % [at, nice]
+		return nice
+	if viewer >= 0 and viewer != team:
+		return "Their %s" % plain
+	return "%s's %s" % [game.armies[team].name, plain]
+
 static func whose(game: Node, viewer: int, team: int, name := "") -> String:
 	var who := "%s’s" % game.armies[team].name if viewer < 0 else ("your" if viewer == team else "their")
 	return who + (" " + name.replace("_", " ") if name != "" else "")
@@ -125,10 +139,13 @@ static func words(game: Node, w: Dictionary, viewer: int) -> String:
 	var many: bool = viewer >= 0      # "you have", "they have", but "Marshal Ines has"
 	match str(w.kind):
 		"relief":
-			var held := "%s %s losing ground to more men." % [big(whose(game, viewer, team, w.a)), was(w.a)]
-			return "%s Then %s came up beside them, and they still stand." % [held, w.b.replace("_", " ")]
+			var held := "%s %s losing ground to more men." % [big(card(game, viewer, team, w.a)), was(str(w.a))]
+			var beside := card(game, viewer, team, w.b)
+			if beside.begins_with("Their "):
+				beside = "their " + beside.substr(6)
+			return "%s Then %s came up beside them, and they still stand." % [held, beside]
 		"feint":
-			return "%s turn about. They only pretended to run." % big(whose(game, viewer, team, w.a))
+			return "%s turn about. They only pretended to run." % big(card(game, viewer, team, w.a))
 		"reversal":
 			return "The day has turned. %s %s behind at %d:%02d and %s ahead now: %d standing against %d." % [side, "were" if many else "was", w.since / 60, w.since % 60, "are" if many else "is", w.n, w.m]
 		"collapse":

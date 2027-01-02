@@ -809,7 +809,7 @@ func say(team: int, who: String, words: String, kind: String) -> void:
 	if kind == "event" and game and game.reins != null:
 		var lower := words.to_lower()
 		# Do not duplicate alerts already shown by captain news and herald's top-center slip.
-		if "taken in the flank" in lower or "charged in the flank" in lower or "cut off" in lower or "breaking!" in lower or "cut down!" in lower:
+		if "taken in the flank" in lower or "charged in the flank" in lower or "hit from the side" in lower or "charged from the side" in lower or "cut off" in lower or "breaking" in lower or "cut down" in lower:
 			return
 	_spawn_caption(team, who, words, kind)
 
