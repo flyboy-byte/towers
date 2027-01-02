@@ -839,7 +839,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _drag_mode == "pan":
 			_box_cur = event.position
 			if _box_start.distance_to(_box_cur) >= 8.0:
-				game.cam.slide(event.relative)
+				game.cam.slide(event.relative, event.position)
 			get_viewport().set_input_as_handled()
 		elif _drag_mode == "box":
 			_box_cur = event.position

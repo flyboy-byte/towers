@@ -673,7 +673,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_G: hud.say(0, "", "Picture quality: %s. G for the next." % Quality.turn(), "event")
 			KEY_TAB: intent.visible = started and not intent.visible
 			KEY_SPACE: pause()
-			KEY_1: speed = 0.3
+			KEY_1: speed = Reins.slow()
 			KEY_2: speed = 1.0
 			KEY_3: speed = 2.5
 			KEY_ESCAPE:

@@ -1,10 +1,15 @@
 # Towers · the timeline
 
-**2026-12-31, afternoon.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
+**2027-01-01, evening.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
 
 ## Logan’s two-minute brief
 
-**31 December, 15:30 · nothing below from today has been played**
+**1 January 2027, 19:30 · you played one battle on e7cc736 (40 bows, 20 shields, 20 spears): lost, 70 dead to 28**
+
+**What it showed.** (1) Twelve knights killed 19 and lost one. Nothing you had opens plate, and our own cards say a knight beats nearly everybody for the same money. Next: what should bring an armoured man down with bodies, not numbers (surrounded, dragged off his feet, worn out). (2) "Movements and panning and orbits all working together don't work well." **Fixed, unplayed:** moving trailed half a second behind turning; the ground now stays under the pointer, and zoom goes where you point ([how others do it](docs/research/camera.md)). (3) **Slowdown is a slider** beside Slow, kept between battles, and it also sets how slow time runs while you draw. Never between two people.
+Tried and taken out: bows sent round by a drawn way stopping as soon as they can shoot. In three replays of your battle it lost more bows (23 to 27 left after a minute, against 33 to 36).
+
+**31 December, 15:30 · the battle above is the only play of what follows**
 
 **Today's question: do organized armies behave differently from crowds? Yes, and it is now the normal game** (`--loose` plays the old way). Three things follow, all by script:
 1. **Lines stay lines.** Nobody walks past an enemy within arm's reach. Gaps, the end of the line and three sides at once still work.

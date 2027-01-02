@@ -22,6 +22,11 @@ var lock_left_drag := false
 var lock_right_drag := false
 var pan_keys := false
 var lock_turn_keys := false
+var _going := Vector2.ZERO    # how fast the keys carry the view just now: right, forward (m/s)
+var _spin := 0.0              # and turn it
+var _zoom_left := 0.0         # zoom still to be given, as a logarithm
+var _zoom_at := Vector2.INF   # the pointer, which keeps its place on the ground while it zooms
+const QUICK := 14.0           # all that a hand does settles this fast: moving, turning and zooming alike
 var _held_until := 0         # real time: somebody is aiming, so no cut and no drift
 
 # keep the picture still for so many milliseconds
@@ -51,6 +56,8 @@ func _game() -> Node:
 func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> void:
 	if pan_keys:
 		_keyboard_move(delta)
+	if _zoom_left != 0.0:
+		_zoom(delta)
 	# what happens is noted whether or not the camera is free to go and look
 	if clock - _noticed >= 0.5:
 		_noticed = clock
@@ -88,7 +95,7 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 		else:
 			_wide(men, delta, clock)
 	# the camera has weight: it eases off and eases in
-	var pull := 5.0 if close else 2.4
+	var pull := 6.0 if manual else (5.0 if close else 2.4)      # he asked to be taken there: be quick
 	var off := focus - want
 	var step := (drift + off * pull) * delta
 	var fade := exp(-pull * delta)
@@ -494,55 +501,94 @@ func _keyboard_move(delta: float) -> void:
 		right += 1.0
 	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 		right -= 1.0
-	if forward != 0.0 or right != 0.0:
-		manual = true
+	var ease := 1.0 - exp(-QUICK * delta)
+	_going = _going.lerp(Vector2(right, forward).limit_length() * maxf(8.0, dist * 0.85), ease)
+	if _going.length() > 0.05:
 		var fwd := -Vector3(sin(yaw), 0.0, -cos(yaw))
 		var rgt := Vector3(cos(yaw), 0.0, sin(yaw))
-		var move := (fwd * forward + rgt * right).normalized() * maxf(16.0, dist * 0.85) * delta
-		want += move
-		var lim_x := World.half * 1.15
-		var lim_z := World.edge * 1.15
-		want.x = clampf(want.x, -lim_x, lim_x)
-		want.z = clampf(want.z, -lim_z, lim_z)
+		_carry((fwd * _going.y + rgt * _going.x) * delta)
+	var round_ := 0.0
 	if not lock_turn_keys:
 		if Input.is_physical_key_pressed(KEY_Q):
-			manual = true
-			yaw += delta * 1.35
+			round_ += 1.35
 		if Input.is_physical_key_pressed(KEY_E):
-			manual = true
-			yaw -= delta * 1.35
+			round_ -= 1.35
+	_spin = lerpf(_spin, round_, ease)
+	if absf(_spin) > 0.01:
+		manual = true
+		yaw += _spin * delta
 
-# take hold of the ground and pull it along
-func slide(by: Vector2) -> void:
+# A hand moves the view at once, and with it the point it turns about. Until 1 January 2027 moving trailed half a second
+# behind while turning and zooming did not, so whoever did two of them together turned about a point that was still sliding.
+func _carry(by: Vector3) -> void:
 	manual = true
-	want += (basis.x * -by.x + (basis.z * Vector3(1, 0, 1)).normalized() * -by.y) * dist * 0.0015
-	want.y = 0.0 if absf(want.y) < 0.001 else want.y
-	want.x = clampf(want.x, -World.half * 1.15, World.half * 1.15)
-	want.z = clampf(want.z, -World.edge * 1.15, World.edge * 1.15)
+	var to := focus + by
+	to.x = clampf(to.x, -World.half * 1.15, World.half * 1.15)
+	to.z = clampf(to.z, -World.edge * 1.15, World.edge * 1.15)
+	focus = to
+	want = to
+	drift = Vector3.ZERO
+
+# where on the ground the pointer is; near the horizon no farther than is sensible
+func _under(at: Vector2) -> Vector3:
+	var from := project_ray_origin(at)
+	var way := project_ray_normal(at)
+	var down := from.y - focus.y - 0.7
+	if down <= 0.0 or way.y > -0.01 or down / -way.y > dist * 2.5:
+		return Vector3.INF
+	return from + way * (down / -way.y)
+
+# take hold of the ground and pull it along: what was under the pointer stays under it
+func slide(by: Vector2, at: Vector2) -> void:
+	var metre := 2.0 * dist * tan(deg_to_rad(fov / 2.0)) / maxf(get_viewport().get_visible_rect().size.y, 1.0)
+	var was := _under(at - by)
+	var now := _under(at)
+	if was != Vector3.INF and now != Vector3.INF:
+		_carry(((was - now) * Vector3(1, 0, 1)).limit_length(by.length() * metre * 4.0))      # far off, a pixel is many metres
+		return
+	_carry((basis.x * -by.x + (basis.z * Vector3(1, 0, 1)).normalized() * -by.y) * metre)
+
+func _wheel(way: float, at: Vector2) -> void:
+	manual = true
+	_zoom_left = clampf(_zoom_left + way, -1.2, 1.2)
+	_zoom_at = at
+
+# nearer or farther, toward the spot he points at
+func _zoom(delta: float) -> void:
+	var part := _zoom_left * (1.0 - exp(-QUICK * delta))
+	_zoom_left -= part
+	if absf(_zoom_left) < 0.002:
+		part += _zoom_left
+		_zoom_left = 0.0
+	if not manual:
+		_zoom_left = 0.0
+		return
+	var far := clampf(dist * exp(part), 4.0, 86.0)
+	var at := _under(_zoom_at)
+	if at != Vector3.INF and want.distance_to(focus) < 1.0:      # not while it is on its way to a company
+		_carry((at - focus) * Vector3(1, 0, 1) * (1.0 - far / dist))
+	dist = far
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and lock_right_drag and OrderHand.on():      # he commands with a strategy game's mouse
 		if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE and not event.alt_pressed:
-			slide(event.relative)
+			slide(event.relative, event.position)
 		elif event.alt_pressed and event.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_LEFT):
 			manual = true
 			yaw -= event.relative.x * 0.006
 			pitch = clampf(pitch + event.relative.y * 0.004, 0.08, 1.45)
 	elif event is InputEventMouseMotion:
 		var orbit: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 \
-			or ((event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (not lock_left_drag or event.alt_pressed)) \
-			or ((event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and lock_right_drag and event.shift_pressed)
-		var pan: bool = (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and not lock_right_drag
+			or ((event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (not lock_left_drag or event.alt_pressed))
+		var pan: bool = (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and (not lock_right_drag or event.shift_pressed)
 		if orbit:
 			manual = true
 			yaw -= event.relative.x * 0.006
 			pitch = clampf(pitch + event.relative.y * 0.004, 0.08, 1.45)
 		elif pan:
-			slide(event.relative)
+			slide(event.relative, event.position)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			manual = true
-			dist = maxf(4.0, dist * 0.9)
+			_wheel(-0.105, event.position)
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			manual = true
-			dist = minf(86.0, dist * 1.1)
+			_wheel(0.105, event.position)

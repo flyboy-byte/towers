@@ -18,20 +18,20 @@ const WINGS := [
 ]
 const SPEEDS := [
 	["Pause", 0.0, "Freeze the battle and runner cooldowns (Space)."],
-	["Slow", 0.3, "0.3× speed (- or Alt+1)."],
+	["Slow", 0.3, "As slow as the slider beside it says (- or Alt+1)."],
 	["Normal", 1.0, "Normal speed (= or Alt+2)."],
 	["Fast", 2.5, "2.5× speed (] or Alt+3)."],
 ]
 # Every key and button that does something while he commands. A new one goes here too: he should never have to find one by accident.
 const KEYS := [["Draw", "attack, or go there"], ["R-click", "all orders, also T"], ["Shift", "click adds, drag moves view"], ["Ctrl", "the ground, not a foe"],
 	[], ["1-9", "pick a company, Shift adds"], ["0  `", "everyone"], ["F", "who is in trouble"], ["V", "back to my view"], ["Esc", "let go"],
-	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn the view"], ["Wheel", "zoom"],
+	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn it, or middle-drag"], ["Wheel", "zoom where you point"],
 	[], ["Tab", "plans"], ["M", "more on plans"], ["G", "picture quality"], ["F9", "keep this moment"], ["F2", "other mouse"]]
 const KEYS_MORE := "Draw to an enemy: attack them\nDraw to open ground: go there\nBend it: they take that way\nDraw across their front: stand on that line\nThe words by the pointer say what you get\nCtrl: the ground, never an enemy\nShift+click: add a company\nDrag over men with nobody picked: pick them\n\nClick to fold this away."
 
 const KEYS_HAND := [["Click", "pick, or drag a box"], ["Click x2", "all of that kind"], ["R-click", "go there, or attack"], ["R-click x2", "go quickly, any way"], ["R-drag", "draw their line"], ["Shift", "add, or do it next"], ["Ctrl", "the ground, not a foe"], ["T", "all orders"],
 	[], ["1-9", "pick a company, Shift adds"], ["0  `", "everyone"], ["F", "who is in trouble"], ["V", "back to my view"], ["Esc", "let go"],
-	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["Middle", "drag the view, Alt turns"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn the view"], ["Wheel", "zoom"],
+	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["Middle", "drag the view, Alt turns"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn the view"], ["Wheel", "zoom where you point"],
 	[], ["Tab", "plans"], ["M", "more on plans"], ["G", "picture quality"], ["F9", "keep this moment"], ["F2", "other mouse"]]
 const KEYS_HAND_MORE := "Right-drag from the left end of the line to the right; the arrow shows their front\nRight-click: they go as they stand\nRight-click twice: quickly, the captains arrange it\nShift+right-click: after the last order\nCtrl+right-click: the ground, never an enemy\nDouble-click a man: all of his kind\n\nClick to fold this away."
 
@@ -393,18 +393,42 @@ func _build_corner() -> void:
 			if spd == 0.0:
 				reins.game.pause()      # again to go on, at the speed he had
 			else:
-				reins.game.speed = spd)
+				reins.game.speed = Reins.slow() if spd == 0.3 else spd)
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(0, 30)
 		b.add_theme_font_size_override("font_size", 12)
 		b.tooltip_text = sp[2]
 		line.add_child(b)
 		_speed_btns.append(b)
+		if spd == 0.3 and not (Lobby.leads[0] in [1, 2] and Lobby.leads[1] in [1, 2]):
+			_slow_slider(line, b)
 	if reins._corner_menu.get_child_count():
 		var menu := Camp.button("Restart…", func() -> void: reins._corner_menu.visible = not reins._corner_menu.visible)
 		menu.add_theme_font_size_override("font_size", 12)
 		menu.tooltip_text = "Start over, or leave the battle."
 		line.add_child(menu)
+
+# how slowly time runs under Slow, and while he draws an order
+func _slow_slider(line: HBoxContainer, b: Button) -> void:
+	var s := HSlider.new()
+	s.min_value = 0.1
+	s.max_value = 1.0
+	s.step = 0.1
+	s.value = Reins.slow()
+	s.custom_minimum_size = Vector2(76, 30)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.focus_mode = Control.FOCUS_NONE
+	var show := func() -> void:
+		b.text = "Slow %.1f×" % Reins.slow() if Reins.slow() < 0.95 else "No slowing"
+	s.tooltip_text = "How slowly time runs while you draw an order, and under Slow. All the way right: it never slows."
+	s.value_changed.connect(func(to: float) -> void:
+		var was := is_equal_approx(reins.game.speed, Reins.slow()) and Reins.slow() < 0.95
+		Reins.set_slow(to)
+		if was:
+			reins.game.speed = Reins.slow()
+		show.call())
+	show.call()
+	line.add_child(s)
 
 # a label or button, then a row that scrolls sideways
 func _strip(col: VBoxContainer, lead: Control) -> HBoxContainer:
@@ -733,7 +757,7 @@ func _show_panel(bt: float, paused: bool) -> void:
 	_note.tooltip_text = _note.text
 
 	for i in SPEEDS.size():
-		_speed_btns[i].set_pressed_no_signal(absf(reins.game.speed - float(SPEEDS[i][1])) < 0.05)
+		_speed_btns[i].set_pressed_no_signal(absf(reins.game.speed - (Reins.slow() if i == 1 else float(SPEEDS[i][1]))) < 0.05 and not (i == 1 and Reins.slow() > 0.95))
 	_all.set_pressed_no_signal(reins.everyone)
 	_all.name_is = "Everyone" if reins._own.is_empty() else "Main body"
 	_all.men = 0

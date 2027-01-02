@@ -53,7 +53,7 @@ func _ready() -> void:
 	# the order panel has its own pause and speed buttons; these are for watching
 	_watch = [
 		_button("Pause", func() -> void: game.pause()),
-		_button("Slow", func() -> void: game.speed = 0.3),
+		_button("Slow", func() -> void: game.speed = Reins.slow()),
 		_button("1x", func() -> void: game.speed = 1.0),
 		_button("Fast", func() -> void: game.speed = 2.5),
 	]

@@ -38,6 +38,7 @@ static func on() -> bool:
 static func swap() -> void:
 	_on = not on()
 	var kept := ConfigFile.new()
+	kept.load(KEPT)
 	kept.set_value("mouse", "strategy", _on)
 	kept.save(KEPT)
 

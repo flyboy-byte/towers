@@ -813,6 +813,25 @@ func _order(o: Dictionary) -> void:
 
 # He sees into a wood from above, but no more than an AI general is told of it: men lying in wait there show themselves
 # when one of his is near enough to notice them (Command._seen).
+# How slowly time runs while he draws an order, and under Slow: his choice, kept. 1 is not at all.
+# Never between two people: one of them drawing would hold up the other.
+static var _slow := -1.0
+static func slow() -> float:
+	if Lobby.leads[0] in [1, 2] and Lobby.leads[1] in [1, 2]:
+		return 1.0
+	if _slow < 0.0:
+		var kept := ConfigFile.new()
+		kept.load(OrderHand.KEPT)
+		_slow = clampf(float(kept.get_value("time", "slow", 0.3)), 0.1, 1.0)
+	return _slow
+
+static func set_slow(to: float) -> void:
+	_slow = clampf(to, 0.1, 1.0)
+	var kept := ConfigFile.new()
+	kept.load(OrderHand.KEPT)
+	kept.set_value("time", "slow", _slow)
+	kept.save(OrderHand.KEPT)
+
 var _veiled := false
 func _veil(on: bool) -> void:
 	_veiled = on
@@ -835,11 +854,11 @@ func _process(delta: float) -> void:
 	draws = draws or _drag_mode == "form" and hand.dragging()
 	hand.tick()
 	draws = draws or _wheel.visible      # and while he looks at the wheel
-	if draws and _pace < 0.0 and game.speed > 0.3:
+	if draws and _pace < 0.0 and game.speed > slow():
 		_pace = game.speed
-		game.speed = 0.3
+		game.speed = slow()
 	elif not draws and _pace >= 0.0:
-		if is_equal_approx(game.speed, 0.3):
+		if is_equal_approx(game.speed, slow()):
 			game.speed = _pace
 		_pace = -1.0
 	_target_tick -= delta
@@ -954,7 +973,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.alt_pressed:
 			match event.physical_keycode:
 				KEY_1:
-					game.speed = 0.3
+					game.speed = slow()
 					get_viewport().set_input_as_handled()
 					return
 				KEY_2:
@@ -987,7 +1006,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		match kc:
 			KEY_MINUS, KEY_BRACKETLEFT:
-				game.speed = 0.3
+				game.speed = slow()
 			KEY_EQUAL:
 				game.speed = 1.0
 			KEY_BRACKETRIGHT:
@@ -1020,7 +1039,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _drag_mode in ["box", "pan"]:
 			_box_cur = event.position
 			if _drag_mode == "pan" and _box_start.distance_to(_box_cur) >= 8.0:
-				game.cam.slide(event.relative)
+				game.cam.slide(event.relative, event.position)
 			get_viewport().set_input_as_handled()
 		elif _drag_mode in ["line", "lead"]:
 			var at := sight._ground(event.position)
