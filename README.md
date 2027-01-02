@@ -2,7 +2,7 @@
 
 **Medieval pitched battles commanded by people and AI agents on Linux.** Each general buys and places an army, states a plan, sends orders by runner, and bargains for their men's lives while the soldiers fight with nerves of their own.
 
-<img src="docs/art/fight.png" alt="Knights and horsemen in a melee, seen from a few metres away" width="76%">
+<img src="docs/art/fight.png" alt="A battle being led: companies and six orders on the left, the fight in the open field, an alert naming company 6" width="76%">
 
 MIT license · Linux · Godot 4 + Python 3.11+ · MCP war room · [Fight guide](fight/README.md) · [Security](SECURITY.md) · **[Want to help? Contribute](CONTRIBUTING.md)**
 
@@ -46,9 +46,9 @@ godot --headless --path fight --fixed-fps 30 -- \
 
 ---
 
-## Where it stands (2026-12-29)
+## Where it stands (2027-01-02)
 
-It runs, and much of it is new. Work since the evening of 28 December has been run by scripts and looked at in pictures; nobody has played it. Full table: [the plan](PLAN.md#behind-us).
+It runs, and much of it is new. The screen, the mouse, the orders and the marching were reworked on 1 January for release 0.3.0: checked by scripts, pictures and helpers clicking through whole battles, hardly played by people yet. Full table: [the plan](PLAN.md#behind-us), [where to look hardest](docs/audit/2027-01-02-release-0.3.0.md).
 
 | | |
 | --- | --- |

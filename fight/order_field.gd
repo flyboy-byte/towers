@@ -450,5 +450,5 @@ func _draw_banner(p: Vector2, words: String, morale: float, sel: bool, hov: bool
 	_wood(rect, (0.90 if sel else (0.78 if hov else 0.70)) * alpha, sel, hov)
 	var bar_col := Color(0.50, 0.85, 0.45) if morale > 0.6 else (Color(0.95, 0.72, 0.25) if morale > 0.42 else Color(1.0, 0.35, 0.3))
 	reins._over.draw_rect(Rect2(rect.position + Vector2(0, 18), Vector2(rect.size.x * clampf(morale, 0.0, 1.0), 2.5)), Color(bar_col, alpha))
-	reins._over.draw_string(reins._font, p + Vector2(-size.x / 2.0, 3), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(Look.col("gold" if sel else "lead_ink"), alpha))
+	reins._over.draw_string(reins._font, p + Vector2(-size.x / 2.0, 3), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(Lobby.GOLD_BRIGHT if sel else Look.col("lead_ink"), alpha))
 	return rect
