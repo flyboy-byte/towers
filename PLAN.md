@@ -1,8 +1,18 @@
 # Towers · the timeline
 
-**2027-01-01, evening.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
+**2027-01-02, night.** Goal at the top, work in hand at the bottom of the timeline. **This is a map, not a law:** it keeps big dreams from getting lost or from burying us, and it changes whenever play, evidence or the owner says so. What the owner says now outranks it, and so does [what the owner wants](docs/INTENT.md).
 
 ## Logan’s two-minute brief
+
+**2 January 2027, release 0.3.0 · nobody has played it yet, you included**
+
+**What changed for you.** (1) *The screen:* your companies stand on the left with six orders under them, a sentence under the cards says whom they fight and at what odds, and alerts name the number on the card. Parchment is what somebody says, dark wood is what you fight with. (2) *The hand:* turn, move and zoom while you draw, in the battle and in the camp; the line stays where you aimed. (3) *The orders:* Fall back gives 9 m and stops, together; Hold is one thing wherever it comes from; Shoot-and-back-off, Relieve, Go round and Rally do what their words say. (4) *The march:* a line drawn at an angle stays a line (it was kept along the map's north and south). [What was checked, and where to look hardest](docs/audit/2027-01-02-release-0.3.0.md).
+
+**Still uncertain.** Whether it feels right, all of it. Real battles still end as one knot, though two clean lines hold: what breaks them is unequal width, riders, and captains who join a fight already going. Friend and enemy in that knot are hard to tell apart; pale helmets were tried and looked worse.
+
+**One enjoyable thing to try.** Draw a long line at an angle across the crossing, watch them walk it, then pull one company out with Fall back as their horse arrives, and send it somewhere better.
+
+**Yours to decide, no hurry.** What a fake retreat should do once they turn round: now they charge whoever is nearest.
 
 **1 January 2027, 19:30 · you played one battle on e7cc736 (40 bows, 20 shields, 20 spears): lost, 70 dead to 28**
 
@@ -116,6 +126,7 @@ Read it from the bottom up. *From*: **owner**, **review** ([28 December](docs/au
 
 | Work | Where it stands | Done when |
 | --- | --- | --- |
+| Why a real battle ends as a knot (3F, 5) | Clean lines hold 30 s and more (2 January). What breaks them: unequal width, riders, and a captain whose whole company joins a fight already going (`captains.gd:112`). Holding the second rank back was turned down: it takes the spears out of reach. | You can see two lines in a battle of five companies a side, 20 s after contact, and the cause is a body's, not a number's |
 | Correct a failing flank (3, 3F) | Trace selection → preview → receipt → route → arrival → held assignment. Compare F2 modes on the same start. | A second order changes only the intended company. Report separately what a human still needs to judge. |
 | Time to intervene (6) | Compare immediate relief, delayed relief and no relief on one seed. Then vary distance or ground. | Locate the last effective correction and distinguish delay from an already lost fight. |
 | Retry (10) | Use an existing matchup. Change one deployment choice and preserve the rest. | The player can tell what stayed fixed, what changed and where the results diverged. |
@@ -150,6 +161,7 @@ Weigh, do not calculate. Leave the order for a bug or side-by-side work. Stop wh
 | 12-29 | Exact repeats (20 of 20). 400 men at 40 to 52 frames a second on automatic quality, measured before ranks | Measured, not played |
 | 12-29 evening | Causes found and fixed, nobody's strength or bonus touched: standing spears plant their feet (standing wins as often as charging, 10 of 16 each); wall archers stay on the wall and the gate stops arrows (prepared storm wins 8 of 12, was 7 of 8; it brings two thirds more money); courage spread in every company; nobody is knocked into the river and stuck. riders among bowmen stay and cut them down (17 horse against 35 archers lost, now win); Ranks cost about 1% at 400 men | Not yet |
 | 12-29 night | An attack is on the very company pointed at (was: any of that kind on that side; a bent stroke forgot the target). A drag in a crowd keeps the men already picked. A drawn line faces the nearest danger. Companies cross a river together (72 battles 40 to 32, castles 8 of 16 each). Releases: one command, a Linux download | Not yet |
+| 01-01 night | Release 0.3.0: the brief at the top of this page and [the audit sheet](docs/audit/2027-01-02-release-0.3.0.md) | Not yet |
 
 Tried and left out: men striking more slowly at whoever watches them, and waiting 2 or 4 s for an opening (first company still breaks 20 s after contact, 72 battles); tired men stepping back one at a time (battles no longer); riders steering round their own foot when they leave a melee (no quicker: all get clear in about 5 s either way); a general who keeps a company back (3 to 5 men worse a battle, near, early or small: the line breaks 23 s after contact); weapons that break and are picked up (hardly visible).
 
