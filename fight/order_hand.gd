@@ -3,7 +3,7 @@ class_name OrderHand extends RefCounted
 # dragged, says what is meant; how many men he holds, how long the stroke is and who stands near never change it.
 #   left: pick, or sweep a box · right on the ground: go there as you stand · right on an enemy: attack him
 #   right and drag: the line they stand on, from its left end to its right, looking away from him who drew it left to right
-#   Shift: add to the pick, or do it after the last order · middle: move the view
+#   Shift: add to the pick, or do it after the last order · middle: turn the view · Shift+middle: move the view
 # F2 changes between this and drawing one stroke (order_sight.gd). Both send the same orders, and so do the AI generals.
 
 const KEPT := "user://controls.cfg"
@@ -67,9 +67,10 @@ func mouse(event: InputEvent) -> bool:
 			reins._box_cur = event.position
 			return true
 		if reins._drag_mode == "form":
-			var at := reins.sight._ground(event.position)
-			if at != Vector3.INF:
-				_to = at
+			if not reins._pinning():
+				var at := reins.sight._ground(event.position)
+				if at != Vector3.INF:
+					_to = at
 			return true
 		var name := reins.sight._banner_at(event.position)
 		if name == "":
@@ -152,6 +153,7 @@ func _right(event: InputEventMouseButton) -> void:
 		_loose = event.double_click
 		_down = event.position
 		reins._drag_mode = "form"
+		reins._hold_drag()
 		return
 	if reins._drag_mode != "form" or _down == Vector2.INF:
 		return
@@ -160,15 +162,24 @@ func _right(event: InputEventMouseButton) -> void:
 		o = line(_from, _to)
 	elif _foe and is_instance_valid(_foe) and _foe.alive() and not _foe.hidden:
 		o = reins.sight.attack_on(_foe)
-	elif _from != Vector3.INF:
-		o = go(_from)
+	else:
+		var now := reins.sight._ground(event.position)
+		if now != Vector3.INF:
+			o = go(now)
+		elif _from != Vector3.INF:
+			o = go(_from)
+	reins._ordering = true
 	reins.call_off()
 	if o.is_empty():
+		reins._ordering = false
+		reins._for_drag = []
 		return
 	if event.shift_pressed:
 		then(o)
 	else:
 		reins._order(o)
+	reins._ordering = false
+	reins._for_drag = []
 
 # ---------------------------------------------------------------- what is meant
 func go(at: Vector3) -> Dictionary:

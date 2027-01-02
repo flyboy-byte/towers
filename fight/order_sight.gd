@@ -8,6 +8,8 @@ func _init(of: Reins) -> void:
 
 func _ground(mouse: Vector2) -> Vector3:
 	var cam: Camera3D = reins.game.cam
+	if cam is StoryCamera:
+		return (cam as StoryCamera).ground_at(mouse)
 	var from := cam.project_ray_origin(mouse)
 	var way := cam.project_ray_normal(mouse)
 	if way.y > -0.02:
@@ -42,10 +44,10 @@ func _foe_near(at: Vector3, within := 8.0) -> Unit:
 				hit = u
 	return hit
 
-# The enemy he means when he points here, or whose ranks his stroke ends in or has just run through. Near enough will do: men
-# move, and a hand is not a needle. On open ground it is nobody, and then no order ever names an enemy. Ctrl: the ground, not them.
-const BY_THEM := 4.5
-func _meant(mouse: Vector2, path: Array[Vector3] = []) -> Unit:
+# The enemy he means: the one under the pointer, or in whose ranks it is. Where a stroke ends decides; passing near, or the camera sliding an
+# enemy under a still hand, never turns a move into an attack by itself. Ctrl: the ground, not them.
+const IN_RANKS := 2.0
+func _meant(mouse: Vector2, _path: Array[Vector3] = []) -> Unit:
 	if OrderHand.on():
 		return reins.hand.foe_at(mouse)
 	if reins._armed == "move" or Input.is_key_pressed(KEY_CTRL):
@@ -53,16 +55,7 @@ func _meant(mouse: Vector2, path: Array[Vector3] = []) -> Unit:
 	var foe := _unit_at(mouse, 1 - reins.team)
 	if foe and foe.hidden:
 		foe = null
-	var at := _ground(mouse)
-	if foe == null:
-		foe = _foe_near(at, BY_THEM)
-	var gone := 0.0
-	for i in range(path.size() - 1, 0, -1):
-		if foe or gone > 7.0:
-			break
-		gone += path[i].distance_to(path[i - 1])
-		foe = _foe_near(path[i], 2.0)
-	return foe
+	return foe if foe else _foe_near(_ground(mouse), IN_RANKS)
 
 # the attack on those he means: by the way he drew if it bends, else by the way his captains choose
 func attack_on(foe: Unit, turns := []) -> Dictionary:

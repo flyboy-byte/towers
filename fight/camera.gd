@@ -57,6 +57,7 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 	if pan_keys:
 		_keyboard_move(delta)
 	if _zoom_left != 0.0:
+		_zoom_at = get_viewport().get_mouse_position()
 		_zoom(delta)
 	# what happens is noted whether or not the camera is free to go and look
 	if clock - _noticed >= 0.5:
@@ -101,12 +102,16 @@ func follow(delta: float, men: Array[Unit], clock: float, undecided: bool) -> vo
 	var fade := exp(-pull * delta)
 	drift = (drift - step * pull) * fade
 	focus = want + (off + step) * fade
+	_pose()
+	Trees.look_at(focus)
+	World.gaze = focus
+
+# put the lens where yaw, pitch, dist and focus say
+func _pose() -> void:
 	var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 	position = focus + back * dist
 	position.y = maxf(position.y, World.ground(position.x, position.z) + _stone(position.x, position.z) + 0.9)
 	look_at(focus + Vector3(0, 0.95 if close else 0.7, 0))
-	Trees.look_at(focus)
-	World.gaze = focus
 
 func _co_up(c: Dictionary) -> int:
 	var n := 0
@@ -488,8 +493,14 @@ func _wide(men: Array[Unit], delta: float, clock: float) -> void:
 			pitch = lerpf(pitch, minf(pitch, 0.46), 1.0 - exp(-delta * 0.5))
 
 func _keyboard_move(delta: float) -> void:
+	if not get_window().has_focus():
+		_going = Vector2.ZERO
+		_spin = 0.0
+		return
 	var focus_ctrl := get_viewport().gui_get_focus_owner()
 	if focus_ctrl is LineEdit or focus_ctrl is TextEdit or Input.is_key_pressed(KEY_CTRL):
+		_going = Vector2.ZERO
+		_spin = 0.0
 		return      # Ctrl+A and Ctrl+D are the camp's
 	var forward := 0.0
 	var right := 0.0
@@ -515,8 +526,7 @@ func _keyboard_move(delta: float) -> void:
 			round_ -= 1.35
 	_spin = lerpf(_spin, round_, ease)
 	if absf(_spin) > 0.01:
-		manual = true
-		yaw += _spin * delta
+		_turn(_spin * delta, get_viewport().get_mouse_position() if pan_keys else Vector2.INF)
 
 # A hand moves the view at once, and with it the point it turns about. Until 1 January 2027 moving trailed half a second
 # behind while turning and zooming did not, so whoever did two of them together turned about a point that was still sliding.
@@ -525,26 +535,61 @@ func _carry(by: Vector3) -> void:
 	var to := focus + by
 	to.x = clampf(to.x, -World.half * 1.15, World.half * 1.15)
 	to.z = clampf(to.z, -World.edge * 1.15, World.edge * 1.15)
+	to.y = World.ground(to.x, to.z)
 	focus = to
 	want = to
 	drift = Vector3.ZERO
+	_pose()
 
-# where on the ground the pointer is; near the horizon no farther than is sensible
-func _under(at: Vector2) -> Vector3:
+# where the pointer meets the ground, same pick the orders use
+func ground_at(at: Vector2) -> Vector3:
 	var from := project_ray_origin(at)
 	var way := project_ray_normal(at)
-	var down := from.y - focus.y - 0.7
-	if down <= 0.0 or way.y > -0.01 or down / -way.y > dist * 2.5:
+	if way.y > -0.02:
 		return Vector3.INF
-	return from + way * (down / -way.y)
+	var y := World.ground(focus.x, focus.z)
+	var hit := Vector3.ZERO
+	for i in 5:
+		var t := (y - from.y) / way.y
+		if t < 0.0 or t > dist * 2.5:
+			return Vector3.INF
+		hit = from + way * t
+		y = World.ground(hit.x, hit.z)
+	hit.y = y
+	return hit
+
+func _under(at: Vector2) -> Vector3:
+	return ground_at(at)
+
+# shift the view until this ground is under that pixel again
+func _keep(hold: Vector3, at: Vector2) -> void:
+	if hold == Vector3.INF:
+		return
+	for i in 5:
+		var now := ground_at(at)
+		if now == Vector3.INF:
+			return
+		var slip := (hold - now) * Vector3(1, 0, 1)
+		if slip.length() < 0.02:
+			return
+		_carry(slip)
+
+# turn, and keep the ground under the pointer where it is
+func _turn(dyaw: float, at: Vector2, dpitch := 0.0) -> void:
+	manual = true
+	var hold := ground_at(at) if at != Vector2.INF else Vector3.INF
+	yaw += dyaw
+	if dpitch != 0.0:
+		pitch = clampf(pitch + dpitch, 0.08, 1.45)
+	_pose()
+	_keep(hold, at)
 
 # take hold of the ground and pull it along: what was under the pointer stays under it
 func slide(by: Vector2, at: Vector2) -> void:
 	var metre := 2.0 * dist * tan(deg_to_rad(fov / 2.0)) / maxf(get_viewport().get_visible_rect().size.y, 1.0)
-	var was := _under(at - by)
-	var now := _under(at)
-	if was != Vector3.INF and now != Vector3.INF:
-		_carry(((was - now) * Vector3(1, 0, 1)).limit_length(by.length() * metre * 4.0))      # far off, a pixel is many metres
+	var hold := ground_at(at - by)
+	if hold != Vector3.INF:
+		_keep(hold, at)
 		return
 	_carry((basis.x * -by.x + (basis.z * Vector3(1, 0, 1)).normalized() * -by.y) * metre)
 
@@ -564,27 +609,38 @@ func _zoom(delta: float) -> void:
 		_zoom_left = 0.0
 		return
 	var far := clampf(dist * exp(part), 4.0, 86.0)
-	var at := _under(_zoom_at)
-	if at != Vector3.INF and want.distance_to(focus) < 1.0:      # not while it is on its way to a company
-		_carry((at - focus) * Vector3(1, 0, 1) * (1.0 - far / dist))
+	var hold := ground_at(_zoom_at)
 	dist = far
+	_pose()
+	if hold != Vector3.INF and want.distance_to(focus) < 1.0:      # not while it is on its way to a company
+		_keep(hold, _zoom_at)
+
+# Commander and camp: middle turns, Shift+middle moves. Seen in _input so a line drag cannot swallow it.
+func _hand_nav(event: InputEventMouseMotion) -> void:
+	var middle: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0
+	var left: bool = (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
+	var right: bool = (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0
+	if middle:
+		if event.shift_pressed and not left:
+			slide(event.relative, event.position)
+		else:
+			_turn(-event.relative.x * 0.006, event.position, event.relative.y * 0.004)
+	elif event.alt_pressed and left:
+		_turn(-event.relative.x * 0.006, event.position, event.relative.y * 0.004)
+	elif right and event.shift_pressed and not OrderHand.on():
+		slide(event.relative, event.position)
+
+func _input(event: InputEvent) -> void:
+	if lock_right_drag and event is InputEventMouseMotion:
+		_hand_nav(event)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and lock_right_drag and OrderHand.on():      # he commands with a strategy game's mouse
-		if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE and not event.alt_pressed:
-			slide(event.relative, event.position)
-		elif event.alt_pressed and event.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_LEFT):
-			manual = true
-			yaw -= event.relative.x * 0.006
-			pitch = clampf(pitch + event.relative.y * 0.004, 0.08, 1.45)
-	elif event is InputEventMouseMotion:
+	if event is InputEventMouseMotion and not lock_right_drag:
 		var orbit: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 \
 			or ((event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and (not lock_left_drag or event.alt_pressed))
 		var pan: bool = (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and (not lock_right_drag or event.shift_pressed)
 		if orbit:
-			manual = true
-			yaw -= event.relative.x * 0.006
-			pitch = clampf(pitch + event.relative.y * 0.004, 0.08, 1.45)
+			_turn(-event.relative.x * 0.006, event.position, event.relative.y * 0.004)
 		elif pan:
 			slide(event.relative, event.position)
 	elif event is InputEventMouseButton and event.pressed:

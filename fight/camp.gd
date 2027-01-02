@@ -115,7 +115,10 @@ func _ready() -> void:
 	cam.dist = 44.0
 	# in the middle of what the shop leaves open, not half behind it
 	var metre := get_viewport().get_visible_rect().size.y / (2.0 * cam.dist * tan(deg_to_rad(cam.fov / 2.0)))
-	cam.want = Vector3(-side() * CampScreen.SHOP_WIDE / 2.0 / maxf(metre, 1.0), 0, side() * (Land.gap() + 11.0))
+	var stand := Vector3(-side() * CampScreen.SHOP_WIDE / 2.0 / maxf(metre, 1.0), 0, side() * (Land.gap() + 11.0))
+	stand.y = World.ground(stand.x, stand.z)
+	cam.want = stand
+	cam.focus = stand
 	game.war.seat(team, "briefing", null, func(ok: bool, data: Dictionary) -> void:
 		if not ok:
 			_note.text = "The war room does not answer: " + str(data.get("error", "no connection"))
@@ -166,7 +169,10 @@ func _reset_view() -> void:
 	cam.dist = 44.0
 	# in the middle of what the shop leaves open, not half behind it
 	var metre := get_viewport().get_visible_rect().size.y / (2.0 * cam.dist * tan(deg_to_rad(cam.fov / 2.0)))
-	cam.want = Vector3(-side() * CampScreen.SHOP_WIDE / 2.0 / maxf(metre, 1.0), 0, side() * (Land.gap() + 11.0))
+	var stand := Vector3(-side() * CampScreen.SHOP_WIDE / 2.0 / maxf(metre, 1.0), 0, side() * (Land.gap() + 11.0))
+	stand.y = World.ground(stand.x, stand.z)
+	cam.want = stand
+	cam.focus = stand
 
 # ---------------------------------------------------------------- undo
 func _snap() -> void:
@@ -1167,5 +1173,11 @@ static func choice(items: Array, what: Callable) -> OptionButton:
 	return o
 
 func _process(_delta: float) -> void:
+	var pinning := Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (Input.is_key_pressed(KEY_SHIFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	if _drag_mode == "line" and not pinning:
+		var at := sight._ground(get_viewport().get_mouse_position())
+		if at != Vector3.INF:
+			_line_cur = at
+			sight._apply_line_preview(sight._line_preview())
 	_over.queue_redraw()
 

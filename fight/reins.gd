@@ -119,6 +119,9 @@ var _box_start := Vector2.ZERO
 var _box_cur := Vector2.ZERO
 var _line_start := Vector3.INF
 var _line_cur := Vector3.INF
+var _for_drag: Array = []         # whom the drag began with; a later pick does not steal the order
+var _answered := ""              # the company in trouble he was last shown
+var _ordering := false            # true while that drag's order is being sent
 var _r_press := Vector2.INF
 var _hov_group := ""
 var _banner_rects: Array = []     # [group_name, Rect2]
@@ -136,7 +139,10 @@ func _ready() -> void:
 	cam.lock_left_drag = true
 	cam.lock_right_drag = true
 	cam.pan_keys = true
-	cam.want = Vector3(0, 0, (-1.0 if team == 0 else 1.0) * (Land.gap() + 2.0))
+	var stand := Vector3(0, 0, (-1.0 if team == 0 else 1.0) * (Land.gap() + 2.0))
+	stand.y = World.ground(stand.x, stand.z)
+	cam.want = stand
+	cam.focus = stand
 	cam.yaw = 0.0 if team == 0 else PI
 	cam.pitch = 0.65
 	cam.dist = 44.0
@@ -552,12 +558,17 @@ func _pick_slot(at: int, more: bool) -> void:
 	elif _state(name) == "held":
 		_said = "%s is held. A company beside them can free them with Rally." % wording._title(name)
 
+# keep the view he is leaving, so V can put it back
+func _keep_view() -> void:
+	var cam: StoryCamera = game.cam
+	if _view.is_empty() or Time.get_ticks_msec() - _view_at > 20000:
+		_view = {"manual": cam.manual, "yaw": cam.yaw, "pitch": cam.pitch, "dist": cam.dist, "want": cam.want, "focus": cam.focus}
+	_view_at = Time.get_ticks_msec()
+
 # go and look at a company, keeping the way he was looking
 func _look(name: String) -> void:
 	var cam: StoryCamera = game.cam
-	if _view.is_empty() or Time.get_ticks_msec() - _view_at > 20000:
-		_view = {"manual": cam.manual, "yaw": cam.yaw, "pitch": cam.pitch, "dist": cam.dist, "want": cam.want}
-	_view_at = Time.get_ticks_msec()
+	_keep_view()
 	cam.manual = true
 	cam.want = _roll[name].mid
 	cam.dist = clampf(cam.dist, 18.0, 34.0)
@@ -568,13 +579,17 @@ func _look_back() -> void:
 	var cam: StoryCamera = game.cam
 	if _view.is_empty():
 		cam.manual = true
-		cam.want = Vector3(0, 0, (-1.0 if team == 0 else 1.0) * (Land.gap() + 2.0))
+		var stand := Vector3(0, 0, (-1.0 if team == 0 else 1.0) * (Land.gap() + 2.0))
+		stand.y = World.ground(stand.x, stand.z)
+		cam.want = stand
 		cam.yaw = 0.0 if team == 0 else PI
 		cam.pitch = 0.65
 		cam.dist = 44.0
 		return
 	for part: String in ["yaw", "pitch", "dist", "want", "manual"]:
 		cam.set(part, _view[part])
+	if _view.has("focus"):
+		cam.focus = _view.focus
 	_view = {}
 
 # the newest trouble first; again for the next
@@ -585,10 +600,10 @@ func _answer_trouble() -> void:
 		return
 	names.sort_custom(func(a: String, b: String) -> bool: return _alarms[a][0] > _alarms[b][0])
 	var name: String = names[0]
-	if picked.size() == 1 and not everyone:
-		name = names[(names.find(picked.keys()[0]) + 1) % names.size()]
-	_clear_pick()
-	picked[name] = true
+	if Time.get_ticks_msec() - _view_at < 20000:      # again: the next one
+		name = names[(names.find(_answered) + 1) % names.size()]
+	_answered = name
+	_keep_view()      # looking never changes the pick; V puts the framing back even if they were already on screen
 	if field._edge_of(_roll[name].mid) != Vector2.INF or game.cam.dist < 14.0:
 		_look(name)
 	_said = "%s: %s." % [wording._title(name), _alarms[name][1]]
@@ -662,6 +677,8 @@ func call_off() -> void:
 	_r_press = Vector2.INF
 	_r_foe = null
 	_hov_foe = null
+	if not _ordering:
+		_for_drag = []
 	hand.let_go()
 
 func swap_controls() -> void:
@@ -673,7 +690,16 @@ func swap_controls() -> void:
 	_said = "Mouse: strategy-game style. Right-click goes, right-drag draws the line." if OrderHand.on() else "Mouse: one stroke. Draw to an enemy, or to where they should go."
 
 func _who() -> Array:
+	if not _for_drag.is_empty() and (_ordering or _drag_mode in ["line", "lead", "form"]):
+		return _for_drag
 	return ["all"] if everyone else picked.keys()
+
+# middle turning: the line stays on the ground he was drawing. Pan and zoom follow the pointer.
+func _pinning() -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not (Input.is_key_pressed(KEY_SHIFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+
+func _hold_drag() -> void:
+	_for_drag = ["all"] if everyone else picked.keys()
 
 # is this company among those he is speaking to?
 func _told(name: String) -> bool:
@@ -808,6 +834,7 @@ func _order(o: Dictionary) -> void:
 	_wait = kept
 	hand.forget(o.who)
 	_wait.append(o)
+	preload("res://capture.gd").note_order(game, o)
 	_given += 1
 	_said = wording._fmt_order(o)
 
@@ -880,10 +907,27 @@ func _process(delta: float) -> void:
 		_view_lbl.add_theme_color_override("font_color", Lobby.GOLD_BRIGHT if looking else Lobby.INK)
 	if _drag_mode != "" or _armed != "" or game.speed <= 0.0:
 		game.cam.hold(400)
+	if _drag_mode != "" and not get_window().has_focus():
+		call_off()
 	if _drag_mode not in ["line", "lead"]:
 		sight._aim(get_viewport().get_mouse_position())
-	elif _path.size() > 1:      # asked anew every frame, so that what is lit up is what letting go will attack
-		_hov_foe = sight._meant(_pointer, _path)
+	elif not _pinning():
+		# the camera may have moved under a still pointer: the free end is whatever is under it now, and the first point stays
+		if not Look.touch():      # a finger sends its own events and leaves the mouse where it was
+			_pointer = get_viewport().get_mouse_position()
+		var at := sight._ground(_pointer)
+		if at != Vector3.INF:
+			_line_cur = at
+			if _path.is_empty():
+				_path.append(at)
+			else:
+				_path[-1] = at
+		if _path.size() > 1:      # asked anew every frame, so that what is lit up is what letting go will attack
+			_hov_foe = sight._meant(_pointer, _path)
+	if OrderHand.on() and _drag_mode == "form" and not _pinning():
+		var form_at := sight._ground(get_viewport().get_mouse_position())
+		if form_at != Vector3.INF:
+			hand._to = form_at
 	var left := 25 - int((Time.get_ticks_msec() - _offer_at) / 1000)      # OFFER_LIFE in the war room
 	_offer_row.visible = left > 0
 	_offer_lbl.text = "Their offer: “%s” · %d s" % [_offer_words, left]
@@ -942,8 +986,9 @@ func _watch_runners() -> void:
 # he lets go: on an enemy they go for him, by the way he drew; on the ground they go there
 func _let_go(at: Vector2) -> void:
 	var prev := sight._line_order_preview()
-	var foe := sight._meant(at, _path)
+	var foe := _hov_foe if is_instance_valid(_hov_foe) else sight._meant(at, _path)
 	var turns := sight._turns_of(_path)
+	_ordering = true
 	call_off()
 	if foe:
 		_order(sight.attack_on(foe, turns))
@@ -951,11 +996,29 @@ func _let_go(at: Vector2) -> void:
 		if prev.order.has("form"):
 			_remember(prev.order.form)
 		_order(prev.order)
+	_ordering = false
+	_for_drag = []
 
 # ---------------------------------------------------------------- input
 # is the mouse moving the view just now? Then it orders nobody
 func _looks() -> bool:
-	return _drag_mode == "pan" or not OrderHand.on() and (_drag_mode == "" and Input.is_key_pressed(KEY_SHIFT) and get_viewport().gui_get_hovered_control() == null)
+	return _drag_mode == "pan" or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) \
+		or (_drag_mode == "" and Input.is_key_pressed(KEY_SHIFT) and get_viewport().gui_get_hovered_control() == null)
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		if _drag_mode != "":
+			call_off()
+
+# a drag finishes even over the panel: the GUI would otherwise eat the release or the cancel
+func _input(event: InputEvent) -> void:
+	if game.over or _drag_mode == "":
+		return
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		_unhandled_input(event)
+		if get_viewport().is_input_handled():
+			return
+		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if game.over:
@@ -987,12 +1050,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Number keys 1..9 pick living companies 1..9; 0 or ` picks Everyone
 		var kc: int = event.physical_keycode
 		if kc in [KEY_0, KEY_QUOTELEFT]:
-			_pick_everyone()
+			if _drag_mode not in ["line", "lead", "form"]:
+				_pick_everyone()
 			get_viewport().set_input_as_handled()
 			return
 		if kc >= KEY_1 and kc <= KEY_9:
-			_pick_slot(kc - KEY_1 + 1, event.shift_pressed)
-			game.cam.hold(2500)
+			if _drag_mode not in ["line", "lead", "form"]:
+				_pick_slot(kc - KEY_1 + 1, event.shift_pressed)
+				game.cam.hold(2500)
 			get_viewport().set_input_as_handled()
 			return
 		if kc == KEY_F2:
@@ -1042,6 +1107,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				game.cam.slide(event.relative, event.position)
 			get_viewport().set_input_as_handled()
 		elif _drag_mode in ["line", "lead"]:
+			if _pinning():
+				get_viewport().set_input_as_handled()
+				return
 			var at := sight._ground(event.position)
 			if at != Vector3.INF:
 				_line_cur = at
@@ -1093,6 +1161,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_line_start = from
 					_line_cur = from
 					_path.assign([from])
+					_hold_drag()
 				get_viewport().set_input_as_handled()
 			elif _drag_mode == "lead" and _box_start.distance_to(event.position) >= 8.0:
 				_let_go(event.position)
@@ -1137,7 +1206,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				call_off()
 				_said = "Called off."
 				get_viewport().set_input_as_handled()
-		elif button == MOUSE_BUTTON_RIGHT and not event.shift_pressed:
+		elif button == MOUSE_BUTTON_RIGHT:
+			if event.pressed and event.shift_pressed:
+				return
 			if event.pressed and not some:
 				_open_wheel(event.position)
 				get_viewport().set_input_as_handled()
@@ -1161,6 +1232,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_line_start = at
 					_line_cur = at
 					_path.assign([at])
+					_hold_drag()
 				get_viewport().set_input_as_handled()
 			elif _r_press != Vector2.INF:
 				var dragged := _r_press.distance_to(event.position) > 18.0 and _armed != "attack"

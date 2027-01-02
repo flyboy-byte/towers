@@ -25,13 +25,13 @@ const SPEEDS := [
 # Every key and button that does something while he commands. A new one goes here too: he should never have to find one by accident.
 const KEYS := [["Draw", "attack, or go there"], ["R-click", "all orders, also T"], ["Shift", "click adds, drag moves view"], ["Ctrl", "the ground, not a foe"],
 	[], ["1-9", "pick a company, Shift adds"], ["0  `", "everyone"], ["F", "who is in trouble"], ["V", "back to my view"], ["Esc", "let go"],
-	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn it, or middle-drag"], ["Wheel", "zoom where you point"],
+	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn it"], ["Middle", "turn it, Shift moves it"], ["Wheel", "zoom where you point"],
 	[], ["Tab", "plans"], ["M", "more on plans"], ["G", "picture quality"], ["F9", "keep this moment"], ["F2", "other mouse"]]
 const KEYS_MORE := "Draw to an enemy: attack them\nDraw to open ground: go there\nBend it: they take that way\nDraw across their front: stand on that line\nThe words by the pointer say what you get\nCtrl: the ground, never an enemy\nShift+click: add a company\nDrag over men with nobody picked: pick them\n\nClick to fold this away."
 
 const KEYS_HAND := [["Click", "pick, or drag a box"], ["Click x2", "all of that kind"], ["R-click", "go there, or attack"], ["R-click x2", "go quickly, any way"], ["R-drag", "draw their line"], ["Shift", "add, or do it next"], ["Ctrl", "the ground, not a foe"], ["T", "all orders"],
 	[], ["1-9", "pick a company, Shift adds"], ["0  `", "everyone"], ["F", "who is in trouble"], ["V", "back to my view"], ["Esc", "let go"],
-	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["Middle", "drag the view, Alt turns"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn the view"], ["Wheel", "zoom where you point"],
+	[], ["Space", "pause"], ["-  =  ]", "slow, normal, fast"], ["Alt 1-3", "the same"], ["W A S D", "move the view, or arrows"], ["Q  E", "turn it"], ["Middle", "turn it, Shift moves it"], ["Wheel", "zoom where you point"],
 	[], ["Tab", "plans"], ["M", "more on plans"], ["G", "picture quality"], ["F9", "keep this moment"], ["F2", "other mouse"]]
 const KEYS_HAND_MORE := "Right-drag from the left end of the line to the right; the arrow shows their front\nRight-click: they go as they stand\nRight-click twice: quickly, the captains arrange it\nShift+right-click: after the last order\nCtrl+right-click: the ground, never an enemy\nDouble-click a man: all of his kind\n\nClick to fold this away."
 
