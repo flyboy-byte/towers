@@ -52,7 +52,7 @@ func _alert_word(name: String) -> String:
 	if key.begins_with("cutoff"):
 		return "cut off"
 	if key.begins_with("bows"):
-		return "open"
+		return "unguarded"
 	if key.begins_with("front"):
 		return "pressed"
 	if key.begins_with("flank"):
@@ -156,15 +156,15 @@ func _lines(paused: bool) -> Array:
 	if reins.picked.size() > 1 and not _marked(name):
 		who = "%d companies" % reins.picked.size()
 	var first := "%s: %s" % [who, doing]
-	if face != "":
-		first += " " + face
+	if face != "" and doing != "walking":      # a man walks somewhere, he does not walk their knights
+		first = "%s: %s %s" % [who, {"standing": "facing", "running": "running from", "breaking off": "breaking off from"}.get(doing, doing), face]
 	var second := _help(name)
 	if reins._alarms.has(name):
 		var since := maxf(0.0, float(reins._alarms[name][0]) - 4.0)
 		var held := "%s since %d:%02d" % [_state_word(name).capitalize(), int(since) / 60, int(since) % 60]
 		second = held if second == "" else held + ". " + second
 	elif _alert_company() == name:
-		var told := _alert_word(name).capitalize()
+		var told := "Nobody near to help" if _alert_word(name) == "unguarded" else _alert_word(name).capitalize()
 		second = told if second == "" else told + ". " + second
 	var why_now := _why_now(name)
 	if why_now != "":
@@ -230,7 +230,10 @@ func _faces(name: String) -> String:
 			theirs += 1
 	var face := "their " + best.replace("_", " ")
 	var up: int = int(reins._roll.get(name, {}).get("up", 0))
-	if up > 0 and theirs > 0:
+	var odds := _odds(name) if name == _urgent() else ""      # the tag says it too: one number for one thing
+	if odds != "":
+		face += ", " + odds
+	elif up > 0 and theirs > 0:
 		face += ", %d against %d" % [up, theirs]
 	return face
 
