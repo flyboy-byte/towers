@@ -158,6 +158,7 @@ HUMAN = [
 ]
 
 NEW = [
+    "2027-01-01. Orders do what they say. fall_back gives 9 m and then holds (it used to walk backwards to the edge of the field): with no enemy within 18 m the company turns and walks, else it steps back facing him; send it again for another 9 m. Skirmish is for men who shoot, the others in that group stand. Hold told in the battle keeps the ground, riders too. Rally spends a man's one call only if he was running or wavering.",
     "2026-12-31 evening. Lines stay lines: nobody walks past an enemy within arm's reach, so an attack needs a real gap, the end of the line or more weight in one place. Whoever you send to charge by ONE order arrives together, riders with the foot and bows behind it; companies sent by orders of their own go at their own time. Charging a waiting army is now about even, massing on one side is better, standing still for ever loses. A company's mood can be 'outnumbered': more of them go for it than it has men. Help sent then usually saves it; sent when it wavers, seldom. Swapping (relieve) buys time but takes men out of the front.",
     "2026-12-31 afternoon. A prediction can be flank, within: an enemy company is taken in the flank by then. The audience enjoys most a claim about the one thing your plan stands on, such as which company must hold and how long, more than a count of kills.",
     "2026-12-31. The game says why a prediction came true or failed as soon as it is settled. hold_line counts as neither if no enemy came at that company in time.",

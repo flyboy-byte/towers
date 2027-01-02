@@ -171,16 +171,16 @@ FORMS = {
 TURNING = {"turn": (-180, 180), "width": (2, 60)}       # what a move may also say
 ORDERS = {
     "advance": "go forward in formation and fight; bowmen push a mantlet standing beside them ahead of them",
-    "hold": "stand; still answers anyone who comes within 5 m; under arrows men get down behind shields, and shooters step up to 10 m to shoot back",
+    "hold": "stand; still answers anyone who comes within 5 m (riders told in the battle: only who is within reach); under arrows men get down behind shields, and shooters step up to 10 m to shoot back",
     "charge": "go at them, foot running the last 14 m, bowmen shooting from where their bows carry well; target may name an enemy soldier type to go for, side and ahead the very company standing there",
-    "fall_back": "give ground facing them, then hold",
+    "fall_back": "give 9 m toward your own side, then hold facing them: they turn and walk if nobody of the company has an enemy within 18 m, else step back facing him. Again for another 9 m",
     "move": "walk to side/ahead in formation, then hold, breaking off a fight unless the enemy stands in the way; turn sets which way the line faces, width how wide it stands (several companies share it)",
     "guard": "stay by one of your own groups (target is its name) and take on whoever comes near it",
     "feign": "pretend to run for about 6 seconds, then turn and charge whoever followed; may frighten friends close by",
-    "skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed",
-    "rally": "once per group: call runaways back; works best near your standard. It also frees your own prisoners while the battle is live: get a company within 6 m of them with none of their captors within 5 m, then rally that company; freed men fight on as hurt and tired as they were",
+    "skirmish": "shooters keep 11 m or more away and shoot, giving ground as needed; those of them who cannot shoot stand where they are",
+    "rally": "call runaways and waverers back, once for each man; works best near your standard. It also frees your own prisoners while the battle is live: get a company within 6 m of them with none of their captors within 5 m, then rally that company; freed men fight on as hurt and tired as they were",
     "join": "who are your groups that go over to target, another group of yours: from then on they are one company under its name",
-    "relieve": "who is your tired group, target a fresh one of yours; they change places in good order",
+    "relieve": "who is your tired group, target a fresh one of yours; they change places in good order, and the fresh one takes over advance, charge, hold or skirmish; anything else becomes hold",
     "withdraw": "who must be all; once a battle. Everyone goes back to where they began. If the enemy lets them, there is a lull of up to 50 s in which both sides heal, rest and mend field works; if he chases, you fight while retreating",
 }
 MOMENTS = ("time", "enemy_within", "enemy_wavering", "losses", "arrived", "way_open")
@@ -1406,7 +1406,7 @@ class FightRoom(Captains, Room):
                 "move": "walk side/ahead metres (-15 to 15) from where you stand",
                 "strike": "go after one enemy kind you can currently see in enemies_near",
                 "guard": "stand firm and guard your place",
-                "fall_back": "give ground facing the enemy",
+                "fall_back": "give 9 m toward your own side, then hold",
                 "stay": "stay put and watch",
             },
             "limits": {

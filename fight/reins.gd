@@ -9,7 +9,7 @@ extends CanvasLayer
 const DO := [
 	["Hold", "hold", "Stand ground; still fights anyone who comes close. Under arrows they get down behind shields and shoot back."],
 	["Advance", "advance", "Walk forward in formation and fight."],
-	["Fall back", "fall_back", "Give ground while facing the enemy, then hold."],
+	["Fall back", "fall_back", "Give 9 m, then hold facing the enemy. Again for another 9 m."],
 ]
 const SHOOTERS := ["archer", "crossbow", "javelin", "firepot", "ballista"]
 const MORE := [
@@ -424,7 +424,7 @@ func _open_wheel(mouse: Vector2) -> void:
 			items.append(["right", "right", "Round right", "Walk round the right end of their line, then charge into its side."])
 		items.append(["advance", "advance", "Advance", DO[1][2]])
 		if shoots:
-			items.append(["skirmish", "skirmish", "Shoot, back off", "Shooters stay 11 m or more away and shoot, giving ground if chased."])
+			items.append(["skirmish", "skirmish", "Shoot, back off", "Shooters stay 11 m or more away and shoot, giving ground if chased. Men who cannot shoot stand where they are."])
 		items.append(["feign", "feign", "Fake retreat", "Pretend to run, then turn on whoever follows."])
 		items.append(["fall_back", "fall_back", "Fall back", DO[2][2]])
 		if not everyone and not Siege.on:
@@ -443,7 +443,7 @@ func _open_wheel(mouse: Vector2) -> void:
 			["feign", "feign", "Fake retreat", "Pretend to run, then turn on whoever follows."], ["withdraw", "withdraw", "Withdraw", MORE[1][2]],
 			["fall_back", "fall_back", "Fall back", DO[2][2]]]
 		if shoots:
-			items.append(["skirmish", "skirmish", "Shoot, back off", "Shooters stay 11 m or more away and shoot, giving ground if chased."])
+			items.append(["skirmish", "skirmish", "Shoot, back off", "Shooters stay 11 m or more away and shoot, giving ground if chased. Men who cannot shoot stand where they are."])
 	else:
 		items = [["go", "go", "Go here", "Walk there. The captains choose how they stand."], ["shapes", "shapes", "Shape here…", "Go there and stand in a shape you choose."],
 			["go_charge", "go_charge", "Go, then charge", "Walk to this place, then charge whoever is nearest."], ["advance", "advance", "Advance", DO[1][2]],

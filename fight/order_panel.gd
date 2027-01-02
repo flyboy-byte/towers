@@ -296,7 +296,7 @@ func _build_panel() -> void:
 
 	strat.add_child(_mini_label("Do it"))
 	reins._when_pick = _mini_choice()
-	reins._when_pick.tooltip_text = "Wait until a moment comes (no extra runner wait when it fires)."
+	reins._when_pick.tooltip_text = "Wait until a moment comes. A runner still rides to them when it does."
 	for w: Array in Reins.WHEN_OPTS:
 		var idx := reins._when_pick.item_count
 		reins._when_pick.add_item(w[0])

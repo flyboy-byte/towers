@@ -158,7 +158,7 @@ func _relieve(team: int, o: Dictionary) -> void:
 	for u in fresh:
 		from += u.position / fresh.size()
 	var way := Vector3(to.x - from.x, 0, to.z - from.z)
-	var work := tired[0].order if tired[0].order in ["advance", "charge", "hold", "fall_back", "skirmish", "guard"] else "hold"
+	var work := tired[0].order if tired[0].order in ["advance", "charge", "hold", "skirmish"] else "hold"      # a place to fall back to, or somebody to guard, was the tired men's own
 	var heard_n := 0
 	var stale_n := 0
 	for u in fresh + tired:
